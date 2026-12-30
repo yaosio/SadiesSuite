@@ -119,6 +119,7 @@ export function applyCommand(doc,c){
   // only collisions with outsiders and world-center bounds need checking.
   const moved=new Map(members.map(p=>{
    const q=validatedPiece({...p,position:p.position.map((v,i)=>v+delta[i])});
+   requireAboveFloor(q);
    return [q.id,q];
   }));
   preventAssemblyEnclosure([...moved.values()],outside);
@@ -133,6 +134,7 @@ export function applyCommand(doc,c){
    position:p.position.map((v,j)=>target[j]+(v-anchor[j]))}));
   // Unlike transporting an already-authored group, importing creates new
   // pieces. Reject a legacy file that would introduce hidden members.
+  for(const p of inserted)requireAboveFloor(p);
   preventInternalEnclosure(inserted);
   preventAssemblyEnclosure(inserted,ps);
   const grouped=inserted.length>1;
@@ -141,7 +143,7 @@ export function applyCommand(doc,c){
  }
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
-  preventEnclosure(p,ps);
+  requireAboveFloor(p);preventEnclosure(p,ps);
   return rebuild([...ps,p],doc.nextId+1);
  }
  if(c.type==='paint-many'){
@@ -166,7 +168,7 @@ export function applyCommand(doc,c){
   default:throw Error('Unknown edit command: '+c.type);
  }
  const q=validatedPiece({...p,...patch});
- if(['move','resize','rotate'].includes(c.type))preventEnclosure(q,ps);
+ if(['move','resize','rotate'].includes(c.type)){requireAboveFloor(q);preventEnclosure(q,ps)}
  const next=[...ps];next[at]=q;
  return rebuild(next);
 }
@@ -271,6 +273,21 @@ export function pieceSupport(piece,direction){
  for(const v of primitiveHull(piece.shape).vertices)max=Math.max(max,dot(local,v));
  return max;
 }
+// Floor checks use support of the visible, rotated primitive, not a
+// selection rectangle. Imports of older documents remain readable; only
+// authored geometry commands are subject to this invariant.
+export function minimumY(piece){
+ return piece.position[1]-pieceSupport(piece,[0,-1,0]);
+}
+export function clampPositionToFloor(piece,position){
+ if(!Array.isArray(position)||position.length!==3||!position.every(finite))throw Error('Invalid position');
+ return Object.freeze([position[0],Math.max(position[1],pieceSupport(piece,[0,-1,0])),position[2]]);
+}
+function requireAboveFloor(piece){
+ // One microunit tolerates floating-point normalization of real mesh
+ // vertices; any meaningful negative floor crossing is rejected.
+ if(minimumY(piece)<-1e-6)throw Error('A piece cannot go below the floor.');
+}
 export function snapPlacement(piece,hit,snap=true,step=.25){
  const point=vec(hit.point,-maxPosition,maxPosition,'hit point');
  const n=vec(hit.normal,-1.001,1.001,'hit normal'),length=Math.hypot(...n);
@@ -284,7 +301,7 @@ export function snapPlacement(piece,hit,snap=true,step=.25){
   let tangent=snap&&axes[axis]>.92&&i!==axis?Math.round(v/step)*step:v;
   return clamp(tangent+support*normal[i],-maxPosition,maxPosition);
  });
- return Object.freeze(pos);
+ return clampPositionToFloor(piece,pos);
 }
 
 // Surface placement of a group uses the union support, not a box that
@@ -313,7 +330,9 @@ function snapAssemblyPlacement(members,hit,snap,step){
    min[i]=Math.max(min[i],-maxPosition-offset[i]);
    max[i]=Math.min(max[i],maxPosition-offset[i]);
   }
+  min[1]=Math.max(min[1],pieceSupport(p,[0,-1,0])-offset[1]);
  }
+ if(min.some((v,i)=>v>max[i]+1e-6))throw Error('This object cannot fit above the floor within the workbench bounds.');
  return Object.freeze(point.map((v,i)=>{
   const tangent=snap&&axes[axis]>.92&&i!==axis?Math.round(v/step)*step:v;
   return clamp(tangent+support*normal[i],min[i],max[i]);
@@ -342,7 +361,11 @@ export function resizeFromFace(piece,axisIndex,delta,snap=true){
  const axis=localAxes(piece)[axisIndex],worldIndex=axis.findIndex(x=>x!==0);
  const oldSize=piece.size[axisIndex],signedPosition=piece.position[worldIndex]*axis[worldIndex];
  const lo=Math.max(minSize,oldSize-2*(maxPosition+signedPosition));
- const hi=Math.min(maxSize,oldSize+2*(maxPosition-signedPosition));
+ let hi=Math.min(maxSize,oldSize+2*(maxPosition-signedPosition));
+ // When a positive local face points downward, growth consumes exactly
+ // its current floor clearance. Stop that face without moving its anchor.
+ const floorGap=minimumY(piece);
+ if(axis[1]===-1&&floorGap>=-1e-6)hi=Math.min(hi,oldSize+Math.max(0,floorGap));
  let nextSize=clamp(oldSize+delta,lo,hi);
  if(snap){
   const step=.125;
@@ -383,4 +406,123 @@ export function decodeProjectFile(text,legacyName='Untitled project'){
  // Early Workshop versions stored raw model JSON. Import it losslessly into
  // the envelope scheme, taking a safe display name from the selected file.
  return Object.freeze({name:normalizeProjectName(legacyName),model:loadDocument(input)});
+}
+
+// Small, reversible magnetic placement suggestions. The ordinary placement
+// remains available if no nearby actual face can accept the suggestion.
+const magneticRange=.20;
+const unitAxis=(axis,sign)=>[0,1,2].map(i=>i===axis?sign:0);
+const cross2=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+function convexFootprint(points){
+ const sorted=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const unique=sorted.filter((p,i)=>i===0||Math.abs(p[0]-sorted[i-1][0])>1e-8||Math.abs(p[1]-sorted[i-1][1])>1e-8);
+ if(unique.length<=2)return unique;
+ const lower=[],upper=[];
+ for(const p of unique){while(lower.length>=2&&cross2(lower.at(-2),lower.at(-1),p)<=1e-10)lower.pop();lower.push(p)}
+ for(const p of unique.slice().reverse()){while(upper.length>=2&&cross2(upper.at(-2),upper.at(-1),p)<=1e-10)upper.pop();upper.push(p)}
+ lower.pop();upper.pop();return [...lower,...upper];
+}
+function supportFootprint(piece,axis,sign){
+ const tangents=[0,1,2].filter(i=>i!==axis),axes=localAxes(piece);
+ const points=primitiveHull(piece.shape).vertices.map(v=>[0,1,2].map(i=>
+  axes[0][i]*piece.size[0]*v[0]+axes[1][i]*piece.size[1]*v[1]+axes[2][i]*piece.size[2]*v[2]));
+ const support=Math.max(...points.map(p=>sign*p[axis]));
+ const polygon=convexFootprint(points.filter(p=>Math.abs(sign*p[axis]-support)<=3e-6).map(p=>tangents.map(i=>p[i])));
+ const area=Math.abs(polygon.reduce((sum,p,i)=>sum+p[0]*polygon[(i+1)%polygon.length][1]-p[1]*polygon[(i+1)%polygon.length][0],0))/2;
+ return {axis,tangents,support,polygon,area};
+}
+function footprintsTouch(targetFace,targetPosition,movingFace,movingPosition){
+ const axes=targetFace.tangents;
+ const translate=(face,position)=>face.polygon.map(p=>p.map((v,i)=>v+position[axes[i]]));
+ const a=translate(targetFace,targetPosition),b=translate(movingFace,movingPosition);
+ const tests=[[1,0],[0,1]];
+ for(const polygon of [a,b])for(let i=0;i<polygon.length;i++){
+  const p=polygon[i],q=polygon[(i+1)%polygon.length],x=q[0]-p[0],y=q[1]-p[1],length=Math.hypot(x,y);
+  if(length>1e-9)tests.push([-y/length,x/length]);
+ }
+ // Separating-axis check for the two actual convex contact footprints;
+ // a source footprint may be a face, edge or single support vertex.
+ for(const direction of tests){
+  const project=p=>p[0]*direction[0]+p[1]*direction[1];
+  const pa=a.map(project),pb=b.map(project);
+  if(Math.max(...pa)<Math.min(...pb)-1e-6||Math.max(...pb)<Math.min(...pa)-1e-6)return false;
+ }
+ return true;
+}
+function nearbyAlignments(piece,target,axis,raw,ordinary){
+ const positive=unitAxis(axis,1),negative=unitAxis(axis,-1);
+ const values=[
+  target.position[axis],
+  target.position[axis]-pieceSupport(target,negative)+pieceSupport(piece,negative),
+  target.position[axis]+pieceSupport(target,positive)-pieceSupport(piece,positive),
+ ];
+ return values.filter((v,i)=>Math.abs(v-ordinary)>1e-7&&Math.abs(v-ordinary)<=magneticRange&&
+  Math.abs(v-raw)<=magneticRange&&values.indexOf(v)===i);
+}
+export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
+ const ordinary=snapPlacement(piece,hit,snap);
+ const result=(position=ordinary,kind=null,targetId=null)=>Object.freeze({position:Object.freeze([...position]),ordinary,assisted:kind!==null,kind,targetId});
+ if(!snap||!Array.isArray(doc?.pieces))return result();
+ const raw=snapPlacement(piece,hit,false);
+ const ignored=excludeId??piece.id;
+ const validPosition=position=>{
+  if(!position.every(v=>finite(v)&&Math.abs(v)<=maxPosition))return false;
+  const candidate={...piece,id:ignored,position};
+  try{requireAboveFloor(candidate);preventEnclosure(candidate,doc.pieces);return true}catch{return false}
+ };
+ const normalLength=Math.hypot(...hit.normal),normal=hit.normal.map(v=>v/normalLength);
+ const absolute=normal.map(Math.abs),axis=absolute.indexOf(Math.max(...absolute)),sign=Math.sign(normal[axis]);
+ // Tangential magnetism only on an actual, axis-aligned flat face. Curved
+ // facets and bevels cannot be mistaken for an entire bounding-box face.
+ if(hit.id!=null&&hit.id!==ignored&&absolute[axis]>.99999){
+  const target=doc.pieces.find(p=>p.id===hit.id);
+  if(target){
+   const targetFace=supportFootprint(target,axis,sign),movingFace=supportFootprint(piece,axis,-sign);
+   const plane=target.position[axis]+sign*targetFace.support;
+   if(targetFace.area>1e-8&&Math.abs(hit.point[axis]-plane)<1e-4){
+    const [u,v]=targetFace.tangents;
+    const optionsU=[ordinary[u],...nearbyAlignments(piece,target,u,raw[u],ordinary[u])];
+    const optionsV=[ordinary[v],...nearbyAlignments(piece,target,v,raw[v],ordinary[v])];
+    const candidates=[];
+    for(const x of optionsU)for(const y of optionsV){
+     const aligned=Number(Math.abs(x-ordinary[u])>1e-7)+Number(Math.abs(y-ordinary[v])>1e-7);
+     if(!aligned)continue;
+     const position=[...ordinary];position[axis]=plane+sign*movingFace.support;position[u]=x;position[v]=y;
+     candidates.push({position,aligned,distance:Math.hypot(x-raw[u],y-raw[v])});
+    }
+    candidates.sort((a,b)=>b.aligned-a.aligned||a.distance-b.distance||a.position[u]-b.position[u]||a.position[v]-b.position[v]);
+    for(const candidate of candidates)if(footprintsTouch(targetFace,target.position,movingFace,candidate.position)&&validPosition(candidate.position))
+     return result(candidate.position,'face',target.id);
+   }
+  }
+ }
+ // A piece resting on the ground can settle onto a neighboring flat side
+ // when the gap or shallow overlap is small. Keep every other coordinate,
+ // including the exact floor support, unchanged.
+ if(hit.id==null&&axis===1&&sign===1&&absolute[axis]>.99999){
+  const movingHalf=halfExtents(piece),candidates=[],movingFaces=new Map();
+  for(const target of doc.pieces){
+   if(target.id===ignored)continue;
+   const targetHalf=halfExtents(target);
+   for(const sideAxis of [0,2])for(const sideSign of [-1,1]){
+    const approximate=target.position[sideAxis]+sideSign*(targetHalf[sideAxis]+movingHalf[sideAxis]);
+    const gap=Math.abs(approximate-ordinary[sideAxis]);
+    // Actual primitives have normalized +/- .5 extents; this AABB check
+    // is only a cheap broad-phase test, not the final contact decision.
+    if(gap>magneticRange+1e-6||gap<1e-7||Math.abs(approximate-raw[sideAxis])>magneticRange)continue;
+    if([0,1,2].some(i=>i!==sideAxis&&Math.abs(target.position[i]-ordinary[i])>targetHalf[i]+movingHalf[i]+1e-6))continue;
+    const targetFace=supportFootprint(target,sideAxis,sideSign);
+    if(targetFace.area<=1e-8)continue;
+    const key=sideAxis+':'+sideSign;
+    if(!movingFaces.has(key))movingFaces.set(key,supportFootprint(piece,sideAxis,-sideSign));
+    const movingFace=movingFaces.get(key),position=[...ordinary];
+    position[sideAxis]=target.position[sideAxis]+sideSign*(targetFace.support+movingFace.support);
+    if(Math.abs(position[sideAxis]-ordinary[sideAxis])<=magneticRange&&footprintsTouch(targetFace,target.position,movingFace,position))
+     candidates.push({position,targetId:target.id,distance:Math.abs(position[sideAxis]-ordinary[sideAxis]),axis:sideAxis,sign:sideSign});
+   }
+  }
+  candidates.sort((a,b)=>a.distance-b.distance||a.targetId.localeCompare(b.targetId)||a.axis-b.axis||a.sign-b.sign);
+  for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId);
+ }
+ return result();
 }

@@ -78,7 +78,7 @@ try{
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
   let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');assert.equal(await page.locator('#placement-hint').isVisible(),false);
   await page.locator('#paint-tool').click();await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
-  await page.locator('#textures-toggle').click();await page.locator('[data-material=stone]').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
+  await page.locator('#textures-toggle').click();await page.locator('[data-material=stone]').click();await page.locator('#textures-toggle').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
   await page.locator('#custom-color').evaluate(el=>{el.value='#507bbd';el.dispatchEvent(new Event('change',{bubbles:true}))});
   doc=await saved();assert.equal(doc.pieces[0].tint,'#507bbd');assert.equal(doc.pieces[0].material,'stone');
   await page.locator('#paint-tool').click();
@@ -94,7 +94,7 @@ try{
   }else{await page.mouse.move(hx,hy);await page.mouse.down();await page.mouse.move(hx+dx,hy+dy,{steps:6});await page.mouse.up()}
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces[0].size[0]>1);
   doc=await saved();assert.ok(doc.pieces[0].size[0]>1);
-  await page.locator('#object-menu').click();await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
+  await page.locator('#object-menu').click();assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');if(await page.locator('#edit-panel').getAttribute('data-layout')!=='overflow')assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).pointerEvents),'none');await page.screenshot({path:resolve(root,'test-results/'+name+'-actions.png')});await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
   await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);
   await page.locator('#copy-piece').click();assert.equal((await saved()).pieces.length,2);
   await page.locator('#undo').click();assert.equal((await saved()).pieces.length,1);
@@ -167,7 +167,7 @@ try{
   await page.reload({waitUntil:'load'});
   assert.match(await page.locator('#workbench').getAttribute('aria-label'),/2 pieces/);
   await page.locator('#projects-toggle').click();await page.locator('#project-card').waitFor({state:'visible'});
-  await page.locator('#cloud-panel').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#cloud-connect').disabled);
+  await page.locator('#project-cloud-tab').click();await page.locator('#cloud-panel').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#cloud-connect').disabled);await page.locator('#project-files-tab').click();
   assert.equal(await page.locator('#save-status').textContent(),'Saved on this device');
   // On desktop, round-trip through an actual browser download and file input.
   if(name==='desktop'){

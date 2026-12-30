@@ -41,10 +41,10 @@ test('visible protrusions in rounded, cylindrical, spherical and wedge corners a
   // the actual visible primitive (even the block has beveled corners).
   assert.equal(pieceContains(outer,corner),false,shape+' protruding corner');
  }
- let doc=applyCommand(emptyDocument(),{type:'add',...descriptor('sphere',[4,4,4])});
- doc=applyCommand(doc,{type:'add',...descriptor('block',[.25,.25,.25],[1.8,1.8,1.8])});
+ let doc=applyCommand(emptyDocument(),{type:'add',...descriptor('sphere',[4,4,4],[0,2,0])});
+ doc=applyCommand(doc,{type:'add',...descriptor('block',[.25,.25,.25],[1.8,3.8,1.8])});
  assert.equal(doc.pieces.length,2);
- assert.throws(()=>applyCommand(doc,{type:'move',id:'p2',position:[0,0,0]}),/enclose/);
+ assert.throws(()=>applyCommand(doc,{type:'move',id:'p2',position:[0,2,0]}),/enclose/);
 });
 test('containment follows quarter-turn transforms and independent scale',()=>{
  for(let yaw=0;yaw<4;yaw++)for(let tilt=0;tilt<4;tilt++){
@@ -66,8 +66,8 @@ test('surface contact is based on directional support of the visible geometry',(
    let max=-Infinity;
    for(let i=0;i<pos.count;i++)max=Math.max(max,new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld).dot(opposite));
    assert.ok(Math.abs(pieceSupport(piece,opposite.toArray())-max)<2e-6);
-   const result=snapPlacement(piece,{point:[0,0,0],normal:direction.toArray()},false);
-   assert.ok(Math.abs(dot(result,direction.toArray())-max)<2e-6);
+   const point=[0,5,0],result=snapPlacement(piece,{point,normal:direction.toArray()},false);
+   assert.ok(Math.abs(dot(result.map((v,i)=>v-point[i]),direction.toArray())-max)<2e-6);
   }
  }finally{library.dispose()}
 });

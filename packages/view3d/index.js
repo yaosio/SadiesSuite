@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains} from '../model/index.js?v=0.7.0';
-import {createPieceLibrary} from './pieces.js?v=0.7.0';
+import {localAxes,pieceContains,primitiveHull} from '../model/index.js?v=0.7.1';
+import {createPieceLibrary} from './pieces.js?v=0.7.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -150,6 +150,31 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return null;
   return {x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2};
  }
+ // Actual convex primitive vertices give a tight projected rectangle even
+ // in isometric/free views, unlike projecting the enclosing world AABB.
+ // Close-camera clipping is conservatively treated as filling the canvas.
+ function projectBounds(ids){
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height||!previous)return null;
+  const wanted=new Set(Array.isArray(ids)?ids:[ids]);
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity,visible=0,nearClipped=false;
+  const v=new THREE.Vector3(),cameraPoint=new THREE.Vector3();
+  for(const piece of previous.pieces){
+   if(!wanted.has(piece.id))continue;
+   const mesh=pieces.get(piece.id);if(!mesh)continue;
+   for(const point of primitiveHull(piece.shape).vertices){
+    v.set(...point).applyMatrix4(mesh.matrixWorld);
+    cameraPoint.copy(v).applyMatrix4(activeCamera.matrixWorldInverse);
+    if(cameraPoint.z>=-activeCamera.near){nearClipped=true;continue}
+    v.project(activeCamera);
+    if(!Number.isFinite(v.x)||!Number.isFinite(v.y))continue;
+    const x=rect.left+(v.x+1)*rect.width/2,y=rect.top+(1-v.y)*rect.height/2;
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);visible++;
+   }
+  }
+  if(!visible)return null;
+  if(nearClipped){left=Math.min(left,rect.left);top=Math.min(top,rect.top);right=Math.max(right,rect.right);bottom=Math.max(bottom,rect.bottom)}
+  return {left,top,right,bottom,width:right-left,height:bottom-top};
+ }
  // Screen-space handles come from the same local axes as the model resize
  // command. CSS/client coordinates remain correct for DPR, scrolling and
  // canvas offsets. Near end-on axes gracefully fall back to a screen direction.
@@ -184,5 +209,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
 }
