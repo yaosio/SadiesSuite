@@ -67,7 +67,7 @@ try{
  const getDoc=()=>guard.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
  const start=screen(guardFixture.pieces[0].position),blocked=screen([0,0,.75]),clear=screen([0,0,3]);
  await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...blocked);
- await guard.locator('#edit-feedback').waitFor({state:'visible'});assert.match(await guard.locator('#edit-feedback').textContent(),/cannot hide/);
+ await guard.locator('#edit-feedback').waitFor({state:'visible'});assert.match(await guard.locator('#edit-feedback').textContent(),/clear space|cannot hide/);
  await guard.mouse.up();assert.deepEqual(await getDoc(),guardFixture,'blocked drag cannot commit swallowing');
  await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...clear);await guard.mouse.up();
  assert.notDeepEqual((await getDoc()).pieces[0].position,guardFixture.pieces[0].position,'valid adjacent drag remains possible');
@@ -96,4 +96,61 @@ try{
  assert.ok(Math.abs((await magneticSaved()).pieces[0].position[1]-.5)<1e-5,'piece stays on floor');
  assert.deepEqual(errors,[]);console.log('Visible magnetic near-face alignment and floor stop verified.');
  await magnetic.close();
+ // A slab's visible solid must not tunnel into a block even when the
+ // pointer ray itself lands on clear ground. Nearby valid side contact snaps.
+ const solid=await browser.newPage({viewport:{width:1000,height:700}});solid.on('pageerror',e=>errors.push(e.message));
+ const solidFixture={version:1,nextId:3,pieces:[
+  {id:'p1',shape:'block',color:'wood',position:[0,.5,0],size:[1,1,1],rotation:0,tilt:0},
+  {id:'p2',shape:'slab',color:'azure',position:[4,.125,0],size:[2,.25,1],rotation:0,tilt:0}
+ ]};
+ await solid.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),solidFixture);
+ await solid.goto(url+'/apps/workshop/',{waitUntil:'load'});await solid.waitForTimeout(160);
+ const readSolid=()=>solid.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const slabGrab=screen([4,.125,0]),deepOverlap=screen([.75,0,.5]);
+ await solid.mouse.move(...slabGrab);await solid.mouse.down();await solid.mouse.move(...deepOverlap);
+ await solid.locator('#snap-cue[data-blocked=true]').waitFor({state:'visible'});await solid.mouse.up();
+ assert.deepEqual(await readSolid(),solidFixture,'slab cannot penetrate block');
+ const nearSide=screen([1.3,0,.6]);
+ await solid.mouse.move(...slabGrab);await solid.mouse.down();await solid.mouse.move(...nearSide);
+ await solid.locator('#snap-cue[data-blocked=false]').waitFor({state:'visible'});await solid.mouse.up();
+ const side=await readSolid();
+ assert.ok(Math.abs(side.pieces[1].position[0]-1.5)<.02||Math.abs(side.pieces[1].position[2]-1.0)<.02,'nearby slab catches a real side surface');
+ await solid.close();console.log('Solid slab overlap blocked and nearby flush magnet verified.');
+ // A child can pick up a shape directly from the tray and drop it instead
+ // of understanding a separate placement tool. Exercise real mouse and touch.
+ for(const touch of [false,true]){
+  const page=await browser.newPage(touch?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}:{viewport:{width:1000,height:700}});
+  page.on('pageerror',e=>errors.push(e.message));await page.goto(url+'/apps/workshop/',{waitUntil:'load'});await page.waitForTimeout(150);
+  await page.locator('#pieces-toggle').click();const b=await page.locator('[data-shape=cylinder]').boundingBox(),work=await page.locator('#workbench').boundingBox();
+  const start={x:b.x+b.width/2,y:b.y+b.height/2},end={x:work.width*.60,y:work.height*.43};
+  if(touch){
+   const cdp=await page.context().newCDPSession(page);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...start,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start.x,y:start.y-30,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...end,id:1}]});
+   await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Cylinder');
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{
+   await page.mouse.move(start.x,start.y);await page.mouse.down();await page.mouse.move(end.x,end.y,{steps:9});
+   await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Cylinder');
+   await page.mouse.up();
+  }
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}').pieces.length===1);
+  assert.equal((await saved()).pieces[0].shape,'cylinder');
+  await page.locator('#undo').click();assert.equal((await saved()).pieces.length,0);
+  await page.locator('#pieces-toggle').click();
+  const c=await page.locator('[data-shape=cylinder]').boundingBox(),dock=await page.locator('#restricted').boundingBox();
+  const pick={x:c.x+c.width/2,y:c.y+c.height/2},invalid={x:dock.x+dock.width/2,y:dock.y+dock.height/2};
+  if(touch){
+   const cdp=await page.context().newCDPSession(page);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...pick,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pick.x,y:pick.y-30,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...invalid,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{await page.mouse.move(pick.x,pick.y);await page.mouse.down();await page.mouse.move(invalid.x,invalid.y,{steps:9});await page.mouse.up()}
+  assert.equal((await saved()).pieces.length,0,'dropping on a control does not place a hidden object');
+  await page.close();
+ }
+ assert.deepEqual(errors,[]);console.log('Direct mouse and touch pickup from tray, drop, and undo passed.');
 }finally{await browser.close();server.close();}

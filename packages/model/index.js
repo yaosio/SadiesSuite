@@ -1,4 +1,5 @@
 import {SHAPE_HULLS} from './shape-hulls.js?v=0.4.0';
+import {convexSolidOverlap,CONTACT_EPS} from './solid-overlap.js?v=0.7.2';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -122,7 +123,7 @@ export function applyCommand(doc,c){
    requireAboveFloor(q);
    return [q.id,q];
   }));
-  preventAssemblyEnclosure([...moved.values()],outside);
+  preventAssemblyOverlap([...moved.values()],outside);
   return rebuild(ps.map(p=>moved.get(p.id)??p));
  }
  if(c.type==='insert-object'){
@@ -136,14 +137,14 @@ export function applyCommand(doc,c){
   // pieces. Reject a legacy file that would introduce hidden members.
   for(const p of inserted)requireAboveFloor(p);
   preventInternalEnclosure(inserted);
-  preventAssemblyEnclosure(inserted,ps);
+  preventAssemblyOverlap(inserted,ps);
   const grouped=inserted.length>1;
   const updatedGroups=grouped?[...groups,{id:'g'+doc.nextGroupId,ids:inserted.map(p=>p.id)}]:groups;
   return rebuild([...ps,...inserted],doc.nextId+inserted.length,updatedGroups,doc.nextGroupId+(grouped?1:0));
  }
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
-  requireAboveFloor(p);preventEnclosure(p,ps);
+  requireAboveFloor(p);preventSolidOverlap(p,ps);
   return rebuild([...ps,p],doc.nextId+1);
  }
  if(c.type==='paint-many'){
@@ -168,7 +169,7 @@ export function applyCommand(doc,c){
   default:throw Error('Unknown edit command: '+c.type);
  }
  const q=validatedPiece({...p,...patch});
- if(['move','resize','rotate'].includes(c.type)){requireAboveFloor(q);preventEnclosure(q,ps)}
+ if(['move','resize','rotate'].includes(c.type)){requireAboveFloor(q);preventSolidOverlap(q,ps)}
  const next=[...ps];next[at]=q;
  return rebuild(next);
 }
@@ -234,6 +235,21 @@ export function pieceContains(outer,inner){
  }
  return true;
 }
+// The broad phase also makes ordinary axis-aligned flush contact exact and
+// inexpensive. The final decision for any overlapping broad bounds uses the
+// true convex rendered hulls, including all bevels and tilted shapes.
+export function piecesOverlap(a,b){
+ const ah=halfExtents(a),bh=halfExtents(b);
+ if(ah.some((h,i)=>h+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS))return false;
+ return convexSolidOverlap(a,b,localAxes(a),localAxes(b));
+}
+function preventSolidOverlap(candidate,pieces){
+ for(const other of pieces){
+  if(other.id===candidate.id||!piecesOverlap(candidate,other))continue;
+  if(pieceContains(candidate,other)||pieceContains(other,candidate))throw Error('A piece cannot completely enclose another piece.');
+  throw Error('Pieces cannot overlap. Choose a clear spot.');
+ }
+}
 function preventEnclosure(candidate,pieces){
  for(const other of pieces){
   if(other.id===candidate.id)continue;
@@ -241,14 +257,14 @@ function preventEnclosure(candidate,pieces){
  }
 }
 // Group and object insertion share the same broad cull, followed by the
-// real primitive enclosure test for every potentially touching outsider.
-function preventAssemblyEnclosure(members,outside){
+// real primitive solid test for every potentially touching outsider.
+function preventAssemblyOverlap(members,outside){
  const {min,max}=boundsForMembers(members);
  const nearby=outside.filter(p=>{
   const half=halfExtents(p);
   return half.every((h,i)=>p.position[i]+h>=min[i]-1e-6&&p.position[i]-h<=max[i]+1e-6);
  });
- for(const q of members)preventEnclosure(q,nearby);
+ for(const q of members)preventSolidOverlap(q,nearby);
 }
 // Sweep the source pieces along world X before exact pairwise checks. A
 // hundred disconnected details do not require a quadratic full comparison.
@@ -410,7 +426,7 @@ export function decodeProjectFile(text,legacyName='Untitled project'){
 
 // Small, reversible magnetic placement suggestions. The ordinary placement
 // remains available if no nearby actual face can accept the suggestion.
-const magneticRange=.20;
+export const MAGNETIC_RANGE=.34;
 const unitAxis=(axis,sign)=>[0,1,2].map(i=>i===axis?sign:0);
 const cross2=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
 function convexFootprint(points){
@@ -456,20 +472,21 @@ function nearbyAlignments(piece,target,axis,raw,ordinary){
   target.position[axis]-pieceSupport(target,negative)+pieceSupport(piece,negative),
   target.position[axis]+pieceSupport(target,positive)-pieceSupport(piece,positive),
  ];
- return values.filter((v,i)=>Math.abs(v-ordinary)>1e-7&&Math.abs(v-ordinary)<=magneticRange&&
-  Math.abs(v-raw)<=magneticRange&&values.indexOf(v)===i);
+ return values.filter((v,i)=>Math.abs(v-ordinary)>1e-7&&Math.abs(v-ordinary)<=MAGNETIC_RANGE&&
+  Math.abs(v-raw)<=MAGNETIC_RANGE&&values.indexOf(v)===i);
 }
 export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
  const ordinary=snapPlacement(piece,hit,snap);
- const result=(position=ordinary,kind=null,targetId=null)=>Object.freeze({position:Object.freeze([...position]),ordinary,assisted:kind!==null,kind,targetId});
- if(!snap||!Array.isArray(doc?.pieces))return result();
- const raw=snapPlacement(piece,hit,false);
  const ignored=excludeId??piece.id;
  const validPosition=position=>{
   if(!position.every(v=>finite(v)&&Math.abs(v)<=maxPosition))return false;
   const candidate={...piece,id:ignored,position};
-  try{requireAboveFloor(candidate);preventEnclosure(candidate,doc.pieces);return true}catch{return false}
+  try{requireAboveFloor(candidate);preventSolidOverlap(candidate,doc?.pieces??[]);return true}catch{return false}
  };
+ const result=(position=ordinary,kind=null,targetId=null,contact=false,valid=validPosition(position))=>Object.freeze({position:Object.freeze([...position]),ordinary,
+  assisted:position.some((v,i)=>Math.abs(v-ordinary[i])>1e-7),kind,targetId,contact:contact&&valid,valid});
+ if(!snap||!Array.isArray(doc?.pieces))return result();
+ const raw=snapPlacement(piece,hit,false);
  const normalLength=Math.hypot(...hit.normal),normal=hit.normal.map(v=>v/normalLength);
  const absolute=normal.map(Math.abs),axis=absolute.indexOf(Math.max(...absolute)),sign=Math.sign(normal[axis]);
  // Tangential magnetism only on an actual, axis-aligned flat face. Curved
@@ -492,7 +509,11 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
     }
     candidates.sort((a,b)=>b.aligned-a.aligned||a.distance-b.distance||a.position[u]-b.position[u]||a.position[v]-b.position[v]);
     for(const candidate of candidates)if(footprintsTouch(targetFace,target.position,movingFace,candidate.position)&&validPosition(candidate.position))
-     return result(candidate.position,'face',target.id);
+     return result(candidate.position,'face',target.id,true,true);
+    // A flush unadjusted attachment deserves the same visible contact cue.
+    if(Math.abs(ordinary[axis]-(plane+sign*movingFace.support))<=CONTACT_EPS&&
+       footprintsTouch(targetFace,target.position,movingFace,ordinary)&&validPosition(ordinary))
+     return result(ordinary,'face',target.id,true,true);
    }
   }
  }
@@ -509,7 +530,7 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
     const gap=Math.abs(approximate-ordinary[sideAxis]);
     // Actual primitives have normalized +/- .5 extents; this AABB check
     // is only a cheap broad-phase test, not the final contact decision.
-    if(gap>magneticRange+1e-6||gap<1e-7||Math.abs(approximate-raw[sideAxis])>magneticRange)continue;
+    if(gap>MAGNETIC_RANGE+1e-6||Math.abs(approximate-raw[sideAxis])>MAGNETIC_RANGE)continue;
     if([0,1,2].some(i=>i!==sideAxis&&Math.abs(target.position[i]-ordinary[i])>targetHalf[i]+movingHalf[i]+1e-6))continue;
     const targetFace=supportFootprint(target,sideAxis,sideSign);
     if(targetFace.area<=1e-8)continue;
@@ -517,12 +538,12 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
     if(!movingFaces.has(key))movingFaces.set(key,supportFootprint(piece,sideAxis,-sideSign));
     const movingFace=movingFaces.get(key),position=[...ordinary];
     position[sideAxis]=target.position[sideAxis]+sideSign*(targetFace.support+movingFace.support);
-    if(Math.abs(position[sideAxis]-ordinary[sideAxis])<=magneticRange&&footprintsTouch(targetFace,target.position,movingFace,position))
+    if(Math.abs(position[sideAxis]-ordinary[sideAxis])<=MAGNETIC_RANGE&&footprintsTouch(targetFace,target.position,movingFace,position))
      candidates.push({position,targetId:target.id,distance:Math.abs(position[sideAxis]-ordinary[sideAxis]),axis:sideAxis,sign:sideSign});
    }
   }
   candidates.sort((a,b)=>a.distance-b.distance||a.targetId.localeCompare(b.targetId)||a.axis-b.axis||a.sign-b.sign);
-  for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId);
+  for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId,true,true);
  }
  return result();
 }
