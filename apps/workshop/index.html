@@ -3,16 +3,17 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#e9edf2"><title>Sadie's Workshop</title>
- <link rel="stylesheet" href="./style.css?v=0.8.0">
+ <link rel="stylesheet" href="./style.css?v=0.8.1">
 </head>
 <body>
  <main class="app">
   <header class="top">
    <button class="brand" id="projects-toggle" aria-label="My creations" aria-expanded="false" title="Save and open creations"><span class="mascot" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M9 20 9 4l13 9h5L39 4v16c4 6 3 12-1 17-3 4-8 7-14 7S12 41 9 37C5 32 5 26 9 20Z" fill="#f8f8f4" stroke="#69727e" stroke-width="2"/><path d="M9 20 9 4l13 9 2 6-7 4-8-3Z" fill="#868d99"/><path d="m37 8-8 7 8 3" fill="#edb8ba"/><path d="M31 18q-4 3-1 8l5 4 4-5-2-7Z" fill="#d9bc9c"/><ellipse cx="17" cy="25" rx="2.5" ry="3" fill="#533d39"/><ellipse cx="31" cy="25" rx="2.5" ry="3" fill="#533d39"/><path d="m21 30 3 3 3-3" fill="#c36876"/><path d="M24 33c-2 3-5 3-6 1m6-1c2 3 5 3 6 1M5 27l7 1m-6 5 6-2m24-3 7-1m-7 4 6 2" fill="none" stroke="#683e37" stroke-width="1.6" stroke-linecap="round"/></svg></span><div><span class="suite">SADIE'S SUITE</span><h1>Workshop <span class="project-chevron" aria-hidden="true">⌄</span></h1></div></button>
-   <div class="camera-modes" aria-label="Camera mode">
+   <div class="camera-cluster"><div class="camera-modes" aria-label="Camera mode">
     <button id="restricted" class="mode active" aria-pressed="true"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5m-9 5v10"/></svg></span><span>Isometric</span></button>
     <button id="free" class="mode" aria-pressed="false"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-4 5-4 13 0 18m0-18c4 5 4 13 0 18"/></svg></span><span>Free view</span></button>
-   </div>
+   </div><button id="camera-tools-toggle" title="Turn, move and zoom view" aria-label="View controls" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a8 8 0 0 1 13-3l2 2m0-5v5h-5M19 15a8 8 0 0 1-13 3l-2-2m0 5v-5h5"/></svg><span>View</span></button><div class="camera-advanced" id="camera-advanced" hidden><div class="tools-group"><button id="turn-left" title="Turn left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7v2"/></svg><span>Left</span></button><button id="turn-right" title="Turn right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v2"/></svg><span>Right</span></button><button id="pan" aria-pressed="false" title="Toggle drag to move the view"><svg viewBox="0 0 24 24"><path d="M7 12V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v7-3a2 2 0 0 1 4 0v6c0 5-3 8-8 8h-3c-3 0-5-2-7-5l-2-4a2 2 0 0 1 3-2l2 2"/></svg><span>Move</span></button></div>
+   <div class="tools-group"><button id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg><span>Zoom −</span></button><button id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg><span>Zoom +</span></button></div></div></div>
    <button class="fullscreen" id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5m-5 11h5v-5M4 15v5h5"/></svg></button><button class="help" id="help" aria-label="How to use the camera" aria-expanded="false">?</button>
   </header>
   <section class="stage" aria-label="3D workbench">
@@ -39,7 +40,7 @@
      </section>
      <div id="project-message" role="status" hidden></div>
    </div>
-   <div class="help-card" id="help-card" hidden><b>Look around!</b><p>Choose a piece and tap a surface to place it. Tap a placed piece to select it, drag the actual piece to move, and pull its colored handles to stretch it. Tap the same spot again to select another piece behind it. Tap Paint for colors and textures. Choose Draw to actually draw on the surface, or choose Finish to change base color and texture without erasing your drawing. New pieces cannot completely hide other pieces. Undo fixes mistakes. Tap Workshop to save or open a creation. Join pieces from their actions menu, then tap more pieces and Join. Drag a joined group together; Edit pieces lets you change individual parts. Use the turn buttons to turn isometric view. Drag empty space to orbit in free view only. Pinch to zoom; two fingers move the view.</p><p>Isometric turns in steps. Free view lets you look from any angle.</p><button id="close-help">Got it!</button></div>
+   <div class="help-card" id="help-card" hidden><b>Look around!</b><p>Choose a piece and tap a surface to place it. Tap a placed piece to select it, drag the actual piece to move, and pull its colored handles to stretch it. Tap the same spot again to select another piece behind it. Tap Paint for colors and textures. Choose Draw to actually draw on the surface, or choose Finish to change base color and texture without erasing your drawing. New pieces cannot completely hide other pieces. Undo fixes mistakes. Tap Workshop to save or open a creation. Join pieces from their actions menu, then tap more pieces and Join. Drag a joined group together; Edit pieces lets you change individual parts. Open View beside Isometric for turn, move and zoom buttons. Drag empty space to orbit in free view only. Pinch to zoom; two fingers move the view.</p><p>Isometric turns in steps. Free view lets you look from any angle.</p><button id="close-help">Got it!</button></div>
   </section>
   <aside class="piece-tools" aria-label="Building tools">
  <div class="piece-row">
@@ -60,7 +61,7 @@
  <div class="group-hint" id="group-hint" hidden><span id="group-hint-text">1 piece selected</span><button id="confirm-group" disabled>Join</button><button id="cancel-group" aria-label="Cancel grouping">×</button></div>
  <div class="group-hint" id="group-edit-hint" hidden><span>Editing pieces</span><button id="finish-group-edit">Done</button></div>
  <div id="paint-panel" class="finish-panel" hidden>
- <div class="paint-heading"><span id="paint-heading">Paint</span><button id="brush-mode" aria-pressed="false" title="Draw on the actual surface">Draw</button><button id="textures-toggle" aria-expanded="false">Texture</button></div>
+ <div class="paint-heading"><span id="paint-heading">Paint</span><button id="brush-mode" aria-pressed="false" title="Draw on the actual surface">Draw</button><button id="textures-toggle" aria-expanded="false">Texture</button><div id="brush-sizes" role="group" aria-label="Brush size" hidden><button data-brush-width="40" aria-label="Small brush" title="Small brush" aria-pressed="false"><span></span></button><button data-brush-width="112" aria-label="Medium brush" title="Medium brush" aria-pressed="true"><span></span></button><button data-brush-width="224" aria-label="Big brush" title="Big brush" aria-pressed="false"><span></span></button></div></div>
  <div class="colors" id="colors" aria-label="Choose a color"><label class="custom-color" title="Choose any color"><input type="color" id="custom-color" aria-label="Choose any color"><span>Any</span></label></div>
  <div class="material-tray" id="material-tray" aria-label="Choose a texture" hidden>
   <button data-material="timber" aria-label="Wood texture"><span class="texture wood"></span><span>Wood</span></button>
@@ -88,11 +89,10 @@
  </div>
 
 <nav class="toolbar" aria-label="Camera controls">
-   <div class="camera-advanced" id="camera-advanced" hidden><div class="tools-group"><button id="turn-left" title="Turn left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7v2"/></svg><span>Left</span></button><button id="turn-right" title="Turn right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v2"/></svg><span>Right</span></button><button id="pan" aria-pressed="false" title="Toggle drag to move the view"><svg viewBox="0 0 24 24"><path d="M7 12V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v7-3a2 2 0 0 1 4 0v6c0 5-3 8-8 8h-3c-3 0-5-2-7-5l-2-4a2 2 0 0 1 3-2l2 2"/></svg><span>Move</span></button></div>
-   <div class="tools-group"><button id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg><span>Zoom −</span></button><button id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg><span>Zoom +</span></button></div></div><button id="camera-tools-toggle" title="Camera tools" aria-label="Camera tools" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3Z"/><circle cx="12" cy="13" r="4"/></svg></button><button id="home" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8m-16-1v10h5v-6h4v6h5V10"/></svg><span>Home</span></button>
+   <button id="home" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8m-16-1v10h5v-6h4v6h5V10"/></svg><span>Home</span></button>
 </nav>
-  <footer><span><span class="green-dot"></span> Ready</span><span id="camera-status">Isometric · 100% zoom</span><span class="version">WORKSHOP 0.3</span></footer>
+  <footer><span><span class="green-dot"></span> Ready</span><span id="camera-status">Isometric · 100% zoom</span><span class="version">WORKSHOP 0.8.1</span></footer>
  </main>
- <script type="module" src="./main.js?v=0.8.0"></script>
+ <script type="module" src="./main.js?v=0.8.1"></script>
 </body>
 </html>

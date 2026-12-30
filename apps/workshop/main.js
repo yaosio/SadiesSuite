@@ -1,9 +1,10 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.0';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor} from '../../packages/model/index.js?v=0.8.0';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.0';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.8.0';
-import {layoutActions} from './action-layout.js?v=0.7.1';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.1';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor} from '../../packages/model/index.js?v=0.8.1';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.1';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.8.1';
+import {layoutActions} from './action-layout.js?v=0.8.1';
+import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.8.1';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 // Isolate v3 artwork from older cached Workshop versions, which cannot
@@ -22,7 +23,9 @@ let objectExportModel=null,objectExportName='My object',placingObject=null;
 const isPlacing=()=>!!(placing||placingObject);
 let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
 let groupDraft=null,editingGroupId=null,advancedActions=false,snapCue=null,proposedSnap=null,blockedCue=null,ghostValid=false,placementHit=null;
-let brush=false,brushColor='coral',brushTint=null,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
+const snapEngagement=createSnapEngagement(),snapSound=createSnapSound();let pulseCue=null,pulseTimer=null;
+document.addEventListener('pointerdown',()=>snapSound.prepare(),{capture:true,passive:true});
+let brush=false,brushColor='coral',brushTint=null,brushWidth=112,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
 try{adapter=createWorkbench(canvas,{invalidate:repaint})}catch(error){$('notice').hidden=false;console.error(error)}
 let drawnDocument=null,drawnView=null;
 function drawFrame(){
@@ -246,6 +249,7 @@ function updateEditor(){
  $('paint-tool').setAttribute('aria-pressed',String(paintOpen));
  $('brush-mode').setAttribute('aria-pressed',String(brush));$('brush-mode').textContent=brush?'Finish':'Draw';
  $('brush-mode').hidden=isPlacing();
+ $('brush-sizes').hidden=!brush;for(const button of document.querySelectorAll('[data-brush-width]'))button.setAttribute('aria-pressed',String(Number(button.dataset.brushWidth)===brushWidth));
  $('textures-toggle').hidden=brush||!!g||(!piece&&!placing);
  const showingTextures=textureOpen&&!brush&&!g&&(!!piece||!!placing);
  $('textures-toggle').setAttribute('aria-expanded',String(showingTextures));
@@ -311,14 +315,23 @@ function positionFrom(piece,x,y,exclude=null){
  const hit=adapter?.hitTest(x,y,exclude);
  return hit?snapPlacement(piece,hit,snapping):null;
 }
+function announceSnap(cue){
+ if(!snapEngagement.update(cue,performance.now()))return;
+ pulseCue=cue;clearTimeout(pulseTimer);
+ const mark=$('snap-cue');mark.classList.remove('snap-burst');void mark.offsetWidth;mark.classList.add('snap-burst');
+ snapSound.click(!!cue.assisted);
+ pulseTimer=setTimeout(()=>{pulseCue=null;mark.classList.remove('snap-burst');repaint()},650);
+}
 function positionSnapCue(){
- const cue=$('snap-cue'),active=blockedCue??snapCue,point=active&&adapter?adapter.projectPoint(active.point):null;
- cue.hidden=!point;cue.dataset.blocked=String(!!blockedCue);cue.textContent=blockedCue?'×':'✓';$('snap').dataset.contact=String(!!snapCue&&!blockedCue);
+ if(!snapCue)snapEngagement.update(null,performance.now());
+ const cue=$('snap-cue'),active=blockedCue??pulseCue??snapCue,point=active&&adapter?adapter.projectPoint(active.point):null;
+ cue.hidden=!point;cue.dataset.blocked=String(!!blockedCue);cue.dataset.magnet=String(!!active?.assisted&&!blockedCue);
+ cue.textContent=blockedCue?'×':active?.assisted?'✦':'✓';$('snap').dataset.contact=String(!!snapCue&&!blockedCue);
  if(point){cue.style.left=point.x+'px';cue.style.top=point.y+'px'}
 }
 function assistedPosition(doc,piece,hit,excludeId=null){
  const result=assistPlacement(doc,piece,hit,snapping,excludeId);
- proposedSnap=(result.contact||result.assisted)?{point:hit.point,targetId:result.targetId}:null;
+ proposedSnap=(result.contact||result.assisted)?{point:result.contactPoint??hit.point,targetId:result.targetId,kind:result.kind,normal:result.contactNormal??hit.normal,assisted:result.assisted}:null;
  return result.position
 }
 function placementCommand(x,y){
@@ -332,7 +345,7 @@ function previewPlacement(x,y){
  if(command){
   try{
    const original=editor.snapshot(),proposed=applyCommand(original,command);
-   const additions=proposed.pieces.slice(original.pieces.length);ghost=placingObject?additions:additions[0];ghostValid=true;snapCue=proposedSnap;
+   const additions=proposed.pieces.slice(original.pieces.length);ghost=placingObject?additions:additions[0];ghostValid=true;snapCue=proposedSnap;announceSnap(snapCue);
    clearFeedback();
   }catch(error){
    showFeedback(error.message);blockedCue=placementHit?{point:placementHit.point}:null;
@@ -487,8 +500,9 @@ $('brush-mode').onclick=()=>{
  pan=false;updateEditor();
 };
 function cancelStroke(){stroke=null;strokePreview=null;repaint()}
+for(const button of document.querySelectorAll('[data-brush-width]'))button.onclick=()=>{brushWidth=Number(button.dataset.brushWidth);updateEditor()};
 function beginStroke(x,y){
- stroke={base:editor.snapshot(),segments:[],last:null,color:brushTint??drawSwatches[brushColor],width:112};
+ stroke={base:editor.snapshot(),segments:[],last:null,color:brushTint??drawSwatches[brushColor],width:brushWidth};
  addStroke(x,y)
 }
 function addStroke(x,y){
@@ -545,7 +559,7 @@ canvas.addEventListener('pointermove',e=>{
    const doc=editor.snapshot(),hit=adapter?.hitTest(pt.x,pt.y,g?new Set(g.ids):p.id);
    if(hit){
     proposedSnap=null;const command=g?{type:'move-group',id:g.id,position:snapGroupPlacement(doc,g.id,hit,snapping)}:{type:'move',id:p.id,position:assistedPosition(doc,p,hit,p.id)};
-    try{const proposed=applyCommand(doc,command);moveCandidate=command;editPreview=proposed;snapCue=proposedSnap;blockedCue=null;clearFeedback();menuOpen=false;$('edit-panel').hidden=true;repaint()}catch(error){snapCue=null;blockedCue={point:hit.point};showFeedback(error.message);repaint()}
+    try{const proposed=applyCommand(doc,command);moveCandidate=command;editPreview=proposed;snapCue=proposedSnap;blockedCue=null;announceSnap(snapCue);clearFeedback();menuOpen=false;$('edit-panel').hidden=true;repaint()}catch(error){snapCue=null;blockedCue={point:hit.point};showFeedback(error.message);repaint()}
    }
   }}
   return;
@@ -562,7 +576,7 @@ function end(e,cancelled=false){
   else if(brush){endStroke(e.clientX,e.clientY);}
   else if(isPlacing()){
    const command=stageDrop(e.clientX,e.clientY)?placementCommand(e.clientX,e.clientY):null,before=editor.snapshot().pieces.length;
-   ghost=null;ghostValid=false;blockedCue=null;if(command&&edit(command)){lastPick=null;choose(editor.snapshot().pieces[before].id)}else if(p.fromTray&&!stageDrop(e.clientX,e.clientY)){choose(null);setTray(true);updateEditor()}else{updatePlacementHint(command?'blocked':'outside');repaint()};
+   ghost=null;ghostValid=false;blockedCue=null;if(command&&edit(command)){announceSnap(proposedSnap);lastPick=null;choose(editor.snapshot().pieces[before].id)}else if(p.fromTray&&!stageDrop(e.clientX,e.clientY)){choose(null);setTray(true);updateEditor()}else{updatePlacementHint(command?'blocked':'outside');repaint()};
   }else if(p.hitId&&p.move){const command=moveCandidate;moveCandidate=null;editPreview=null;snapCue=null;blockedCue=null;lastPick=null;if(command)edit(command);else updateEditor();}
   else if(p.hitId)selectAt(e.clientX,e.clientY);
 
