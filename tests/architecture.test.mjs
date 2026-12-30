@@ -39,3 +39,10 @@ test('HTML entry-point checks reject ambiguous and unclosed script tags',()=>{
  ];
  for(const html of invalid)assert.notEqual(checkHTML(path,html).length,0,html);
 });
+
+test('release cache keys cannot change the resolved dependency boundary',()=>{
+ assert.deepEqual(checkSource('apps/workshop/main.js',"import {} from '../../packages/camera/index.js?v=0.1.1';",known),[]);
+ assert.match(checkSource('apps/workshop/main.js',"import '../map-editor/main.js?v=0.1.1';",known).join(),/forbidden dependency/);
+ assert.notEqual(checkSource('apps/workshop/main.js',"import '../../packages/camera/index.js?other=1';",known).length,0);
+ assert.deepEqual(checkHTML('apps/workshop/index.html','<script type="module" src="./main.js?v=0.1.1"></script>'),[]);
+});

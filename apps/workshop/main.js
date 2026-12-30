@@ -1,5 +1,5 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.1.1';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 try{adapter=createWorkbench(canvas)}catch(error){$('notice').hidden=false;console.error(error)}
