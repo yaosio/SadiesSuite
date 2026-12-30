@@ -165,3 +165,9 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .project-open{font-size:12px;font-weight:650;justify-content:flex-start;padding-left:10px;border:1px solid #dce5ef}
 #project-message{font-size:11px;color:#536d86;line-height:1.35;padding:4px}#project-message[data-error=true]{color:#9c4d47}
 @media(max-height:480px){.project-card{top:54px;max-height:calc(100% - 62px);gap:4px;padding:6px}}
+.group-actions{display:flex;gap:4px;width:100%;padding:0 3px 3px}
+.group-actions button{flex:1;min-height:44px;background:#e7eef7;font-size:12px;font-weight:650}
+.group-actions button[hidden]{display:none}
+.group-hint{order:0;display:flex;align-items:center;gap:5px;padding:2px 3px 2px 9px;width:max-content;max-width:calc(100vw - 16px);font-size:12px;font-weight:650;background:var(--surface);border:1px solid var(--line);border-radius:9px}
+.group-hint[hidden]{display:none}.group-hint button{min-height:44px;font-size:12px;font-weight:650;padding:0 9px;background:#e5effb}.group-hint button:disabled{opacity:.4}.group-hint #cancel-group{font-size:20px;background:transparent}
+.edit-actions button[hidden]{display:none}

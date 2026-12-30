@@ -22,35 +22,114 @@ function validatedPiece(p){
  if(!p||!validId(p.id)||!Object.hasOwn(SHAPES,p.shape)||!PALETTE.includes(p.color))throw Error('Invalid piece');
  return Object.freeze({id:p.id,shape:p.shape,...finishFor(p.color,p.material,p.tint),position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0)});
 }
-function buildDocument(pieces,nextId){
- if(!Number.isSafeInteger(nextId)||nextId<1||pieces.length>maxPieces)throw Error('Invalid document');
- const valid=pieces.map(validatedPiece);
- if(new Set(valid.map(p=>p.id)).size!==valid.length||valid.some(p=>Number(p.id.slice(1))>=nextId))throw Error('Duplicate or invalid piece ID');
- return Object.freeze({version:1,nextId,pieces:Object.freeze(valid)});
+const validGroupId=id=>typeof id==='string'&&/^g[1-9][0-9]*$/.test(id);
+function validatedGroups(groups,nextGroupId,pieceIds){
+ if(!Number.isSafeInteger(nextGroupId)||nextGroupId<1||!Array.isArray(groups)||groups.length>Math.floor(maxPieces/2))throw Error('Invalid groups');
+ const groupIds=new Set(),members=new Set();
+ return Object.freeze(groups.map(group=>{
+  if(!group||!validGroupId(group.id)||groupIds.has(group.id)||Number(group.id.slice(1))>=nextGroupId||
+     !Array.isArray(group.ids)||group.ids.length<2||group.ids.length>maxPieces)throw Error('Invalid group');
+  groupIds.add(group.id);
+  for(const id of group.ids){
+   if(!pieceIds.has(id)||members.has(id))throw Error('Missing or overlapping group member');
+   members.add(id);
+  }
+  return Object.freeze({id:group.id,ids:Object.freeze([...group.ids])});
+ }));
+}
+function buildDocument(pieces,nextId,groups=[],nextGroupId=1){
+ if(!Number.isSafeInteger(nextId)||nextId<1||!Array.isArray(pieces)||pieces.length>maxPieces)throw Error('Invalid document');
+ const valid=pieces.map(validatedPiece),ids=new Set(valid.map(p=>p.id));
+ if(ids.size!==valid.length||valid.some(p=>Number(p.id.slice(1))>=nextId))throw Error('Duplicate or invalid piece ID');
+ return Object.freeze({version:2,nextId,nextGroupId,pieces:Object.freeze(valid),groups:validatedGroups(groups,nextGroupId,ids)});
 }
 export function emptyDocument(){return buildDocument([],1)}
 export function loadDocument(input){
- if(!input||input.version!==1||!Array.isArray(input.pieces)||input.pieces.length>maxPieces)throw Error('Unsupported or invalid document');
- return buildDocument(input.pieces,input.nextId);
+ if(!input||![1,2].includes(input.version)||!Array.isArray(input.pieces)||input.pieces.length>maxPieces)throw Error('Unsupported or invalid document');
+ if(input.version===1)return buildDocument(input.pieces,input.nextId);
+ if(!Array.isArray(input.groups)||!Number.isSafeInteger(input.nextGroupId))throw Error('Invalid grouped document');
+ return buildDocument(input.pieces,input.nextId,input.groups,input.nextGroupId);
+}
+function membersFor(doc,id){
+ const group=doc.groups?.find(g=>g.id===id);
+ if(!group)throw Error('Unknown group');
+ const ids=new Set(group.ids);
+ return doc.pieces.filter(p=>ids.has(p.id));
+}
+function anchorForMembers(members){
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(const p of members){
+  const half=halfExtents(p);
+  for(let i=0;i<3;i++){min[i]=Math.min(min[i],p.position[i]-half[i]);max[i]=Math.max(max[i],p.position[i]+half[i]);}
+ }
+ return Object.freeze(min.map((v,i)=>(v+max[i])/2));
+}
+// A group is a flat relation among editable pieces, not a new merged mesh.
+// Its anchor is the center of the union's world-axis extent.
+export function groupAnchor(doc,id){
+ return anchorForMembers(membersFor(doc,id));
 }
 export function makePiece(shape,color='wood',material,tint=null){if(!Object.hasOwn(SHAPES,shape))throw Error('Unknown shape');return Object.freeze({shape,...finishFor(color,material,tint),size:SHAPES[shape],rotation:0,tilt:0})}
 export function applyCommand(doc,c){
  if(!doc||!c||typeof c.type!=='string')throw Error('Edit command required');
- const ps=doc.pieces;
+ if(doc.version===1)doc=loadDocument(doc);
+ const ps=doc.pieces,groups=doc.groups;
+ const rebuild=(pieces=ps,nextId=doc.nextId,updatedGroups=groups,nextGroupId=doc.nextGroupId)=>buildDocument(pieces,nextId,updatedGroups,nextGroupId);
+ if(c.type==='create-group'){
+  if(!Array.isArray(c.ids)||c.ids.length<2||c.ids.length>maxPieces)throw Error('Choose at least two pieces to group');
+  // Full validation enforces real piece IDs, no duplicates or preexisting
+  // membership, and stable monotonically allocated group IDs.
+  return rebuild(ps,doc.nextId,[...groups,{id:'g'+doc.nextGroupId,ids:c.ids}],doc.nextGroupId+1);
+ }
+ if(c.type==='ungroup'){
+  if(!groups.some(group=>group.id===c.id))throw Error('Unknown group');
+  return rebuild(ps,doc.nextId,groups.filter(group=>group.id!==c.id));
+ }
+ if(c.type==='move-group'){
+  const members=membersFor(doc,c.id),anchor=anchorForMembers(members);
+  if((c.delta==null)===(c.position==null))throw Error('Choose a group delta or target position');
+  const delta=c.delta!=null?vec(c.delta,-2*maxPosition,2*maxPosition,'group delta'):
+   vec(c.position,-maxPosition,maxPosition,'group position').map((v,i)=>v-anchor[i]);
+  const ids=new Set(members.map(p=>p.id));
+  const outside=ps.filter(p=>!ids.has(p.id));
+  // Validate every candidate before constructing a new immutable document.
+  // Internal relative geometry is identical, including legacy contacts;
+  // only collisions with outsiders and world-center bounds need checking.
+  const moved=new Map(members.map(p=>{
+   const q=validatedPiece({...p,position:p.position.map((v,i)=>v+delta[i])});
+   return [q.id,q];
+  }));
+  // Cull outside pieces that cannot even meet the entire moved group,
+  // before the per-piece exact enclosure checks. This is only a broad phase.
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const q of moved.values()){
+   const half=halfExtents(q);
+   for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.position[i]-half[i]);hi[i]=Math.max(hi[i],q.position[i]+half[i])}
+  }
+  const nearby=outside.filter(p=>{
+   const half=halfExtents(p);
+   return half.every((h,i)=>p.position[i]+h>=lo[i]-1e-6&&p.position[i]-h<=hi[i]+1e-6);
+  });
+  for(const q of moved.values())preventEnclosure(q,nearby);
+  return rebuild(ps.map(p=>moved.get(p.id)??p));
+ }
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
   preventEnclosure(p,ps);
-  return buildDocument([...ps,p],doc.nextId+1);
+  return rebuild([...ps,p],doc.nextId+1);
  }
  if(c.type==='paint-many'){
   if(!Array.isArray(c.ids)||c.ids.length===0||c.ids.length>maxPieces)throw Error('Invalid brush targets');
   const ids=new Set(c.ids);if(ids.size!==c.ids.length||[...ids].some(id=>!validId(id)))throw Error('Duplicate or invalid brush targets');
   if(ps.filter(p=>ids.has(p.id)).length!==ids.size)throw Error('Unknown brush target');
-  return buildDocument(ps.map(p=>ids.has(p.id)?validatedPiece({...p,color:c.color??p.color,tint:c.tint??null}):p),doc.nextId);
+  return rebuild(ps.map(p=>ids.has(p.id)?validatedPiece({...p,color:c.color??p.color,tint:c.tint??null}):p));
  }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
  const p=ps[at];
- if(c.type==='delete')return buildDocument(ps.filter(x=>x.id!==c.id),doc.nextId);
+ if(c.type==='delete'){
+  const remaining=groups.map(group=>({id:group.id,ids:group.ids.filter(id=>id!==c.id)})).filter(group=>group.ids.length>=2);
+  return rebuild(ps.filter(x=>x.id!==c.id),doc.nextId,remaining);
+ }
  let patch;
  switch(c.type){
   case 'move':patch={position:c.position};break;
@@ -63,7 +142,7 @@ export function applyCommand(doc,c){
  const q=validatedPiece({...p,...patch});
  if(['move','resize','rotate'].includes(c.type))preventEnclosure(q,ps);
  const next=[...ps];next[at]=q;
- return buildDocument(next,doc.nextId);
+ return rebuild(next);
 }
 export function createEditor(initial=emptyDocument()){
  let current=loadDocument(initial),past=[],future=[];
@@ -156,6 +235,33 @@ export function snapPlacement(piece,hit,snap=true,step=.25){
   return clamp(tangent+support*normal[i],-maxPosition,maxPosition);
  });
  return Object.freeze(pos);
+}
+
+// Surface placement of a group uses the union support, not a box that
+// could cause a wedge or an assembly to float above its real contact point.
+export function snapGroupPlacement(doc,id,hit,snap=true,step=.25){
+ const members=membersFor(doc,id),anchor=anchorForMembers(members);
+ const point=vec(hit.point,-maxPosition,maxPosition,'hit point');
+ const n=vec(hit.normal,-1.001,1.001,'hit normal'),length=Math.hypot(...n);
+ if(length<.0001||!finite(step)||step<=0)throw Error('Invalid placement');
+ let normal=n.map(x=>x/length);
+ const axes=normal.map(Math.abs),axis=axes.indexOf(Math.max(...axes));
+ if(snap&&axes[axis]>.92)normal=normal.map((v,i)=>i===axis?Math.sign(v):0);
+ const opposite=normal.map(v=>-v);
+ let support=-Infinity;
+ const min=[-Infinity,-Infinity,-Infinity],max=[Infinity,Infinity,Infinity];
+ for(const p of members){
+  const offset=p.position.map((v,i)=>v-anchor[i]);
+  support=Math.max(support,pieceSupport(p,opposite)+dot(offset,opposite));
+  for(let i=0;i<3;i++){
+   min[i]=Math.max(min[i],-maxPosition-offset[i]);
+   max[i]=Math.min(max[i],maxPosition-offset[i]);
+  }
+ }
+ return Object.freeze(point.map((v,i)=>{
+  const tangent=snap&&axes[axis]>.92&&i!==axis?Math.round(v/step)*step:v;
+  return clamp(tangent+support*normal[i],min[i],max[i]);
+ }));
 }
 
 // Renderer Euler order YXZ: a local X tilt is followed by world Y yaw.
