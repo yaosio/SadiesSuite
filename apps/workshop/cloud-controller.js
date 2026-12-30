@@ -1,18 +1,18 @@
 // Optional cloud integration. The only network path is the pinned SDK adapter;
 // the builder, locally saved document and portable-file codec remain independent.
-import {createCloudSync} from './cloud-sync-core.js?v=0.7.2';
+import {createCloudSync} from './cloud-sync-core.js?v=0.8.0';
 import {firebaseConfig} from './firebase-config.js?v=0.7.1';
-import {decodeProjectFile} from '../../packages/model/index.js?v=0.7.2';
+import {decodeProjectFile} from '../../packages/model/index.js?v=0.8.0';
 
-const enabledKey='sadies-suite-cloud-enabled-v1',metaKey='sadies-suite-cloud-meta-v1';
+const enabledKey='sadies-suite-cloud-enabled-v1',metaKey='sadies-suite-cloud-meta-v3',legacyMetaKey='sadies-suite-cloud-meta-v1';
 export function createWorkshopCloud({readBody,hasLocalPieces,applyRemote,onState=()=>{},onNotice=()=>{},
  storage=globalThis.localStorage,online=()=>globalThis.navigator?.onLine!==false,eventTarget=globalThis,
- newId=()=>crypto.randomUUID(),syncDelay=1200,config=firebaseConfig,
- serviceFactory=async()=>{const sdk=await import('./firebase-cloud.js?v=0.7.2');return sdk.createFirebaseCloud(config)}
+ newId=()=>crypto.randomUUID(),syncDelay=1200,config=firebaseConfig,legacyMetaMigration=false,
+ serviceFactory=async()=>{const sdk=await import('./firebase-cloud.js?v=0.8.0');return sdk.createFirebaseCloud(config)}
 }){
  function stored(key){try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}}
  function write(key,value){try{if(value==null)storage.removeItem(key);else storage.setItem(key,JSON.stringify(value))}catch{}}
- let service=null,preparePromise=null,user=null,sync=null,generation=0,meta=stored(metaKey),status=null,loading=true,applying=false;
+ let service=null,preparePromise=null,user=null,sync=null,generation=0,meta=stored(metaKey)??(legacyMetaMigration?stored(legacyMetaKey):null),status=null,loading=true,applying=false;
  const configured=!!config;
  let outstandingRestore=null;
  function signal(message=null){onState({configured,ready:!!service&&!loading,signedIn:!!user,status:status?.state??'idle',dirty:!!status?.dirty,message:message??status?.message??null})}

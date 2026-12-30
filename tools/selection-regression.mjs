@@ -2,6 +2,7 @@
 // Run with the same Chromium configuration as tools/smoke-browser.mjs.
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {loadDocument} from '../packages/model/index.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -48,7 +49,7 @@ try{
  await page.locator('#object-menu').click();await cycle.click();await page.waitForFunction(()=>document.querySelector('#cycle-piece').textContent==='1/2');assert.equal(await cycle.textContent(),'1/2');
  await page.locator('#object-menu').click();assert.equal(await page.locator('#piece-name').textContent(),'Block');
  // Selecting and cycling is not an authored edit.
- assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1'))),fixture);
+ assert.deepEqual(await page.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1')))),loadDocument(fixture));
  assert.deepEqual(errors,[]);
  console.log('Fully enclosed off-ray object: repeated taps and explicit cycle button both recover it. Touching neighbor excluded.');
  await page.close();
@@ -64,11 +65,11 @@ try{
  await guard.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),guardFixture);
  await guard.goto(url+'/apps/workshop/',{waitUntil:'load'});await guard.waitForTimeout(180);
  const screen=([x,y,z])=>[500+(x-z)*Math.SQRT1_2*700/13,350-(-x/Math.sqrt(6)+y*Math.sqrt(2/3)-z/Math.sqrt(6))*700/13];
- const getDoc=()=>guard.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const getDoc=()=>guard.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))));
  const start=screen(guardFixture.pieces[0].position),blocked=screen([0,0,.75]),clear=screen([0,0,3]);
  await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...blocked);
  await guard.locator('#edit-feedback').waitFor({state:'visible'});assert.match(await guard.locator('#edit-feedback').textContent(),/clear space|cannot hide/);
- await guard.mouse.up();assert.deepEqual(await getDoc(),guardFixture,'blocked drag cannot commit swallowing');
+ await guard.mouse.up();assert.deepEqual(await getDoc(),loadDocument(guardFixture),'blocked drag cannot commit swallowing');
  await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...clear);await guard.mouse.up();
  assert.notDeepEqual((await getDoc()).pieces[0].position,guardFixture.pieces[0].position,'valid adjacent drag remains possible');
  await guard.locator('#undo').click();
@@ -86,7 +87,7 @@ try{
  await magnetic.locator('#pieces-toggle').click();await magnetic.locator('[data-shape=block]').click();
  const top=screen([.12,1,.12]);await magnetic.mouse.move(...top);await magnetic.mouse.down();
  await magnetic.locator('#snap-cue').waitFor({state:'visible'});await magnetic.mouse.up();
- const magneticSaved=()=>magnetic.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const magneticSaved=()=>magnetic.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))));
  const placed=await magneticSaved();assert.equal(placed.pieces.length,2);
  assert.ok(Math.abs(placed.pieces[1].position[0]-.12)<1e-5&&Math.abs(placed.pieces[1].position[2]-.12)<1e-5,'off-grid top face aligned');
  await magnetic.locator('#undo').click();
@@ -105,11 +106,11 @@ try{
  ]};
  await solid.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),solidFixture);
  await solid.goto(url+'/apps/workshop/',{waitUntil:'load'});await solid.waitForTimeout(160);
- const readSolid=()=>solid.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const readSolid=()=>solid.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))));
  const slabGrab=screen([4,.125,0]),deepOverlap=screen([.75,0,.5]);
  await solid.mouse.move(...slabGrab);await solid.mouse.down();await solid.mouse.move(...deepOverlap);
  await solid.locator('#snap-cue[data-blocked=true]').waitFor({state:'visible'});await solid.mouse.up();
- assert.deepEqual(await readSolid(),solidFixture,'slab cannot penetrate block');
+ assert.deepEqual(await readSolid(),loadDocument(solidFixture),'slab cannot penetrate block');
  const nearSide=screen([1.3,0,.6]);
  await solid.mouse.move(...slabGrab);await solid.mouse.down();await solid.mouse.move(...nearSide);
  await solid.locator('#snap-cue[data-blocked=false]').waitFor({state:'visible'});await solid.mouse.up();
@@ -135,8 +136,8 @@ try{
    await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Cylinder');
    await page.mouse.up();
   }
-  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}').pieces.length===1);
+  const saved=()=>page.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))||'{"pieces":[]}'));
+  await page.waitForFunction(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))||'{"pieces":[]}').pieces.length===1);
   assert.equal((await saved()).pieces[0].shape,'cylinder');
   await page.locator('#undo').click();assert.equal((await saved()).pieces.length,0);
   await page.locator('#pieces-toggle').click();

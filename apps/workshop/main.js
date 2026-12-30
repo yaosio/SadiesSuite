@@ -1,23 +1,28 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.7.2';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor} from '../../packages/model/index.js?v=0.7.2';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.7.2';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.7.2';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.0';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor} from '../../packages/model/index.js?v=0.8.0';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.0';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.8.0';
 import {layoutActions} from './action-layout.js?v=0.7.1';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
-const storageKey='sadies-suite-workshop-document-v1',nameKey='sadies-suite-workshop-name-v1',previousKey='sadies-suite-workshop-previous-v1';
-let saved=emptyDocument(),projectName='My creation',savedLocally=true,loadError=false;
+// Isolate v3 artwork from older cached Workshop versions, which cannot
+// understand the new schema. Migrate once without deleting the older copy.
+const legacyStorageKey='sadies-suite-workshop-document-v1',legacyNameKey='sadies-suite-workshop-name-v1',legacyPreviousKey='sadies-suite-workshop-previous-v1';
+const storageKey='sadies-suite-workshop-document-v3',nameKey='sadies-suite-workshop-name-v3',previousKey='sadies-suite-workshop-previous-v3';
+let saved=emptyDocument(),projectName='My creation',savedLocally=true,loadError=false,migratedLegacy=false;
 try{
- const raw=localStorage.getItem(storageKey);if(raw)saved=loadDocument(JSON.parse(raw));
- const name=localStorage.getItem(nameKey);if(name)projectName=normalizeProjectName(name);
+ const current=localStorage.getItem(storageKey),raw=current??localStorage.getItem(legacyStorageKey);
+ if(raw)saved=loadDocument(JSON.parse(raw));
+ const name=localStorage.getItem(nameKey)??(!current?localStorage.getItem(legacyNameKey):null);if(name)projectName=normalizeProjectName(name);
+ if(!current&&raw){migratedLegacy=true;localStorage.setItem(storageKey,JSON.stringify(saved));localStorage.setItem(nameKey,projectName);const previous=localStorage.getItem(legacyPreviousKey);if(previous)localStorage.setItem(previousKey,previous)}
 }catch{savedLocally=false;loadError=true}
 let editor=createEditor(saved),cloud=null,cloudState=null,projectTab='files';
 let objectExportModel=null,objectExportName='My object',placingObject=null;
 const isPlacing=()=>!!(placing||placingObject);
 let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
 let groupDraft=null,editingGroupId=null,advancedActions=false,snapCue=null,proposedSnap=null,blockedCue=null,ghostValid=false,placementHit=null;
-let brush=false,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
+let brush=false,brushColor='coral',brushTint=null,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
 try{adapter=createWorkbench(canvas,{invalidate:repaint})}catch(error){$('notice').hidden=false;console.error(error)}
 let drawnDocument=null,drawnView=null;
 function drawFrame(){
@@ -77,6 +82,7 @@ full.onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',updateFullscreen);
 document.addEventListener('webkitfullscreenchange',updateFullscreen);
+const drawSwatches={wood:'#392936',cream:'#ffffff',sage:'#43bf64',coral:'#ef4869',azure:'#449bea',plum:'#9856df',stone:'#8996ab',ochre:'#ffcc35'};
 const swatches={wood:'#b37e50',cream:'#f0dbb7',sage:'#92a671',coral:'#d57f6b',azure:'#609caf',plum:'#9d7797',stone:'#aaa09c',ochre:'#e6b757'};
 const selectedPiece=()=>editor.snapshot().pieces.find(p=>p.id===selected);
 const projectedPiece=()=>((editPreview??editor.snapshot()).pieces.find(p=>p.id===selected));
@@ -238,14 +244,14 @@ function updateEditor(){
  const paintOpen=!$('paint-panel').hidden;
  $('paint-tool').setAttribute('aria-expanded',String(paintOpen));
  $('paint-tool').setAttribute('aria-pressed',String(paintOpen));
- $('brush-mode').setAttribute('aria-pressed',String(brush));
+ $('brush-mode').setAttribute('aria-pressed',String(brush));$('brush-mode').textContent=brush?'Finish':'Draw';
  $('brush-mode').hidden=isPlacing();
  $('textures-toggle').hidden=brush||!!g||(!piece&&!placing);
  const showingTextures=textureOpen&&!brush&&!g&&(!!piece||!!placing);
  $('textures-toggle').setAttribute('aria-expanded',String(showingTextures));
  $('textures-toggle').textContent=showingTextures?'Colors':'Texture';
  $('material-tray').hidden=!showingTextures;$('colors').hidden=showingTextures;
- $('paint-heading').textContent=brush?'Paint with your finger':g?'Paint group':piece?'Paint '+piece.shape:placing?'Color '+placing:'Tap a piece to paint';
+ $('paint-heading').textContent=brush?'Draw with your finger':g?'Group finish':piece?'Finish '+piece.shape:placing?'Color '+placing:'Tap a piece for finish';
  updatePlacementHint();
  $('object-menu').setAttribute('aria-expanded',String(menuOpen));
  if(piece){
@@ -263,9 +269,9 @@ function updateEditor(){
  $('undo').disabled=!editor.canUndo();$('redo').disabled=!editor.canRedo();
  $('snap').setAttribute('aria-pressed',String(snapping));
  for(const button of document.querySelectorAll('[data-shape]'))button.setAttribute('aria-pressed',String(button.dataset.shape===placing));
- for(const button of document.querySelectorAll('[data-color]'))button.setAttribute('aria-pressed',String((piece?piece.tint:tint)==null&&button.dataset.color===(piece?.color??color)));
+ for(const button of document.querySelectorAll('[data-color]')){button.style.setProperty('--swatch',(brush?drawSwatches:swatches)[button.dataset.color]);button.setAttribute('aria-pressed',String(brush?brushTint==null&&button.dataset.color===brushColor:(piece?piece.tint:tint)==null&&button.dataset.color===(piece?.color??color)))}
  for(const button of document.querySelectorAll('[data-material]'))button.setAttribute('aria-pressed',String(button.dataset.material===(piece?.material??material)));
- $('custom-color').value=(piece?piece.tint:tint)??swatches[piece?.color??color];
+ $('custom-color').value=brush?(brushTint??drawSwatches[brushColor]):((piece?piece.tint:tint)??swatches[piece?.color??color]);
  canvas.setAttribute('aria-label','3D workbench, '+editor.snapshot().pieces.length+' pieces');
  refresh();
 }
@@ -371,14 +377,14 @@ for(const b of document.querySelectorAll('[data-shape]')){
 for(const key of PALETTE){
  const b=document.createElement('button');b.dataset.color=key;b.title=key[0].toUpperCase()+key.slice(1);
  b.setAttribute('aria-label','Paint '+key);b.style.setProperty('--swatch',swatches[key]);$('colors').appendChild(b);
- b.onclick=()=>{color=key;tint=null;if(activeGroup())edit({type:'paint-many',ids:activeGroup().ids,color:key});else if(selectedPiece())edit({type:'paint',id:selected,color:key});else{if(ghost)ghost={...ghost,color,tint};updateEditor()}};
+ b.onclick=()=>{if(brush){brushColor=key;brushTint=null;updateEditor();return}color=key;tint=null;if(activeGroup())edit({type:'paint-many',ids:activeGroup().ids,color:key});else if(selectedPiece())edit({type:'paint',id:selected,color:key});else{if(ghost)ghost={...ghost,color,tint};updateEditor()}};
 }
 $('textures-toggle').onclick=()=>{textureOpen=!textureOpen;updateEditor()};
 for(const b of document.querySelectorAll('[data-material]'))b.onclick=()=>{
  material=b.dataset.material;if(selectedPiece())edit({type:'finish',id:selected,material});else{if(ghost)ghost={...ghost,material};updateEditor()}
 };
 $('custom-color').addEventListener('change',()=>{
- tint=$('custom-color').value;if(activeGroup())edit({type:'paint-many',ids:activeGroup().ids,tint});else if(selectedPiece())edit({type:'paint',id:selected,tint});else{if(ghost)ghost={...ghost,tint};updateEditor()}
+ if(brush){brushTint=$('custom-color').value;updateEditor();return}tint=$('custom-color').value;if(activeGroup())edit({type:'paint-many',ids:activeGroup().ids,tint});else if(selectedPiece())edit({type:'paint',id:selected,tint});else{if(ghost)ghost={...ghost,tint};updateEditor()}
 });
 $('snap').onclick=()=>{snapping=!snapping;ghost=null;ghostValid=false;snapCue=null;blockedCue=null;updateEditor()};
 $('undo').onclick=()=>{editor.undo();persist();ghost=null;ghostValid=false;snapCue=null;blockedCue=null;updateEditor()};
@@ -394,7 +400,7 @@ for(const [id,dy] of [['lift-piece',.25],['lower-piece',-.25]])$(id).onclick=()=
  }};
 $('copy-piece').onclick=()=>{const p=selectedPiece();if(p){
  const position=[p.position[0]+2*halfExtents(p)[0],p.position[1],p.position[2]];
- if(edit({type:'add',shape:p.shape,color:p.color,material:p.material,tint:p.tint,size:p.size,rotation:p.rotation,tilt:p.tilt,position})){lastPick=null;choose(editor.snapshot().pieces.at(-1).id)}
+ if(edit({type:'add',shape:p.shape,color:p.color,material:p.material,tint:p.tint,art:p.art,size:p.size,rotation:p.rotation,tilt:p.tilt,position})){lastPick=null;choose(editor.snapshot().pieces.at(-1).id)}
 }};
 $('delete-piece').onclick=()=>{if(selected&&edit({type:'delete',id:selected})){lastPick=null;choose(null)}};
 const handleGeometry=new Map(),ns='http://www.w3.org/2000/svg';
@@ -481,22 +487,33 @@ $('brush-mode').onclick=()=>{
  pan=false;updateEditor();
 };
 function cancelStroke(){stroke=null;strokePreview=null;repaint()}
-function beginStroke(x,y){stroke={base:editor.snapshot(),ids:new Set(),color,tint};addStroke(x,y)}
+function beginStroke(x,y){
+ stroke={base:editor.snapshot(),segments:[],last:null,color:brushTint??drawSwatches[brushColor],width:112};
+ addStroke(x,y)
+}
 function addStroke(x,y){
  if(!stroke)return;
- const id=adapter?.hitTest(x,y)?.id;if(!id||stroke.ids.has(id))return;
- const piece=stroke.base.pieces.find(p=>p.id===id);if(!piece|| (piece.color===stroke.color&&piece.tint===stroke.tint))return;
- stroke.ids.add(id);
- strokePreview=applyCommand(stroke.base,{type:'paint-many',ids:[...stroke.ids],color:stroke.color,tint:stroke.tint});repaint();
+ const hit=adapter?.hitTest(x,y),sample=hit?.surface;
+ if(!hit?.id||!sample){stroke.last=null;return}
+ let segment=stroke.last,created=false;
+ if(!segment||segment.id!==hit.id||segment.face!==sample.face||segment.points.length>=2048){
+  segment={id:hit.id,face:sample.face,color:stroke.color,width:stroke.width,points:[]};stroke.segments.push(segment);created=true
+ }
+ const point=[sample.u,sample.v],last=segment.points.at(-1);
+ if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])<3)return;
+ segment.points.push(point);stroke.last=segment;
+ try{strokePreview=applyCommand(stroke.base,{type:'draw-stroke',segments:stroke.segments});repaint()}
+ catch(error){segment.points.pop();if(created){stroke.segments.pop();stroke.last=null}showFeedback(error.message)}
 }
 function strokeSegment(x0,y0,x1,y1){
- if(!stroke)return;const n=Math.max(1,Math.min(20,Math.ceil(Math.hypot(x1-x0,y1-y0)/10)));
- for(let i=1;i<=n;i++)addStroke(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n);
+ if(!stroke)return;
+ const n=Math.max(1,Math.min(32,Math.ceil(Math.hypot(x1-x0,y1-y0)/5)));
+ for(let i=1;i<=n;i++)addStroke(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n)
 }
 function endStroke(x,y){
  if(!stroke)return;addStroke(x,y);
- const command={type:'paint-many',ids:[...stroke.ids],color:stroke.color,tint:stroke.tint};cancelStroke();
- if(command.ids.length)edit(command);else updateEditor();
+ const segments=stroke.segments.filter(s=>s.points.length),command={type:'draw-stroke',segments};cancelStroke();
+ if(segments.length)edit(command);else updateEditor()
 }
 const pointers=new Map();let multi=false;
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
@@ -568,5 +585,5 @@ addEventListener('keydown',e=>{
 new ResizeObserver(repaint).observe(canvas);
 updateSaveStatus();updateEditor();
 cloud=createWorkshopCloud({readBody:()=>encodeProjectFile(projectName,editor.snapshot()),hasLocalPieces:()=>editor.snapshot().pieces.length>0,
- applyRemote:project=>switchProject(project),onState:renderCloudState,onNotice:message=>projectMessage(message)});
+ applyRemote:project=>switchProject(project),legacyMetaMigration:migratedLegacy,onState:renderCloudState,onNotice:message=>projectMessage(message)});
 cloud.init();

@@ -10,11 +10,11 @@ const build=()=>{
 };
 const grouped=()=>applyCommand(build(),{type:'create-group',ids:['p1','p2']});
 
-test('schema v1 migrates to v2 without altering geometry or existing IDs',()=>{
+test('schema v1 migrates to v3 without altering geometry or existing IDs',()=>{
  const legacy={version:1,nextId:42,pieces:[{id:'p41',shape:'wedge',color:'wood',position:[-1,2,3],size:[1,2,3],rotation:3,tilt:2,material:'stone',tint:'#face01'}]};
  const model=loadDocument(legacy);
- assert.equal(model.version,2);assert.equal(model.nextId,42);assert.equal(model.nextGroupId,1);assert.deepEqual(model.groups,[]);
- assert.deepEqual(model.pieces,legacy.pieces);
+ assert.equal(model.version,3);assert.equal(model.nextId,42);assert.equal(model.nextGroupId,1);assert.deepEqual(model.groups,[]);
+ assert.deepEqual(model.pieces,legacy.pieces.map(p=>({...p,art:[]})));
  const fromEnvelope=decodeProjectFile(JSON.stringify({format:'sadies-workshop-project',version:1,name:'Old house',model:legacy}));
  assert.deepEqual(fromEnvelope.model,model);
  assert.deepEqual(loadDocument(JSON.parse(JSON.stringify(model))),model);

@@ -1,7 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull} from '../model/index.js?v=0.7.2';
-import {createPieceLibrary} from './pieces.js?v=0.7.2';
+import {localAxes,pieceContains,primitiveHull,surfaceProjection} from '../model/index.js?v=0.8.0';
+import {createPieceLibrary} from './pieces.js?v=0.8.0';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.0';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -31,7 +32,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  line([[-.32,.018,0],[.32,.018,0]],0xc75a62); line([[0,.018,-.32],[0,.018,.32]],0x578cbd);
  const center=new THREE.Mesh(new THREE.RingGeometry(.08,.11,32),new THREE.MeshBasicMaterial({color:0x637a90,side:THREE.DoubleSide}));center.rotation.x=-Math.PI/2;center.position.y=.025;scene.add(center);
  const library=createPieceLibrary({onMaterialReady:invalidate});
- const pieces=new Map(),group=new THREE.Group();scene.add(group);
+ const pieces=new Map(),group=new THREE.Group();scene.add(group);const painter=createSurfacePainter();
  const selectionBox=new THREE.BoxHelper(new THREE.Mesh(),0x317bd0);selectionBox.visible=false;selectionBox.material.depthTest=false;selectionBox.renderOrder=9;scene.add(selectionBox);
  const groupBounds=new THREE.Box3(),groupOutline=new THREE.Box3Helper(groupBounds,0x317bd0);groupOutline.visible=false;groupOutline.material.depthTest=false;groupOutline.renderOrder=9;scene.add(groupOutline);
  const draftOutlines=new Map();
@@ -45,10 +46,10 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  function sync(snapshot,selected,ghost){
   if(previous!==snapshot){
    const wanted=new Set(snapshot.pieces.map(p=>p.id));let shadowChanged=false;
-   for(const [id,m] of pieces)if(!wanted.has(id)){group.remove(m);pieces.delete(id);shadowChanged=true}
+   for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     let m=pieces.get(piece.id);
-    if(m&&m.userData.pieceShape!==piece.shape){group.remove(m);pieces.delete(piece.id);m=null;shadowChanged=true}
+    if(m&&m.userData.pieceShape!==piece.shape){painter.remove(m);group.remove(m);pieces.delete(piece.id);m=null;shadowChanged=true}
     if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;m.userData.pieceShape=piece.shape;pieces.set(piece.id,m);group.add(m);shadowChanged=true}
     const transformKey=[...piece.position,...piece.size,piece.rotation,piece.tilt].join('|');
     if(m.userData.transformKey!==transformKey){
@@ -57,6 +58,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
     }
     const finishKey=[piece.color,piece.material,piece.tint].join('|');
     if(m.userData.finishKey!==finishKey){library.setColor(m,piece.color,piece.material,piece.tint);m.userData.finishKey=finishKey}
+    painter.update(m,piece.art??[]);
    }
    previous=snapshot;if(shadowChanged)renderer.shadowMap.needsUpdate=true;
   }
@@ -93,7 +95,8 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   const hits=ray.intersectObjects([...pieces.values()].filter(m=>!excluded.has(m.userData.pieceId)),false);
   if(hits.length){
    const h=hits[0],normal=h.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
-   return {id:h.object.userData.pieceId,point:h.point.toArray(),normal:normal.toArray()};
+   const local=h.object.worldToLocal(h.point.clone()),surface=surfaceProjection(local.toArray(),h.face.normal.toArray());
+   return {id:h.object.userData.pieceId,point:h.point.toArray(),normal:normal.toArray(),surface};
   }
   const p=ray.ray.intersectPlane(ground,new THREE.Vector3());
   if(!p||Math.abs(p.x)>100||Math.abs(p.z)>100)return null;
@@ -210,5 +213,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
 }
