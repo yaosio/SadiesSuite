@@ -51,6 +51,14 @@ try{
    assert.notEqual(await page.locator('#camera-status').textContent(),'Isometric · 100% zoom','two-finger pinch must zoom');
   }
   assert.ok(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth+1),'no horizontal overflow');
+  if(await page.evaluate(()=>document.fullscreenEnabled)){
+   await page.locator('#fullscreen').click();
+   await page.waitForFunction(()=>!!document.fullscreenElement);
+   assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'true');
+   await page.locator('#fullscreen').click();
+   await page.waitForFunction(()=>!document.fullscreenElement);
+   assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'false');
+  }
   console.log(name+': render, camera buttons, drag, reset'+(opts.hasTouch?', touch pinch':'')+' passed');
   await page.close();
  }

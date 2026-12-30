@@ -27,6 +27,29 @@ $('home').onclick=()=>{pan=false;apply({type:'reset'});};
 $('pan').onclick=()=>{pan=!pan;$('intro').hidden=true;refresh()};
 function help(open){$('help-card').hidden=!open;$('help').setAttribute('aria-expanded',String(open))}
 $('help').onclick=()=>help($('help-card').hidden);$('close-help').onclick=()=>help(false);
+const full=$('fullscreen');
+function updateFullscreen(){
+ const active=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+ full.setAttribute('aria-pressed',String(active));
+ full.setAttribute('aria-label',active?'Exit fullscreen':'Enter fullscreen');
+ full.title=active?'Exit fullscreen':'Fullscreen';repaint();
+}
+full.onclick=async()=>{
+ try{
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+   const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);
+  }else{
+   const enter=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+   if(!enter)throw Error('Fullscreen is unavailable in this browser');
+   await enter.call(document.documentElement);
+  }
+ }catch{
+  const notice=$('notice');notice.textContent='Fullscreen is not available in this browser.';notice.hidden=false;
+  setTimeout(()=>{if(notice.textContent.startsWith('Fullscreen'))notice.hidden=true},2500);
+ }finally{updateFullscreen()}
+};
+document.addEventListener('fullscreenchange',updateFullscreen);
+document.addEventListener('webkitfullscreenchange',updateFullscreen);
 const pointers=new Map();let dragTotal=0,multi=false;
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function translate(dx,dy){const {w,h}=dimensions();let u=cameraFrame(view,w/h).verticalSpan/h;apply({type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))})}
