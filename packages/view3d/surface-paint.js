@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {surfaceProjection} from '../model/index.js?v=0.8.2';
+import {surfaceProjection} from '../model/index.js?v=0.8.3';
 
 // Separate paint atlas: six non-overlapping directional islands. The base
 // mesh keeps its original repeated wood/stone/plaster UVs and material.

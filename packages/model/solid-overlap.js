@@ -1,7 +1,7 @@
 // Solid intersection of the actual canonical convex primitives.
 // Broad phase is handled by the caller. GJK is the fast common case;
 // ambiguous/degenerate simplices fall back to the complete polyhedral SAT.
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.2';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.3';
 
 export const CONTACT_EPS=2e-6;
 const keyFor=piece=>piece.shape==='block'||piece.shape==='slab'?'block'+(piece.joinMask||''):piece.shape;
@@ -69,7 +69,7 @@ function closestSimplex(points){
  }
  return best;
 }
-function gjk(a,b){
+function gjk(a,b,onSeparate=null){
  const offset=sub(a.position,b.position);
  let d=norm2(offset)>1e-20?[-offset[0],-offset[1],-offset[2]]:[1,0,0];
  let nearest=closestSimplex([minkowski(a,b,offset,d)]);
@@ -80,7 +80,7 @@ function gjk(a,b){
   if(nearest.distance<1e-20)return true;
   const p=nearest.p;d=[-p[0],-p[1],-p[2]];
   const w=minkowski(a,b,offset,d),projection=dot(w,d);
-  if(projection < -1e-12*Math.sqrt(nearest.distance))return false;
+  if(projection < -1e-12*Math.sqrt(nearest.distance)){onSeparate?.(d);return false;}
   const improvement=projection+nearest.distance;
   if(improvement<=1e-13*Math.max(1,nearest.distance)||
      nearest.simplex.some(q=>norm2(sub(w,q))<1e-22)||nearest.simplex.length>=4)return null;
@@ -142,4 +142,52 @@ export function convexSolidOverlap(a,b,axesA,axesB,{reference=false}={}){
  if(reference)return sat(originalA,originalB);
  const result=gjk(descriptor(a,axesA,true),descriptor(b,axesB,true));
  return result===null?sat(originalA,originalB):result;
+}
+
+// Along a straight world-Y translation, every SAT projection supplies an
+// interval of forbidden displacement. Their intersection is precisely the
+// open interval of true solid penetration, not a swept selection box.
+export function verticalOverlapInterval(a,b,axesA,axesB){
+ const A=descriptor(a,axesA,false),B=descriptor(b,axesB,false),offset=sub(A.position,B.position),seen=new Set();
+ let low=-Infinity,high=Infinity;
+ function constrain(v){
+  const axis=axisKey(v);if(!axis||seen.has(axis.key))return true;
+  seen.add(axis.key);
+  const n=axis.n,negative=n.map(x=>-x),relative=dot(offset,n);
+  const maxA=relative+dot(supportRelative(A,n),n),minA=relative+dot(supportRelative(A,negative),n);
+  const maxB=dot(supportRelative(B,n),n),minB=dot(supportRelative(B,negative),n);
+  if(Math.abs(n[1])<1e-10)return Math.min(maxA,maxB)-Math.max(minA,minB)>CONTACT_EPS;
+  const x=(minB-maxA)/n[1],y=(maxB-minA)/n[1];
+  low=Math.max(low,Math.min(x,y));high=Math.min(high,Math.max(x,y));
+  return high-low>CONTACT_EPS;
+ }
+ // World alignment supplies cheap early exits before detailed face axes.
+ for(const axis of [[1,0,0],[0,1,0],[0,0,1]])if(!constrain(axis))return null;
+ for(const p of [A,B])for(const plane of SHAPE_HULLS[p.shape].planes)if(!constrain(transformLocal(p,plane,true)))return null;
+ // Identically oriented, homothetic centrally symmetric hulls have a
+ // Minkowski difference of the same shape; its face normals suffice.
+ const ratio=A.size[0]/B.size[0];
+ const symmetric=['block','sphere','cylinder','block3','block12','block48'].includes(A.shape);
+ if(symmetric&&A.shape===B.shape&&A.axes.every((axis,i)=>axis.every((v,j)=>v===B.axes[i][j]))&&A.size.every((v,i)=>Math.abs(v/B.size[i]-ratio)<1e-12))return {low,high};
+ // In the usual case, face bounds already locate both ends. A GJK
+ // witness just inside each gives a proof of interval endpoints to
+ // subpixel precision. Returning the conservative face bounds cannot
+ // tunnel; the full exact edge SAT remains the unusual fallback.
+ const epsilon=8e-6;
+ let impossible=false;
+ const probe=t=>gjk({...A,position:[A.position[0],A.position[1]+t,A.position[2]]},B,d=>{if(!constrain(d))impossible=true});
+ // An unsuccessful GJK probe supplies a separating direction that is
+ // itself a valid SAT constraint on the entire swept interval. Usually
+ // a handful of these directions replace millions of edge-pair tests.
+ for(let iteration=0;iteration<16&&high-low>epsilon*2;iteration++){
+  const before=high-low,r1=probe(low+epsilon);
+  if(impossible||high-low<=CONTACT_EPS)return null;
+  const r2=probe(high-epsilon);
+  if(impossible||high-low<=CONTACT_EPS)return null;
+  if(r1===true&&r2===true)return {low,high};
+  if(before-(high-low)<1e-8)break;
+ }
+ const ae=shapeEdges(A.shape).map(v=>transformLocal(A,v)),be=shapeEdges(B.shape).map(v=>transformLocal(B,v));
+ for(const u of ae)for(const v of be)if(!constrain(cross(u,v)))return null;
+ return {low,high};
 }

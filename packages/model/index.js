@@ -1,5 +1,5 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.2';
-import {convexSolidOverlap,CONTACT_EPS} from './solid-overlap.js?v=0.8.2';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.3';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval} from './solid-overlap.js?v=0.8.3';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -697,4 +697,37 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
   for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId,true,true,candidate.point,unitAxis(candidate.axis,candidate.sign));
  }
  return result();
+}
+
+
+// Calculate a contiguous lift/lower range only once at the beginning of a
+// gesture. Even a large finger movement cannot skip through a solid wall.
+export function verticalMoveRange(doc,ids){
+ const selected=new Set(Array.isArray(ids)?ids:[ids]),members=doc.pieces.filter(p=>selected.has(p.id)),outside=doc.pieces.filter(p=>!selected.has(p.id));
+ if(!members.length)throw Error('Choose a piece to move');
+ const ownMasks=deriveJoinMasks(members),outsideMasks=deriveJoinMasks(outside);
+ let min=-Math.min(...members.map(minimumY)),max=Math.min(...members.map(p=>maxPosition-p.position[1]));
+ min=Math.min(0,min); // Old below-floor documents can still be recovered.
+ for(const raw of members){
+  const a={...raw,joinMask:ownMasks[raw.id]??0},ah=halfExtents(a),axesA=localAxes(a);
+  for(const other of outside){
+   const b={...other,joinMask:outsideMasks[other.id]??0},bh=halfExtents(b);
+   if([0,2].some(i=>ah[i]+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS))continue;
+   const broadLow=b.position[1]-bh[1]-a.position[1]-ah[1],broadHigh=b.position[1]+bh[1]-a.position[1]+ah[1];
+   if(broadLow>=max||broadHigh<=min)continue;
+   const interval=verticalOverlapInterval(a,b,axesA,localAxes(b));if(!interval)continue;
+   // Existing legacy overlap may be escaped, but final edits still use
+   // the ordinary model's solid collision validation.
+   if(interval.low< -CONTACT_EPS&&interval.high>CONTACT_EPS)continue;
+   if(interval.low>=-CONTACT_EPS)max=Math.min(max,Math.max(0,interval.low));
+   if(interval.high<=CONTACT_EPS)min=Math.max(min,Math.min(0,interval.high));
+  }
+ }
+ return Object.freeze({min,max});
+}
+export function verticalMoveDelta(range,delta,snap=true,step=.125){
+ if(!finite(delta))throw Error('Invalid displacement');
+ // Quantize the requested displacement, then clamp to true off-grid
+ // contact when reaching a support or ceiling.
+ return clamp(snap?Math.round(delta/step)*step:delta,range.min,range.max);
 }
