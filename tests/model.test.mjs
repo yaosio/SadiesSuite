@@ -98,7 +98,7 @@ test('normal building prevents either piece swallowing the other, while allowing
   {type:'move',id:'p2',position:[0,1.5,0]},
   {type:'move',id:'p1',position:[5,1.5,0]},
   {type:'add',shape:'sphere',size:[.5,.5,.5],position:[5,1.5,0]},
-  {type:'resize',id:'p1',size:[10,4,4],position:[2,2,0]},
+  {type:'resize',id:'p1',size:[14,5,6],position:[2,2,0]},
  ]){assert.throws(()=>e.dispatch(c),/enclose/);assert.equal(e.snapshot(),before)}
  e.dispatch({type:'move',id:'p2',position:[1.75,1.5,0]}); // partial attachment
  e.dispatch({type:'move',id:'p2',position:[2,1.5,0]}); // face contact

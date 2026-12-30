@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes} from '../model/index.js?v=0.3.1';
-import {createPieceLibrary} from './pieces.js?v=0.2.1';
+import {localAxes,pieceContains} from '../model/index.js?v=0.4.0';
+import {createPieceLibrary} from './pieces.js?v=0.4.0';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -103,13 +103,15 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   }
   // Preserve strict nearest-first ordering for actual intersections, then
   // append missed nested objects by camera depth (and ID for tied depth).
-  const nested=[];
+  const nested=[],descriptors=new Map(previous?.pieces.map(p=>[p.id,p])??[]);
   for(const outerMesh of directMeshes){
    const outer=selectionBounds(outerMesh);
    for(const [candidateId,mesh] of pieces){
     if(seen.has(candidateId))continue;
     const inner=selectionBounds(mesh);
     if(!containsSelectionBox(outer,inner))continue;
+    const outerPiece=descriptors.get(outerMesh.userData.pieceId),innerPiece=descriptors.get(candidateId);
+    if(!outerPiece||!innerPiece||!pieceContains(outerPiece,innerPiece))continue;
     nested.push({id:candidateId,depth:inner.getCenter(new THREE.Vector3()).dot(ray.ray.direction)});
     seen.add(candidateId);
    }

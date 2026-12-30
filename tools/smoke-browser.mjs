@@ -53,6 +53,15 @@ try{
   }
   // Build in the real UI, not through a test-only model API.
   await page.locator('#home').click();
+  // A horizontal swipe on empty workbench must not accidentally turn isometric.
+  const headingBeforeSwipe=await page.locator('#heading').textContent(),sw=opts.viewport;
+  if(opts.hasTouch){
+   const touch=await page.context().newCDPSession(page);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sw.width*.3,y:sw.height*.3,id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sw.width*.65,y:sw.height*.3,id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{await page.mouse.move(sw.width*.3,sw.height*.3);await page.mouse.down();await page.mouse.move(sw.width*.65,sw.height*.3,{steps:5});await page.mouse.up()}
+  assert.equal(await page.locator('#heading').textContent(),headingBeforeSwipe,'isometric swipe does not turn');
   if(await page.locator('#camera-advanced').isVisible())await page.locator('#camera-tools-toggle').click();
   await page.locator('#pieces-toggle').click();await page.locator('[data-shape=block]').click();assert.match(await page.locator('#placement-text').textContent(),/Tap to place Block/);
   const work=await page.locator('#workbench').boundingBox();
@@ -111,6 +120,42 @@ try{
   await page.screenshot({path:resolve(root,'test-results/'+name+'-pieces.png')});
   await page.reload({waitUntil:'load'});
   assert.match(await page.locator('#workbench').getAttribute('aria-label'),/2 pieces/);
+  await page.locator('#projects-toggle').click();await page.locator('#project-card').waitFor({state:'visible'});
+  assert.equal(await page.locator('#save-status').textContent(),'Saved on this device');
+  // On desktop, round-trip through an actual browser download and file input.
+  if(name==='desktop'){
+   const original=await saved();
+   await page.locator('#project-name').fill('Sadie test creation');
+   const downloading=page.waitForEvent('download');await page.locator('#download-project').click();
+   const download=await downloading;assert.equal(download.suggestedFilename(),'Sadie test creation.sadie.json');
+   const file=await readFile(await download.path());const envelope=JSON.parse(file.toString());
+   assert.equal(envelope.name,'Sadie test creation');assert.deepEqual(envelope.model,original);
+   await page.locator('#project-file').setInputFiles({name:'bad.sadie.json',mimeType:'application/json',buffer:Buffer.from('not a project')});
+   await page.waitForFunction(()=>document.querySelector('#project-message').dataset.error==='true');
+   assert.deepEqual(await saved(),original,'invalid imports preserve the current creation');
+   await page.locator('#new-project').click();assert.equal((await saved()).pieces.length,0);
+   await page.locator('#project-file').setInputFiles({name:'test.sadie.json',mimeType:'application/json',buffer:file});
+   await page.waitForFunction(()=>document.querySelector('#project-name').value==='Sadie test creation');
+   assert.deepEqual(await saved(),original);
+   await page.locator('#restore-project').click();assert.equal((await saved()).pieces.length,0);
+   await page.locator('#restore-project').click();assert.deepEqual(await saved(),original);
+   await page.reload({waitUntil:'load'});assert.match(await page.locator('#workbench').getAttribute('aria-label'),/2 pieces/);
+   await page.locator('#projects-toggle').click();assert.equal(await page.locator('#project-name').inputValue(),'Sadie test creation');
+   // Headless Chromium has no OS share target. Test the adapter's real
+   // click-to-share plumbing with a fake native target that accepts text only.
+   await page.locator('#close-projects').click();
+   await page.evaluate(()=>{
+    Object.defineProperty(navigator,'canShare',{value:data=>data.files?.[0]?.type==='text/plain',configurable:true});
+    Object.defineProperty(navigator,'share',{value:async data=>{window.__capturedShare={name:data.files[0].name,body:await data.files[0].text()}},configurable:true});
+   });
+   await page.locator('#projects-toggle').click();await page.locator('#share-project').click();
+   await page.waitForFunction(()=>!!window.__capturedShare);
+   const shared=await page.evaluate(()=>window.__capturedShare);
+   assert.equal(shared.name,'Sadie test creation.sadie.txt');assert.deepEqual(JSON.parse(shared.body).model,original);
+
+  }
+  await page.locator('#close-projects').click();
+
   assert.ok(await page.locator('#camera-status').isVisible());
   async function safeOverlay(){
    const head=await page.locator('.top').boundingBox(),compass=await page.locator('.orientation').boundingBox(),status=await page.locator('footer').boundingBox();
@@ -142,6 +187,7 @@ try{
  await stackPage.mouse.click(cx,cy);await stackPage.locator('#cycle-piece').waitFor({state:'visible'});
  assert.equal(await stackPage.locator('#cycle-piece').textContent(),'1/2');
  await stackPage.mouse.click(cx,cy);
+ await stackPage.waitForFunction(()=>document.querySelector('#cycle-piece').textContent==='2/2');
  assert.equal(await stackPage.locator('#cycle-piece').textContent(),'2/2');
  await stackPage.locator('#object-menu').click();assert.equal(await stackPage.locator('#piece-name').textContent(),'Slab');
  await stackPage.locator('#object-menu').click();

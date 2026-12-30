@@ -1,3 +1,4 @@
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.4.0';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -80,18 +81,66 @@ export function halfExtents(piece){
  if((piece.tilt??0)%2)[y,z]=[z,y];
  return piece.rotation%2?[z,y,x]:[x,y,z];
 }
-// Logical, quarter-turn-aligned bounds—not renderer triangles. Contact and
-// partial overlap remain valid, but completely hiding a piece is not a normal
-// construction operation. Legacy documents can still load and be repaired.
-export function boundsContain(outer,inner){
+// The canonical primitive boundaries are shared with the renderer for
+// triangulation and verified against every rendered face in regression tests.
+// A broad AABB is only an inexpensive rejection, never the final decision.
+export function primitiveHull(shape){
+ const key=shape==='slab'?'block':shape;
+ if(!Object.hasOwn(SHAPE_HULLS,key))throw Error('Unknown shape');
+ return SHAPE_HULLS[key];
+}
+function boundsContain(outer,inner){
  const a=halfExtents(outer),b=halfExtents(inner);
- return a.every((h,i)=>Math.abs(outer.position[i]-inner.position[i])+b[i]<=h+1e-8);
+ return a.every((h,i)=>Math.abs(outer.position[i]-inner.position[i])+b[i]<=h+1e-6);
+}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// Flat numeric arrays avoid per-plane array iteration inside an interactive
+// containment check, without changing the canonical inspectable source data.
+const FLAT_PLANES=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.planes.flat())]));
+const FLAT_VERTICES=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.vertices.flat())]));
+const hullKey=shape=>shape==='slab'?'block':shape;
+export function pieceContains(outer,inner){
+ if(!boundsContain(outer,inner))return false;
+ const outerAxes=localAxes(outer),innerAxes=localAxes(inner);
+ const relative=inner.position.map((v,i)=>v-outer.position[i]);
+ // Map inner hull vertices into the outer primitive's normalized coordinates.
+ const offset=outerAxes.map((axis,i)=>dot(axis,relative)/outer.size[i]);
+ const matrix=outerAxes.map((axis,i)=>innerAxes.map((other,j)=>dot(axis,other)*inner.size[j]/outer.size[i]));
+ const planes=FLAT_PLANES[hullKey(outer.shape)],epsilon=2e-6;
+ // Fast sufficient acceptance: if the whole inner bounding box is inside
+ // every *actual surface plane* then the inner geometry is certainly inside.
+ // A failed bound is not a rejection; check the exact vertices below.
+ const extent=matrix.map(row=>(Math.abs(row[0])+Math.abs(row[1])+Math.abs(row[2]))/2);
+ let boxFits=true;
+ for(let p=0;p<planes.length;p+=4){
+  const a=planes[p],b=planes[p+1],c=planes[p+2];
+  const support=a*offset[0]+b*offset[1]+c*offset[2]+Math.abs(a)*extent[0]+Math.abs(b)*extent[1]+Math.abs(c)*extent[2];
+  if(support>planes[p+3]+epsilon){boxFits=false;break}
+ }
+ if(boxFits)return true;
+ const vertices=FLAT_VERTICES[hullKey(inner.shape)];
+ const [m0,m1,m2]=matrix;
+ for(let i=0;i<vertices.length;i+=3){
+  const a=vertices[i],b=vertices[i+1],c=vertices[i+2];
+  const x=offset[0]+m0[0]*a+m0[1]*b+m0[2]*c,y=offset[1]+m1[0]*a+m1[1]*b+m1[2]*c,z=offset[2]+m2[0]*a+m2[1]*b+m2[2]*c;
+  for(let p=0;p<planes.length;p+=4)if(planes[p]*x+planes[p+1]*y+planes[p+2]*z>planes[p+3]+epsilon)return false;
+ }
+ return true;
 }
 function preventEnclosure(candidate,pieces){
  for(const other of pieces){
   if(other.id===candidate.id)continue;
-  if(boundsContain(candidate,other)||boundsContain(other,candidate))throw Error('A piece cannot completely enclose another piece.');
+  if(pieceContains(candidate,other)||pieceContains(other,candidate))throw Error('A piece cannot completely enclose another piece.');
  }
+}
+// Directional support of the actual rendered polytope, including the
+// asymmetric wedge and softened corners. The origin is the editor pivot.
+export function pieceSupport(piece,direction){
+ const axes=localAxes(piece);
+ const local=axes.map((axis,i)=>dot(axis,direction)*piece.size[i]);
+ let max=-Infinity;
+ for(const v of primitiveHull(piece.shape).vertices)max=Math.max(max,dot(local,v));
+ return max;
 }
 export function snapPlacement(piece,hit,snap=true,step=.25){
  const point=vec(hit.point,-maxPosition,maxPosition,'hit point');
@@ -100,10 +149,7 @@ export function snapPlacement(piece,hit,snap=true,step=.25){
  let normal=n.map(x=>x/length);
  const axes=normal.map(Math.abs),axis=axes.indexOf(Math.max(...axes));
  if(snap&&axes[axis]>.92)normal=normal.map((v,i)=>i===axis?Math.sign(v):0);
- const half=halfExtents(piece);
- let support=normal.reduce((s,v,i)=>s+Math.abs(v)*half[i],0);
- if(piece.shape==='sphere')support=Math.hypot(...normal.map((v,i)=>v*half[i]));
- if(piece.shape==='cylinder'){const axial=(piece.tilt??0)%2?(piece.rotation%2?0:2):1;const radial=[0,1,2].filter(i=>i!==axial);support=Math.hypot(...radial.map(i=>normal[i]*half[i]))+Math.abs(normal[axial])*half[axial]}
+ const support=pieceSupport(piece,normal.map(v=>-v));
  const pos=point.map((v,i)=>{
   // Only snap tangential coordinates; the normal contact stays flush.
   let tangent=snap&&axes[axis]>.92&&i!==axis?Math.round(v/step)*step:v;
@@ -144,4 +190,35 @@ export function resizeFromFace(piece,axisIndex,delta,snap=true){
  const size=[...piece.size];size[axisIndex]=nextSize;
  const position=piece.position.map((x,i)=>x+axis[i]*(nextSize-oldSize)/2);
  return Object.freeze({size:Object.freeze(size),position:Object.freeze(position)});
+}
+
+// A portable project is a named, versioned envelope around the validated
+// document. The document format itself stays independent of file transport.
+export const MAX_PROJECT_FILE_BYTES=1024*1024;
+export function normalizeProjectName(value){
+ if(typeof value!=='string')throw Error('A project needs a name.');
+ const name=value.trim().normalize('NFC');
+ if(!name||[...name].length>80||/[\u0000-\u001f\u007f-\u009f/\\]/u.test(name)||name==='.'||name==='..')
+  throw Error('Use a project name of 1–80 characters without slashes or control characters.');
+ return name;
+}
+export function encodeProjectFile(name,documentModel){
+ const data={format:'sadies-workshop-project',version:1,name:normalizeProjectName(name),model:loadDocument(documentModel)};
+ const text=JSON.stringify(data);
+ if(new TextEncoder().encode(text).byteLength>MAX_PROJECT_FILE_BYTES)throw Error('Project file is too large.');
+ return text;
+}
+export function decodeProjectFile(text,legacyName='Untitled project'){
+ if(typeof text!=='string'||text.length>MAX_PROJECT_FILE_BYTES||new TextEncoder().encode(text).byteLength>MAX_PROJECT_FILE_BYTES)
+  throw Error('Project file is too large or invalid.');
+ let input;
+ try{input=JSON.parse(text)}catch{throw Error('That file is not a valid Workshop project.')}
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('That file is not a valid Workshop project.');
+ if(Object.hasOwn(input,'format')){
+  if(input.format!=='sadies-workshop-project'||input.version!==1)throw Error('Unsupported Workshop project format.');
+  return Object.freeze({name:normalizeProjectName(input.name),model:loadDocument(input.model)});
+ }
+ // Early Workshop versions stored raw model JSON. Import it losslessly into
+ // the envelope scheme, taking a safe display name from the selected file.
+ return Object.freeze({name:normalizeProjectName(legacyName),model:loadDocument(input)});
 }

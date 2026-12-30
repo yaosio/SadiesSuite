@@ -153,3 +153,15 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 #edit-feedback{color:#9c4d47;padding:8px 10px;background:#fff5f2;border-color:#e8c1b9;pointer-events:none}
 #placement-hint[hidden],#edit-feedback[hidden]{display:none}
 @media(min-width:350px) and (max-width:387px){.piece-row{max-width:calc(100vw - 106px)}.toolbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}.camera-advanced{top:auto;bottom:calc(100% + 5px)}}
+/* The existing mascot button doubles as the compact creation menu. */
+.brand{justify-content:flex-start;text-align:left}
+.brand .project-chevron{font-size:15px;line-height:1;color:#68829c;margin-left:1px}
+.project-card{position:absolute;z-index:6;left:max(8px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 50px);width:min(278px,calc(100vw - 16px));max-height:calc(100% - 68px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:#f9fcffef;border:1px solid var(--line);border-radius:9px;box-shadow:0 6px 22px #344b6522;touch-action:auto}
+.project-card[hidden],.project-card [hidden]{display:none}
+.project-heading{display:flex;align-items:center;justify-content:space-between;padding-left:3px}.project-heading b{font-size:15px}.project-heading button{font-size:24px}
+.project-card label{font-size:11px;color:#52677c;padding-left:3px}.project-card input[type=text]{width:100%;min-height:44px;padding:7px 9px;font:inherit;color:var(--ink);background:white;border:1px solid var(--line);border-radius:7px}
+#save-status{font-size:11px;color:#47805f;padding:0 3px}#save-status[data-error=true]{color:#9c4d47}
+.project-actions{display:flex;gap:4px}.project-actions button{flex:1;min-height:44px;background:#e6eef8;font-size:12px;font-weight:650;gap:4px}
+.project-open{font-size:12px;font-weight:650;justify-content:flex-start;padding-left:10px;border:1px solid #dce5ef}
+#project-message{font-size:11px;color:#536d86;line-height:1.35;padding:4px}#project-message[data-error=true]{color:#9c4d47}
+@media(max-height:480px){.project-card{top:54px;max-height:calc(100% - 62px);gap:4px;padding:6px}}
