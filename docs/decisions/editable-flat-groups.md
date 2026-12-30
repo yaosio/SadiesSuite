@@ -1,0 +1,11 @@
+# Editable flat groups
+
+Noah wants the objects made together to stay together when moved, without losing the ability to adjust individual pieces. Build this small step before a reusable-object library or nested assemblies.
+
+- Model schema 2 adds `groups` with stable group IDs, explicit disjoint member IDs, and a monotone `nextGroupId`. Old version 1 documents migrate without dropping or changing geometry/finishes. A group needs at least two distinct existing pieces; deleting members updates or dissolves the group. The outer portable-file envelope remains version 1 and contains the versioned document.
+- `create-group`, `ungroup` and `move-group` are ordinary validated atomic model commands. Group movement translates each part by the same delta. It checks actual piece containment against nearby outsiders and all positional bounds, preserving pre-existing internal relationships. One group move is one undo. No engine-only transform or special hidden scene graph.
+- Group placement uses the actual directional support of the union of its member geometry, with the existing tangential grid snapping. The renderer's hit test excludes the whole moving selection, not just the part grabbed.
+- A joined group is selected by tapping any part. Group actions can move it together, lift/lower, ungroup, or enter Edit pieces temporarily. While editing pieces, the group remains intact and ordinary single-piece controls apply; tapping Done returns to group selection.
+- Join pieces is a contextual action. The child taps additional objects; blue outlines show the draft selection and a small Join/count control commits. No permanent hierarchy inspector or nested groups in this first slice.
+- A group selection shows an aggregate visual outline. This is *only a selection cue*, never the collision geometry. Painting a selected group applies a single color stroke to its members, preserving each material. Per-piece material edits are available through Edit pieces.
+- Saving a project preserves groups. Opening a different project with reused IDs must recreate render meshes if their shape changed. A reusable library / import-as-instance is a later independent step; this release does not claim it is implemented.

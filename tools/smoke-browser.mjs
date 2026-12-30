@@ -115,6 +115,35 @@ try{
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces.every(p=>p.color==='ochre'));
   await page.locator('#undo').click();assert.deepEqual(await saved(),beforeBrush);
   await page.locator('#paint-tool').click();
+  // Join two authored pieces using the contextual action, then move the
+  // whole result with a single real pointer gesture.
+  const beforeGroup=await saved(),centers=beforeGroup.pieces.map(screen);
+  const tapAt=async point=>{if(opts.hasTouch)await page.touchscreen.tap(...point);else await page.mouse.click(...point)};
+  await tapAt(centers[0]);await page.locator('#object-menu').click();await page.locator('#group-action').click();
+  assert.match(await page.locator('#group-hint-text').textContent(),/1 piece/);
+  await tapAt(centers[1]);assert.match(await page.locator('#group-hint-text').textContent(),/2 pieces/);
+  await page.locator('#confirm-group').click();
+  const joined=await saved();assert.equal(joined.groups.length,1);assert.equal(joined.groups[0].ids.length,2);
+  const grab=centers[0],drop=[bounds.x+bounds.width*.31,bounds.y+bounds.height*.60];
+  if(opts.hasTouch){
+   const touch=await page.context().newCDPSession(page);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:grab[0],y:grab[1],id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:drop[0],y:drop[1],id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{await page.mouse.move(...grab);await page.mouse.down();await page.mouse.move(...drop,{steps:5});await page.mouse.up()}
+  const moved=await saved();const delta=moved.pieces[0].position.map((v,i)=>v-joined.pieces[0].position[i]);
+  assert.ok(delta.some(v=>Math.abs(v)>.001),'group actually moved');
+  for(let i=0;i<3;i++)assert.ok(Math.abs(moved.pieces[1].position[i]-joined.pieces[1].position[i]-delta[i])<1e-7,'both pieces move equally');
+  await page.locator('#undo').click();assert.deepEqual(await saved(),joined);
+  await page.locator('#redo').click();assert.deepEqual(await saved(),moved);
+  await page.locator('#undo').click();assert.deepEqual(await saved(),joined);
+  // The parts remain editable within the group. Ungroup is an undoable edit.
+  await page.locator('#object-menu').click();await page.locator('#edit-group').click();
+  assert.ok(await page.locator('#group-edit-hint').isVisible());await page.locator('#resize-handles [data-axis="0"]').waitFor({state:'visible'});
+  await page.locator('#finish-group-edit').click();
+  await page.locator('#object-menu').click();await page.locator('#group-action').click();
+  assert.equal((await saved()).groups.length,0);
+  await page.locator('#undo').click();assert.deepEqual(await saved(),joined);
   if(await page.locator('#deselect').isVisible())await page.locator('#deselect').click();
   await page.waitForTimeout(200);
   await page.screenshot({path:resolve(root,'test-results/'+name+'-pieces.png')});
@@ -133,6 +162,14 @@ try{
    await page.locator('#project-file').setInputFiles({name:'bad.sadie.json',mimeType:'application/json',buffer:Buffer.from('not a project')});
    await page.waitForFunction(()=>document.querySelector('#project-message').dataset.error==='true');
    assert.deepEqual(await saved(),original,'invalid imports preserve the current creation');
+   const beforeImportPixels=await page.locator('#workbench').screenshot();
+   const other=structuredClone(envelope);other.name='Different shape';other.model.pieces[0].shape='sphere';
+   await page.locator('#project-file').setInputFiles({name:'different.sadie.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(other))});
+   await page.waitForFunction(()=>document.querySelector('#project-name').value==='Different shape');
+   assert.equal((await saved()).pieces[0].shape,'sphere');await page.waitForTimeout(120);
+   assert.notDeepEqual(await page.locator('#workbench').screenshot(),beforeImportPixels);
+   await page.locator('#restore-project').click();assert.deepEqual(await saved(),original);
+
    await page.locator('#new-project').click();assert.equal((await saved()).pieces.length,0);
    await page.locator('#project-file').setInputFiles({name:'test.sadie.json',mimeType:'application/json',buffer:file});
    await page.waitForFunction(()=>document.querySelector('#project-name').value==='Sadie test creation');
