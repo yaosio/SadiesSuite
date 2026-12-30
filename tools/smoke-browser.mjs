@@ -33,6 +33,7 @@ try{
   const before=await page.locator('#workbench').screenshot();
   await page.screenshot({path:resolve(root,'test-results/'+name+'.png')});
   const initialHeading=await page.locator('#heading').textContent();
+  await page.locator('#camera-tools-toggle').click();
   await page.locator('#turn-right').click();assert.notEqual(await page.locator('#heading').textContent(),initialHeading);
   await page.locator('#zoom-in').click();assert.match(await page.locator('#camera-status').textContent(),/122%/);
   const after=await page.locator('#workbench').screenshot();assert.notDeepEqual(before,after,'camera changes visible pixels');
@@ -52,24 +53,50 @@ try{
   }
   // Build in the real UI, not through a test-only model API.
   await page.locator('#home').click();
-  await page.locator('[data-shape=block]').click();
+  if(await page.locator('#camera-advanced').isVisible())await page.locator('#camera-tools-toggle').click();
+  await page.locator('#pieces-toggle').click();await page.locator('[data-shape=block]').click();
   const work=await page.locator('#workbench').boundingBox();
   await page.mouse.click(work.x+work.width*.60,work.y+work.height*.40);
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
   let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');
-  await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
-  await page.locator('#finish-toggle').click();
+  await page.locator('#finish-toggle').click();await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
   await page.locator('[data-material=stone]').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
   await page.locator('#custom-color').evaluate(el=>{el.value='#507bbd';el.dispatchEvent(new Event('change',{bubbles:true}))});
   doc=await saved();assert.equal(doc.pieces[0].tint,'#507bbd');assert.equal(doc.pieces[0].material,'stone');
   await page.locator('#finish-toggle').click();
-  await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
+  // Resize by pulling the projected width handle, not through a screen slider.
+  const handle=page.locator('#resize-handles button[data-axis="0"]');await handle.waitFor({state:'visible'});await page.screenshot({path:resolve(root,'test-results/'+name+'-selected.png')});
+  const han=await handle.boundingBox(),angle=await handle.evaluate(el=>parseFloat(el.style.getPropertyValue('--angle')));
+  const hx=han.x+han.width/2,hy=han.y+han.height/2,dx=Math.cos(angle)*28,dy=Math.sin(angle)*28;
+  if(opts.hasTouch){
+   const cdp=await page.context().newCDPSession(page);
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:hx,y:hy,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:hx+dx,y:hy+dy,id:1}]});
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{await page.mouse.move(hx,hy);await page.mouse.down();await page.mouse.move(hx+dx,hy+dy,{steps:6});await page.mouse.up()}
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces[0].size[0]>1);
+  doc=await saved();assert.ok(doc.pieces[0].size[0]>1);
+  await page.locator('#object-menu').click();await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
   await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);
-  await page.locator('#width').evaluate(el=>{el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))});
-  doc=await saved();assert.equal(doc.pieces[0].size[0],2);
   await page.locator('#copy-piece').click();assert.equal((await saved()).pieces.length,2);
   await page.locator('#undo').click();assert.equal((await saved()).pieces.length,1);
   await page.locator('#redo').click();assert.equal((await saved()).pieces.length,2);
+  // A real gesture across two pieces should be one undoable stroke.
+  const beforeBrush=await saved();
+  await page.locator('#paint-tool').click();await page.locator('[data-color=ochre]').click();
+  const bounds=await page.locator('#workbench').boundingBox(),a=Math.PI/4,b=Math.asin(1/Math.sqrt(3));
+  const span=13*Math.max(1,1.05/(bounds.width/bounds.height)),pixels=bounds.height/span;
+  const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+p.position[1]*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];
+  const [start,finish]=beforeBrush.pieces.map(screen);
+  if(opts.hasTouch){
+   const touch=await page.context().newCDPSession(page);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start[0],y:start[1],id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:finish[0],y:finish[1],id:1}]});
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{await page.mouse.move(...start);await page.mouse.down();await page.mouse.move(...finish,{steps:8});await page.mouse.up()}
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces.every(p=>p.color==='ochre'));
+  await page.locator('#undo').click();assert.deepEqual(await saved(),beforeBrush);
+  await page.locator('#paint-tool').click();
   if(await page.locator('#deselect').isVisible())await page.locator('#deselect').click();
   await page.waitForTimeout(200);
   await page.screenshot({path:resolve(root,'test-results/'+name+'-pieces.png')});
@@ -94,5 +121,29 @@ try{
   console.log(name+': render, camera buttons, drag, reset'+(opts.hasTouch?', touch pinch':'')+' passed');
   await page.close();
  }
+ // Two differently shaped pieces sharing the same camera ray. Repeated taps must
+ // reach the hidden one; dragging its real mesh must not persist until release.
+ const stackPage=await browser.newPage({viewport:{width:1000,height:700}});
+ const fixture={version:1,nextId:3,pieces:[
+  {id:'p1',shape:'slab',color:'wood',position:[0,.5,0],size:[1,1,1],rotation:0,tilt:0},
+  {id:'p2',shape:'block',color:'coral',position:[1.25,1.75,1.25],size:[1,1,1],rotation:0,tilt:0}]};
+ await stackPage.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),fixture);
+ await stackPage.goto(url+'/apps/workshop/');await stackPage.waitForTimeout(200);
+ const cx=500,cy=350-.5*Math.sqrt(2/3)*700/13;
+ await stackPage.mouse.click(cx,cy);await stackPage.locator('#cycle-piece').waitFor({state:'visible'});
+ assert.equal(await stackPage.locator('#cycle-piece').textContent(),'1/2');
+ await stackPage.mouse.click(cx,cy);
+ assert.equal(await stackPage.locator('#cycle-piece').textContent(),'2/2');
+ await stackPage.locator('#object-menu').click();assert.equal(await stackPage.locator('#piece-name').textContent(),'Slab');
+ await stackPage.locator('#object-menu').click();
+ const stackSaved=()=>stackPage.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const beforeDrag=await stackSaved(),beforePixels=await stackPage.locator('#workbench').screenshot();
+ await stackPage.mouse.move(cx,cy);await stackPage.mouse.down();await stackPage.mouse.move(cx+150,cy+95,{steps:5});
+ await stackPage.waitForTimeout(80);
+ assert.deepEqual(await stackSaved(),beforeDrag,'drag preview does not persist');
+ assert.notDeepEqual(await stackPage.locator('#workbench').screenshot(),beforePixels,'drag renders a live preview');
+ await stackPage.mouse.up();
+ assert.notDeepEqual((await stackSaved()).pieces[0].position,beforeDrag.pieces[0].position);
+ await stackPage.close();console.log('Overlapping-piece selection and live drag passed.');
  assert.deepEqual(errors,[]);console.log('No page errors.');
 }finally{await browser.close();server.close();}

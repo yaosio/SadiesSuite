@@ -1,5 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
+import {localAxes} from '../model/index.js?v=0.3.0';
 import {createPieceLibrary} from './pieces.js?v=0.2.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
@@ -31,22 +32,26 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  const center=new THREE.Mesh(new THREE.RingGeometry(.08,.11,32),new THREE.MeshBasicMaterial({color:0x637a90,side:THREE.DoubleSide}));center.rotation.x=-Math.PI/2;center.position.y=.025;scene.add(center);
  const library=createPieceLibrary({onMaterialReady:invalidate});
  const pieces=new Map(),group=new THREE.Group();scene.add(group);
- const selectionBox=new THREE.BoxHelper(new THREE.Mesh(),0x317bd0);selectionBox.visible=false;scene.add(selectionBox);
+ const selectionBox=new THREE.BoxHelper(new THREE.Mesh(),0x317bd0);selectionBox.visible=false;selectionBox.material.depthTest=false;selectionBox.renderOrder=9;scene.add(selectionBox);
  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x83baf1,transparent:true,opacity:.48,depthWrite:false});
  let ghostMesh=null,ghostShape=null,activeCamera=orthographic,previous=null;
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  function sync(snapshot,selected,ghost){
   if(previous!==snapshot){
-   const wanted=new Set(snapshot.pieces.map(p=>p.id));
-   for(const [id,m] of pieces)if(!wanted.has(id)){group.remove(m);pieces.delete(id)}
+   const wanted=new Set(snapshot.pieces.map(p=>p.id));let shadowChanged=false;
+   for(const [id,m] of pieces)if(!wanted.has(id)){group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     let m=pieces.get(piece.id);
-    if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;pieces.set(piece.id,m);group.add(m)}
-    m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
+    if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;pieces.set(piece.id,m);group.add(m);shadowChanged=true}
+    const transformKey=[...piece.position,...piece.size,piece.rotation,piece.tilt].join('|');
+    if(m.userData.transformKey!==transformKey){
+     m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
+     m.userData.transformKey=transformKey;shadowChanged=true;
+    }
     const finishKey=[piece.color,piece.material,piece.tint].join('|');
     if(m.userData.finishKey!==finishKey){library.setColor(m,piece.color,piece.material,piece.tint);m.userData.finishKey=finishKey}
    }
-   previous=snapshot;renderer.shadowMap.needsUpdate=true;
+   previous=snapshot;if(shadowChanged)renderer.shadowMap.needsUpdate=true;
   }
   scene.updateMatrixWorld(true);
   const selectedMesh=pieces.get(selected);
@@ -69,6 +74,43 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   if(!p||Math.abs(p.x)>100||Math.abs(p.z)>100)return null;
   return {id:null,point:p.toArray(),normal:[0,1,0]};
  }
+ // A ray can intersect several objects, including multiple triangles on a
+ // single mesh. Keep the first (nearest) hit for each ID and retain its order.
+ function pickStack(clientX,clientY){
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return [];
+  pointer.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2);
+  ray.setFromCamera(pointer,activeCamera);
+  const ids=[],seen=new Set();
+  for(const hit of ray.intersectObjects([...pieces.values()],false)){
+   const id=hit.object.userData.pieceId;
+   if(id&&!seen.has(id)){ids.push(id);seen.add(id)}
+  }
+  return ids;
+ }
+ // Screen-space handles come from the same local axes as the model resize
+ // command. CSS/client coordinates remain correct for DPR, scrolling and
+ // canvas offsets. Near end-on axes gracefully fall back to a screen direction.
+ function projectHandles(piece){
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return [];
+  const center=new THREE.Vector3(...piece.position);
+  const project=v=>{
+   const p=v.clone().project(activeCamera);
+   return {x:rect.left+(p.x+1)*rect.width/2,y:rect.top+(1-p.y)*rect.height/2};
+  };
+  const origin=project(center);
+  if(!Number.isFinite(origin.x)||!Number.isFinite(origin.y))return [];
+  const fallback=[{x:1,y:0},{x:0,y:-1},{x:-1,y:0}];
+  return localAxes(piece).map((axis,axisIndex)=>{
+   const worldAxis=new THREE.Vector3(...axis);
+   const faceWorld=center.clone().addScaledVector(worldAxis,piece.size[axisIndex]/2);
+   const face=project(faceWorld),next=project(faceWorld.clone().add(worldAxis));
+   const dx=next.x-face.x,dy=next.y-face.y,len=Math.hypot(dx,dy);
+   const usable=Number.isFinite(len)&&len>=3;
+   return {axis:axisIndex,origin,face,
+    direction:usable?{x:dx/len,y:dy/len}:fallback[axisIndex],
+    pixelsPerUnit:usable?Math.max(12,len):24};
+  });
+ }
  let oldWidth=0,oldHeight=0;
  function draw(state,snapshot,selected=null,ghost=null){
   if(snapshot)sync(snapshot,selected,ghost);
@@ -79,5 +121,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,dispose(){library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,pickStack,projectHandles,dispose(){library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
 }

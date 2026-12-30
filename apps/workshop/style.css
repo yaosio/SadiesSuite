@@ -75,7 +75,7 @@ footer span:first-child,.version{display:none}
 .resize{display:grid;gap:3px;padding:4px 5px}
 .resize label{display:flex;align-items:center;font-size:11px;color:#52677c;gap:8px}
 .resize input{min-width:0;flex:1;accent-color:#6b91c1;min-height:25px}
-.piece-tools[hidden],.piece-tray[hidden],.colors[hidden],.edit-panel[hidden]{display:none}
+.piece-tools[hidden],.piece-tray[hidden],.colors[hidden],.edit-panel[hidden],.edit-title button[hidden]{display:none}
 @media(min-width:621px){.piece-tools{bottom:45px;left:12px}.intro{bottom:67px}}
 @media(max-width:620px){.piece-tools{bottom:65px;left:8px}.piece-tray button{min-width:49px;height:54px}.piece-tray svg{width:30px;height:30px}.colors button{width:33px;min-width:33px}.intro{bottom:190px;max-width:95%;white-space:normal}footer{display:none}.edit-panel{max-width:min(292px,calc(100vw - 20px))}}
 @media(max-height:480px) and (orientation:landscape){.piece-tools{bottom:8px;left:6px}.piece-tray button{height:48px;min-width:44px}.piece-tray svg{width:25px;height:25px}.colors button{width:28px;min-width:28px;height:28px;min-height:28px;padding:4px}.colors button:before{width:20px;height:20px}.toolbar{left:auto;right:8px;transform:none}.intro{bottom:60px;left:55%}.edit-panel{position:absolute;left:calc(100% + 4px);bottom:54px;min-width:235px}.piece-tools .piece-row button{min-height:40px}.orientation{top:55px}footer{display:none}}
@@ -99,3 +99,47 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .texture.wood{background-image:url('../../content/materials/timber.jpg');background-color:#b37e50}.texture.plaster{background-image:url('../../content/materials/plaster.jpg');background-color:#e7d6b9}.texture.stone{background-image:url('../../content/materials/stone.jpg');background-color:#9c9c96}.texture.paint{background-image:url('../../content/materials/paint.jpg');background-color:#91abc6}
 .custom-color{display:flex;justify-content:space-between;align-items:center;padding:1px 6px;font-size:12px;font-weight:600}
 .custom-color input{width:51px;height:44px;border:1px solid var(--line);border-radius:7px;padding:3px;background:transparent}
+
+/* Tactile editing: no permanent palette or bulky resize inspector. */
+.piece-tools{max-width:calc(100% - 16px)}
+.piece-row button{padding:0 6px;gap:4px}
+.edit-panel{position:static;display:flex;flex-direction:column;align-items:flex-start;max-width:calc(100vw - 16px);width:max-content;padding:3px}
+.edit-title{font-size:11px;padding:0 4px;gap:8px;min-height:30px;width:100%;justify-content:space-between}
+.edit-title button{min-height:34px;min-width:36px;font-size:13px}
+.edit-title #cycle-piece{margin-left:auto;color:var(--accent)}
+.edit-actions{gap:0;flex-wrap:wrap}.edit-actions button{width:45px;min-width:44px;min-height:44px;font-size:18px}
+.edit-actions button span{font-size:9px}
+#resize-handles{position:fixed;inset:0;z-index:2;pointer-events:none}
+#resize-handles[hidden]{display:none}
+#handle-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke-width:2}
+#resize-handles button{position:absolute;width:44px;height:44px;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;border:0;padding:0;display:grid;place-items:center;filter:drop-shadow(0 2px 3px #344b6555);background:transparent}
+#resize-handles button span{background:#fff;border:2px solid var(--axis);border-radius:50%;width:27px;height:27px;display:grid;place-items:center;font-size:18px;color:var(--axis);font-weight:800;transform:rotate(var(--angle,0rad));line-height:1;padding-bottom:2px}
+#resize-handles button[data-axis="0"]{--axis:#d05b64}#resize-handles button[data-axis="1"]{--axis:#549968}#resize-handles button[data-axis="2"]{--axis:#448fcb}
+.texture{background-blend-mode:multiply}
+@media(max-width:620px){.piece-row button{padding:0 4px;font-size:10px;gap:3px}.piece-row svg{width:18px;height:18px}.edit-panel{width:max-content;max-width:calc(100vw - 16px)}.edit-actions button{height:44px}.piece-tray button{height:53px}}
+@media(max-height:480px) and (orientation:landscape){.edit-panel{position:static;min-width:0;width:max-content;max-width:calc(100vw - 16px)}.piece-tools{bottom:8px}.edit-title{min-height:26px}.edit-actions button{height:44px}}
+/* Keep tool chrome collapsed; selection tools track the object in the scene. */
+.toolbar{left:auto;right:max(8px,env(safe-area-inset-right));transform:none;bottom:max(8px,env(safe-area-inset-bottom))}
+.camera-advanced{display:flex;align-items:center;gap:3px;flex:none}.camera-advanced[hidden]{display:none}
+.camera-advanced .tools-group+.tools-group{padding-left:4px}
+.piece-tools{left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom))}
+.piece-row{max-width:min(100%,calc(100vw - 112px));flex-wrap:wrap;background:#f8fbffec}
+.piece-row button{font-size:10px;padding:0 4px;gap:3px}
+.piece-tray,.colors,.finish-panel{max-width:calc(100vw - 16px)}
+#resize-handles #object-menu,#resize-handles #cycle-piece{border-radius:50%;background:#f9fcffed;border:1px solid #c2d1df;color:#3d5b78;font-size:24px;width:37px;height:37px;min-width:44px;min-height:44px}
+#resize-handles #cycle-piece{font-size:11px;font-weight:700;border-radius:9px}
+#resize-handles #cycle-piece[hidden],#resize-handles button[hidden]{display:none}
+#edit-panel{position:fixed;z-index:5;width:max-content;max-width:calc(100vw - 16px);box-shadow:0 5px 18px #26394f25}
+#edit-panel[hidden]{display:none}
+.edit-actions button{min-width:44px;min-height:44px}
+@media(max-width:620px){.piece-row{max-width:calc(100vw - 104px)}.piece-row button span{display:none}.piece-row button{width:44px;min-width:44px;height:44px;padding:0}.intro{bottom:64px}.camera-advanced button{min-width:36px;width:36px}.toolbar{gap:1px}}
+@media(max-height:480px) and (orientation:landscape){.piece-tools{bottom:max(8px,env(safe-area-inset-bottom))}.piece-row button span{display:none}.piece-row button{width:44px;min-width:44px;padding:0}.toolbar{bottom:max(8px,env(safe-area-inset-bottom))}}
+/* Expanded camera tools float above the compact dock, never through building buttons. */
+.camera-advanced{position:absolute;right:0;bottom:calc(100% + 5px);padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 9px #465f7b14}
+.camera-advanced button{min-width:44px;width:44px}
+.toolbar{z-index:5}
+@media(max-width:620px){.piece-row{gap:1px;padding:2px;max-width:calc(100vw - 107px)}}
+@media(max-width:387px){.piece-row{max-width:calc(100vw - 16px)}.toolbar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 52px)}}
+/* The everyday dock stays at the bottom; all palettes open upward. */
+.piece-row{order:2}.piece-tray,.colors,.finish-panel{order:1}
+@media(max-width:387px){.toolbar{top:calc(max(5px,env(safe-area-inset-top)) + 85px);bottom:auto}.camera-advanced{top:calc(100% + 5px);bottom:auto}}
