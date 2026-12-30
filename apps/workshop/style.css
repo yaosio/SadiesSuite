@@ -143,3 +143,13 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 /* The everyday dock stays at the bottom; all palettes open upward. */
 .piece-row{order:2}.piece-tray,.colors,.finish-panel{order:1}
 @media(max-width:387px){.toolbar{top:calc(max(5px,env(safe-area-inset-top)) + 85px);bottom:auto}.camera-advanced{top:calc(100% + 5px);bottom:auto}}
+/* One paint palette, with texture choices tucked behind an explicit tab. */
+.paint-heading{display:flex;align-items:center;gap:4px;padding:0 3px}.paint-heading>span{font-size:12px;font-weight:650;flex:1;min-width:80px}.paint-heading button{font-size:11px;padding:0 8px;min-height:44px;background:#e9eff7}.paint-heading button[aria-pressed=true]{background:#d6e5f6;color:var(--accent)}
+.paint-heading button[hidden],.material-tray[hidden]{display:none}
+#paint-panel .colors{border:0;box-shadow:none;background:transparent;max-width:100%;padding:0}.finish-panel{max-width:min(385px,calc(100vw - 16px));width:max-content}
+#placement-hint,#edit-feedback{order:0;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 16px);width:max-content;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2px 3px 2px 10px;font-size:12px;font-weight:650;box-shadow:0 2px 9px #465f7b14}
+#placement-hint[data-ready=true]{border-color:#75a58b;background:#f0faf3;color:#2b7251}
+#placement-hint button{min-width:44px;min-height:44px;font-size:20px}
+#edit-feedback{color:#9c4d47;padding:8px 10px;background:#fff5f2;border-color:#e8c1b9;pointer-events:none}
+#placement-hint[hidden],#edit-feedback[hidden]{display:none}
+@media(min-width:350px) and (max-width:387px){.piece-row{max-width:calc(100vw - 106px)}.toolbar{top:auto;bottom:max(8px,env(safe-area-inset-bottom))}.camera-advanced{top:auto;bottom:calc(100% + 5px)}}

@@ -1,0 +1,76 @@
+// Focused regression for recovering fully enclosed legacy pieces.
+// Run with the same Chromium configuration as tools/smoke-browser.mjs.
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,extname} from 'node:path';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url)));
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg'};
+const server=createServer(async(req,res)=>{
+ try{
+  let path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
+  if(path!==root&&!path.startsWith(root+'/'))throw Error('invalid path');
+  if(path===root||new URL(req.url,'http://localhost').pathname.endsWith('/'))path=resolve(path,'index.html');
+  res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream'});res.end(await readFile(path));
+ }catch{res.writeHead(404);res.end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port;
+const args=process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[];
+const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args,headless:true});
+try{
+ // The sphere is entirely inside the block and far from the tap ray.
+ // The third object touches the cube's face, but is not enclosed.
+ const fixture={version:1,nextId:4,pieces:[
+  {id:'p1',shape:'block',color:'wood',position:[0,1.5,0],size:[4,3,4],rotation:0,tilt:0},
+  {id:'p2',shape:'sphere',color:'coral',position:[-1.3,1.15,-.8],size:[.35,.35,.35],rotation:0,tilt:0},
+  {id:'p3',shape:'cylinder',color:'azure',position:[2.5,.5,0],size:[1,1,1],rotation:0,tilt:0}
+ ]};
+ const page=await browser.newPage({viewport:{width:1000,height:700}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),fixture);
+ await page.goto(url+'/apps/workshop/',{waitUntil:'load'});
+ await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
+ const rect=await page.locator('#workbench').boundingBox();
+ const scale=rect.height/13,cx=rect.x+rect.width/2,cy=rect.y+rect.height/2-1.5*Math.sqrt(2/3)*scale;
+ const tap={x:cx+55,y:cy-18};
+ await page.mouse.click(tap.x,tap.y);
+ const cycle=page.locator('#cycle-piece');await cycle.waitFor({state:'visible'});
+ assert.equal(await cycle.textContent(),'1/2','enclosed sphere, not merely touching cylinder, is included');
+ // Repeat at almost the exact point: selecting inside the box is possible
+ // without seeing or hitting any of the tiny sphere's triangles.
+ await page.mouse.click(tap.x+2,tap.y);
+ await page.waitForFunction(()=>document.querySelector('#cycle-piece').textContent==='2/2');
+ assert.equal(await cycle.textContent(),'2/2');
+ await page.locator('#object-menu').click();assert.equal(await page.locator('#piece-name').textContent(),'Sphere');
+ await page.locator('#object-menu').click();await cycle.click();await page.waitForFunction(()=>document.querySelector('#cycle-piece').textContent==='1/2');assert.equal(await cycle.textContent(),'1/2');
+ await page.locator('#object-menu').click();assert.equal(await page.locator('#piece-name').textContent(),'Block');
+ // Selecting and cycling is not an authored edit.
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1'))),fixture);
+ assert.deepEqual(errors,[]);
+ console.log('Fully enclosed off-ray object: repeated taps and explicit cycle button both recover it. Touching neighbor excluded.');
+ await page.close();
+ // Reproduce the owner's reported swallowing: the pointer ray hits bare ground
+ // next to the cylinder, but the large dragged cube would enclose it.
+ const guardFixture={version:1,nextId:3,pieces:[
+  {id:'p1',shape:'block',color:'wood',position:[5,1.5,0],size:[3,3,3],rotation:0,tilt:0},
+  {id:'p2',shape:'cylinder',color:'azure',position:[0,.5,0],size:[1,1,1],rotation:0,tilt:0}
+ ]};
+ const guard=await browser.newPage({viewport:{width:1000,height:700}});guard.on('pageerror',e=>errors.push(e.message));
+ await guard.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),guardFixture);
+ await guard.goto(url+'/apps/workshop/',{waitUntil:'load'});await guard.waitForTimeout(180);
+ const screen=([x,y,z])=>[500+(x-z)*Math.SQRT1_2*700/13,350-(-x/Math.sqrt(6)+y*Math.sqrt(2/3)-z/Math.sqrt(6))*700/13];
+ const getDoc=()=>guard.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const start=screen(guardFixture.pieces[0].position),blocked=screen([0,0,1]),clear=screen([0,0,3]);
+ await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...blocked);
+ await guard.locator('#edit-feedback').waitFor({state:'visible'});assert.match(await guard.locator('#edit-feedback').textContent(),/cannot hide/);
+ await guard.mouse.up();assert.deepEqual(await getDoc(),guardFixture,'blocked drag cannot commit swallowing');
+ await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...clear);await guard.mouse.up();
+ assert.notDeepEqual((await getDoc()).pieces[0].position,guardFixture.pieces[0].position,'valid adjacent drag remains possible');
+ await guard.locator('#undo').click();
+ assert.deepEqual((await getDoc()).pieces.map(p=>p.position),guardFixture.pieces.map(p=>p.position));
+ assert.deepEqual(errors,[]);console.log('Invalid enclosure drag blocked; clear drag and undo work.');
+ await guard.close();
+}finally{await browser.close();server.close();}

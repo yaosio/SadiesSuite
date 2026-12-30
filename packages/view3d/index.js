@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes} from '../model/index.js?v=0.3.0';
+import {localAxes} from '../model/index.js?v=0.3.1';
 import {createPieceLibrary} from './pieces.js?v=0.2.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
@@ -74,17 +74,48 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   if(!p||Math.abs(p.x)>100||Math.abs(p.z)>100)return null;
   return {id:null,point:p.toArray(),normal:[0,1,0]};
  }
- // A ray can intersect several objects, including multiple triangles on a
- // single mesh. Keep the first (nearest) hit for each ID and retain its order.
+ // A small piece can be completely hidden inside a larger one, making
+ // direct ray targeting impossible unless the tap happens to cross its
+ // silhouette. Include wholly-contained pieces in the enclosing piece's
+ // cycling group, but not merely adjacent/touching/partially overlapping ones.
+ // Bounds are cached by the same transform key used for rendering.
+ function selectionBounds(mesh){
+  if(mesh.userData.boundsKey!==mesh.userData.transformKey||!mesh.userData.selectionBounds){
+   mesh.userData.selectionBounds=new THREE.Box3().setFromObject(mesh);
+   mesh.userData.boundsKey=mesh.userData.transformKey;
+  }
+  return mesh.userData.selectionBounds;
+ }
+ function containsSelectionBox(outer,inner){
+  const epsilon=.0001;
+  return ['x','y','z'].every(k=>inner.min[k]>=outer.min[k]-epsilon&&inner.max[k]<=outer.max[k]+epsilon)
+   && ['x','y','z'].some(k=>inner.min[k]>outer.min[k]+epsilon||inner.max[k]<outer.max[k]-epsilon);
+ }
  function pickStack(clientX,clientY){
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return [];
   pointer.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2);
   ray.setFromCamera(pointer,activeCamera);
-  const ids=[],seen=new Set();
-  for(const hit of ray.intersectObjects([...pieces.values()],false)){
+  const ids=[],seen=new Set(),direct=ray.intersectObjects([...pieces.values()],false);
+  const directMeshes=[];
+  for(const hit of direct){
    const id=hit.object.userData.pieceId;
-   if(id&&!seen.has(id)){ids.push(id);seen.add(id)}
+   if(id&&!seen.has(id)){ids.push(id);seen.add(id);directMeshes.push(hit.object)}
   }
+  // Preserve strict nearest-first ordering for actual intersections, then
+  // append missed nested objects by camera depth (and ID for tied depth).
+  const nested=[];
+  for(const outerMesh of directMeshes){
+   const outer=selectionBounds(outerMesh);
+   for(const [candidateId,mesh] of pieces){
+    if(seen.has(candidateId))continue;
+    const inner=selectionBounds(mesh);
+    if(!containsSelectionBox(outer,inner))continue;
+    nested.push({id:candidateId,depth:inner.getCenter(new THREE.Vector3()).dot(ray.ray.direction)});
+    seen.add(candidateId);
+   }
+  }
+  nested.sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
+  for(const child of nested)ids.push(child.id);
   return ids;
  }
  // Screen-space handles come from the same local axes as the model resize

@@ -88,3 +88,30 @@ test('unsnapped resize remains smooth; bounds clamp the size without sliding the
  assert.ok(Math.abs(continuous.position[0]-.085)<1e-10);
  assert.throws(()=>resizeFromFace(piece,3,1));assert.throws(()=>resizeFromFace(piece,1,NaN));
 });
+
+test('normal building prevents either piece swallowing the other, while allowing contact and partial overlaps',()=>{
+ const e=createEditor();
+ e.dispatch({type:'add',shape:'cylinder',size:[1,1,1],position:[0,.5,0]});
+ e.dispatch({type:'add',shape:'block',size:[3,3,3],position:[5,1.5,0]});
+ const before=e.snapshot();
+ for(const c of [
+  {type:'move',id:'p2',position:[0,1.5,0]},
+  {type:'move',id:'p1',position:[5,1.5,0]},
+  {type:'add',shape:'sphere',size:[.5,.5,.5],position:[5,1.5,0]},
+  {type:'resize',id:'p1',size:[10,4,4],position:[2,2,0]},
+ ]){assert.throws(()=>e.dispatch(c),/enclose/);assert.equal(e.snapshot(),before)}
+ e.dispatch({type:'move',id:'p2',position:[1.75,1.5,0]}); // partial attachment
+ e.dispatch({type:'move',id:'p2',position:[2,1.5,0]}); // face contact
+ assert.equal(e.snapshot().pieces.length,2);
+});
+
+test('old documents with enclosed pieces remain recoverable, without bypassing new placement checks',()=>{
+ const e=createEditor({version:1,nextId:3,pieces:[
+  {id:'p1',shape:'block',color:'wood',size:[3,3,3],position:[0,1.5,0],rotation:0},
+  {id:'p2',shape:'cylinder',color:'sage',size:[1,1,1],position:[0,1.5,0],rotation:0},
+ ]});
+ e.dispatch({type:'paint',id:'p2',color:'azure'});
+ assert.throws(()=>e.dispatch({type:'move',id:'p2',position:[.2,1.5,0]}),/enclose/);
+ e.dispatch({type:'move',id:'p2',position:[2,.5,0]});assert.deepEqual(e.snapshot().pieces[1].position,[2,.5,0]);
+ e.undo();assert.deepEqual(e.snapshot().pieces[1].position,[0,1.5,0]);
+});
