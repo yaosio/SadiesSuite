@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#e9edf2"><title>Sadie's Workshop</title>
- <link rel="stylesheet" href="./style.css?v=0.6.0">
+ <link rel="stylesheet" href="./style.css?v=0.7.0">
 </head>
 <body>
  <main class="app">
@@ -28,7 +28,15 @@
     <div class="project-actions"><button id="download-project" title="Download an editable project file">↓ <span>Save file</span></button><button id="share-project" title="Send a copy to another app" hidden>↗ <span>Send to…</span></button></div>
     <button id="open-project" class="project-open">Open a saved file</button><input id="project-file" type="file" accept=".sadie,.json,.txt,application/json,text/plain" hidden>
     <button id="add-object-file" class="project-open">Add object from file</button><input id="object-file-input" type="file" accept=".sadie,.json,.txt,application/json,text/plain" hidden><button id="new-project" class="project-open">New creation</button><button id="restore-project" class="project-open" hidden>Restore previous creation</button>
-    <div id="project-message" role="status" hidden></div>
+    <section id="cloud-panel" aria-label="Private cloud saving" hidden>
+      <div class="cloud-heading"><span aria-hidden="true">☁</span> Cloud saving</div>
+      <div id="cloud-status" role="status">Cloud off</div>
+      <div class="cloud-buttons">
+       <button id="cloud-connect">Connect</button><button id="cloud-list-toggle" hidden>Cloud creations</button><button id="cloud-retry" hidden>Retry</button><button id="cloud-disconnect" hidden>Disconnect</button>
+      </div>
+      <div id="cloud-list" hidden></div>
+     </section>
+     <div id="project-message" role="status" hidden></div>
    </div>
    <div class="help-card" id="help-card" hidden><b>Look around!</b><p>Choose a piece and tap a surface to place it. Tap a placed piece to select it, drag the actual piece to move, and pull its colored handles to stretch it. Tap the same spot again to select another piece behind it. Tap Paint for colors and textures. Choose Brush to swipe color over pieces, or select a piece to change its color or finish. New pieces cannot completely hide other pieces. Undo fixes mistakes. Tap Workshop to save or open a creation. Join pieces from their actions menu, then tap more pieces and Join. Drag a joined group together; Edit pieces lets you change individual parts. Use the turn buttons to turn isometric view. Drag empty space to orbit in free view only. Pinch to zoom; two fingers move the view.</p><p>Isometric turns in steps. Free view lets you look from any angle.</p><button id="close-help">Got it!</button></div>
   </section>
@@ -83,6 +91,6 @@
 </nav>
   <footer><span><span class="green-dot"></span> Ready</span><span id="camera-status">Isometric · 100% zoom</span><span class="version">WORKSHOP 0.3</span></footer>
  </main>
- <script type="module" src="./main.js?v=0.6.0"></script>
+ <script type="module" src="./main.js?v=0.7.0"></script>
 </body>
 </html>

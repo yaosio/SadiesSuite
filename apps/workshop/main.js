@@ -1,7 +1,8 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.6.0';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement} from '../../packages/model/index.js?v=0.6.0';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.6.0';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.7.0';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement} from '../../packages/model/index.js?v=0.7.0';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.7.0';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.7.0';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 const storageKey='sadies-suite-workshop-document-v1',nameKey='sadies-suite-workshop-name-v1',previousKey='sadies-suite-workshop-previous-v1';
@@ -10,7 +11,7 @@ try{
  const raw=localStorage.getItem(storageKey);if(raw)saved=loadDocument(JSON.parse(raw));
  const name=localStorage.getItem(nameKey);if(name)projectName=normalizeProjectName(name);
 }catch{savedLocally=false;loadError=true}
-let editor=createEditor(saved);
+let editor=createEditor(saved),cloud=null,cloudState=null;
 let objectExportModel=null,objectExportName='My object',placingObject=null;
 const isPlacing=()=>!!(placing||placingObject);
 let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
@@ -104,11 +105,40 @@ function updateSaveStatus(){
 function persist(){
  try{localStorage.setItem(storageKey,JSON.stringify(editor.snapshot()));localStorage.setItem(nameKey,projectName);savedLocally=true;loadError=false}
  catch{savedLocally=false}
- updateSaveStatus();return savedLocally;
+ updateSaveStatus();try{cloud?.changed()}catch(error){projectMessage(error.message,true)}return savedLocally;
 }
 function projectMessage(message='',error=false){
  const box=$('project-message');box.textContent=message;box.hidden=!message;box.dataset.error=String(error);
 }
+function renderCloudState(state){
+ cloudState=state;
+ $('cloud-panel').hidden=!state.configured||!!objectExportModel;
+ $('cloud-connect').hidden=state.signedIn;$('cloud-connect').disabled=!state.ready;
+ $('cloud-list-toggle').hidden=!state.signedIn;$('cloud-disconnect').hidden=!state.signedIn;
+ $('cloud-retry').hidden=!['offline','error'].includes(state.status);
+ const labels={idle:state.signedIn?'Ready to save':'Cloud off',pending:'Waiting to sync',saving:'Saving to cloud…',saved:'Cloud saved',offline:'Offline · check local save status',error:'Cloud save needs attention'};
+ $('cloud-status').textContent=state.message||labels[state.status]||'Cloud off';
+ if(!state.signedIn)$('cloud-list').hidden=true;
+}
+async function cloudAction(action){try{await action()}catch(error){projectMessage(error.message||'Cloud action failed.',true)}}
+async function refreshCloudList(){
+ const list=$('cloud-list');list.hidden=false;list.textContent='Loading…';
+ try{
+  const items=await cloud.list();list.replaceChildren();
+  if(!items.length){list.textContent='No cloud creations yet.';return}
+  for(const item of items){
+   const row=document.createElement('div');row.className='cloud-row';
+   const open=document.createElement('button');open.className='cloud-open';open.textContent=item.name;open.onclick=()=>cloudAction(async()=>{await cloud.openRemote(item.id);list.hidden=true;projectMessage('Opened cloud creation. Changes autosave.')});
+   const remove=document.createElement('button');remove.className='cloud-delete';remove.textContent='Delete';remove.title='Delete cloud copy';
+   remove.onclick=()=>{if(remove.dataset.confirm==='yes'){cloudAction(async()=>{await cloud.remove(item.id,item.revision);await refreshCloudList()});return}remove.dataset.confirm='yes';remove.textContent='Confirm?';setTimeout(()=>{remove.dataset.confirm='no';remove.textContent='Delete'},3500)};
+   row.append(open,remove);list.append(row)
+  }
+ }catch(error){list.textContent='Could not load cloud creations.';projectMessage(error.message,true)}
+}
+$('cloud-connect').onclick=()=>cloudAction(()=>cloud.connect());
+$('cloud-disconnect').onclick=()=>cloudAction(()=>cloud.disconnect());
+$('cloud-retry').onclick=()=>cloudAction(()=>cloud.retry());
+$('cloud-list-toggle').onclick=()=>{if($('cloud-list').hidden)refreshCloudList();else $('cloud-list').hidden=true};
 function readName(){
  try{const name=normalizeProjectName($('project-name').value);$('project-name').value=name;if(objectExportModel)objectExportName=name;else{projectName=name;persist()}return true}
  catch(error){projectMessage(error.message,true);return false}
@@ -121,7 +151,7 @@ function showProjects(open,objectModel=null){
  $('project-title').textContent=objectModel?'Save object':'My creation';
  objectExportName='My object';$('project-name').value=objectModel?objectExportName:projectName;updateSaveStatus();projectMessage();
  for(const id of ['open-project','new-project','add-object-file'])$(id).hidden=!!objectModel;
- $('restore-project').hidden=!!objectModel||!hasPrevious();
+ $('restore-project').hidden=!!objectModel||!hasPrevious();$('cloud-panel').hidden=!!objectModel||!cloud?.configured;if(!objectModel&&cloud?.configured)cloud.prepare().catch(error=>projectMessage(error.message,true));
  try{$('share-project').hidden=!canShareProject(buildProjectFile(objectExportModel?objectExportName:projectName,objectExportModel??editor.snapshot()))}
  catch{$('share-project').hidden=true}
 }
@@ -144,18 +174,19 @@ function switchProject(project){
  const old=encodeProjectFile(projectName,editor.snapshot());
  try{
   localStorage.setItem(previousKey,old);
+  cloud?.clearBinding();
   localStorage.setItem(nameKey,project.name);
   try{localStorage.setItem(storageKey,JSON.stringify(project.model))}
   catch(error){try{localStorage.setItem(nameKey,projectName)}catch{}throw error}
  }catch{throw Error('Could not keep a local recovery copy. Your current creation is still open.')}
  editor=createEditor(project.model);projectName=project.name;savedLocally=true;loadError=false;lastPick=null;clearGroupMode();view=initialView(view.mode);choose(null);
  $('project-name').value=projectName;updateSaveStatus();$('restore-project').hidden=false;
- projectMessage('Opened '+projectName+'. Previous creation can be restored.');
+ projectMessage('Opened '+projectName+'. Previous creation can be restored.');cloud?.switched();
 }
 $('open-project').onclick=()=>$('project-file').click();
 $('project-file').addEventListener('change',async()=>{
  const file=$('project-file').files[0];$('project-file').value='';if(!file)return;
- try{const project=await readProjectFile(file);switchProject(project)}catch(error){projectMessage(error.message,true)}
+ try{const project=await readProjectFile(file);await cloud?.beforeSwitch();switchProject(project)}catch(error){projectMessage(error.message,true)}
 });
 $('save-object').onclick=()=>{
  const g=activeGroup();if(!g)return;
@@ -167,9 +198,9 @@ $('object-file-input').addEventListener('change',async()=>{
  try{const object=await readProjectFile(file);objectAnchor(object.model);showProjects(false);clearGroupMode();choose(null);placingObject=object;pan=false;brush=false;ghost=null;updateEditor()}
  catch(error){projectMessage(error.message,true)}
 });
-$('new-project').onclick=()=>{try{switchProject({name:'My creation',model:emptyDocument()})}catch(error){projectMessage(error.message,true)}};
-$('restore-project').onclick=()=>{
- try{const raw=localStorage.getItem(previousKey);if(!raw)throw Error('No previous creation found.');switchProject(decodeProjectFile(raw))}
+$('new-project').onclick=async()=>{try{await cloud?.beforeSwitch();switchProject({name:'My creation',model:emptyDocument()})}catch(error){projectMessage(error.message,true)}};
+$('restore-project').onclick=async()=>{
+ try{const raw=localStorage.getItem(previousKey);if(!raw)throw Error('No previous creation found.');await cloud?.beforeSwitch();switchProject(decodeProjectFile(raw))}
  catch(error){projectMessage(error.message,true)}
 };
 function updateEditor(){
@@ -458,3 +489,6 @@ addEventListener('keydown',e=>{
 });
 new ResizeObserver(repaint).observe(canvas);
 updateSaveStatus();updateEditor();
+cloud=createWorkshopCloud({readBody:()=>encodeProjectFile(projectName,editor.snapshot()),hasLocalPieces:()=>editor.snapshot().pieces.length>0,
+ applyRemote:project=>switchProject(project),onState:renderCloudState,onNotice:message=>projectMessage(message)});
+cloud.init();
