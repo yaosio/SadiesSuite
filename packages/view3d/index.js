@@ -1,14 +1,16 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
+import {createPieceLibrary} from './pieces.js?v=0.2.0';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
-export function createWorkbench(canvas){
+export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',alpha:false});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
  renderer.setClearColor(0xe5eaf0);
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.05;
+ renderer.toneMappingExposure=1.06;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
  const scene=new THREE.Scene();
  scene.fog=new THREE.Fog(0xe5eaf0,30,110);
  const orthographic=new THREE.OrthographicCamera(-8,8,8,-8,.1,190);
@@ -17,9 +19,9 @@ export function createWorkbench(canvas){
  world.rotation.x=-Math.PI/2;world.position.y=-.14;scene.add(world);
  // The empty platform is just an editing surface, not an authored object.
  const platform=new THREE.Mesh(new THREE.BoxGeometry(20,.24,20),new THREE.MeshStandardMaterial({color:0xe5eef8,roughness:1}));
- platform.position.y=-.13;scene.add(platform);
- scene.add(new THREE.HemisphereLight(0xffffff,0xb5c3d2,2.55));
- const light=new THREE.DirectionalLight(0xf7fbff,2.4);light.position.set(-6,14,7);scene.add(light);
+ platform.position.y=-.13;platform.receiveShadow=true;scene.add(platform);
+ scene.add(new THREE.HemisphereLight(0xffffff,0xb5c3d2,1.8));
+ const light=new THREE.DirectionalLight(0xffedda,2.6);light.position.set(-7,14,9);light.castShadow=true;light.shadow.mapSize.set(1024,1024);Object.assign(light.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:40});light.shadow.normalBias=.017;scene.add(light);
  const grid=new THREE.GridHelper(20,20,0x7e92a8,0xa9b6c5);grid.position.y=.003;grid.material.transparent=true;grid.material.opacity=.65;scene.add(grid);
  const major=new THREE.GridHelper(20,4,0x67819f,0x8ba2b9);major.position.y=.006;major.material.transparent=true;major.material.opacity=.65;scene.add(major);
  const frameGeo=new THREE.EdgesGeometry(new THREE.BoxGeometry(20,.24,20));
@@ -27,14 +29,54 @@ export function createWorkbench(canvas){
  function line(points,color){let geo=new THREE.BufferGeometry().setFromPoints(points.map(a=>new THREE.Vector3(...a)));const mesh=new THREE.Line(geo,new THREE.LineBasicMaterial({color}));scene.add(mesh)}
  line([[-.32,.018,0],[.32,.018,0]],0xc75a62); line([[0,.018,-.32],[0,.018,.32]],0x578cbd);
  const center=new THREE.Mesh(new THREE.RingGeometry(.08,.11,32),new THREE.MeshBasicMaterial({color:0x637a90,side:THREE.DoubleSide}));center.rotation.x=-Math.PI/2;center.position.y=.025;scene.add(center);
+ const library=createPieceLibrary({onMaterialReady:invalidate});
+ const pieces=new Map(),group=new THREE.Group();scene.add(group);
+ const selectionBox=new THREE.BoxHelper(new THREE.Mesh(),0x317bd0);selectionBox.visible=false;scene.add(selectionBox);
+ const ghostMaterial=new THREE.MeshBasicMaterial({color:0x83baf1,transparent:true,opacity:.48,depthWrite:false});
+ let ghostMesh=null,ghostShape=null,activeCamera=orthographic,previous=null;
+ const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+ function sync(snapshot,selected,ghost){
+  if(previous!==snapshot){
+   const wanted=new Set(snapshot.pieces.map(p=>p.id));
+   for(const [id,m] of pieces)if(!wanted.has(id)){group.remove(m);pieces.delete(id)}
+   for(const piece of snapshot.pieces){
+    let m=pieces.get(piece.id);
+    if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;pieces.set(piece.id,m);group.add(m)}
+    m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
+    if(m.userData.color!==piece.color){library.setColor(m,piece.color);m.userData.color=piece.color}
+   }
+   previous=snapshot;renderer.shadowMap.needsUpdate=true;
+  }
+  scene.updateMatrixWorld(true);
+  const selectedMesh=pieces.get(selected);
+  selectionBox.visible=!!selectedMesh;if(selectedMesh)selectionBox.setFromObject(selectedMesh);
+  if(ghost){
+   if(!ghostMesh||ghostShape!==ghost.shape){if(ghostMesh)scene.remove(ghostMesh);ghostMesh=library.meshFor(ghost);ghostMesh.material=ghostMaterial;ghostMesh.castShadow=false;ghostMesh.receiveShadow=false;ghostMesh.renderOrder=2;scene.add(ghostMesh);ghostShape=ghost.shape}
+   ghostMesh.visible=true;ghostMesh.position.set(...ghost.position);ghostMesh.scale.set(...ghost.size);ghostMesh.rotation.order="YXZ";ghostMesh.rotation.y=ghost.rotation*Math.PI/2;ghostMesh.rotation.x=(ghost.tilt??0)*Math.PI/2;
+  }else if(ghostMesh)ghostMesh.visible=false;
+ }
+ function hitTest(clientX,clientY,exclude){
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
+  pointer.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2);
+  ray.setFromCamera(pointer,activeCamera);
+  const hits=ray.intersectObjects([...pieces.values()].filter(m=>m.userData.pieceId!==exclude),false);
+  if(hits.length){
+   const h=hits[0],normal=h.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
+   return {id:h.object.userData.pieceId,point:h.point.toArray(),normal:normal.toArray()};
+  }
+  const p=ray.ray.intersectPlane(ground,new THREE.Vector3());
+  if(!p||Math.abs(p.x)>100||Math.abs(p.z)>100)return null;
+  return {id:null,point:p.toArray(),normal:[0,1,0]};
+ }
  let oldWidth=0,oldHeight=0;
- function draw(state){
+ function draw(state,snapshot,selected=null,ghost=null){
+  if(snapshot)sync(snapshot,selected,ghost);
   const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));
   if(w!==oldWidth||h!==oldHeight){renderer.setSize(w,h,false);oldWidth=w;oldHeight=h}
   const f=cameraFrame(state,w/h);let camera;
   if(f.projection==='perspective'){camera=perspective;camera.aspect=f.aspect;camera.fov=f.fov}
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
-  camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();renderer.render(scene,camera);
+  camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,dispose(){renderer.dispose()}});
+ return Object.freeze({draw,hitTest,dispose(){library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
 }

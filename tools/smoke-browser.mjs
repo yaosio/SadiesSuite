@@ -50,11 +50,38 @@ try{
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    assert.notEqual(await page.locator('#camera-status').textContent(),'Isometric · 100% zoom','two-finger pinch must zoom');
   }
+  // Build in the real UI, not through a test-only model API.
+  await page.locator('#home').click();
+  await page.locator('[data-shape=block]').click();
+  const work=await page.locator('#workbench').boundingBox();
+  await page.mouse.click(work.x+work.width*.60,work.y+work.height*.40);
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
+  let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');
+  await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');
+  await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
+  await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);
+  await page.locator('#width').evaluate(el=>{el.value='2';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))});
+  doc=await saved();assert.equal(doc.pieces[0].size[0],2);
+  await page.locator('#copy-piece').click();assert.equal((await saved()).pieces.length,2);
+  await page.locator('#undo').click();assert.equal((await saved()).pieces.length,1);
+  await page.locator('#redo').click();assert.equal((await saved()).pieces.length,2);
+  if(await page.locator('#deselect').isVisible())await page.locator('#deselect').click();
+  await page.waitForTimeout(200);
+  await page.screenshot({path:resolve(root,'test-results/'+name+'-pieces.png')});
+  await page.reload({waitUntil:'load'});
+  assert.match(await page.locator('#workbench').getAttribute('aria-label'),/2 pieces/);
+  assert.ok(await page.locator('#camera-status').isVisible());
+  async function safeOverlay(){
+   const head=await page.locator('.top').boundingBox(),compass=await page.locator('.orientation').boundingBox(),status=await page.locator('footer').boundingBox();
+   assert.ok(compass.y>=head.y+head.height,'compass overlaps top controls');
+   assert.ok(status.y>=head.y+head.height,'zoom status overlaps top controls');
+  }
+  await safeOverlay();
   assert.ok(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth+1),'no horizontal overflow');
   if(await page.evaluate(()=>document.fullscreenEnabled)){
    await page.locator('#fullscreen').click();
    await page.waitForFunction(()=>!!document.fullscreenElement);
-   assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'true');
+   assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'true');await safeOverlay();
    await page.locator('#fullscreen').click();
    await page.waitForFunction(()=>!document.fullscreenElement);
    assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'false');
