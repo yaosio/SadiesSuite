@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull,surfaceProjection} from '../model/index.js?v=0.8.1';
-import {createPieceLibrary} from './pieces.js?v=0.8.1';
-import {createSurfacePainter} from './surface-paint.js?v=0.8.1';
+import {localAxes,pieceContains,primitiveHull,surfaceProjection,deriveJoinMasks} from '../model/index.js?v=0.8.2';
+import {createPieceLibrary} from './pieces.js?v=0.8.2';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.2';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -45,12 +45,14 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  function sync(snapshot,selected,ghost){
   if(previous!==snapshot){
-   const wanted=new Set(snapshot.pieces.map(p=>p.id));let shadowChanged=false;
+   const wanted=new Set(snapshot.pieces.map(p=>p.id)),joined=deriveJoinMasks(snapshot);let shadowChanged=false;
    for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     let m=pieces.get(piece.id);
     if(m&&m.userData.pieceShape!==piece.shape){painter.remove(m);group.remove(m);pieces.delete(piece.id);m=null;shadowChanged=true}
     if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;m.userData.pieceShape=piece.shape;pieces.set(piece.id,m);group.add(m);shadowChanged=true}
+    const joinMask=joined[piece.id]??0;
+    if(m.userData.joinMask!==joinMask){painter.remove(m);m.geometry=library.geometryFor({...piece,joinMask});m.userData.joinMask=joinMask;shadowChanged=true}
     const transformKey=[...piece.position,...piece.size,piece.rotation,piece.tilt].join('|');
     if(m.userData.transformKey!==transformKey){
      m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
@@ -139,7 +141,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
     const inner=selectionBounds(mesh);
     if(!containsSelectionBox(outer,inner))continue;
     const outerPiece=descriptors.get(outerMesh.userData.pieceId),innerPiece=descriptors.get(candidateId);
-    if(!outerPiece||!innerPiece||!pieceContains(outerPiece,innerPiece))continue;
+    if(!outerPiece||!innerPiece||!pieceContains({...outerPiece,joinMask:outerMesh.userData.joinMask??0},{...innerPiece,joinMask:mesh.userData.joinMask??0}))continue;
     nested.push({id:candidateId,depth:inner.getCenter(new THREE.Vector3()).dot(ray.ray.direction)});
     seen.add(candidateId);
    }
@@ -165,7 +167,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   for(const piece of previous.pieces){
    if(!wanted.has(piece.id))continue;
    const mesh=pieces.get(piece.id);if(!mesh)continue;
-   for(const point of primitiveHull(piece.shape).vertices){
+   for(const point of primitiveHull(piece.shape,mesh.userData.joinMask??0).vertices){
     v.set(...point).applyMatrix4(mesh.matrixWorld);
     cameraPoint.copy(v).applyMatrix4(activeCamera.matrixWorldInverse);
     if(cameraPoint.z>=-activeCamera.near){nearClipped=true;continue}

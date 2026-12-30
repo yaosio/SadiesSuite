@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.8.1';
+import {primitiveHull} from '../model/index.js?v=0.8.2';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -28,8 +28,8 @@ const SURFACES = Object.freeze({
 // It removes tiny inward tessellation diagonals while retaining the original
 // visible edge vertices. Block normals remain smoothly rounded; wedge facets
 // have flat normals. Model collision uses these very same supporting planes.
-function hullGeometry(shape,smooth){
- const {vertices,triangles}=primitiveHull(shape),positions=[],normals=[],uvs=[];
+function hullGeometry(shape,smooth,joinMask=0){
+ const {vertices,triangles}=primitiveHull(shape,joinMask),positions=[],normals=[],uvs=[];
  const vec=i=>new THREE.Vector3(...vertices[i]);
  const core=.425;
  for(let i=0;i<triangles.length;i+=3){
@@ -38,7 +38,20 @@ function hullGeometry(shape,smooth){
   const abs=[Math.abs(face.x),Math.abs(face.y),Math.abs(face.z)],axis=abs.indexOf(Math.max(...abs));
   for(const p of points){
    positions.push(p.x,p.y,p.z);
-   const norm=smooth?p.clone().sub(p.clone().clampScalar(-core,core)).normalize():face;
+   let norm=smooth?p.clone().sub(p.clone().clampScalar(-core,core)):face.clone();
+   if(smooth&&joinMask){
+    // On an unrounded joined end, side normals must continue along the
+    // longitudinal cross-section, while the interior cap retains its own
+    // outward face normal. The actual geometry is the model's convex hull.
+    for(let k=0;k<3;k++){
+     const coord=p.getComponent(k),bit=1<<(2*k+(coord>0?1:0));
+     if(joinMask&bit&&Math.abs(coord)>.499999){
+      if(axis===k&&Math.abs(face.getComponent(k))>.99999){norm.copy(face);break}
+      norm.setComponent(k,0);
+     }
+    }
+   }
+   if(norm.lengthSq()<1e-12)norm.copy(face);norm.normalize();
    normals.push(norm.x,norm.y,norm.z);
    if(axis===0)uvs.push(p.z+.5,p.y+.5);
    else if(axis===1)uvs.push(p.x+.5,p.z+.5);
@@ -73,7 +86,14 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const block=roundedBlock();
  const geometries={block,slab:block,cylinder:roundedCylinder(),
   sphere:new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge()};
- const materials=new Map(),textures=new Map();
+ const materials=new Map(),textures=new Map(),joined=new Map();
+ function geometryFor(piece){
+  if(piece.joinMask&&(piece.shape==='block'||piece.shape==='slab')){
+   if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
+   return joined.get(piece.joinMask);
+  }
+  return geometries[piece.shape];
+ }
  const loader=typeof document!=='undefined'?new THREE.TextureLoader():null;
  const textureFor=key=>{
   if(!loader)return null;
@@ -105,7 +125,7 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   return materials.get(cacheKey);
  }
  function meshFor(piece){
-  const geometry=geometries[piece.shape];
+  const geometry=geometryFor(piece);
   if(!geometry)throw Error('Unknown piece shape: '+piece.shape);
   const mesh=new THREE.Mesh(geometry,materialFor(piece.color,piece.material,piece.tint));
   mesh.position.set(...piece.position);
@@ -119,10 +139,10 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   return mesh;
  }
  function dispose(){
-  for(const geometry of new Set(Object.values(geometries)))geometry.dispose();
+  for(const geometry of new Set([...Object.values(geometries),...joined.values()]))geometry.dispose();
   for(const material of materials.values())material.dispose();
   for(const texture of textures.values())texture.dispose();
-  materials.clear();textures.clear();
+  materials.clear();textures.clear();joined.clear();
  }
- return Object.freeze({meshFor,setColor,dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,dispose});
 }

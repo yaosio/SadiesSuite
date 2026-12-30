@@ -30,6 +30,19 @@ const shapes={block:blockSeed(),cylinder:cylinderSeed(),sphere:new THREE.SphereG
 const data={};for(const [name,g] of Object.entries(shapes)){
  const p=g.attributes.position;data[name]=Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)]);g.dispose();
 }
+// Straight aligned block joins: extend the full rounded-rectangle
+// cross-section to a flush end plane. The resulting convex hull stays inside
+// the same normalized box and removes only the end bevel; the opposite end
+// and longitudinal corner roundings are unchanged. One axis at a time.
+for(let axis=0;axis<3;axis++)for(let ends=1;ends<=3;ends++){
+ const mask=ends<<(axis*2);
+ data['block'+mask]=data.block.map(point=>{
+  const v=[...point];
+  if((ends&1)&&v[axis]<=-.425+1e-6)v[axis]=-.5;
+  if((ends&2)&&v[axis]>=.425-1e-6)v[axis]=.5;
+  return v;
+ });
+}
 const script=fileURLToPath(new URL('./generate-shape-hulls.py',import.meta.url));
 const job=spawnSync('python3',[script],{input:JSON.stringify(data),encoding:'utf8'});
 if(job.stdout)process.stdout.write(job.stdout);if(job.stderr)process.stderr.write(job.stderr);

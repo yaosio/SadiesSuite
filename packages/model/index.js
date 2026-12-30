@@ -1,5 +1,5 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.4.0';
-import {convexSolidOverlap,CONTACT_EPS} from './solid-overlap.js?v=0.7.2';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.2';
+import {convexSolidOverlap,CONTACT_EPS} from './solid-overlap.js?v=0.8.2';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -254,8 +254,8 @@ export function halfExtents(piece){
 // The canonical primitive boundaries are shared with the renderer for
 // triangulation and verified against every rendered face in regression tests.
 // A broad AABB is only an inexpensive rejection, never the final decision.
-export function primitiveHull(shape){
- const key=shape==='slab'?'block':shape;
+export function primitiveHull(shape,joinMask=0){
+ const key=hullKey(shape,joinMask);
  if(!Object.hasOwn(SHAPE_HULLS,key))throw Error('Unknown shape');
  return SHAPE_HULLS[key];
 }
@@ -268,7 +268,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 // containment check, without changing the canonical inspectable source data.
 const FLAT_PLANES=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.planes.flat())]));
 const FLAT_VERTICES=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.vertices.flat())]));
-const hullKey=shape=>shape==='slab'?'block':shape;
+const hullKey=(shape,joinMask=0)=>shape==='block'||shape==='slab'?'block'+(joinMask||''):shape;
 export function pieceContains(outer,inner){
  if(!boundsContain(outer,inner))return false;
  const outerAxes=localAxes(outer),innerAxes=localAxes(inner);
@@ -276,7 +276,7 @@ export function pieceContains(outer,inner){
  // Map inner hull vertices into the outer primitive's normalized coordinates.
  const offset=outerAxes.map((axis,i)=>dot(axis,relative)/outer.size[i]);
  const matrix=outerAxes.map((axis,i)=>innerAxes.map((other,j)=>dot(axis,other)*inner.size[j]/outer.size[i]));
- const planes=FLAT_PLANES[hullKey(outer.shape)],epsilon=2e-6;
+ const planes=FLAT_PLANES[hullKey(outer.shape,outer.joinMask)],epsilon=2e-6;
  // Fast sufficient acceptance: if the whole inner bounding box is inside
  // every *actual surface plane* then the inner geometry is certainly inside.
  // A failed bound is not a rejection; check the exact vertices below.
@@ -288,7 +288,7 @@ export function pieceContains(outer,inner){
   if(support>planes[p+3]+epsilon){boxFits=false;break}
  }
  if(boxFits)return true;
- const vertices=FLAT_VERTICES[hullKey(inner.shape)];
+ const vertices=FLAT_VERTICES[hullKey(inner.shape,inner.joinMask)];
  const [m0,m1,m2]=matrix;
  for(let i=0;i<vertices.length;i+=3){
   const a=vertices[i],b=vertices[i+1],c=vertices[i+2];
@@ -305,9 +305,68 @@ export function piecesOverlap(a,b){
  if(ah.some((h,i)=>h+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS))return false;
  return convexSolidOverlap(a,b,localAxes(a),localAxes(b));
 }
-function preventSolidOverlap(candidate,pieces){
- for(const other of pieces){
-  if(other.id===candidate.id||!piecesOverlap(candidate,other))continue;
+// Derive flush same-finish joins from positions, never persist hidden mesh
+// state. Initial scope is a single local join axis per block/slab (straight
+// chains), fully matching tangential dimensions, and unpainted faces.
+const JOIN_EPS=1e-6,joinCache=new WeakMap();
+const eligibleJoin=p=>(p.shape==='block'||p.shape==='slab')&&!(p.art?.length);
+const axisBits=mask=>mask&3?0:mask&12?1:mask&48?2:-1;
+const faceBit=(p,worldAxis,worldSign)=>{
+ const axes=localAxes(p),local=axes.findIndex(a=>a[worldAxis]!==0);
+ return 1<<(2*local+(axes[local][worldAxis]*worldSign>0?1:0));
+};
+const joinFinish=p=>[p.color,p.material??defaultMaterial(p.color),p.tint??null].join('|');
+function potentialNeighbors(pieces){
+ const list=pieces.map(p=>{const h=halfExtents(p);return {p,min:p.position.map((v,i)=>v-h[i]),max:p.position.map((v,i)=>v+h[i])}}).sort((a,b)=>a.min[0]-b.min[0]);
+ const neighbors=new Map(pieces.map(p=>[p.id,[]]));let active=[];
+ for(const entry of list){
+  active=active.filter(other=>other.max[0]-entry.min[0]>CONTACT_EPS);
+  for(const other of active)if([1,2].every(i=>Math.min(entry.max[i],other.max[i])-Math.max(entry.min[i],other.min[i])>CONTACT_EPS)){
+   neighbors.get(entry.p.id).push(other.p);neighbors.get(other.p.id).push(entry.p);
+  }
+  active.push(entry);
+ }
+ return neighbors;
+}
+export function deriveJoinMasks(input){
+ const pieces=Array.isArray(input)?input:input.pieces;
+ if(Object.isFrozen(pieces)&&joinCache.has(pieces))return joinCache.get(pieces);
+ const eligible=pieces.filter(eligibleJoin),masks={};
+ if(eligible.length<2){const empty=Object.freeze(masks);if(Object.isFrozen(pieces))joinCache.set(pieces,empty);return empty}
+ const faces=new Map(),pairs=[];
+ const q=v=>Math.round(v/JOIN_EPS);
+ for(const p of eligible){
+  const h=halfExtents(p),finish=joinFinish(p);
+  for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+   const otherAxes=[0,1,2].filter(i=>i!==axis),plane=p.position[axis]+sign*h[axis];
+   const key=[finish,axis,q(plane),...otherAxes.flatMap(i=>[q(p.position[i]),q(h[i])])].join(':');
+   const prior=faces.get(key)??[];
+   for(const f of prior)if(f.sign!==sign&&Math.abs(f.plane-plane)<=JOIN_EPS&&otherAxes.every(i=>Math.abs(f.p.position[i]-p.position[i])<=JOIN_EPS&&Math.abs(f.h[i]-h[i])<=JOIN_EPS))
+    pairs.push({a:f.p,b:p,bitA:faceBit(f.p,axis,f.sign),bitB:faceBit(p,axis,sign)});
+   prior.push({p,h,plane,sign});faces.set(key,prior);
+  }
+ }
+ pairs.sort((x,y)=>x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
+ const neighbors=potentialNeighbors(pieces);
+ for(const {a,b,bitA,bitB} of pairs){
+  const oldA=masks[a.id]??0,oldB=masks[b.id]??0;
+  if((oldA&bitA)||(oldB&bitB)||(oldA&&axisBits(oldA)!==axisBits(bitA))||(oldB&&axisBits(oldB)!==axisBits(bitB)))continue;
+  const maskA=oldA|bitA,maskB=oldB|bitB;
+  const expandedA={...a,joinMask:maskA},expandedB={...b,joinMask:maskB};
+  // Expanded rounded ends stay inside their old AABBs. Check every
+  // potentially intersecting outsider against the actual new hulls.
+  const collides=p=>neighbors.get(p.id).some(other=>piecesOverlap(p,{...other,joinMask:masks[other.id]??0}));
+  if(collides(expandedA)||collides(expandedB))continue;
+  masks[a.id]=maskA;masks[b.id]=maskB;
+ }
+ const result=Object.freeze(masks);if(Object.isFrozen(pieces))joinCache.set(pieces,result);return result;
+}
+function preventSolidOverlap(candidate,pieces,derivedMasks=null){
+ const outside=pieces.some(p=>p.id===candidate.id)?pieces.filter(p=>p.id!==candidate.id):pieces;
+ const masks=derivedMasks??deriveJoinMasks(outside);
+ for(const source of outside){
+  const other={...source,joinMask:masks[source.id]??0};
+  if(!piecesOverlap(candidate,other))continue;
   if(pieceContains(candidate,other)||pieceContains(other,candidate))throw Error('A piece cannot completely enclose another piece.');
   throw Error('Pieces cannot overlap. Choose a clear spot.');
  }
@@ -326,7 +385,8 @@ function preventAssemblyOverlap(members,outside){
   const half=halfExtents(p);
   return half.every((h,i)=>p.position[i]+h>=min[i]-1e-6&&p.position[i]-h<=max[i]+1e-6);
  });
- for(const q of members)preventSolidOverlap(q,nearby);
+ const memberMasks=deriveJoinMasks(members),outsideMasks=deriveJoinMasks(outside);
+ for(const q of members)preventSolidOverlap({...q,joinMask:memberMasks[q.id]??0},nearby,outsideMasks);
 }
 // Sweep the source pieces along world X before exact pairwise checks. A
 // hundred disconnected details do not require a quadratic full comparison.
@@ -348,7 +408,7 @@ export function pieceSupport(piece,direction){
  const axes=localAxes(piece);
  const local=axes.map((axis,i)=>dot(axis,direction)*piece.size[i]);
  let max=-Infinity;
- for(const v of primitiveHull(piece.shape).vertices)max=Math.max(max,dot(local,v));
+ for(const v of primitiveHull(piece.shape,piece.joinMask).vertices)max=Math.max(max,dot(local,v));
  return max;
 }
 // Floor checks use support of the visible, rotated primitive, not a
@@ -400,10 +460,11 @@ function snapAssemblyPlacement(members,hit,snap,step){
  if(snap&&axes[axis]>.92)normal=normal.map((v,i)=>i===axis?Math.sign(v):0);
  const opposite=normal.map(v=>-v);
  let support=-Infinity;
+ const masks=deriveJoinMasks(members);
  const min=[-Infinity,-Infinity,-Infinity],max=[Infinity,Infinity,Infinity];
  for(const p of members){
   const offset=p.position.map((v,i)=>v-anchor[i]);
-  support=Math.max(support,pieceSupport(p,opposite)+dot(offset,opposite));
+  support=Math.max(support,pieceSupport({...p,joinMask:masks[p.id]??0},opposite)+dot(offset,opposite));
   for(let i=0;i<3;i++){
    min[i]=Math.max(min[i],-maxPosition-offset[i]);
    max[i]=Math.min(max[i],maxPosition-offset[i]);
@@ -502,7 +563,7 @@ function convexFootprint(points){
 }
 function supportFootprint(piece,axis,sign){
  const tangents=[0,1,2].filter(i=>i!==axis),axes=localAxes(piece);
- const points=primitiveHull(piece.shape).vertices.map(v=>[0,1,2].map(i=>
+ const points=primitiveHull(piece.shape,piece.joinMask).vertices.map(v=>[0,1,2].map(i=>
   axes[0][i]*piece.size[0]*v[0]+axes[1][i]*piece.size[1]*v[1]+axes[2][i]*piece.size[2]*v[2]));
  const support=Math.max(...points.map(p=>sign*p[axis]));
  const polygon=convexFootprint(points.filter(p=>Math.abs(sign*p[axis]-support)<=3e-6).map(p=>tangents.map(i=>p[i])));
@@ -566,10 +627,11 @@ function nearbyAlignments(piece,target,axis,raw,ordinary){
 export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
  const ordinary=snapPlacement(piece,hit,snap);
  const ignored=excludeId??piece.id;
+ const outside=doc?.pieces?.filter(p=>p.id!==ignored)??[],outsideMasks=deriveJoinMasks(outside);
  const validPosition=position=>{
   if(!position.every(v=>finite(v)&&Math.abs(v)<=maxPosition))return false;
   const candidate={...piece,id:ignored,position};
-  try{requireAboveFloor(candidate);preventSolidOverlap(candidate,doc?.pieces??[]);return true}catch{return false}
+  try{requireAboveFloor(candidate);preventSolidOverlap(candidate,outside,outsideMasks);return true}catch{return false}
  };
  const result=(position=ordinary,kind=null,targetId=null,contact=false,valid=validPosition(position),contactPoint=null,contactNormal=null)=>Object.freeze({position:Object.freeze([...position]),ordinary,
   assisted:position.some((v,i)=>Math.abs(v-ordinary[i])>1e-7),kind,targetId,contact:contact&&valid,valid,
@@ -581,7 +643,7 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
  // Tangential magnetism only on an actual, axis-aligned flat face. Curved
  // facets and bevels cannot be mistaken for an entire bounding-box face.
  if(hit.id!=null&&hit.id!==ignored&&absolute[axis]>.99999){
-  const target=doc.pieces.find(p=>p.id===hit.id);
+  const targetRaw=outside.find(p=>p.id===hit.id),target=targetRaw?{...targetRaw,joinMask:outsideMasks[targetRaw.id]??0}:null;
   if(target){
    const targetFace=supportFootprint(target,axis,sign),movingFace=supportFootprint(piece,axis,-sign);
    const plane=target.position[axis]+sign*targetFace.support;
@@ -611,8 +673,8 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
  // including the exact floor support, unchanged.
  if(hit.id==null&&axis===1&&sign===1&&absolute[axis]>.99999){
   const movingHalf=halfExtents(piece),candidates=[],movingFaces=new Map();
-  for(const target of doc.pieces){
-   if(target.id===ignored)continue;
+  for(const rawTarget of outside){
+   const target={...rawTarget,joinMask:outsideMasks[rawTarget.id]??0};
    const targetHalf=halfExtents(target);
    for(const sideAxis of [0,2])for(const sideSign of [-1,1]){
     const approximate=target.position[sideAxis]+sideSign*(targetHalf[sideAxis]+movingHalf[sideAxis]);

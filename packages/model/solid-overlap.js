@@ -1,10 +1,10 @@
 // Solid intersection of the actual canonical convex primitives.
 // Broad phase is handled by the caller. GJK is the fast common case;
 // ambiguous/degenerate simplices fall back to the complete polyhedral SAT.
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.7.1';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.2';
 
 export const CONTACT_EPS=2e-6;
-const keyFor=shape=>shape==='slab'?'block':shape;
+const keyFor=piece=>piece.shape==='block'||piece.shape==='slab'?'block'+(piece.joinMask||''):piece.shape;
 const vertices=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.vertices.flat())]));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -15,7 +15,7 @@ function descriptor(piece,axes,shrink){
  // asymmetric wedges. Max displacement is at most CONTACT_EPS, rather than
  // an amount proportional to the entire world or to the smallest dimension.
  const factor=shrink?1-CONTACT_EPS/Math.max(...piece.size):1;
- return {shape:keyFor(piece.shape),position:piece.position,axes,size:piece.size.map(v=>v*factor),verts:vertices[keyFor(piece.shape)]};
+ return {shape:keyFor(piece),position:piece.position,axes,size:piece.size.map(v=>v*factor),verts:vertices[keyFor(piece)]};
 }
 function supportRelative(p,d){
  const [x,y,z]=p.axes.map((a,i)=>dot(a,d)*p.size[i]);

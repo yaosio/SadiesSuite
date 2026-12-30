@@ -258,3 +258,9 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .camera-cluster .camera-advanced button svg{width:18px;height:18px}
 @media(max-width:480px){.top .brand{width:44px;min-width:44px;padding:0;justify-content:center;gap:0}.top .brand h1{display:none}.camera-cluster{gap:2px}.camera-cluster .camera-advanced{position:fixed;top:calc(max(5px,env(safe-area-inset-top)) + 85px);left:50%;right:auto;transform:translateX(-50%)}
 #camera-tools-toggle{min-width:44px;width:44px;padding:2px 0}}
+
+/* Small touch cue; the geometry itself communicates a successful join. */
+#snap-cue{width:17px;height:17px;font-size:11px;border-width:1px;box-shadow:0 0 0 2px #72b89130}
+#snap-cue[data-blocked=false]{box-shadow:0 0 0 2px #60e99544,0 0 7px #57eb8a66}
+#snap-cue[data-magnet=true][data-blocked=false]{box-shadow:0 0 0 2px #ffd85e66,0 0 9px #ffe18599}
+#snap-cue[data-blocked=true]{width:22px;height:22px;font-size:14px;box-shadow:0 0 0 2px #da616740}
