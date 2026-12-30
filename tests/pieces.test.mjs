@@ -22,3 +22,13 @@ test('placed instances share resources instead of creating bespoke geometry',()=
   assert.notEqual(first.material,second.material);
  }finally{lib.dispose()}
 });
+
+test('independent custom tints preserve material and share cached combinations',()=>{
+ const lib=createPieceLibrary();
+ try{
+  const data={...makePiece('slab','azure','timber','#4078c0'),position:[0,0,0]},a=lib.meshFor(data),b=lib.meshFor(data);
+  assert.equal(a.material,b.material);assert.equal(a.material.color.getHexString(),'4078c0');
+  lib.setColor(a,'azure','stone','#4078c0');assert.equal(a.material.color.getHexString(),'4078c0');assert.notEqual(a.material,b.material);
+  lib.setColor(a,'azure','timber','#4078c0');assert.equal(a.material,b.material);
+ }finally{lib.dispose()}
+});
