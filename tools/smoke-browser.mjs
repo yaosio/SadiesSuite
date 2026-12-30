@@ -29,8 +29,8 @@ try{
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))errors.push(name+' '+m.text())});
   await page.goto(url+'/',{waitUntil:'load'});
   await page.waitForURL('**/apps/workshop/');
-  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.8\.2$/);
-  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.8\.2$/);
+  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.8\.3$/);
+  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.8\.3$/);
   await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
   assert.equal(await page.locator('#notice').isVisible(),false);assert.equal(await page.locator('#finish-toggle').count(),0);
   const before=await page.locator('#workbench').screenshot();
@@ -104,8 +104,8 @@ try{
   }else{await page.mouse.move(hx,hy);await page.mouse.down();await page.mouse.move(hx+dx,hy+dy,{steps:6});await page.mouse.up()}
   await page.waitForFunction(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))).pieces[0].size[0]>1);
   doc=await saved();assert.ok(doc.pieces[0].size[0]>1);
-  await page.locator('#object-menu').click();assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');if(await page.locator('#edit-panel').getAttribute('data-layout')!=='overflow')assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).pointerEvents),'none');await page.screenshot({path:resolve(root,'test-results/'+name+'-actions.png')});await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
-  await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);
+  await page.locator('#object-menu').click();assert.equal(await page.locator('#edit-panel').getAttribute('data-layout'),'strip');assert.ok((await page.locator('#edit-panel').boundingBox()).height<=56,'one compact row');const flipLocation=await page.locator('#flip-piece').boundingBox();await page.screenshot({path:resolve(root,'test-results/'+name+'-actions.png')});await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
+  await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);assert.deepEqual(await page.locator('#flip-piece').boundingBox(),flipLocation,'stable flip button does not move after orientation changes');
   await page.locator('#copy-piece').click();assert.equal((await saved()).pieces.length,2);
   await page.locator('#undo').click();assert.equal((await saved()).pieces.length,1);
   await page.locator('#redo').click();assert.equal((await saved()).pieces.length,2);

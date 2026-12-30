@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull,surfaceProjection,deriveJoinMasks} from '../model/index.js?v=0.8.2';
-import {createPieceLibrary} from './pieces.js?v=0.8.2';
-import {createSurfacePainter} from './surface-paint.js?v=0.8.2';
+import {localAxes,pieceContains,primitiveHull,surfaceProjection,deriveJoinMasks} from '../model/index.js?v=0.8.3';
+import {createPieceLibrary} from './pieces.js?v=0.8.3';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.3';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -39,11 +39,42 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  function clearDraftOutlines(wanted=new Set()){
   for(const [id,outline] of draftOutlines)if(!wanted.has(id)){scene.remove(outline);outline.geometry.dispose();outline.material.dispose();draftOutlines.delete(id)}
  }
+ // Actual XZ projected hull outlines, drawn quietly on the floor. The
+ // guide is scene geometry, so its depth and orientation match the camera.
+ const floorGuide=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x386fa5,transparent:true,opacity:.55,depthWrite:false,depthTest:false}));
+ floorGuide.renderOrder=7;floorGuide.visible=false;scene.add(floorGuide);
+ let floorDoc=null,floorKey='';
+ function projectedHull(points){
+  const sorted=[...points].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const lower=[],upper=[];
+  for(const p of sorted){while(lower.length>=2&&cross(lower.at(-2),lower.at(-1),p)<=1e-7)lower.pop();lower.push(p)}
+  for(const p of sorted.reverse()){while(upper.length>=2&&cross(upper.at(-2),upper.at(-1),p)<=1e-7)upper.pop();upper.push(p)}
+  return [...lower.slice(0,-1),...upper.slice(0,-1)];
+ }
+ function updateFloorGuide(snapshot,ids,active){
+  const key=ids.join('|')+(active?'!':'');
+  floorGuide.visible=ids.length>0;
+  if(floorDoc===snapshot&&floorKey===key)return;
+  floorDoc=snapshot;floorKey=key;
+  const wanted=new Set(ids),segments=[],points=[],v=new THREE.Vector3(),center=new THREE.Vector3();let count=0;
+  const loop=pts=>{const hull=projectedHull(pts);for(let i=0;i<hull.length;i++){const a=hull[i],b=hull[(i+1)%hull.length];segments.push(a[0],.024,a[1],b[0],.024,b[1])}};
+  for(const p of snapshot.pieces)if(wanted.has(p.id)){
+   const mesh=pieces.get(p.id);if(!mesh)continue;
+   if(ids.length<=40){
+    const footprint=primitiveHull(p.shape,mesh.userData.joinMask??0).vertices.map(point=>{v.set(...point).applyMatrix4(mesh.matrixWorld);return [v.x,v.z]});loop(footprint);
+   }else{const box=new THREE.Box3().setFromObject(mesh);points.push([box.min.x,box.min.z],[box.min.x,box.max.z],[box.max.x,box.min.z],[box.max.x,box.max.z])}
+   center.add(mesh.position);count++;
+  }
+  if(points.length)loop(points);
+  if(active&&count){center.multiplyScalar(1/count);segments.push(center.x,.024,center.z,center.x,center.y,center.z)}
+  floorGuide.geometry.dispose();floorGuide.geometry=new THREE.BufferGeometry();floorGuide.geometry.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));
+ }
  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x83baf1,transparent:true,opacity:.48,depthWrite:false});
  const invalidGhostMaterial=new THREE.MeshBasicMaterial({color:0xda6167,transparent:true,opacity:.44,depthWrite:false});
  const ghosts=[];let activeCamera=orthographic,previous=null;
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
- function sync(snapshot,selected,ghost){
+ function sync(snapshot,selected,ghost,guide){
   if(previous!==snapshot){
    const wanted=new Set(snapshot.pieces.map(p=>p.id)),joined=deriveJoinMasks(snapshot);let shadowChanged=false;
    for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
@@ -80,6 +111,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
     outline.setFromObject(m);
    }
   }else clearDraftOutlines();
+  updateFloorGuide(snapshot,guide?.ids??[],guide?.active);
   const proposed=Array.isArray(ghost)?ghost:ghost?[ghost]:[];
   // A reusable object previews every part, using the same shared shape meshes.
   while(ghosts.length>proposed.length){const m=ghosts.pop();scene.remove(m)}
@@ -206,8 +238,8 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   });
  }
  let oldWidth=0,oldHeight=0;
- function draw(state,snapshot,selected=null,ghost=null){
-  if(snapshot)sync(snapshot,selected,ghost);
+ function draw(state,snapshot,selected=null,ghost=null,guide=null){
+  if(snapshot)sync(snapshot,selected,ghost,guide);
   const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));
   if(w!==oldWidth||h!==oldHeight){renderer.setSize(w,h,false);oldWidth=w;oldHeight=h}
   const f=cameraFrame(state,w/h);let camera;
@@ -215,5 +247,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }

@@ -264,3 +264,19 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 #snap-cue[data-blocked=false]{box-shadow:0 0 0 2px #60e99544,0 0 7px #57eb8a66}
 #snap-cue[data-magnet=true][data-blocked=false]{box-shadow:0 0 0 2px #ffd85e66,0 0 9px #ffe18599}
 #snap-cue[data-blocked=true]{width:22px;height:22px;font-size:14px;box-shadow:0 0 0 2px #da616740}
+
+/* Only the manipulation handles live near the object. Action buttons stay
+   in a single anchored toolbar, so rotating or scaling cannot reshuffle them. */
+.piece-row #object-menu{font-size:24px;font-weight:750;min-width:44px;min-height:44px}
+.piece-row #cycle-piece{font-size:12px;font-weight:700;min-width:44px;min-height:44px}
+.piece-row #object-menu[hidden],.piece-row #cycle-piece[hidden]{display:none}
+#edit-panel[data-layout=strip]{position:static;order:1;inset:auto;width:max-content;max-width:calc(100vw - 16px);height:auto;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:2px;overflow-x:auto;padding:3px;background:#f8fbfff2;border:1px solid #d0ddeb;border-radius:11px;pointer-events:auto;box-shadow:0 2px 5px #344b6516;z-index:4}
+#edit-panel[data-layout=strip] button:not([hidden]){position:static;transform:none;flex:0 0 44px;border:0;background:transparent;box-shadow:none;border-radius:7px}
+#edit-panel[data-layout=strip] button:not([hidden]):active,#edit-panel[data-layout=strip] button:not([hidden]):hover{background:#e6eef9}
+#edit-panel[data-layout=strip][hidden]{display:none}
+#resize-handles #vertical-move{width:44px;height:44px;min-width:44px;min-height:44px;background:#edf7ffea;color:#245c91;border:1.5px solid #6b9eca;border-radius:50%;font-size:23px;font-weight:800;cursor:ns-resize;touch-action:none}
+#resize-handles #vertical-move[data-dragging=true]{background:#327ab9;color:white;box-shadow:0 0 0 4px #70b1e747}
+#resize-handles #vertical-move[hidden]{display:none}
+@media(max-width:387px){.piece-row:has(#object-menu:not([hidden])){max-width:calc(100vw - 16px)}.piece-tools:has(#object-menu:not([hidden]))~.toolbar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 53px)}}
+
+#resize-handles #vertical-move svg{width:24px;height:24px;stroke-width:2;pointer-events:none}

@@ -1,10 +1,10 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.2';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor} from '../../packages/model/index.js?v=0.8.2';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.2';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.8.2';
-import {layoutActions} from './action-layout.js?v=0.8.2';
-import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.8.2';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.3';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.8.3';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.3';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.8.3';
+import {layoutActions} from './action-layout.js?v=0.8.3';
+import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.8.3';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 // Isolate v3 artwork from older cached Workshop versions, which cannot
@@ -25,13 +25,14 @@ let selected=null,placing=null,color='wood',material='timber',tint=null,snapping
 let groupDraft=null,editingGroupId=null,advancedActions=false,snapCue=null,proposedSnap=null,blockedCue=null,ghostValid=false,placementHit=null;
 const snapEngagement=createSnapEngagement(),snapSound=createSnapSound();let pulseCue=null,pulseTimer=null;
 document.addEventListener('pointerdown',()=>snapSound.prepare(),{capture:true,passive:true});
-let brush=false,brushColor='coral',brushTint=null,brushWidth=112,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
+let brush=false,brushColor='coral',brushTint=null,brushWidth=112,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,verticalDrag=null,verticalGeometry=null,menuOpen=false,lastPick=null;
 try{adapter=createWorkbench(canvas,{invalidate:repaint})}catch(error){$('notice').hidden=false;console.error(error)}
 let drawnDocument=null,drawnView=null;
 function drawFrame(){
  if(!adapter)return;
  const doc=strokePreview??editPreview??editor.snapshot();
- adapter.draw(view,doc,renderSelection(),ghost);drawnDocument=doc;drawnView=view;
+ const group=activeGroup(doc),ids=selected&&!brush&&!isPlacing()&&!groupDraft?(group?group.ids:[selected]):[];
+ adapter.draw(view,doc,renderSelection(),ghost,{ids,active:!!verticalDrag||!!moveCandidate});drawnDocument=doc;drawnView=view;
  positionHandles();positionSnapCue()
 }
 function ensurePickGeometry(){
@@ -243,6 +244,7 @@ function updateEditor(){
  const g=activeGroup();
  if(lastPick){const ids=new Set(editor.snapshot().pieces.map(p=>p.id));if(!selected||!lastPick.ids.includes(selected)||lastPick.ids.some(id=>!ids.has(id)))lastPick=null}
  $('edit-panel').hidden=!piece||!menuOpen||!!groupDraft||!$('paint-panel').hidden;
+ $('edit-panel').dataset.layout='strip';
  $('resize-handles').hidden=!piece||brush||isPlacing()||!!groupDraft;
  const paintOpen=!$('paint-panel').hidden;
  $('paint-tool').setAttribute('aria-expanded',String(paintOpen));
@@ -257,6 +259,9 @@ function updateEditor(){
  $('material-tray').hidden=!showingTextures;$('colors').hidden=showingTextures;
  $('paint-heading').textContent=brush?'Draw with your finger':g?'Group finish':piece?'Finish '+piece.shape:placing?'Color '+placing:'Tap a piece for finish';
  updatePlacementHint();
+ $('object-menu').hidden=!piece||brush||isPlacing()||!!groupDraft||paintOpen;
+ $('cycle-piece').hidden=$('object-menu').hidden||(lastPick?.ids.length??0)<2;
+ $('cycle-piece').textContent=String((lastPick?.i??0)+1)+'/'+String(lastPick?.ids.length??1);
  $('object-menu').setAttribute('aria-expanded',String(menuOpen));
  if(piece){
   $('piece-name').textContent=g?'Group · '+g.ids.length+' pieces':piece.shape[0].toUpperCase()+piece.shape.slice(1);
@@ -282,7 +287,7 @@ function updateEditor(){
 function edit(command){
  try{editor.dispatch(command);persist();clearFeedback();updateEditor();return true}catch(error){showFeedback(error.message);return false}
 }
-function choose(id){if(selected!==id){menuOpen=false;advancedActions=false}if(editingGroupId&&groupOf(id)?.id!==editingGroupId)editingGroupId=null;selected=id;placing=null;placingObject=null;snapCue=null;proposedSnap=null;blockedCue=null;ghostValid=false;ghost=null;editPreview=null;moveCandidate=null;if(id)setTray(false);updateEditor()}
+function choose(id){if(selected!==id){menuOpen=false;advancedActions=false}if(editingGroupId&&groupOf(id)?.id!==editingGroupId)editingGroupId=null;selected=id;placing=null;placingObject=null;snapCue=null;proposedSnap=null;blockedCue=null;ghostValid=false;ghost=null;editPreview=null;moveCandidate=null;if(id){setTray(false);$('intro').hidden=true}updateEditor()}
 function setTray(open){$('piece-tray').hidden=!open;$('pieces-toggle').setAttribute('aria-expanded',String(open))}
 function setPaint(open){$('paint-panel').hidden=!open;if(!open){textureOpen=false;brush=false;cancelStroke()}}
 function setCameraTools(open){$('camera-advanced').hidden=!open;$('camera-tools-toggle').setAttribute('aria-expanded',String(open))}
@@ -423,9 +428,9 @@ function placeButton(button,x,y){button.style.left=x+'px';button.style.top=y+'px
 function positionHandles(){
  const piece=projectedPiece(),overlay=$('resize-handles'),lines=$('handle-lines'),doc=editPreview??editor.snapshot(),g=activeGroup(doc);
  if(!piece||brush||isPlacing()||groupDraft||!$('paint-panel').hidden||!adapter){overlay.hidden=true;$('edit-panel').hidden=true;lines.replaceChildren();return}
- const data=g?[]:adapter.projectHandles(piece);if(!g&&data.length!==3){overlay.hidden=true;$('edit-panel').hidden=true;return}
+ const data=g?[]:adapter.projectHandles(piece);if(!g&&data.length!==3){overlay.hidden=true;return}
  const center=g?adapter.projectPoint(groupAnchor(doc,g.id)):data[0].origin;if(!center){overlay.hidden=true;return}
- if(center.x<-25||center.x>innerWidth+25||center.y<22||center.y>innerHeight-22){overlay.hidden=true;$('edit-panel').hidden=true;return}
+ if(center.x<-25||center.x>innerWidth+25||center.y<22||center.y>innerHeight-22){overlay.hidden=true;return}
  overlay.hidden=false;lines.replaceChildren();handleGeometry.clear();
  for(const b of overlay.querySelectorAll('[data-axis]'))b.hidden=!!g;
  const placed=[];
@@ -441,25 +446,53 @@ function positionHandles(){
   handleGeometry.set(h.axis,h);
   const line=document.createElementNS(ns,'line');line.setAttribute('x1',String(h.face.x));line.setAttribute('y1',String(h.face.y));line.setAttribute('x2',String(x));line.setAttribute('y2',String(y));line.setAttribute('stroke',axisColors[h.axis]);line.setAttribute('opacity','.8');if(!menuOpen)lines.appendChild(line);
  }
- const menu=$('object-menu'),cycle=$('cycle-piece'),num=lastPick?.ids.length??0;cycle.hidden=num<2;
  const bounds=adapter.projectBounds(g?g.ids:piece.id)??{left:center.x-8,right:center.x+8,top:center.y-8,bottom:center.y+8};
- const viewport={left:5,top:5,right:innerWidth-5,bottom:innerHeight-5};
- // Reserve actual, visible chrome rather than guessing device-specific offsets.
- const chrome=[...document.querySelectorAll('.top,.orientation,footer,.piece-row,.toolbar,.piece-tray,.camera-advanced')].filter(el=>!el.hidden&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
- const anchorLayout=layoutActions({object:bounds,viewport,count:num>=2?2:1,occupied:[...chrome,...placed]});
- const anchor=anchorLayout.positions[0]??{x:clamp(center.x+52,27,innerWidth-28),y:clamp(center.y+45,100,innerHeight-78)};
- placeButton(menu,anchor.x,anchor.y);
- const occupied=[...chrome,anchor];
- if(num>=2){const spot=anchorLayout.positions[1]??{x:clamp(anchor.x+48,25,innerWidth-25),y:anchor.y};placeButton(cycle,spot.x,spot.y);occupied.push(spot);cycle.textContent=(lastPick.i+1)+'/'+num}
- if(menuOpen){
-  const panel=$('edit-panel');panel.hidden=false;
-  const buttons=[...panel.querySelectorAll('button')].filter(b=>!b.hidden);
-  const layout=layoutActions({object:bounds,viewport,count:buttons.length,occupied});
-  panel.dataset.layout=layout.overflow?'overflow':layout.mode;
-  if(!layout.overflow)for(let i=0;i<buttons.length;i++)placeButton(buttons[i],layout.positions[i].x,layout.positions[i].y)
- }
+ const arrow=$('vertical-move'),anchor=g?groupAnchor(doc,g.id):piece.position;
+ const next=adapter.projectPoint([anchor[0],anchor[1]+1,anchor[2]]),pixelsPerUnit=Math.max(12,Math.abs((next?.y??center.y-24)-center.y));
+ verticalGeometry={pixelsPerUnit};
+ // The arrow is a direct manipulation handle, not a floating action menu.
+ // Keep its visible linkage to the object and avoid the resize hit targets.
+ const face={x:center.x,y:bounds.top};
+ const viewport={left:5,top:88,right:innerWidth-5,bottom:innerHeight-65};
+ const chrome=[...document.querySelectorAll('.top,.orientation,footer,.piece-row,.toolbar,.piece-tray,.camera-advanced,#edit-panel')].filter(el=>!el.hidden&&el.getClientRects().length).map(el=>el.getBoundingClientRect());
+ const layout=layoutActions({object:bounds,viewport,count:1,occupied:[...chrome,...placed]});
+ let spot={x:clamp(center.x,25,innerWidth-25),y:bounds.top-29};
+ if(spot.y<112||placed.some(q=>Math.hypot(q.x-spot.x,q.y-spot.y)<47))spot=layout.positions[0]??{x:clamp(bounds.right+27,25,innerWidth-25),y:clamp(center.y,112,innerHeight-72)};
+ if(verticalDrag)spot=verticalDrag.spot; // captured finger stays attached to its initial handle
+ placeButton(arrow,spot.x,spot.y);arrow.hidden=menuOpen;
+ if(!menuOpen){const line=document.createElementNS(ns,'line');line.setAttribute('x1',String(face.x));line.setAttribute('y1',String(face.y));line.setAttribute('x2',String(spot.x));line.setAttribute('y2',String(spot.y));line.setAttribute('stroke','#3678ad');line.setAttribute('stroke-dasharray','3 4');line.setAttribute('opacity','.75');lines.appendChild(line)}
+ if(menuOpen){$('edit-panel').hidden=false;$('edit-panel').dataset.layout='strip'}
 
 }
+const liftHandle=$('vertical-move');
+liftHandle.addEventListener('pointerdown',e=>{
+ const piece=selectedPiece(),group=activeGroup();if(!piece||!verticalGeometry)return;
+ const doc=editor.snapshot(),ids=group?group.ids:[piece.id],rect=liftHandle.getBoundingClientRect();
+ e.stopPropagation();liftHandle.setPointerCapture(e.pointerId);
+ verticalDrag={id:e.pointerId,doc,piece,group,range:verticalMoveRange(doc,ids),y:e.clientY,pixelsPerUnit:verticalGeometry.pixelsPerUnit,delta:0,command:null,spot:{x:rect.x+rect.width/2,y:rect.y+rect.height/2}};
+ liftHandle.dataset.dragging='true';clearFeedback();repaint();
+});
+liftHandle.addEventListener('pointermove',e=>{
+ const drag=verticalDrag;if(!drag||drag.id!==e.pointerId)return;
+ const desired=(drag.y-e.clientY)/drag.pixelsPerUnit,dy=verticalMoveDelta(drag.range,desired,snapping);
+ const cmd=drag.group?{type:'move-group',id:drag.group.id,delta:[0,dy,0]}:{type:'move',id:drag.piece.id,position:[drag.piece.position[0],drag.piece.position[1]+dy,drag.piece.position[2]]};
+ try{const proposed=Math.abs(dy)<1e-8?drag.doc:applyCommand(drag.doc,cmd);drag.delta=dy;drag.command=cmd;editPreview=proposed;repaint()}catch(error){showFeedback(error.message)}
+});
+function finishLift(e,commit){
+ const drag=verticalDrag;if(!drag||drag.id!==e.pointerId)return;
+ verticalDrag=null;editPreview=null;delete liftHandle.dataset.dragging;
+ if(commit&&Math.abs(drag.delta)>1e-8&&drag.command)edit(drag.command);else updateEditor();
+}
+liftHandle.addEventListener('pointerup',e=>finishLift(e,true));
+liftHandle.addEventListener('pointercancel',e=>finishLift(e,false));
+liftHandle.addEventListener('lostpointercapture',e=>finishLift(e,false));
+liftHandle.addEventListener('keydown',e=>{
+ if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+ const piece=selectedPiece(),g=activeGroup();if(!piece)return;
+ const dy=verticalMoveDelta(verticalMoveRange(editor.snapshot(),g?g.ids:[piece.id]),e.key==='ArrowUp'?.25:-.25,snapping);
+ if(Math.abs(dy)<1e-8)return;
+ edit(g?{type:'move-group',id:g.id,delta:[0,dy,0]}:{type:'move',id:piece.id,position:[piece.position[0],piece.position[1]+dy,piece.position[2]]})
+});
 for(const button of document.querySelectorAll('[data-axis]')){
  button.addEventListener('pointerdown',e=>{
   const piece=selectedPiece(),axis=Number(button.dataset.axis),h=handleGeometry.get(axis);if(!piece||!h)return;
