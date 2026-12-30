@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains} from '../model/index.js?v=0.5.0';
-import {createPieceLibrary} from './pieces.js?v=0.5.0';
+import {localAxes,pieceContains} from '../model/index.js?v=0.6.0';
+import {createPieceLibrary} from './pieces.js?v=0.6.0';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -39,7 +39,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   for(const [id,outline] of draftOutlines)if(!wanted.has(id)){scene.remove(outline);outline.geometry.dispose();outline.material.dispose();draftOutlines.delete(id)}
  }
  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x83baf1,transparent:true,opacity:.48,depthWrite:false});
- let ghostMesh=null,ghostShape=null,activeCamera=orthographic,previous=null;
+ const ghosts=[];let activeCamera=orthographic,previous=null;
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  function sync(snapshot,selected,ghost){
   if(previous!==snapshot){
@@ -75,10 +75,14 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
     outline.setFromObject(m);
    }
   }else clearDraftOutlines();
-  if(ghost){
-   if(!ghostMesh||ghostShape!==ghost.shape){if(ghostMesh)scene.remove(ghostMesh);ghostMesh=library.meshFor(ghost);ghostMesh.material=ghostMaterial;ghostMesh.castShadow=false;ghostMesh.receiveShadow=false;ghostMesh.renderOrder=2;scene.add(ghostMesh);ghostShape=ghost.shape}
-   ghostMesh.visible=true;ghostMesh.position.set(...ghost.position);ghostMesh.scale.set(...ghost.size);ghostMesh.rotation.order="YXZ";ghostMesh.rotation.y=ghost.rotation*Math.PI/2;ghostMesh.rotation.x=(ghost.tilt??0)*Math.PI/2;
-  }else if(ghostMesh)ghostMesh.visible=false;
+  const proposed=Array.isArray(ghost)?ghost:ghost?[ghost]:[];
+  // A reusable object previews every part, using the same shared shape meshes.
+  while(ghosts.length>proposed.length){const m=ghosts.pop();scene.remove(m)}
+  for(let i=0;i<proposed.length;i++){
+   const p=proposed[i];let m=ghosts[i];
+   if(!m||m.userData.ghostShape!==p.shape){if(m)scene.remove(m);m=library.meshFor(p);m.userData.ghostShape=p.shape;m.material=ghostMaterial;m.castShadow=false;m.receiveShadow=false;m.renderOrder=2;scene.add(m);ghosts[i]=m}
+   m.visible=true;m.position.set(...p.position);m.scale.set(...p.size);m.rotation.order="YXZ";m.rotation.y=p.rotation*Math.PI/2;m.rotation.x=(p.tilt??0)*Math.PI/2;
+  }
  }
  function hitTest(clientX,clientY,exclude){
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
