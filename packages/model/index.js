@@ -40,6 +40,12 @@ export function applyCommand(doc,c){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
   return buildDocument([...ps,p],doc.nextId+1);
  }
+ if(c.type==='paint-many'){
+  if(!Array.isArray(c.ids)||c.ids.length===0||c.ids.length>maxPieces)throw Error('Invalid brush targets');
+  const ids=new Set(c.ids);if(ids.size!==c.ids.length||[...ids].some(id=>!validId(id)))throw Error('Duplicate or invalid brush targets');
+  if(ps.filter(p=>ids.has(p.id)).length!==ids.size)throw Error('Unknown brush target');
+  return buildDocument(ps.map(p=>ids.has(p.id)?validatedPiece({...p,color:c.color??p.color,tint:c.tint??null}):p),doc.nextId);
+ }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
  const p=ps[at];
  if(c.type==='delete')return buildDocument(ps.filter(x=>x.id!==c.id),doc.nextId);
@@ -88,4 +94,38 @@ export function snapPlacement(piece,hit,snap=true,step=.25){
   return clamp(tangent+support*normal[i],-maxPosition,maxPosition);
  });
  return Object.freeze(pos);
+}
+
+// Renderer Euler order YXZ: a local X tilt is followed by world Y yaw.
+// Using integer quarter-turn sine/cosine avoids drift and negative-zero axes.
+export function localAxes(piece){
+ const yaw=rot(piece.rotation??0),tilt=rot(piece.tilt??0);
+ const cos=[1,0,-1,0],sin=[0,1,0,-1];
+ const c=cos[yaw],s=sin[yaw],ct=cos[tilt],st=sin[tilt];
+ return Object.freeze([
+  [c,0,-s],
+  [s*st,ct,c*st],
+  [s*ct,-st,c*ct],
+ ].map(axis=>Object.freeze(axis.map(v=>v||0))));
+}
+
+// Moving a positive local face by delta must move the center by half the
+// effective change, after snapping and clamping, so its opposite face stays
+// exactly where it was. Center bounds also constrain the change rather than
+// being clamped independently (which would break that anchor).
+export function resizeFromFace(piece,axisIndex,delta,snap=true){
+ if(!Number.isInteger(axisIndex)||axisIndex<0||axisIndex>2||!finite(delta))throw Error('Invalid resize axis or delta');
+ const axis=localAxes(piece)[axisIndex],worldIndex=axis.findIndex(x=>x!==0);
+ const oldSize=piece.size[axisIndex],signedPosition=piece.position[worldIndex]*axis[worldIndex];
+ const lo=Math.max(minSize,oldSize-2*(maxPosition+signedPosition));
+ const hi=Math.min(maxSize,oldSize+2*(maxPosition-signedPosition));
+ let nextSize=clamp(oldSize+delta,lo,hi);
+ if(snap){
+  const step=.125;
+  const lowGrid=Math.ceil(lo/step)*step,highGrid=Math.floor(hi/step)*step;
+  if(lowGrid<=highGrid)nextSize=clamp(Math.round(nextSize/step)*step,lowGrid,highGrid);
+ }
+ const size=[...piece.size];size[axisIndex]=nextSize;
+ const position=piece.position.map((x,i)=>x+axis[i]*(nextSize-oldSize)/2);
+ return Object.freeze({size:Object.freeze(size),position:Object.freeze(position)});
 }

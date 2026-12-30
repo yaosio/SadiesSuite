@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDocument,loadDocument,makePiece,applyCommand,createEditor,snapPlacement,halfExtents} from '../packages/model/index.js';
+import {emptyDocument,loadDocument,makePiece,applyCommand,createEditor,snapPlacement,halfExtents,localAxes,resizeFromFace} from '../packages/model/index.js';
 test('editable data serializes, is immutable, and uses stable ids',()=>{
  const a=emptyDocument(),b=applyCommand(a,{type:'add',shape:'slab',position:[0,.125,0],color:'wood'});
  assert.equal(a.pieces.length,0);assert.equal(b.pieces[0].id,'p1');assert.deepEqual(loadDocument(JSON.parse(JSON.stringify(b))),b);
@@ -46,4 +46,45 @@ test('material and color vary independently; legacy documents migrate safely',()
  e.dispatch({type:'paint',id:'p1',tint:'#abcDEF'});assert.equal(e.snapshot().pieces[0].tint,'#abcdef');assert.equal(e.snapshot().pieces[0].material,'stone');
  const before=e.snapshot();assert.throws(()=>e.dispatch({type:'finish',id:'p1',material:'invalid'}));assert.throws(()=>e.dispatch({type:'paint',id:'p1',tint:'bad'}));assert.equal(e.snapshot(),before);
  e.undo();assert.equal(e.snapshot().pieces[0].tint,null);
+});
+test('a brush stroke across multiple objects is one atomic undoable paint command',()=>{
+ const e=createEditor();e.dispatch({type:'add',shape:'slab',material:'timber',position:[0,.125,0]});
+ e.dispatch({type:'add',shape:'sphere',material:'stone',position:[2,.5,0]});
+ e.dispatch({type:'add',shape:'block',color:'sage',position:[4,.5,0]});
+ const before=e.snapshot();
+ e.dispatch({type:'paint-many',ids:['p1','p2'],color:'coral',tint:'#ba4578'});
+ assert.deepEqual(e.snapshot().pieces.map(p=>p.material),['timber','stone','paint']);
+ assert.deepEqual(e.snapshot().pieces.map(p=>p.color),['coral','coral','sage']);
+ assert.deepEqual(e.snapshot().pieces.map(p=>p.tint),['#ba4578','#ba4578',null]);
+ e.undo();assert.equal(e.snapshot(),before);e.redo();
+ const after=e.snapshot();assert.throws(()=>e.dispatch({type:'paint-many',ids:['p1','p99'],color:'azure'}));assert.equal(e.snapshot(),after);
+ assert.throws(()=>e.dispatch({type:'paint-many',ids:['p1','p1'],color:'azure'}));
+});
+
+test('local axes match the renderer YXZ quarter-turn convention exactly',()=>{
+ assert.deepEqual(localAxes({rotation:0,tilt:0}),[[1,0,0],[0,1,0],[0,0,1]]);
+ assert.deepEqual(localAxes({rotation:1,tilt:0}),[[0,0,-1],[0,1,0],[1,0,0]]);
+ assert.deepEqual(localAxes({rotation:0,tilt:1}),[[1,0,0],[0,0,1],[0,-1,0]]);
+ assert.deepEqual(localAxes({rotation:1,tilt:1}),[[0,0,-1],[1,0,0],[0,-1,0]]);
+});
+test('face resize preserves the opposite face for every quarter-turn orientation',()=>{
+ for(let rotation=0;rotation<4;rotation++)for(let tilt=0;tilt<4;tilt++){
+  const piece={...makePiece('block'),size:[1.5,2,3],position:[1,2,3],rotation,tilt};
+  for(let axis=0;axis<3;axis++)for(const delta of [-.26,.31,4,-30,30]){
+   const result=resizeFromFace(piece,axis,delta,true),v=localAxes(piece)[axis];
+   const fixed=(p,size)=>p.map((x,i)=>x-v[i]*size/2);
+   assert.deepEqual(fixed(result.position,result.size[axis]),fixed(piece.position,piece.size[axis]));
+   assert.equal(result.size[axis]%.125,0);
+   assert.ok(result.size[axis]>=.125&&result.size[axis]<=20);
+   assert.equal(piece.size[axis], [1.5,2,3][axis]);
+  }
+ }
+});
+test('unsnapped resize remains smooth; bounds clamp the size without sliding the anchored face',()=>{
+ const piece={...makePiece('block'),position:[99.875,1,0],rotation:0};
+ assert.deepEqual(resizeFromFace(piece,0,.24,true),{size:[1.25,1,1],position:[100,1,0]});
+ const continuous=resizeFromFace({...piece,position:[0,1,0]},0,.17,false);
+ assert.ok(Math.abs(continuous.size[0]-1.17)<1e-10);
+ assert.ok(Math.abs(continuous.position[0]-.085)<1e-10);
+ assert.throws(()=>resizeFromFace(piece,3,1));assert.throws(()=>resizeFromFace(piece,1,NaN));
 });
