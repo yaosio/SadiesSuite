@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "layers": [
+    {
+      "prefix": "packages/camera/",
+      "publicEntry": "packages/camera/index.js",
+      "allowedImports": [],
+      "forbidGlobals": [
+        "window",
+        "document",
+        "globalThis",
+        "navigator",
+        "localStorage",
+        "sessionStorage",
+        "HTMLElement",
+        "WebGLRenderingContext",
+        "fetch",
+        "XMLHttpRequest",
+        "WebSocket",
+        "Worker",
+        "process",
+        "require",
+        "setTimeout",
+        "setInterval",
+        "requestAnimationFrame",
+        "Date",
+        "performance",
+        "crypto",
+        "screen",
+        "location",
+        "history",
+        "documentElement",
+        "self",
+        "indexedDB",
+        "BroadcastChannel",
+        "MessageChannel",
+        "SharedWorker",
+        "WebAssembly",
+        "cancelAnimationFrame",
+        "clearInterval",
+        "clearTimeout",
+        "queueMicrotask"
+      ],
+      "forbidMembers": [
+        "Math.random"
+      ]
+    },
+    {
+      "prefix": "packages/view3d/",
+      "publicEntry": "packages/view3d/index.js",
+      "allowedImports": [
+        "packages/camera/index.js",
+        "vendor/three.module.min.js"
+      ],
+      "forbidGlobals": []
+    },
+    {
+      "prefix": "apps/workshop/",
+      "publicEntry": "apps/workshop/main.js",
+      "allowedImports": [
+        "packages/camera/index.js",
+        "packages/view3d/index.js"
+      ],
+      "forbidGlobals": []
+    }
+  ],
+  "pages": {
+    "index.html": [],
+    "apps/workshop/index.html": [
+      "apps/workshop/main.js"
+    ]
+  },
+  "vendor": {
+    "vendor/LICENSE": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+    "vendor/three.core.min.js": "61ba0df005b05991361d040d8ff670e1aadfd0ce7aeebd1fdb0725957a8957de",
+    "vendor/three.module.min.js": "e2b5ee6bccd38fd6d8a2428546b83c5f2426d84b152ef82be8055556e3b40eb6"
+  },
+  "forbiddenAll": [
+    "eval",
+    "Function",
+    "require"
+  ]
+}

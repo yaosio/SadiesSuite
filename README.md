@@ -1,15 +1,27 @@
 # Sadie's Suite
-
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-- **Workshop** — build reusable 3D objects and building pieces.
-- **Map Editor** — arrange objects and places into a world.
-- **Activity Editor** — give objects and places behavior.
-- **Clubhouse** — explore and play the published world.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — first workbench milestone.
 
-Status: design and brainstorming only. The Workshop is first; features will be implemented and tested one at a time. This repository is independent of the original Sadie's Clubhouse.
+- **Workshop** — build reusable 3D objects and building pieces (current project).
+- **Map Editor** — arrange objects and places into a world (later).
+- **Activity Editor** — give objects and places behavior (later).
+- **Clubhouse** — explore and play the published world (later).
+
+The initial Workshop is an empty 3D workbench with orthographic isometric and free perspective cameras, quarter-turn controls, drag-to-orbit, move, zoom, two-finger pan/pinch, and reset. It is designed first for tablets and phones. No building tools or game features yet.
 
 - [Workshop design and ideas](docs/workshop.md)
-- [Architecture and enforceable constraints](docs/architecture.md)
+- [Architecture and constraints](docs/architecture.md)
+- [Art direction and reference](docs/art-style.md)
+- [Executable architecture policy](architecture/rules.json)
 
-The first proposed slice is a simple workspace with camera movement, a small set of shapes, predictable snapping, and undo. No full game or other editor yet.
+## Development
+Serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000`.
+The static browser app bundles Three.js locally; no backend or CDN.
+
+`npm ci` and `npm run check` run the fast architecture gate and camera unit tests.
+For a focused desktop/tablet/phone browser smoke test, install Chromium using `npx playwright-core install chromium` and run `npm run check:browser`; alternatively set `CHROMIUM_PATH` to an existing compatible Chromium. Test screenshots go to ignored `test-results/`. The browser test is separate from the fast gate; no full-game browser tour on every change.
+
+The current layer boundaries are checked against parsed JavaScript imports/reexports/dynamic imports, public entry points, forbidden globals, HTML entries and pinned vendor hashes. Negative fixtures deliberately exercise forbidden patterns. These are structural development safeguards, not a hostile-code sandbox; owner-visible rule changes are required.
+
+This is an independent project. The original Sadie's Clubhouse is untouched.

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {checkSource,checkHTML,checkRepository} from '../tools/check-architecture.mjs';
+const known=new Set(['packages/camera/index.js','packages/view3d/index.js','apps/workshop/main.js','apps/map-editor/main.js','vendor/three.module.min.js','packages/view3d/private.js']);
+test('real repository obeys the architecture policy',async()=>assert.deepEqual(await checkRepository(),[]));
+test('allows the documented public API',()=>assert.deepEqual(checkSource('apps/workshop/main.js',"import {} from '../../packages/camera/index.js';",known),[]));
+test('blocks app-to-app coupling',()=>assert.match(checkSource('apps/workshop/main.js',"import '../map-editor/main.js';",known).join(),/forbidden dependency/));
+test('blocks direct private rendering imports and renderer imports into core',()=>{
+ assert.match(checkSource('apps/workshop/main.js',"import '../../packages/view3d/private.js';",known).join(),/forbidden dependency/);
+ assert.match(checkSource('packages/camera/index.js',"import '../../vendor/three.module.min.js';",known).join(),/forbidden dependency/);
+});
+test('checks reexports and dynamic imports, not just static imports',()=>{
+ assert.match(checkSource('packages/camera/index.js',"export * from '../view3d/index.js';",known).join(),/forbidden dependency/);
+ assert.match(checkSource('packages/camera/index.js',"import('../view3d/index.js');",known).join(),/forbidden dependency/);
+ assert.match(checkSource('apps/workshop/main.js',"import(target);",known).join(),/computed dynamic import/);
+});
+test('blocks DOM and browser dependencies in camera math',()=>assert.match(checkSource('packages/camera/index.js',"document.createElement('div');",known).join(),/forbidden identifier document/));
+test('blocks eval, require and Function escape hatches',()=>{
+ for(const source of ["eval('1')","new Function('')","require('x')","globalThis['eval']('1')"])assert.notEqual(checkSource('apps/workshop/main.js',source,known).length,0);
+});
+test('blocks new unclassified source and inline HTML scripts',()=>{
+ assert.match(checkSource('rogue.js','export {}',known).join(),/unclassified/);
+ assert.match(checkHTML('apps/workshop/index.html','<script>alert(1)</script>').join(),/approved external module/);
+ assert.match(checkHTML('apps/workshop/index.html','<button onclick="f()">x</button>').join(),/inline event/);
+});
+test('camera math cannot accidentally depend on wall clock or random numbers',()=>{
+ for(const source of ['Date.now()', 'performance.now()', 'Math.random()', "Math['random']()", "self.fetch('x')"])assert.notEqual(checkSource('packages/camera/index.js',source,known).length,0);
+});
+test('HTML entry-point checks reject ambiguous and unclosed script tags',()=>{
+ const path='apps/workshop/index.html';
+ assert.deepEqual(checkHTML(path,'<script src="./main.js" type="module"></script>'),[]);
+ const invalid=[
+  '<script data-src="./main.js" src="https://other.example/code.js" type="module"></script>',
+  '<script src="./main.js" src="./rogue.js" type="module"></script>',
+  '<script src="./main.js" type="module">',
+  '<base href="https://other.example/"><script src="./main.js" type="module"></script>',
+  '<iframe srcdoc="<p>other document</p>"></iframe><script src="./main.js" type="module"></script>',
+  '<img src=x/onerror="f()"><script src="./main.js" type="module"></script>'
+ ];
+ for(const html of invalid)assert.notEqual(checkHTML(path,html).length,0,html);
+});

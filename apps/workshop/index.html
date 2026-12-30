@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#f5f1e8"><title>Sadie's Workshop</title>
+ <link rel="stylesheet" href="style.css">
+</head>
+<body>
+ <main class="app">
+  <header class="top">
+   <div class="brand"><span class="mascot" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M9 20 9 4l13 9h5L39 4v16c4 6 3 12-1 17-3 4-8 7-14 7S12 41 9 37C5 32 5 26 9 20Z" fill="#f4bb82" stroke="#683e37" stroke-width="2"/><path d="m11 8 8 7-8 3m26-10-8 7 8 3" fill="#e48289"/><ellipse cx="17" cy="25" rx="2.5" ry="3" fill="#533d39"/><ellipse cx="31" cy="25" rx="2.5" ry="3" fill="#533d39"/><path d="m21 30 3 3 3-3" fill="#c36876"/><path d="M24 33c-2 3-5 3-6 1m6-1c2 3 5 3 6 1M5 27l7 1m-6 5 6-2m24-3 7-1m-7 4 6 2" fill="none" stroke="#683e37" stroke-width="1.6" stroke-linecap="round"/></svg></span><div><span class="suite">SADIE'S SUITE</span><h1>Workshop</h1></div></div>
+   <div class="camera-modes" aria-label="Camera mode">
+    <button id="restricted" class="mode active" aria-pressed="true"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5m-9 5v10"/></svg></span><span>Isometric</span></button>
+    <button id="free" class="mode" aria-pressed="false"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-4 5-4 13 0 18m0-18c4 5 4 13 0 18"/></svg></span><span>Free view</span></button>
+   </div>
+   <button class="help" id="help" aria-label="How to use the camera" aria-expanded="false">?</button>
+  </header>
+  <section class="stage" aria-label="3D workbench">
+   <canvas id="workbench" tabindex="0" aria-label="Empty 3D building workbench"></canvas>
+   <div class="stage-label"><span class="dot"></span><span>MY WORKBENCH</span></div>
+   <div class="orientation" aria-live="polite"><span class="mini-grid">◈</span><b id="heading">NE</b><small id="projection">ISOMETRIC</small></div>
+   <div class="intro" id="intro"><div class="intro-icon">✦</div><strong>Big ideas start here.</strong><span>Try moving the camera to explore your workbench.</span></div>
+   <div id="notice" class="notice" role="alert" hidden>WebGL could not start. Try another browser or device.</div>
+   <div class="help-card" id="help-card" hidden><b>Look around!</b><p>Drag to turn. Tap the hand to move the view. Use + and −, or pinch with two fingers to zoom. Two fingers also move the view.</p><p>Isometric turns in steps. Free view lets you look from any angle.</p><button id="close-help">Got it!</button></div>
+  </section>
+  <nav class="toolbar" aria-label="Camera controls">
+   <div class="tools-group"><button id="turn-left" title="Turn left" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h10a7 7 0 0 1 7 7v2"/></svg><span>Left</span></button><button id="turn-right" title="Turn right" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v2"/></svg><span>Right</span></button><button id="pan" aria-pressed="false" title="Toggle drag to move the view"><svg viewBox="0 0 24 24"><path d="M7 12V5a2 2 0 0 1 4 0v5-7a2 2 0 0 1 4 0v7-5a2 2 0 0 1 4 0v7-3a2 2 0 0 1 4 0v6c0 5-3 8-8 8h-3c-3 0-5-2-7-5l-2-4a2 2 0 0 1 3-2l2 2"/></svg><span>Move</span></button></div>
+   <div class="tools-group"><button id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg><span>Zoom −</span></button><button id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg><span>Zoom +</span></button><button id="home" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8m-16-1v10h5v-6h4v6h5V10"/></svg><span>Home</span></button></div>
+  </nav>
+  <footer><span><span class="green-dot"></span> Ready to create</span><span id="camera-status">Isometric · 100% zoom</span><span class="version">WORKSHOP 0.1</span></footer>
+ </main>
+ <script type="module" src="./main.js"></script>
+</body>
+</html>
