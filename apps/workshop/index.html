@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#e9edf2"><title>Sadie's Workshop</title>
- <link rel="stylesheet" href="./style.css?v=0.2.0">
+ <link rel="stylesheet" href="./style.css?v=0.2.1">
 </head>
 <body>
  <main class="app">
@@ -27,7 +27,7 @@
  <div class="piece-row">
   <button id="pieces-toggle" aria-expanded="true" title="Show or hide pieces"><svg viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5m-9 5v10"/></svg><span>Pieces</span></button>
   <button id="snap" aria-pressed="true" title="Turn snapping on or off"><svg viewBox="0 0 24 24"><path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0Z M5 8h4m6 0h4"/></svg><span>Snap</span></button>
-  <button id="undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="m8 5-5 5 5 5m-5-5h10a7 7 0 0 1 7 7v2"/></svg></button>
+  <button id="finish-toggle" aria-expanded="false" title="Open color and texture choices"><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 0-1 16h2c2 0 2-2 1-3s0-2 2-2h2a3 3 0 0 0 3-3c0-5-4-8-9-8Z"/><circle cx="7" cy="11" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8" r="1"/></svg><span>Finish</span></button><button id="undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="m8 5-5 5 5 5m-5-5h10a7 7 0 0 1 7 7v2"/></svg></button>
   <button id="redo" aria-label="Redo" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="m16 5 5 5-5 5m5-5H11a7 7 0 0 0-7 7v2"/></svg></button>
  </div>
  <div class="piece-tray" id="piece-tray">
@@ -38,7 +38,16 @@
    <button data-shape="wedge" aria-label="Wedge"><svg viewBox="0 0 44 44"><path fill="#77a1bb" d="M4 30 16 7l24 9-12 23Z"/><path fill="#a1bdcf" d="m4 30 12-23 12 32Z"/></svg><span>Wedge</span></button>
  </div>
  <div class="colors" id="colors" aria-label="Choose a material"></div>
- <div class="edit-panel" id="edit-panel" hidden>
+ <div id="finish-panel" class="finish-panel" hidden>
+ <div class="material-tray" id="material-tray" aria-label="Choose a texture">
+  <button data-material="timber" aria-label="Wood texture"><span class="texture wood"></span><span>Wood</span></button>
+  <button data-material="plaster" aria-label="Plaster texture"><span class="texture plaster"></span><span>Plaster</span></button>
+  <button data-material="stone" aria-label="Stone texture"><span class="texture stone"></span><span>Stone</span></button>
+  <button data-material="paint" aria-label="Paint texture"><span class="texture paint"></span><span>Paint</span></button>
+ </div>
+ <label class="custom-color">Any color <input type="color" id="custom-color" aria-label="Choose any color"></label>
+</div>
+<div class="edit-panel" id="edit-panel" hidden>
   <div class="edit-title"><span id="piece-name">Piece</span><button id="deselect" aria-label="Deselect">×</button></div>
   <div class="edit-actions">
    <button id="rotate-piece" aria-label="Rotate piece" title="Rotate">↻<span>Turn</span></button><button id="flip-piece" aria-label="Turn piece upright" title="Turn piece upright">↕<span>Flip</span></button><button id="lift-piece" aria-label="Lift piece" title="Lift">↑<span>Up</span></button><button id="lower-piece" aria-label="Lower piece" title="Lower">↓<span>Down</span></button><button id="copy-piece" aria-label="Duplicate piece" title="Duplicate">＋<span>Copy</span></button><button id="delete-piece" aria-label="Delete piece" title="Delete">×<span>Delete</span></button>
@@ -56,6 +65,6 @@
   </nav>
   <footer><span><span class="green-dot"></span> Ready</span><span id="camera-status">Isometric · 100% zoom</span><span class="version">WORKSHOP 0.2</span></footer>
  </main>
- <script type="module" src="./main.js?v=0.2.0"></script>
+ <script type="module" src="./main.js?v=0.2.1"></script>
 </body>
 </html>

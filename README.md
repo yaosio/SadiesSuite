@@ -1,14 +1,14 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.2: first building kit.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.2.1: independent finishes.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
 - **Activity Editor** — give objects and places behavior (later).
 - **Clubhouse** — explore and play the published world (later).
 
-The Workshop has an empty 3D workbench, isometric/free cameras and a small freeform building kit: rounded block, slab, cylinder, sphere and wedge. Place on ground or other surfaces, toggle grid snapping, drag, stretch, turn, lift, color, copy, delete, undo/redo. Work is automatically saved locally in this browser. The shape is geometry, not a prescribed purpose. No Clubhouse, map editor, activity editor or complex bespoke assets yet.
+The Workshop has an empty 3D workbench, isometric/free cameras and a small freeform building kit: rounded block, slab, cylinder, sphere and wedge. Place on ground or other surfaces, toggle grid snapping, drag, stretch, turn, lift, color, copy, delete, undo/redo. Choose a texture independently or use the Any color picker in Finish. Work is automatically saved locally in this browser. The shape is geometry, not a prescribed purpose. No Clubhouse, map editor, activity editor or complex bespoke assets yet.
 
 - [Workshop design and ideas](docs/workshop.md)
 - [Architecture and constraints](docs/architecture.md)

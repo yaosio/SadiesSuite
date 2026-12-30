@@ -1,12 +1,12 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.2.0';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement} from '../../packages/model/index.js?v=0.2.0';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.2.1';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement} from '../../packages/model/index.js?v=0.2.1';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 const storageKey='sadies-suite-workshop-document-v1';
 let saved=emptyDocument();try{const raw=localStorage.getItem(storageKey);if(raw)saved=loadDocument(JSON.parse(raw))}catch{}
 const editor=createEditor(saved);
-let selected=null,placing=null,color='wood',snapping=true,ghost=null;
+let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
 try{adapter=createWorkbench(canvas,{invalidate:repaint})}catch(error){$('notice').hidden=false;console.error(error)}
 function repaint(){
  if(scheduled||!adapter)return;scheduled=true;
@@ -60,7 +60,7 @@ const selectedPiece=()=>editor.snapshot().pieces.find(p=>p.id===selected);
 function persist(){try{localStorage.setItem(storageKey,JSON.stringify(editor.snapshot()))}catch{}}
 function updateEditor(){
  const piece=selectedPiece();if(!piece)selected=null;
- $('edit-panel').hidden=!piece;
+ $('edit-panel').hidden=!piece||!$('finish-panel').hidden;
  if(piece){
   $('piece-name').textContent=piece.shape[0].toUpperCase()+piece.shape.slice(1);
   for(const [i,id] of ['width','height','depth'].entries())$(id).value=String(piece.size[i]);
@@ -68,7 +68,9 @@ function updateEditor(){
  $('undo').disabled=!editor.canUndo();$('redo').disabled=!editor.canRedo();
  $('snap').setAttribute('aria-pressed',String(snapping));
  for(const button of document.querySelectorAll('[data-shape]'))button.setAttribute('aria-pressed',String(button.dataset.shape===placing));
- for(const button of document.querySelectorAll('[data-color]'))button.setAttribute('aria-pressed',String(button.dataset.color===(piece?.color??color)));
+ for(const button of document.querySelectorAll('[data-color]'))button.setAttribute('aria-pressed',String((piece?piece.tint:tint)==null&&button.dataset.color===(piece?.color??color)));
+ for(const button of document.querySelectorAll('[data-material]'))button.setAttribute('aria-pressed',String(button.dataset.material===(piece?.material??material)));
+ $('custom-color').value=(piece?piece.tint:tint)??swatches[piece?.color??color];
  canvas.setAttribute('aria-label','3D workbench, '+editor.snapshot().pieces.length+' pieces');
  refresh();
 }
@@ -95,8 +97,15 @@ for(const b of document.querySelectorAll('[data-shape]'))b.onclick=()=>{
 for(const key of PALETTE){
  const b=document.createElement('button');b.dataset.color=key;b.title=key[0].toUpperCase()+key.slice(1);
  b.setAttribute('aria-label','Paint '+key);b.style.setProperty('--swatch',swatches[key]);$('colors').appendChild(b);
- b.onclick=()=>{color=key;if(selectedPiece())edit({type:'paint',id:selected,color:key});else{if(ghost)ghost={...ghost,color};updateEditor()}};
+ b.onclick=()=>{color=key;tint=null;if(selectedPiece())edit({type:'paint',id:selected,color:key});else{if(ghost)ghost={...ghost,color,tint};updateEditor()}};
 }
+$('finish-toggle').onclick=()=>{const opening=$('finish-panel').hidden;$('finish-panel').hidden=!opening;$('finish-toggle').setAttribute('aria-expanded',String(opening));updateEditor()};
+for(const b of document.querySelectorAll('[data-material]'))b.onclick=()=>{
+ material=b.dataset.material;if(selectedPiece())edit({type:'finish',id:selected,material});else{if(ghost)ghost={...ghost,material};updateEditor()}
+};
+$('custom-color').addEventListener('change',()=>{
+ tint=$('custom-color').value;if(selectedPiece())edit({type:'paint',id:selected,tint});else{if(ghost)ghost={...ghost,tint};updateEditor()}
+});
 $('snap').onclick=()=>{snapping=!snapping;ghost=null;updateEditor()};
 $('undo').onclick=()=>{editor.undo();persist();ghost=null;updateEditor()};
 $('redo').onclick=()=>{editor.redo();persist();ghost=null;updateEditor()};
@@ -106,7 +115,7 @@ $('flip-piece').onclick=()=>{const p=selectedPiece();if(p){const tilt=(p.tilt+1)
 for(const [id,dy] of [['lift-piece',.25],['lower-piece',-.25]])$(id).onclick=()=>{const p=selectedPiece();if(p){let position=[...p.position];position[1]+=dy;edit({type:'move',id:p.id,position})}};
 $('copy-piece').onclick=()=>{const p=selectedPiece();if(p){
  const position=[p.position[0]+2*halfExtents(p)[0],p.position[1],p.position[2]];
- if(edit({type:'add',shape:p.shape,color:p.color,size:p.size,rotation:p.rotation,tilt:p.tilt,position}))choose(editor.snapshot().pieces.at(-1).id)
+ if(edit({type:'add',shape:p.shape,color:p.color,material:p.material,tint:p.tint,size:p.size,rotation:p.rotation,tilt:p.tilt,position}))choose(editor.snapshot().pieces.at(-1).id)
 }};
 $('delete-piece').onclick=()=>{if(selected&&edit({type:'delete',id:selected}))choose(null)};
 for(let [i,id] of ['width','height','depth'].entries()){
@@ -125,17 +134,17 @@ canvas.addEventListener('pointerdown',e=>{
  let hit=placing||pan||e.shiftKey||e.button!==0?null:adapter?.hitTest(e.clientX,e.clientY);
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,hitId:hit?.id??null,move:false});
  if(pointers.size===1){dragTotal=0;multi=false;
-  if(placing)preview(makePiece(placing,color),e.clientX,e.clientY);
+  if(placing)preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);
   else if(hit?.id)choose(hit.id);
  }else{multi=true;ghost=null;repaint()}
 });
 canvas.addEventListener('pointermove',e=>{
  let old=pointers.get(e.pointerId);
- if(!old){if(placing&&e.pointerType==='mouse')preview(makePiece(placing,color),e.clientX,e.clientY);return}
+ if(!old){if(placing&&e.pointerType==='mouse')preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);return}
  const pt={...old,x:e.clientX,y:e.clientY},dx=pt.x-old.x,dy=pt.y-old.y;
  if(pointers.size===2){const before=measure();pointers.set(e.pointerId,pt);const after=measure();translate(after.x-before.x,after.y-before.y);if(before.d>2&&after.d>2)apply({type:'zoom',factor:after.d/before.d});return}
  pointers.set(e.pointerId,pt);if(pointers.size!==1||multi)return;
- if(placing&&!pan){preview(makePiece(placing,color),e.clientX,e.clientY);return}
+ if(placing&&!pan){preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);return}
  if(old.hitId&&!pan&&!e.shiftKey&&old.button===0){
   if(Math.hypot(pt.x-pt.startX,pt.y-pt.startY)>5||old.move){pt.move=true;const p=selectedPiece();if(p)preview(p,pt.x,pt.y,p.id)}
   return;
@@ -148,8 +157,8 @@ function end(e,cancelled=false){
  if(!pointers.has(e.pointerId))return;
  const p=pointers.get(e.pointerId);
  if(!cancelled&&pointers.size===1&&!multi&&!pan&&p.button===0){
-  if(placing){let piece=makePiece(placing,color),position=positionFrom(piece,e.clientX,e.clientY);
-   ghost=null;if(position&&edit({type:'add',shape:piece.shape,color:piece.color,position,size:piece.size,rotation:piece.rotation}))choose(editor.snapshot().pieces.at(-1).id);
+  if(placing){let piece=makePiece(placing,color,material,tint),position=positionFrom(piece,e.clientX,e.clientY);
+   ghost=null;if(position&&edit({type:'add',shape:piece.shape,color:piece.color,material:piece.material,tint:piece.tint,position,size:piece.size,rotation:piece.rotation}))choose(editor.snapshot().pieces.at(-1).id);
   }else if(p.hitId&&p.move){let target=ghost;ghost=null;if(target)edit({type:'move',id:p.hitId,position:target.position});}
   else if(!p.hitId&&view.mode==='restricted'&&Math.abs(dragTotal)>36)apply({type:'turn',steps:dragTotal>0?-1:1});
   else if(!p.hitId&&Math.hypot(p.x-p.startX,p.y-p.startY)<6)choose(null);

@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {createPieceLibrary} from './pieces.js?v=0.2.0';
+import {createPieceLibrary} from './pieces.js?v=0.2.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -43,7 +43,8 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
     let m=pieces.get(piece.id);
     if(!m){m=library.meshFor(piece);m.userData.pieceId=piece.id;pieces.set(piece.id,m);group.add(m)}
     m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
-    if(m.userData.color!==piece.color){library.setColor(m,piece.color);m.userData.color=piece.color}
+    const finishKey=[piece.color,piece.material,piece.tint].join('|');
+    if(m.userData.finishKey!==finishKey){library.setColor(m,piece.color,piece.material,piece.tint);m.userData.finishKey=finishKey}
    }
    previous=snapshot;renderer.shadowMap.needsUpdate=true;
   }

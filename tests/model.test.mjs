@@ -38,3 +38,12 @@ test('a slab can stand upright while keeping the same asset and dimensions',()=>
  assert.deepEqual(before.size,after.size);assert.deepEqual(halfExtents(after),[1,.5,.125]);assert.equal(after.tilt,1);
  e.undo();assert.equal(e.snapshot().pieces[0].tilt,0);
 });
+test('material and color vary independently; legacy documents migrate safely',()=>{
+ const legacy={version:1,nextId:2,pieces:[{id:'p1',shape:'block',color:'wood',position:[0,.5,0],size:[1,1,1],rotation:0}]};
+ const e=createEditor(loadDocument(legacy));assert.equal(e.snapshot().pieces[0].material,'timber');assert.equal(e.snapshot().pieces[0].tint,null);
+ e.dispatch({type:'paint',id:'p1',color:'azure'});assert.equal(e.snapshot().pieces[0].material,'timber');
+ e.dispatch({type:'finish',id:'p1',material:'stone'});assert.equal(e.snapshot().pieces[0].color,'azure');
+ e.dispatch({type:'paint',id:'p1',tint:'#abcDEF'});assert.equal(e.snapshot().pieces[0].tint,'#abcdef');assert.equal(e.snapshot().pieces[0].material,'stone');
+ const before=e.snapshot();assert.throws(()=>e.dispatch({type:'finish',id:'p1',material:'invalid'}));assert.throws(()=>e.dispatch({type:'paint',id:'p1',tint:'bad'}));assert.equal(e.snapshot(),before);
+ e.undo();assert.equal(e.snapshot().pieces[0].tint,null);
+});

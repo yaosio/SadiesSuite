@@ -2,6 +2,15 @@
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
 export const PALETTE=Object.freeze(['wood','cream','sage','coral','azure','plum','stone','ochre']);
+export const MATERIALS=Object.freeze(['timber','plaster','stone','paint']);
+const defaultMaterial=color=>color==='wood'?'timber':color==='cream'?'plaster':color==='stone'?'stone':'paint';
+function finishFor(color,material,tint){
+ if(!PALETTE.includes(color))throw Error('Unknown color');
+ const surface=material??defaultMaterial(color);
+ if(!MATERIALS.includes(surface))throw Error('Unknown material');
+ if(tint!=null&&(typeof tint!=='string'||!/^#[0-9a-f]{6}$/i.test(tint)))throw Error('Invalid custom color');
+ return Object.freeze({color,material:surface,tint:tint==null?null:tint.toLowerCase()});
+}
 const minSize=.125,maxSize=20,maxPosition=100,maxPieces=1500;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
@@ -10,7 +19,7 @@ const rot=r=>{if(!Number.isInteger(r))throw Error('Rotation must be a whole turn
 const validId=id=>typeof id==='string'&&/^p[1-9][0-9]*$/.test(id);
 function validatedPiece(p){
  if(!p||!validId(p.id)||!Object.hasOwn(SHAPES,p.shape)||!PALETTE.includes(p.color))throw Error('Invalid piece');
- return Object.freeze({id:p.id,shape:p.shape,color:p.color,position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0)});
+ return Object.freeze({id:p.id,shape:p.shape,...finishFor(p.color,p.material,p.tint),position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0)});
 }
 function buildDocument(pieces,nextId){
  if(!Number.isSafeInteger(nextId)||nextId<1||pieces.length>maxPieces)throw Error('Invalid document');
@@ -23,12 +32,12 @@ export function loadDocument(input){
  if(!input||input.version!==1||!Array.isArray(input.pieces)||input.pieces.length>maxPieces)throw Error('Unsupported or invalid document');
  return buildDocument(input.pieces,input.nextId);
 }
-export function makePiece(shape,color='wood'){if(!Object.hasOwn(SHAPES,shape)||!PALETTE.includes(color))throw Error('Unknown piece or color');return Object.freeze({shape,color,size:SHAPES[shape],rotation:0,tilt:0})}
+export function makePiece(shape,color='wood',material,tint=null){if(!Object.hasOwn(SHAPES,shape))throw Error('Unknown shape');return Object.freeze({shape,...finishFor(color,material,tint),size:SHAPES[shape],rotation:0,tilt:0})}
 export function applyCommand(doc,c){
  if(!doc||!c||typeof c.type!=='string')throw Error('Edit command required');
  const ps=doc.pieces;
  if(c.type==='add'){
-  const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
+  const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
   return buildDocument([...ps,p],doc.nextId+1);
  }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
@@ -39,7 +48,8 @@ export function applyCommand(doc,c){
   case 'move':patch={position:c.position};break;
   case 'resize':patch={size:c.size,position:c.position??p.position};break;
   case 'rotate':patch={rotation:c.rotation??p.rotation,tilt:c.tilt??p.tilt,position:c.position??p.position};break;
-  case 'paint':patch={color:c.color};break;
+  case 'paint':patch={color:c.color??p.color,tint:c.tint??null};break;
+  case 'finish':patch={material:c.material};break;
   default:throw Error('Unknown edit command: '+c.type);
  }
  const q=validatedPiece({...p,...patch});const next=[...ps];next[at]=q;

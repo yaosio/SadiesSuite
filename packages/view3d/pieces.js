@@ -13,6 +13,16 @@ const PALETTE = Object.freeze({
  ochre: {color:0xe6b757, surface:'paint', roughness:.72, bump:.008},
 });
 
+// Surface and pigment are independent: a child can paint timber azure, or
+// apply stone texture while retaining coral pigment. Original palette presets
+// keep their original roughness wherever their default surface is selected.
+const SURFACES = Object.freeze({
+ timber:{roughness:.74,bump:.023},
+ plaster:{roughness:.86,bump:.014},
+ stone:{roughness:.84,bump:.018},
+ paint:{roughness:.72,bump:.008},
+});
+
 // Eight-point rounded edges are represented directly in the mesh, not merely
 // faked with lighting. Analytical normals are consistent across the face seams.
 function roundedBlock(){
@@ -93,30 +103,36 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   }
   return textures.get(key);
  };
- function materialFor(key){
-  const style=PALETTE[key];
-  if(!style)throw Error('Unknown piece color: '+key);
-  if(!materials.has(key)){
-   const texture=textureFor(style.surface);
-   materials.set(key,new THREE.MeshStandardMaterial({
-    color:style.color,roughness:style.roughness,metalness:0,
+ function materialFor(key,surfaceOverride,tintOverride){
+  if(!Object.hasOwn(PALETTE,key))throw Error('Unknown piece color: '+key);
+  const preset=PALETTE[key],surface=surfaceOverride??preset.surface;
+  if(!Object.hasOwn(SURFACES,surface))throw Error('Unknown piece material: '+surface);
+  if(tintOverride!=null&&(typeof tintOverride!=='string'||!/^#[0-9a-f]{6}$/i.test(tintOverride)))
+   throw Error('Piece tint must be #rrggbb or null');
+  const tint=tintOverride?.toLowerCase()??null;
+  const cacheKey=[key,surface,tint??'preset'].join(':');
+  if(!materials.has(cacheKey)){
+   const style=surface===preset.surface?preset:SURFACES[surface];
+   const texture=textureFor(surface);
+   materials.set(cacheKey,new THREE.MeshStandardMaterial({
+    color:tint??preset.color,roughness:style.roughness,metalness:0,
     map:texture,bumpMap:texture,bumpScale:style.bump,
    }));
   }
-  return materials.get(key);
+  return materials.get(cacheKey);
  }
  function meshFor(piece){
   const geometry=geometries[piece.shape];
   if(!geometry)throw Error('Unknown piece shape: '+piece.shape);
-  const mesh=new THREE.Mesh(geometry,materialFor(piece.color));
+  const mesh=new THREE.Mesh(geometry,materialFor(piece.color,piece.material,piece.tint));
   mesh.position.set(...piece.position);
   mesh.scale.set(...piece.size);
   mesh.rotation.order="YXZ";mesh.rotation.y=(piece.rotation??0)*Math.PI/2;mesh.rotation.x=(piece.tilt??0)*Math.PI/2;
   mesh.castShadow=true;mesh.receiveShadow=true;
   return mesh;
  }
- function setColor(mesh,paletteKey){
-  mesh.material=materialFor(paletteKey);
+ function setColor(mesh,paletteKey,material,tint){
+  mesh.material=materialFor(paletteKey,material,tint);
   return mesh;
  }
  function dispose(){

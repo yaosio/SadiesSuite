@@ -91,3 +91,11 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 @media(min-height:481px){.piece-tools{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 62px)}}
 
 .colors button{width:44px;min-width:44px;height:44px;min-height:44px;padding:8px}.colors{max-width:min(360px,calc(100vw - 20px))}.edit-actions button{width:44px;min-width:44px}.edit-panel{max-width:292px}
+.piece-row{max-width:100%;flex-wrap:wrap}.colors{max-width:calc(100vw - 18px);gap:1px;padding:2px}
+.finish-panel{display:flex;flex-direction:column;align-items:stretch;padding:4px;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;max-width:calc(100vw - 20px);width:max-content}
+.finish-panel[hidden]{display:none}.material-tray{display:flex;gap:3px;flex-wrap:wrap}
+.material-tray button{display:flex;flex-direction:column;gap:2px;min-width:55px;height:58px;font-size:10px;font-weight:600;padding:4px}
+.texture{display:block;width:36px;height:30px;border:1px solid #8c9aaa66;border-radius:5px;background-size:cover}
+.texture.wood{background-image:url('../../content/materials/timber.jpg');background-color:#b37e50}.texture.plaster{background-image:url('../../content/materials/plaster.jpg');background-color:#e7d6b9}.texture.stone{background-image:url('../../content/materials/stone.jpg');background-color:#9c9c96}.texture.paint{background-image:url('../../content/materials/paint.jpg');background-color:#91abc6}
+.custom-color{display:flex;justify-content:space-between;align-items:center;padding:1px 6px;font-size:12px;font-weight:600}
+.custom-color input{width:51px;height:44px;border:1px solid var(--line);border-radius:7px;padding:3px;background:transparent}
