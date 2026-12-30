@@ -28,12 +28,21 @@ try{
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))errors.push(name+' '+m.text())});
   await page.goto(url+'/',{waitUntil:'load'});
   await page.waitForURL('**/apps/workshop/');
+  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.8\.1$/);
+  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.8\.1$/);
   await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
   assert.equal(await page.locator('#notice').isVisible(),false);assert.equal(await page.locator('#finish-toggle').count(),0);
   const before=await page.locator('#workbench').screenshot();
   await page.screenshot({path:resolve(root,'test-results/'+name+'.png')});
   const initialHeading=await page.locator('#heading').textContent();
+  assert.equal(await page.locator('.camera-cluster #camera-tools-toggle').count(),1);
+  assert.equal(await page.locator('#camera-tools-toggle').textContent(),'View');
   await page.locator('#camera-tools-toggle').click();
+  const cameraPanel=await page.locator('#camera-advanced').boundingBox();
+  const compass=await page.locator('.orientation').boundingBox(),fullscreen=await page.locator('#fullscreen').boundingBox();
+  const overlaps=(a,b)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+  assert.equal(overlaps(cameraPanel,compass),false,'expanded view tools clear compass');
+  assert.equal(overlaps(cameraPanel,fullscreen),false,'expanded view tools clear fullscreen');
   await page.locator('#turn-right').click();assert.notEqual(await page.locator('#heading').textContent(),initialHeading);
   await page.locator('#zoom-in').click();assert.match(await page.locator('#camera-status').textContent(),/122%/);
   const after=await page.locator('#workbench').screenshot();assert.notDeepEqual(before,after,'camera changes visible pixels');
@@ -106,6 +115,18 @@ try{
   const span=13*Math.max(1,1.05/(bounds.width/bounds.height)),pixels=bounds.height/span;
   const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+p.position[1]*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];
   const [start,finish]=beforeBrush.pieces.map(screen);const beforeBrushPixels=await page.locator('#workbench').screenshot();
+  // Brush circles are separate 44px touch targets and each new gesture
+  // stores its chosen width, without changing base finish or prior art.
+  assert.equal(await page.locator('#brush-sizes').isVisible(),true);
+  for(const width of [40,224]){
+   const button=page.locator('[data-brush-width="'+width+'"]'),size=await button.boundingBox();
+   assert.ok(size.width>=44&&size.height>=44);
+   await button.click();assert.equal(await button.getAttribute('aria-pressed'),'true');
+   if(opts.hasTouch)await page.touchscreen.tap(...start);else await page.mouse.click(...start);
+   await page.waitForFunction(w=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')).pieces[0].art.some(s=>s.width===w),width);
+   await page.locator('#undo').click();assert.deepEqual(await saved(),beforeBrush);
+  }
+  await page.locator('[data-brush-width="112"]').click();
   if(opts.hasTouch){
    const touch=await page.context().newCDPSession(page);
    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start[0],y:start[1],id:1}]});
@@ -113,11 +134,11 @@ try{
    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }else{await page.mouse.move(...start);await page.mouse.down();await page.mouse.move(...finish,{steps:8});await page.mouse.up()}
   await page.waitForFunction(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))).pieces.every(p=>p.art?.length>0));
-  const artwork=await saved();assert.deepEqual(artwork.pieces.map(({art,...rest})=>rest),beforeBrush.pieces.map(({art,...rest})=>rest),'drawing preserves base appearance');
+  const artwork=await saved();assert.ok(artwork.pieces.every(p=>p.art.every(s=>s.width===112)));assert.deepEqual(artwork.pieces.map(({art,...rest})=>rest),beforeBrush.pieces.map(({art,...rest})=>rest),'drawing preserves base appearance');
   await page.waitForTimeout(100);assert.notDeepEqual(await page.locator('#workbench').screenshot(),beforeBrushPixels,'actual surface marks render');await page.screenshot({path:resolve(root,'test-results/'+name+'-drawing.png')});
   await page.locator('#paint-tool').click();
   // Change the base color and texture under the drawing. The marks survive.
-  await page.mouse.click(...start);await page.locator('#paint-tool').click();await page.locator('[data-color=azure]').click();
+  await page.mouse.click(...start);await page.locator('#paint-tool').click();assert.equal(await page.locator('#brush-sizes').isVisible(),false);await page.locator('[data-color=azure]').click();
   assert.deepEqual((await saved()).pieces.map(p=>p.art),artwork.pieces.map(p=>p.art));
   await page.locator('#textures-toggle').click();await page.locator('[data-material=plaster]').click();
   assert.deepEqual((await saved()).pieces.map(p=>p.art),artwork.pieces.map(p=>p.art));

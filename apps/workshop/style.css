@@ -222,3 +222,39 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
  #pieces-toggle,#snap,#paint-tool{flex-direction:column;gap:1px}
  #pieces-toggle span,#snap span,#paint-tool span{display:block;font-size:9px;line-height:1.05}
 }
+
+/* Three large, immediately readable brush-size targets only in Draw mode. */
+#brush-sizes{display:flex;gap:1px;align-items:center;flex:none}
+#brush-sizes[hidden]{display:none}
+#brush-sizes button{display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;background:#edf3fa;border:1px solid #c3d0df;border-radius:11px}
+#brush-sizes button[aria-pressed=true]{background:#cde2f7;border:2px solid #427ab3;box-shadow:inset 0 0 0 1px #fff}
+#brush-sizes button span{display:block;border-radius:50%;background:#385b80;box-shadow:inset 0 0 0 1px #ffffff50}
+#brush-sizes [data-brush-width="40"] span{width:9px;height:9px}
+#brush-sizes [data-brush-width="112"] span{width:19px;height:19px}
+#brush-sizes [data-brush-width="224"] span{width:29px;height:29px}
+#brush-sizes~button{flex:none}
+/* A real flush join has a green check. Magnetic alignment earns a brighter
+   gold sparkle. Neither is confused with a blocked red collision cross. */
+#snap-cue[data-blocked=false]{color:#17693b;background:#ecfff4;border-color:#48bd72;text-shadow:0 0 8px #fff;box-shadow:0 0 0 5px #60e99555,0 0 18px #57eb8aa6}
+#snap-cue[data-magnet=true][data-blocked=false]{color:#93700a;background:#fffae5;border-color:#ffbf39;box-shadow:0 0 0 5px #ffd85e75,0 0 23px #ffe185}
+#snap-cue.snap-burst[data-blocked=false]::before,#snap-cue.snap-burst[data-blocked=false]::after{content:"";position:absolute;inset:-1px;border:3px solid #5edc82;border-radius:50%;pointer-events:none;animation:snap-wave .62s ease-out both}
+#snap-cue.snap-burst[data-magnet=true][data-blocked=false]::before,#snap-cue.snap-burst[data-magnet=true][data-blocked=false]::after{border-color:#ffd34e}
+#snap-cue.snap-burst[data-blocked=false]::after{animation-delay:.11s}
+@keyframes snap-wave{0%{transform:scale(1);opacity:.95;box-shadow:0 0 16px currentColor}100%{transform:scale(3.9);opacity:0;box-shadow:0 0 0 currentColor}}
+#snap-cue.snap-burst[data-blocked=false]{animation:snap-pop .38s cubic-bezier(.2,.8,.3,1.4) both}
+@keyframes snap-pop{0%{scale:.8}45%{scale:1.3}100%{scale:1}}
+@media(prefers-reduced-motion:reduce){#snap-cue.snap-burst[data-blocked=false],#snap-cue.snap-burst[data-blocked=false]::before,#snap-cue.snap-burst[data-blocked=false]::after{animation:none}#snap-cue.snap-burst[data-blocked=false]::before{inset:-15px;opacity:.55}#snap-cue.snap-burst[data-blocked=false]::after{display:none}}
+
+/* View controls live by the camera mode rather than behind a camera-shaped
+   icon in the building dock. On phones the mascot remains a 44px project
+   target and the explicit View label keeps this control recognizable. */
+.camera-cluster{display:flex;align-items:center;gap:4px;position:relative;flex:none}
+#camera-tools-toggle{height:44px;min-width:49px;flex-direction:column;gap:1px;background:var(--surface);border:1px solid var(--line);font-size:10px;font-weight:650;padding:2px 6px}
+#camera-tools-toggle svg{width:18px;height:18px}
+#camera-tools-toggle[aria-expanded=true]{background:var(--active);color:var(--accent)}
+.camera-cluster .camera-advanced{top:calc(100% + 38px);bottom:auto;right:0;left:auto;transform:none}
+.camera-cluster .camera-advanced button{height:44px;width:44px;min-width:44px;flex-direction:column;gap:1px;font-size:9px;padding:0}
+.camera-cluster .camera-advanced button span{display:block;white-space:nowrap}
+.camera-cluster .camera-advanced button svg{width:18px;height:18px}
+@media(max-width:480px){.top .brand{width:44px;min-width:44px;padding:0;justify-content:center;gap:0}.top .brand h1{display:none}.camera-cluster{gap:2px}.camera-cluster .camera-advanced{position:fixed;top:calc(max(5px,env(safe-area-inset-top)) + 85px);left:50%;right:auto;transform:translateX(-50%)}
+#camera-tools-toggle{min-width:44px;width:44px;padding:2px 0}}

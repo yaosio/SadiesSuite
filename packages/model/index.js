@@ -527,6 +527,32 @@ function footprintsTouch(targetFace,targetPosition,movingFace,movingPosition){
  }
  return true;
 }
+// Compute a representative point in the actual shared contact footprint,
+// not the cursor's potentially distant ground ray. Clip the moving support
+// polygon against the target's convex flat face, including point/edge cases.
+function contactLocation(targetFace,targetPosition,movingFace,movingPosition,sign){
+ const axes=targetFace.tangents,axis=targetFace.axis;
+ const translate=(face,position)=>face.polygon.map(p=>p.map((v,i)=>v+position[axes[i]]));
+ const boundary=translate(targetFace,targetPosition);
+ let polygon=translate(movingFace,movingPosition);
+ for(let i=0;i<boundary.length&&polygon.length;i++){
+  const a=boundary[i],b=boundary[(i+1)%boundary.length],out=[];
+  for(let j=0;j<polygon.length;j++){
+   const p=polygon[j],q=polygon[(j+1)%polygon.length],dp=cross2(a,b,p),dq=cross2(a,b,q);
+   const insideP=dp>=-1e-7,insideQ=dq>=-1e-7;
+   if(insideP)out.push(p);
+   if(insideP!==insideQ&&Math.abs(dp-dq)>1e-12){
+    const t=clamp(dp/(dp-dq),0,1);out.push(p.map((v,k)=>v+t*(q[k]-v)));
+   }
+  }
+  polygon=out;
+ }
+ if(!polygon.length)return null;
+ const position=[0,0,0];
+ position[axis]=targetPosition[axis]+sign*targetFace.support;
+ for(let i=0;i<2;i++)position[axes[i]]=polygon.reduce((sum,p)=>sum+p[i],0)/polygon.length;
+ return position;
+}
 function nearbyAlignments(piece,target,axis,raw,ordinary){
  const positive=unitAxis(axis,1),negative=unitAxis(axis,-1);
  const values=[
@@ -545,8 +571,9 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
   const candidate={...piece,id:ignored,position};
   try{requireAboveFloor(candidate);preventSolidOverlap(candidate,doc?.pieces??[]);return true}catch{return false}
  };
- const result=(position=ordinary,kind=null,targetId=null,contact=false,valid=validPosition(position))=>Object.freeze({position:Object.freeze([...position]),ordinary,
-  assisted:position.some((v,i)=>Math.abs(v-ordinary[i])>1e-7),kind,targetId,contact:contact&&valid,valid});
+ const result=(position=ordinary,kind=null,targetId=null,contact=false,valid=validPosition(position),contactPoint=null,contactNormal=null)=>Object.freeze({position:Object.freeze([...position]),ordinary,
+  assisted:position.some((v,i)=>Math.abs(v-ordinary[i])>1e-7),kind,targetId,contact:contact&&valid,valid,
+  contactPoint:contactPoint?Object.freeze(contactPoint):null,contactNormal:contactNormal?Object.freeze(contactNormal):null});
  if(!snap||!Array.isArray(doc?.pieces))return result();
  const raw=snapPlacement(piece,hit,false);
  const normalLength=Math.hypot(...hit.normal),normal=hit.normal.map(v=>v/normalLength);
@@ -571,11 +598,11 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
     }
     candidates.sort((a,b)=>b.aligned-a.aligned||a.distance-b.distance||a.position[u]-b.position[u]||a.position[v]-b.position[v]);
     for(const candidate of candidates)if(footprintsTouch(targetFace,target.position,movingFace,candidate.position)&&validPosition(candidate.position))
-     return result(candidate.position,'face',target.id,true,true);
+     return result(candidate.position,'face',target.id,true,true,contactLocation(targetFace,target.position,movingFace,candidate.position,sign),unitAxis(axis,sign));
     // A flush unadjusted attachment deserves the same visible contact cue.
     if(Math.abs(ordinary[axis]-(plane+sign*movingFace.support))<=CONTACT_EPS&&
        footprintsTouch(targetFace,target.position,movingFace,ordinary)&&validPosition(ordinary))
-     return result(ordinary,'face',target.id,true,true);
+     return result(ordinary,'face',target.id,true,true,contactLocation(targetFace,target.position,movingFace,ordinary,sign),unitAxis(axis,sign));
    }
   }
  }
@@ -601,11 +628,11 @@ export function assistPlacement(doc,piece,hit,snap=true,excludeId=null){
     const movingFace=movingFaces.get(key),position=[...ordinary];
     position[sideAxis]=target.position[sideAxis]+sideSign*(targetFace.support+movingFace.support);
     if(Math.abs(position[sideAxis]-ordinary[sideAxis])<=MAGNETIC_RANGE&&footprintsTouch(targetFace,target.position,movingFace,position))
-     candidates.push({position,targetId:target.id,distance:Math.abs(position[sideAxis]-ordinary[sideAxis]),axis:sideAxis,sign:sideSign});
+     candidates.push({position,targetId:target.id,distance:Math.abs(position[sideAxis]-ordinary[sideAxis]),axis:sideAxis,sign:sideSign,point:contactLocation(targetFace,target.position,movingFace,position,sideSign)});
    }
   }
   candidates.sort((a,b)=>a.distance-b.distance||a.targetId.localeCompare(b.targetId)||a.axis-b.axis||a.sign-b.sign);
-  for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId,true,true);
+  for(const candidate of candidates)if(validPosition(candidate.position))return result(candidate.position,'side',candidate.targetId,true,true,candidate.point,unitAxis(candidate.axis,candidate.sign));
  }
  return result();
 }

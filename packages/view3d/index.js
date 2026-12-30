@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull,surfaceProjection} from '../model/index.js?v=0.8.0';
-import {createPieceLibrary} from './pieces.js?v=0.8.0';
-import {createSurfacePainter} from './surface-paint.js?v=0.8.0';
+import {localAxes,pieceContains,primitiveHull,surfaceProjection} from '../model/index.js?v=0.8.1';
+import {createPieceLibrary} from './pieces.js?v=0.8.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
