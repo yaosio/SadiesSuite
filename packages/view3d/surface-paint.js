@@ -1,0 +1,62 @@
+import * as THREE from '../../vendor/three.module.min.js';
+import {surfaceProjection} from '../model/index.js?v=0.8.0';
+
+// Separate paint atlas: six non-overlapping directional islands. The base
+// mesh keeps its original repeated wood/stone/plaster UVs and material.
+const tile=128,inset=3,inner=tile-2*inset,atlasW=tile*3,atlasH=tile*2;
+function island(face){return {x:(face%3)*tile+inset,y:atlasH-(Math.floor(face/3)+1)*tile+inset}}
+function uvOf(sample){
+ const p=island(sample.face);
+ return [(p.x+sample.u/1024*inner)/atlasW,1-(p.y+(1-sample.v/1024)*inner)/atlasH]
+}
+export function paintGeometryFrom(base){
+ const geo=base.index?base.toNonIndexed():base.clone(),pos=geo.attributes.position,uv=new Float32Array(pos.count*2);
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3(),ab=new THREE.Vector3(),ac=new THREE.Vector3();
+ for(let i=0;i<pos.count;i+=3){
+  a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1);c.fromBufferAttribute(pos,i+2);
+  n.crossVectors(ab.subVectors(b,a),ac.subVectors(c,a));
+  if(n.lengthSq()<1e-16)n.set(0,1,0);else n.normalize();
+  const normal=n.toArray(),points=[a,b,c];
+  for(let j=0;j<3;j++){const sample=surfaceProjection(points[j].toArray(),normal),[u,v]=uvOf(sample);uv[(i+j)*2]=u;uv[(i+j)*2+1]=v}
+ }
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return geo
+}
+function paintAtlas(canvas,art){
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,atlasW,atlasH);
+ for(const stroke of art){
+  if(!stroke.points.length)continue;
+  const rect=island(stroke.face),r=stroke.width/1024*inner/2;
+  const points=stroke.points.map(([u,v])=>[rect.x+u/1024*inner,rect.y+(1-v/1024)*inner]);
+  ctx.save();ctx.beginPath();ctx.rect(rect.x-1,rect.y-1,inner+2,inner+2);ctx.clip();
+  ctx.lineWidth=r*2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=stroke.color;ctx.fillStyle=stroke.color;
+  ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);
+  if(points.length===1){ctx.beginPath();ctx.arc(points[0][0],points[0][1],r,0,Math.PI*2);ctx.fill()}else ctx.stroke();
+  ctx.restore();
+ }
+}
+// Shared atlas geometry per primitive; unique small transparent texture only
+// for a painted instance. No new renderer resources for unpainted pieces.
+export function createSurfacePainter(){
+ const geometries=new Map(),layers=new Map();
+ function remove(mesh){
+  const layer=layers.get(mesh);if(!layer)return;
+  mesh.remove(layer.overlay);layer.texture.dispose();layer.material.dispose();layers.delete(mesh)
+ }
+ function update(mesh,art=[]){
+  if(!art.length){remove(mesh);return}
+  if(typeof document==='undefined')return;
+  const key=JSON.stringify(art);let layer=layers.get(mesh);
+  if(!layer){
+   let geometry=geometries.get(mesh.geometry);
+   if(!geometry){geometry=paintGeometryFrom(mesh.geometry);geometries.set(mesh.geometry,geometry)}
+   const canvas=document.createElement('canvas');canvas.width=atlasW;canvas.height=atlasH;
+   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
+   const material=new THREE.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.86,metalness:0,transparent:true,opacity:.96,depthWrite:false,alphaTest:.01,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+   const overlay=new THREE.Mesh(geometry,material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
+   layer={canvas,texture,material,overlay,key:null};layers.set(mesh,layer)
+  }
+  if(layer.key!==key){paintAtlas(layer.canvas,art);layer.texture.needsUpdate=true;layer.key=key}
+ }
+ function dispose(){for(const mesh of [...layers.keys()])remove(mesh);for(const geo of geometries.values())geo.dispose();geometries.clear()}
+ return Object.freeze({update,remove,dispose})
+}

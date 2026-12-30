@@ -19,9 +19,53 @@ const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const vec=(v,min,max,name)=>{if(!Array.isArray(v)||v.length!==3||!v.every(x=>finite(x)&&x>=min&&x<=max))throw Error('Invalid '+name);return Object.freeze([...v])};
 const rot=r=>{if(!Number.isInteger(r))throw Error('Rotation must be a whole turn step');return ((r%4)+4)%4};
 const validId=id=>typeof id==='string'&&/^p[1-9][0-9]*$/.test(id);
-function validatedPiece(p){
+// Surface doodles are independent of pigment/texture and remain normalized
+// to the original primitive as it is moved, rotated or resized. Document-wide
+// limits keep art replay and portable/cloud snapshots bounded.
+export const MAX_ART_SAMPLES=12000,MAX_ART_SEGMENTS=1200,MAX_ART_POINTS_PER_SEGMENT=2048;
+export const ART_COORD_MAX=1024,ART_WIDTH_MAX=256;
+const EMPTY_ART=Object.freeze([]);
+function validatedArtSegment(segment,budget){
+ if(!segment||!Number.isInteger(segment.face)||segment.face<0||segment.face>5||
+    typeof segment.color!=='string'||!/^#[0-9a-f]{6}$/i.test(segment.color)||
+    !Number.isInteger(segment.width)||segment.width<1||segment.width>ART_WIDTH_MAX||
+    !Array.isArray(segment.points)||segment.points.length<1||segment.points.length>MAX_ART_POINTS_PER_SEGMENT)
+  throw Error('Invalid surface paint stroke.');
+ budget.segments++;budget.samples+=segment.points.length;
+ if(budget.segments>MAX_ART_SEGMENTS||budget.samples>MAX_ART_SAMPLES)throw Error('Surface painting limit reached. Clear some artwork first.');
+ const color=segment.color.toLowerCase();
+ let stable=Object.isFrozen(segment)&&Object.isFrozen(segment.points)&&color===segment.color&&Object.keys(segment).length===4;
+ const points=Array.from(segment.points,p=>{
+  if(!Array.isArray(p)||p.length!==2||![p[0],p[1]].every(v=>Number.isInteger(v)&&v>=0&&v<=ART_COORD_MAX))throw Error('Invalid surface paint point.');
+  if(Object.isFrozen(p))return p;
+  stable=false;return Object.freeze([...p]);
+ });
+ // Keeping unchanged canonical art references is useful to a renderer's
+ // per-piece texture cache: moving an object never needlessly repaints it.
+ if(stable)return segment;
+ return Object.freeze({face:segment.face,color,width:segment.width,points:Object.freeze(points)});
+}
+function validatedArt(art,budget){
+ if(art===undefined)return EMPTY_ART;
+ if(!Array.isArray(art)||art.length>MAX_ART_SEGMENTS)throw Error('Invalid surface artwork.');
+ if(!art.length)return EMPTY_ART;
+ const segments=Array.from(art,segment=>validatedArtSegment(segment,budget));
+ return Object.isFrozen(art)&&segments.every((segment,i)=>segment===art[i])?art:Object.freeze(segments);
+}
+function validatedPiece(p,budget={segments:0,samples:0}){
  if(!p||!validId(p.id)||!Object.hasOwn(SHAPES,p.shape)||!PALETTE.includes(p.color))throw Error('Invalid piece');
- return Object.freeze({id:p.id,shape:p.shape,...finishFor(p.color,p.material,p.tint),position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0)});
+ return Object.freeze({id:p.id,shape:p.shape,...finishFor(p.color,p.material,p.tint),position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0),art:validatedArt(p.art,budget)});
+}
+// Map a real local surface hit onto one of six normalized atlas islands.
+// Dominant normal ties are resolved in X,Y,Z order, and tangent coordinates
+// are in ascending axis order on both signs of each face.
+export function surfaceProjection(point,normal){
+ if(!Array.isArray(point)||point.length!==3||![point[0],point[1],point[2]].every(finite)||!Array.isArray(normal)||normal.length!==3||![normal[0],normal[1],normal[2]].every(finite)||Math.hypot(...normal)<1e-9)
+  throw Error('Invalid surface projection.');
+ const absolute=normal.map(Math.abs),axis=absolute.indexOf(Math.max(...absolute));
+ const tangents=[0,1,2].filter(i=>i!==axis);
+ const quantize=value=>Math.round(clamp(value+.5,0,1)*ART_COORD_MAX);
+ return Object.freeze({face:axis*2+(normal[axis]>0?1:0),u:quantize(point[tangents[0]]),v:quantize(point[tangents[1]])});
 }
 const validGroupId=id=>typeof id==='string'&&/^g[1-9][0-9]*$/.test(id);
 function validatedGroups(groups,nextGroupId,pieceIds){
@@ -40,13 +84,17 @@ function validatedGroups(groups,nextGroupId,pieceIds){
 }
 function buildDocument(pieces,nextId,groups=[],nextGroupId=1){
  if(!Number.isSafeInteger(nextId)||nextId<1||!Array.isArray(pieces)||pieces.length>maxPieces)throw Error('Invalid document');
- const valid=pieces.map(validatedPiece),ids=new Set(valid.map(p=>p.id));
+ const budget={segments:0,samples:0};
+ const valid=pieces.map(p=>validatedPiece(p,budget)),ids=new Set(valid.map(p=>p.id));
  if(ids.size!==valid.length||valid.some(p=>Number(p.id.slice(1))>=nextId))throw Error('Duplicate or invalid piece ID');
- return Object.freeze({version:2,nextId,nextGroupId,pieces:Object.freeze(valid),groups:validatedGroups(groups,nextGroupId,ids)});
+ return Object.freeze({version:3,nextId,nextGroupId,pieces:Object.freeze(valid),groups:validatedGroups(groups,nextGroupId,ids)});
 }
 export function emptyDocument(){return buildDocument([],1)}
 export function loadDocument(input){
- if(!input||![1,2].includes(input.version)||!Array.isArray(input.pieces)||input.pieces.length>maxPieces)throw Error('Unsupported or invalid document');
+ if(!input||![1,2,3].includes(input.version)||!Array.isArray(input.pieces)||input.pieces.length>maxPieces)throw Error('Unsupported or invalid document');
+ if(input.version<3&&input.pieces.some(p=>p?.art!==undefined&&(!Array.isArray(p.art)||p.art.length!==0)))
+  throw Error('Artwork requires a version 3 document.');
+ if(input.version===3&&input.pieces.some(p=>!Array.isArray(p?.art)))throw Error('Invalid painted document.');
  if(input.version===1)return buildDocument(input.pieces,input.nextId);
  if(!Array.isArray(input.groups)||!Number.isSafeInteger(input.nextGroupId))throw Error('Invalid grouped document');
  return buildDocument(input.pieces,input.nextId,input.groups,input.nextGroupId);
@@ -92,10 +140,10 @@ export function extractGroupDocument(doc,groupId){
  const pieces=members.map((p,i)=>({...p,id:'p'+(i+1),position:p.position.map((v,j)=>v-origin[j])}));
  return buildDocument(pieces,pieces.length+1,[{id:'g1',ids:pieces.map(p=>p.id)}],2);
 }
-export function makePiece(shape,color='wood',material,tint=null){if(!Object.hasOwn(SHAPES,shape))throw Error('Unknown shape');return Object.freeze({shape,...finishFor(color,material,tint),size:SHAPES[shape],rotation:0,tilt:0})}
+export function makePiece(shape,color='wood',material,tint=null){if(!Object.hasOwn(SHAPES,shape))throw Error('Unknown shape');return Object.freeze({shape,...finishFor(color,material,tint),size:SHAPES[shape],rotation:0,tilt:0,art:EMPTY_ART})}
 export function applyCommand(doc,c){
  if(!doc||!c||typeof c.type!=='string')throw Error('Edit command required');
- if(doc.version===1)doc=loadDocument(doc);
+ if(doc.version!==3)doc=loadDocument(doc);
  const ps=doc.pieces,groups=doc.groups;
  const rebuild=(pieces=ps,nextId=doc.nextId,updatedGroups=groups,nextGroupId=doc.nextGroupId)=>buildDocument(pieces,nextId,updatedGroups,nextGroupId);
  if(c.type==='create-group'){
@@ -143,7 +191,7 @@ export function applyCommand(doc,c){
   return rebuild([...ps,...inserted],doc.nextId+inserted.length,updatedGroups,doc.nextGroupId+(grouped?1:0));
  }
  if(c.type==='add'){
-  const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
+  const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0,art:c.art===undefined?EMPTY_ART:c.art});
   requireAboveFloor(p);preventSolidOverlap(p,ps);
   return rebuild([...ps,p],doc.nextId+1);
  }
@@ -152,6 +200,19 @@ export function applyCommand(doc,c){
   const ids=new Set(c.ids);if(ids.size!==c.ids.length||[...ids].some(id=>!validId(id)))throw Error('Duplicate or invalid brush targets');
   if(ps.filter(p=>ids.has(p.id)).length!==ids.size)throw Error('Unknown brush target');
   return rebuild(ps.map(p=>ids.has(p.id)?validatedPiece({...p,color:c.color??p.color,tint:c.tint??null}):p));
+ }
+ if(c.type==='draw-stroke'){
+  if(!Array.isArray(c.segments)||c.segments.length<1||c.segments.length>MAX_ART_SEGMENTS)throw Error('Invalid surface paint stroke.');
+  const pieceIds=new Set(ps.map(p=>p.id)),additions=new Map(),budget={segments:0,samples:0};
+  for(const segment of c.segments){
+   if(!segment||!pieceIds.has(segment.id))throw Error('Unknown surface paint target.');
+   const art=validatedArtSegment(segment,budget);
+   if(!additions.has(segment.id))additions.set(segment.id,[]);
+   additions.get(segment.id).push(art);
+  }
+  // A single command commits all islands/objects traversed by the gesture.
+  // buildDocument validates the entire combined art budget before returning.
+  return rebuild(ps.map(p=>additions.has(p.id)?{...p,art:[...p.art,...additions.get(p.id)]}:p));
  }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
  const p=ps[at];
@@ -166,6 +227,7 @@ export function applyCommand(doc,c){
   case 'rotate':patch={rotation:c.rotation??p.rotation,tilt:c.tilt??p.tilt,position:c.position??p.position};break;
   case 'paint':patch={color:c.color??p.color,tint:c.tint??null};break;
   case 'finish':patch={material:c.material};break;
+  case 'clear-art':patch={art:EMPTY_ART};break;
   default:throw Error('Unknown edit command: '+c.type);
  }
  const q=validatedPiece({...p,...patch});

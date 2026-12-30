@@ -12,7 +12,7 @@ const buildSource=()=>{
 
 test('group extraction includes only selected members and relative geometry, with fresh standalone IDs',()=>{
  const doc=buildSource(),source=extractGroupDocument(doc,'g1'),anchor=groupAnchor(doc,'g1');
- assert.equal(source.version,2);assert.deepEqual(source.groups,[{id:'g1',ids:['p1','p2']}]);
+ assert.equal(source.version,3);assert.deepEqual(source.groups,[{id:'g1',ids:['p1','p2']}]);
  assert.equal(source.nextId,3);assert.equal(source.nextGroupId,2);
  assert.deepEqual(objectAnchor(source),[0,0,0]);
  const originals=doc.pieces.filter(p=>['p1','p3'].includes(p.id));

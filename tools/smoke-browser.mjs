@@ -75,7 +75,7 @@ try{
    await page.mouse.move(placeAt.x,placeAt.y);await page.mouse.down();
    await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Block');await page.mouse.up();
   }
-  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
+  const saved=()=>page.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))||'{"pieces":[]}'));
   let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');assert.equal(await page.locator('#placement-hint').isVisible(),false);
   await page.locator('#paint-tool').click();await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
   await page.locator('#textures-toggle').click();await page.locator('[data-material=stone]').click();await page.locator('#textures-toggle').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
@@ -92,29 +92,39 @@ try{
    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:hx+dx,y:hy+dy,id:1}]});
    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }else{await page.mouse.move(hx,hy);await page.mouse.down();await page.mouse.move(hx+dx,hy+dy,{steps:6});await page.mouse.up()}
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces[0].size[0]>1);
+  await page.waitForFunction(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))).pieces[0].size[0]>1);
   doc=await saved();assert.ok(doc.pieces[0].size[0]>1);
   await page.locator('#object-menu').click();assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');if(await page.locator('#edit-panel').getAttribute('data-layout')!=='overflow')assert.equal(await page.locator('#edit-panel').evaluate(el=>getComputedStyle(el).pointerEvents),'none');await page.screenshot({path:resolve(root,'test-results/'+name+'-actions.png')});await page.locator('#rotate-piece').click();doc=await saved();assert.equal(doc.pieces[0].rotation,1);
   await page.locator('#flip-piece').click();assert.equal((await saved()).pieces[0].tilt,1);
   await page.locator('#copy-piece').click();assert.equal((await saved()).pieces.length,2);
   await page.locator('#undo').click();assert.equal((await saved()).pieces.length,1);
   await page.locator('#redo').click();assert.equal((await saved()).pieces.length,2);
-  // A real gesture across two pieces should be one undoable stroke.
+  // A real finger drawing across two pieces should preserve base finishes and be one undoable stroke.
   const beforeBrush=await saved();
   await page.locator('#paint-tool').click();if(await page.locator('#brush-mode').getAttribute('aria-pressed')!=='true')await page.locator('#brush-mode').click();await page.locator('[data-color=ochre]').click();
   const bounds=await page.locator('#workbench').boundingBox(),a=Math.PI/4,b=Math.asin(1/Math.sqrt(3));
   const span=13*Math.max(1,1.05/(bounds.width/bounds.height)),pixels=bounds.height/span;
   const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+p.position[1]*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];
-  const [start,finish]=beforeBrush.pieces.map(screen);
+  const [start,finish]=beforeBrush.pieces.map(screen);const beforeBrushPixels=await page.locator('#workbench').screenshot();
   if(opts.hasTouch){
    const touch=await page.context().newCDPSession(page);
    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start[0],y:start[1],id:1}]});
    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:finish[0],y:finish[1],id:1}]});
    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }else{await page.mouse.move(...start);await page.mouse.down();await page.mouse.move(...finish,{steps:8});await page.mouse.up()}
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')).pieces.every(p=>p.color==='ochre'));
-  await page.locator('#undo').click();assert.deepEqual(await saved(),beforeBrush);
+  await page.waitForFunction(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))).pieces.every(p=>p.art?.length>0));
+  const artwork=await saved();assert.deepEqual(artwork.pieces.map(({art,...rest})=>rest),beforeBrush.pieces.map(({art,...rest})=>rest),'drawing preserves base appearance');
+  await page.waitForTimeout(100);assert.notDeepEqual(await page.locator('#workbench').screenshot(),beforeBrushPixels,'actual surface marks render');await page.screenshot({path:resolve(root,'test-results/'+name+'-drawing.png')});
   await page.locator('#paint-tool').click();
+  // Change the base color and texture under the drawing. The marks survive.
+  await page.mouse.click(...start);await page.locator('#paint-tool').click();await page.locator('[data-color=azure]').click();
+  assert.deepEqual((await saved()).pieces.map(p=>p.art),artwork.pieces.map(p=>p.art));
+  await page.locator('#textures-toggle').click();await page.locator('[data-material=plaster]').click();
+  assert.deepEqual((await saved()).pieces.map(p=>p.art),artwork.pieces.map(p=>p.art));
+  await page.locator('#undo').click();await page.locator('#undo').click();assert.deepEqual(await saved(),artwork);
+  await page.locator('#paint-tool').click();
+  await page.locator('#undo').click();assert.deepEqual(await saved(),beforeBrush);
+
   // Join two authored pieces using the contextual action, then move the
   // whole result with a single real pointer gesture.
   const beforeGroup=await saved(),centers=beforeGroup.pieces.map(screen);
@@ -246,7 +256,7 @@ try{
  assert.equal(await stackPage.locator('#cycle-piece').textContent(),'2/2');
  await stackPage.locator('#object-menu').click();assert.equal(await stackPage.locator('#piece-name').textContent(),'Slab');
  await stackPage.locator('#object-menu').click();
- const stackSaved=()=>stackPage.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const stackSaved=()=>stackPage.evaluate(()=>JSON.parse((localStorage.getItem('sadies-suite-workshop-document-v3')||localStorage.getItem('sadies-suite-workshop-document-v1'))));
  const beforeDrag=await stackSaved(),beforePixels=await stackPage.locator('#workbench').screenshot();
  await stackPage.mouse.move(cx,cy);await stackPage.mouse.down();await stackPage.mouse.move(cx+150,cy+95,{steps:5});
  await stackPage.waitForTimeout(80);
