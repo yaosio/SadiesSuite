@@ -54,6 +54,8 @@ try{
  await page.close();
  // Reproduce the owner's reported swallowing: the pointer ray hits bare ground
  // next to the cylinder, but the large dragged cube would enclose it.
+ // At z=.75 the cylinder also fits the rounded cube's visible bottom edge;
+ // z=1 would only fit the old selection-box boundary.
  const guardFixture={version:1,nextId:3,pieces:[
   {id:'p1',shape:'block',color:'wood',position:[5,1.5,0],size:[3,3,3],rotation:0,tilt:0},
   {id:'p2',shape:'cylinder',color:'azure',position:[0,.5,0],size:[1,1,1],rotation:0,tilt:0}
@@ -63,7 +65,7 @@ try{
  await guard.goto(url+'/apps/workshop/',{waitUntil:'load'});await guard.waitForTimeout(180);
  const screen=([x,y,z])=>[500+(x-z)*Math.SQRT1_2*700/13,350-(-x/Math.sqrt(6)+y*Math.sqrt(2/3)-z/Math.sqrt(6))*700/13];
  const getDoc=()=>guard.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
- const start=screen(guardFixture.pieces[0].position),blocked=screen([0,0,1]),clear=screen([0,0,3]);
+ const start=screen(guardFixture.pieces[0].position),blocked=screen([0,0,.75]),clear=screen([0,0,3]);
  await guard.mouse.move(...start);await guard.mouse.down();await guard.mouse.move(...blocked);
  await guard.locator('#edit-feedback').waitFor({state:'visible'});assert.match(await guard.locator('#edit-feedback').textContent(),/cannot hide/);
  await guard.mouse.up();assert.deepEqual(await getDoc(),guardFixture,'blocked drag cannot commit swallowing');

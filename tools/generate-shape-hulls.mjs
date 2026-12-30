@@ -1,0 +1,36 @@
+// Optional maintainer tool: regenerate canonical primitive geometry data.
+// Requires Python 3 with numpy and scipy; normal build/tests do not need them.
+// Run from repo root: node tools/generate-shape-hulls.mjs
+import * as THREE from '../vendor/three.module.min.js';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+function blockSeed(){
+ const radius=.075,core=.5-radius,steps=6,geometry=new THREE.BoxGeometry(1,1,1,steps,steps,steps);
+ const pos=geometry.attributes.position,point=new THREE.Vector3(),center=new THREE.Vector3(),normal=new THREE.Vector3();
+ const sample=[-.5,-.477,-core,0,core,.477,.5],map=x=>sample[Math.max(0,Math.min(steps,Math.round((x+.5)*steps)))];
+ for(let i=0;i<pos.count;i++){
+  point.fromBufferAttribute(pos,i);point.set(map(point.x),map(point.y),map(point.z));
+  center.copy(point).clampScalar(-core,core);normal.copy(point).sub(center).normalize();
+  point.copy(center).addScaledVector(normal,radius);pos.setXYZ(i,point.x,point.y,point.z);
+ }
+ return geometry;
+}
+function cylinderSeed(){
+ const profile=[[0,-.5],[.40,-.5],[.449,-.49],[.483,-.465],[.5,-.427],[.5,.427],[.483,.465],[.449,.49],[.40,.5],[0,.5]].map(([r,y])=>new THREE.Vector2(r,y));
+ return new THREE.LatheGeometry(profile,24);
+}
+function wedgeSeed(){
+ const shape=new THREE.Shape();shape.moveTo(-.405,-.4);shape.lineTo(.405,-.4);shape.lineTo(0,.395);shape.closePath();
+ const geometry=new THREE.ExtrudeGeometry(shape,{depth:.86,bevelEnabled:true,bevelThickness:.07,bevelSize:.065,bevelSegments:3,curveSegments:1,steps:1});
+ geometry.computeBoundingBox();const center=geometry.boundingBox.getCenter(new THREE.Vector3()),size=geometry.boundingBox.getSize(new THREE.Vector3());
+ geometry.translate(-center.x,-center.y,-center.z);geometry.scale(1/size.x,1/size.y,1/size.z);return geometry;
+}
+const shapes={block:blockSeed(),cylinder:cylinderSeed(),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed()};
+const data={};for(const [name,g] of Object.entries(shapes)){
+ const p=g.attributes.position;data[name]=Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)]);g.dispose();
+}
+const script=fileURLToPath(new URL('./generate-shape-hulls.py',import.meta.url));
+const job=spawnSync('python3',[script],{input:JSON.stringify(data),encoding:'utf8'});
+if(job.stdout)process.stdout.write(job.stdout);if(job.stderr)process.stderr.write(job.stderr);
+if(job.status!==0)process.exit(job.status??1);

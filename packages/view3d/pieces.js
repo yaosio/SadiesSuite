@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
+import {primitiveHull} from '../model/index.js?v=0.4.0';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -23,34 +24,35 @@ const SURFACES = Object.freeze({
  paint:{roughness:.72,bump:.008},
 });
 
-// Eight-point rounded edges are represented directly in the mesh, not merely
-// faked with lighting. Analytical normals are consistent across the face seams.
-function roundedBlock(){
- const radius=.075,core=.5-radius,steps=6;
- const geometry=new THREE.BoxGeometry(1,1,1,steps,steps,steps);
- const p=geometry.attributes.position,n=geometry.attributes.normal,uv=geometry.attributes.uv;
- const point=new THREE.Vector3(),center=new THREE.Vector3(),normal=new THREE.Vector3();
- // Concentrate vertices near each curved edge and leave broad planar surfaces.
- // The two intermediate samples create continuous-looking highlight bands.
- const sample=[-.5,-.477,-core,0,core,.477,.5];
- const map=x=>sample[Math.max(0,Math.min(steps,Math.round((x+.5)*steps)))];
- for(let i=0;i<p.count;i++){
-  point.fromBufferAttribute(p,i);
-  point.set(map(point.x),map(point.y),map(point.z));
-  center.set(THREE.MathUtils.clamp(point.x,-core,core),
-             THREE.MathUtils.clamp(point.y,-core,core),
-             THREE.MathUtils.clamp(point.z,-core,core));
-  normal.copy(point).sub(center).normalize();
-  point.copy(center).addScaledVector(normal,radius);
-  p.setXYZ(i,point.x,point.y,point.z);
-  n.setXYZ(i,normal.x,normal.y,normal.z);
-  // Use the nonuniform sample positions for UVs as well, avoiding stretched
-  // texture strips on the large flat part of each face.
-  uv.setXY(i,map(uv.getX(i)-.5)+.5,map(uv.getY(i)-.5)+.5);
+// Canonical convex triangulation for rounded blocks and the wedge.
+// It removes tiny inward tessellation diagonals while retaining the original
+// visible edge vertices. Block normals remain smoothly rounded; wedge facets
+// have flat normals. Model collision uses these very same supporting planes.
+function hullGeometry(shape,smooth){
+ const {vertices,triangles}=primitiveHull(shape),positions=[],normals=[],uvs=[];
+ const vec=i=>new THREE.Vector3(...vertices[i]);
+ const core=.425;
+ for(let i=0;i<triangles.length;i+=3){
+  const points=[vec(triangles[i]),vec(triangles[i+1]),vec(triangles[i+2])];
+  const face=points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).normalize();
+  const abs=[Math.abs(face.x),Math.abs(face.y),Math.abs(face.z)],axis=abs.indexOf(Math.max(...abs));
+  for(const p of points){
+   positions.push(p.x,p.y,p.z);
+   const norm=smooth?p.clone().sub(p.clone().clampScalar(-core,core)).normalize():face;
+   normals.push(norm.x,norm.y,norm.z);
+   if(axis===0)uvs.push(p.z+.5,p.y+.5);
+   else if(axis===1)uvs.push(p.x+.5,p.z+.5);
+   else uvs.push(p.x+.5,p.y+.5);
+  }
  }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geometry.computeBoundingBox();geometry.computeBoundingSphere();
  return geometry;
 }
+function roundedBlock(){return hullGeometry('block',true)}
 
 function roundedCylinder(){
  // Flat caps with shallow, softened lips. A lathe keeps the two cap rims
@@ -65,26 +67,7 @@ function roundedCylinder(){
  return geometry;
 }
 
-function roundedWedge(){
- // An isosceles cross-section is roof-like, but remains a generic piece.
- // Beveled edges make it read as a wooden toy rather than a sharp roof mesh.
- const shape=new THREE.Shape();
- shape.moveTo(-.405,-.4);shape.lineTo(.405,-.4);
- shape.lineTo(0,.395);shape.closePath();
- const geometry=new THREE.ExtrudeGeometry(shape,{
-  depth:.86,bevelEnabled:true,bevelThickness:.07,bevelSize:.065,
-  bevelSegments:3,curveSegments:1,steps:1,
- });
- geometry.computeBoundingBox();
- const center=geometry.boundingBox.getCenter(new THREE.Vector3());
- const size=geometry.boundingBox.getSize(new THREE.Vector3());
- geometry.translate(-center.x,-center.y,-center.z);
- geometry.scale(1/size.x,1/size.y,1/size.z);
- // ExtrudeGeometry's original UVs encode unscaled model dimensions. Retain
- // them so the material grain is believable while sharing the same texture.
- geometry.computeBoundingBox();geometry.computeBoundingSphere();
- return geometry;
-}
+function roundedWedge(){return hullGeometry('wedge',false)}
 
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const block=roundedBlock();

@@ -1,11 +1,16 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.3.1';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace} from '../../packages/model/index.js?v=0.3.1';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.4.0';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile} from '../../packages/model/index.js?v=0.4.0';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.4.0';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
-const storageKey='sadies-suite-workshop-document-v1';
-let saved=emptyDocument();try{const raw=localStorage.getItem(storageKey);if(raw)saved=loadDocument(JSON.parse(raw))}catch{}
-const editor=createEditor(saved);
+const storageKey='sadies-suite-workshop-document-v1',nameKey='sadies-suite-workshop-name-v1',previousKey='sadies-suite-workshop-previous-v1';
+let saved=emptyDocument(),projectName='My creation',savedLocally=true,loadError=false;
+try{
+ const raw=localStorage.getItem(storageKey);if(raw)saved=loadDocument(JSON.parse(raw));
+ const name=localStorage.getItem(nameKey);if(name)projectName=normalizeProjectName(name);
+}catch{savedLocally=false;loadError=true}
+let editor=createEditor(saved);
 let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
 let brush=false,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
 try{adapter=createWorkbench(canvas,{invalidate:repaint})}catch(error){$('notice').hidden=false;console.error(error)}
@@ -59,7 +64,68 @@ document.addEventListener('webkitfullscreenchange',updateFullscreen);
 const swatches={wood:'#b37e50',cream:'#f0dbb7',sage:'#92a671',coral:'#d57f6b',azure:'#609caf',plum:'#9d7797',stone:'#aaa09c',ochre:'#e6b757'};
 const selectedPiece=()=>editor.snapshot().pieces.find(p=>p.id===selected);
 const projectedPiece=()=>((editPreview??editor.snapshot()).pieces.find(p=>p.id===selected));
-function persist(){try{localStorage.setItem(storageKey,JSON.stringify(editor.snapshot()))}catch{}}
+function updateSaveStatus(){
+ const status=$('save-status');status.dataset.error=String(!savedLocally);
+ status.textContent=savedLocally?'Saved on this device':loadError?'Could not read previous autosave':'Not saved on this device — save a file';
+}
+function persist(){
+ try{localStorage.setItem(storageKey,JSON.stringify(editor.snapshot()));localStorage.setItem(nameKey,projectName);savedLocally=true;loadError=false}
+ catch{savedLocally=false}
+ updateSaveStatus();return savedLocally;
+}
+function projectMessage(message='',error=false){
+ const box=$('project-message');box.textContent=message;box.hidden=!message;box.dataset.error=String(error);
+}
+function readName(){
+ try{projectName=normalizeProjectName($('project-name').value);$('project-name').value=projectName;persist();return true}
+ catch(error){projectMessage(error.message,true);return false}
+}
+function hasPrevious(){try{return !!localStorage.getItem(previousKey)}catch{return false}}
+function showProjects(open){
+ $('project-card').hidden=!open;$('projects-toggle').setAttribute('aria-expanded',String(open));
+ if(!open)return;
+ setTray(false);setPaint(false);setCameraTools(false);help(false);choose(null);clearFeedback();
+ $('project-name').value=projectName;updateSaveStatus();projectMessage();$('restore-project').hidden=!hasPrevious();
+ try{$('share-project').hidden=!canShareProject(buildProjectFile(projectName,editor.snapshot()))}
+ catch{$('share-project').hidden=true}
+}
+$('projects-toggle').onclick=()=>showProjects($('project-card').hidden);
+$('close-projects').onclick=()=>showProjects(false);
+$('project-name').addEventListener('change',()=>{readName()});
+$('download-project').onclick=()=>{
+ if(!readName())return;
+ try{downloadProjectFile(buildProjectFile(projectName,editor.snapshot()));projectMessage('Download started. Keep the file to reopen later.')}
+ catch(error){projectMessage(error.message,true)}
+};
+$('share-project').onclick=async()=>{
+ if(!readName())return;
+ try{const outcome=await shareOrDownloadProject(buildProjectFile(projectName,editor.snapshot()));projectMessage(outcome==='shared'?'Share completed — choose where to keep your file.':outcome==='downloaded'?'Download started.':'Share cancelled.')}
+ catch(error){projectMessage(error.message,true)}
+};
+// Opening a validated file first stores the previous work as a reversible
+// local recovery copy. If storage fails, do not replace the current editor.
+function switchProject(project){
+ const old=encodeProjectFile(projectName,editor.snapshot());
+ try{
+  localStorage.setItem(previousKey,old);
+  localStorage.setItem(nameKey,project.name);
+  try{localStorage.setItem(storageKey,JSON.stringify(project.model))}
+  catch(error){try{localStorage.setItem(nameKey,projectName)}catch{}throw error}
+ }catch{throw Error('Could not keep a local recovery copy. Your current creation is still open.')}
+ editor=createEditor(project.model);projectName=project.name;savedLocally=true;loadError=false;lastPick=null;view=initialView(view.mode);choose(null);
+ $('project-name').value=projectName;updateSaveStatus();$('restore-project').hidden=false;
+ projectMessage('Opened '+projectName+'. Previous creation can be restored.');
+}
+$('open-project').onclick=()=>$('project-file').click();
+$('project-file').addEventListener('change',async()=>{
+ const file=$('project-file').files[0];$('project-file').value='';if(!file)return;
+ try{const project=await readProjectFile(file);switchProject(project)}catch(error){projectMessage(error.message,true)}
+});
+$('new-project').onclick=()=>{try{switchProject({name:'My creation',model:emptyDocument()})}catch(error){projectMessage(error.message,true)}};
+$('restore-project').onclick=()=>{
+ try{const raw=localStorage.getItem(previousKey);if(!raw)throw Error('No previous creation found.');switchProject(decodeProjectFile(raw))}
+ catch(error){projectMessage(error.message,true)}
+};
 function updateEditor(){
  const piece=selectedPiece();if(!piece)selected=null;
  if(lastPick){const ids=new Set(editor.snapshot().pieces.map(p=>p.id));if(!selected||!lastPick.ids.includes(selected)||lastPick.ids.some(id=>!ids.has(id)))lastPick=null}
@@ -258,17 +324,18 @@ function endStroke(x,y){
  const command={type:'paint-many',ids:[...stroke.ids],color:stroke.color,tint:stroke.tint};cancelStroke();
  if(command.ids.length)edit(command);else updateEditor();
 }
-const pointers=new Map();let dragTotal=0,multi=false;
+const pointers=new Map();let multi=false;
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function translate(dx,dy){const {w,h}=dimensions();let u=cameraFrame(view,w/h).verticalSpan/h;apply({type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))})}
 function measure(){const [a,b]=pointers.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 canvas.addEventListener('pointerdown',e=>{
+ if(!$('project-card').hidden)showProjects(false);
  if(e.pointerType==='mouse'&&e.button!==0&&e.button!==1&&e.button!==2)return;
  canvas.setPointerCapture(e.pointerId);
  let hit=placing||pan||brush||e.shiftKey||e.button!==0?null:adapter?.hitTest(e.clientX,e.clientY);
  const stack=hit?.id?adapter.pickStack(e.clientX,e.clientY):[];const hitId=stack.includes(selected)?selected:hit?.id??null;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,hitId,move:false});
- if(pointers.size===1){dragTotal=0;multi=false;
+ if(pointers.size===1){multi=false;
   if(brush&&!pan&&e.button===0)beginStroke(e.clientX,e.clientY);
   else if(placing)preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);
   else if(hitId&&selected!==hitId)choose(hitId);
@@ -288,7 +355,7 @@ canvas.addEventListener('pointermove',e=>{
  }
  if(pan||e.shiftKey||old.button!==0)translate(dx,dy);
  else if(view.mode==='free')apply({type:'orbit',yaw:-dx*.008,pitch:dy*.006});
- else dragTotal+=dx;
+
 });
 function end(e,cancelled=false){
  if(!pointers.has(e.pointerId))return;
@@ -299,11 +366,11 @@ function end(e,cancelled=false){
    ghost=null;if(position&&edit({type:'add',shape:piece.shape,color:piece.color,material:piece.material,tint:piece.tint,position,size:piece.size,rotation:piece.rotation})){lastPick=null;choose(editor.snapshot().pieces.at(-1).id)}else{updatePlacementHint(position?'blocked':'outside');repaint()};
   }else if(p.hitId&&p.move){const position=moveCandidate;moveCandidate=null;editPreview=null;lastPick=null;if(position)edit({type:'move',id:p.hitId,position});else updateEditor();}
   else if(p.hitId)selectAt(e.clientX,e.clientY);
-  else if(!p.hitId&&view.mode==='restricted'&&Math.abs(dragTotal)>36)apply({type:'turn',steps:dragTotal>0?-1:1});
+
   else if(!p.hitId&&Math.hypot(p.x-p.startX,p.y-p.startY)<6)choose(null);
  }
  pointers.delete(e.pointerId);
- if(!pointers.size){dragTotal=0;multi=false;if(cancelled){ghost=null;editPreview=null;moveCandidate=null;cancelStroke();updatePlacementHint();repaint()}}
+ if(!pointers.size){multi=false;if(cancelled){ghost=null;editPreview=null;moveCandidate=null;cancelStroke();updatePlacementHint();repaint()}}
 }
 canvas.addEventListener('pointerup',e=>end(e));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));
 canvas.addEventListener('pointerleave',()=>{if(placing&&!pointers.size){ghost=null;updatePlacementHint();repaint()}});
@@ -313,8 +380,8 @@ addEventListener('keydown',e=>{
  if(e.target instanceof HTMLButtonElement)return;
  const commands={ArrowLeft:{type:'turn',steps:-1},ArrowRight:{type:'turn',steps:1},ArrowUp:{type:'pan',right:0,back:-.5},ArrowDown:{type:'pan',right:0,back:.5},'+':{type:'zoom',factor:1.22},'=':{type:'zoom',factor:1.22},'-':{type:'zoom',factor:1/1.22},Home:{type:'reset'}};
  let c=commands[e.key];if(c){e.preventDefault();apply(c)}
- if(e.key==='Escape'){help(false);setPaint(false);brush=false;cancelStroke();lastPick=null;choose(null)}
+ if(e.key==='Escape'){showProjects(false);help(false);setPaint(false);brush=false;cancelStroke();lastPick=null;choose(null)}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();if(e.shiftKey)editor.redo();else editor.undo();persist();ghost=null;updateEditor()}
 });
 new ResizeObserver(repaint).observe(canvas);
-updateEditor();
+updateSaveStatus();updateEditor();
