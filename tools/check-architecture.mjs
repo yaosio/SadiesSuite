@@ -16,6 +16,11 @@ function walk(node,visitor){
   else if(value&&typeof value==='object')walk(value,visitor);
  }
 }
+// A release tag may change the cache key, never the dependency path.
+function cleanSpecifier(specifier){
+ if(typeof specifier!=='string'||!/^\.\.?\/[A-Za-z0-9_./-]+(?:\?v=[A-Za-z0-9._-]+)?$/.test(specifier))return null;
+ return specifier.split('?')[0];
+}
 function layerFor(path){return rules.layers.find(l=>path.startsWith(l.prefix));}
 export function checkSource(path,source,known){
  const errors=[],layer=layerFor(path);
@@ -24,8 +29,9 @@ export function checkSource(path,source,known){
  try{ast=parse(source,{ecmaVersion:'latest',sourceType:'module',locations:true});}catch(e){return [path+': '+e.message]}
  const report=(n,msg)=>errors.push(path+':'+n.loc.start.line+': '+msg);
  function checkImport(n,s){
-  if(typeof s!=='string'||!s.startsWith('.')){report(n,'only explicit relative imports are allowed');return}
-  const target=posix.normalize(posix.join(posix.dirname(path),s));
+  const clean=cleanSpecifier(s);
+  if(!clean){report(n,'only explicit relative imports are allowed');return}
+  const target=posix.normalize(posix.join(posix.dirname(path),clean));
   if(!known.has(target)){report(n,'missing or non-exact dependency '+target);return}
   if(target.startsWith(layer.prefix))return;
   if(!layer.allowedImports.includes(target))report(n,'forbidden dependency '+target);
@@ -69,7 +75,9 @@ export function checkHTML(path,source){
   }
   if(!valid||!attrs.src||match[2].trim()||!attrs.src.startsWith('.')){errors.push(path+': script must be an approved external module');continue}
   if(attrs.type!=='module')errors.push(path+': script must use type=module');
-  const target=posix.normalize(posix.join(posix.dirname(path),attrs.src));
+  const clean=cleanSpecifier(attrs.src);
+  if(!clean){errors.push(path+': invalid entry specifier');continue}
+  const target=posix.normalize(posix.join(posix.dirname(path),clean));
   if(!required.includes(target))errors.push(path+': unapproved entry '+target);
   seen.push(target);
  }
