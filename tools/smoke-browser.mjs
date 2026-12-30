@@ -167,6 +167,7 @@ try{
   await page.reload({waitUntil:'load'});
   assert.match(await page.locator('#workbench').getAttribute('aria-label'),/2 pieces/);
   await page.locator('#projects-toggle').click();await page.locator('#project-card').waitFor({state:'visible'});
+  await page.locator('#cloud-panel').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('#cloud-connect').disabled);
   assert.equal(await page.locator('#save-status').textContent(),'Saved on this device');
   // On desktop, round-trip through an actual browser download and file input.
   if(name==='desktop'){

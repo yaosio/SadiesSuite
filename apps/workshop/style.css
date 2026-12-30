@@ -171,3 +171,11 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .group-hint{order:0;display:flex;align-items:center;gap:5px;padding:2px 3px 2px 9px;width:max-content;max-width:calc(100vw - 16px);font-size:12px;font-weight:650;background:var(--surface);border:1px solid var(--line);border-radius:9px}
 .group-hint[hidden]{display:none}.group-hint button{min-height:44px;font-size:12px;font-weight:650;padding:0 9px;background:#e5effb}.group-hint button:disabled{opacity:.4}.group-hint #cancel-group{font-size:20px;background:transparent}
 .edit-actions button[hidden]{display:none}
+#cloud-panel{border-top:1px solid #dce5ef;padding:7px 3px 0;display:flex;flex-direction:column;gap:5px}
+#cloud-panel[hidden],#cloud-panel [hidden]{display:none}
+.cloud-heading{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px}.cloud-heading span{font-size:18px;color:#5185b1}
+#cloud-status{font-size:11px;line-height:1.3;color:#486b89}
+.cloud-buttons{display:flex;flex-wrap:wrap;gap:3px}.cloud-buttons button{min-height:44px;flex:1;padding:0 6px;background:#e7eef7;font-size:11px;font-weight:650}
+.cloud-buttons button:disabled{opacity:.45}
+#cloud-list{display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:auto}
+.cloud-row{display:flex;align-items:center;gap:3px}.cloud-row .cloud-open{flex:1;min-width:0;justify-content:flex-start;padding-left:8px;background:#edf3f9;font-size:11px;overflow-wrap:anywhere;text-align:left}.cloud-row .cloud-delete{font-size:10px;color:#a14b48}

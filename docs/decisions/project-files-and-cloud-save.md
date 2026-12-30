@@ -1,5 +1,6 @@
 # Portable project files and a path to private cloud saves
 
+Update: the optional Firebase implementation is described in [private cloud autosaving](firebase-cloud-save.md); this earlier decision records the initial research and portable-file design.
 Current priority: the child's creations must not be trapped in a particular browser. The Workshop remains usable offline with no account. Grouping will build on the same document format, not a separate uneditable mesh export.
 
 ## Local first

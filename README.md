@@ -1,20 +1,21 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.6.0: reusable object files.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.7.0: optional private cloud autosave.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
 - **Activity Editor** — give objects and places behavior (later).
 - **Clubhouse** — explore and play the published world (later).
 
-The Workshop has an empty 3D workbench, isometric/free cameras and a small freeform building kit: rounded block, slab, cylinder, sphere and wedge. Open Pieces to add a shape; drag the actual piece, pull its colored handles to stretch it, or tap its small actions button for turn, lift, copy and delete. Tap again to cycle overlapping pieces. Choose Join pieces in an object’s action menu, tap more pieces, then Join to move the assembly together; Edit pieces lets you individually adjust its members, and Ungroup separates them again. Groups remain intact in saved files. Save object in a group’s context menu exports just that object; Add object from file in the Workshop menu inserts a fresh, movable copy without replacing your current creation. Use the single Paint palette for colors, independent textures, and Brush strokes across pieces with one undo. Placement cues tell you when to release. Pieces cannot completely enclose one another in new edits; the actual visible geometry determines contact and enclosure, while old enclosed pieces can be selected and recovered. Isometric rotation uses explicit turn controls, not empty-space swipes. Camera controls expand only when needed. Work is automatically saved locally in this browser. Tap the Workshop mascot to name the creation, save an editable .sadie.json file, send a copy through the native share dialog where supported, open a file, or start a new creation with one local recovery copy. Cloud syncing is a separate proposal, not enabled. The shape is geometry, not a prescribed purpose. No Clubhouse, map editor, activity editor or complex bespoke assets yet.
+The Workshop has an empty 3D workbench, isometric/free cameras and a small freeform building kit: rounded block, slab, cylinder, sphere and wedge. Open Pieces to add a shape; drag the actual piece, pull its colored handles to stretch it, or tap its small actions button for turn, lift, copy and delete. Tap again to cycle overlapping pieces. Choose Join pieces in an object’s action menu, tap more pieces, then Join to move the assembly together; Edit pieces lets you individually adjust its members, and Ungroup separates them again. Groups remain intact in saved files. Save object in a group’s context menu exports just that object; Add object from file in the Workshop menu inserts a fresh, movable copy without replacing your current creation. Use the single Paint palette for colors, independent textures, and Brush strokes across pieces with one undo. Placement cues tell you when to release. Pieces cannot completely enclose one another in new edits; the actual visible geometry determines contact and enclosure, while old enclosed pieces can be selected and recovered. Isometric rotation uses explicit turn controls, not empty-space swipes. Camera controls expand only when needed. Work is automatically saved locally in this browser. Tap the Workshop mascot to name the creation, save an editable .sadie.json file, send a copy through the native share dialog where supported, open a file, or start a new creation with one local recovery copy. The optional Cloud saving panel uses the owner-configured private Firebase project; connect with the authorized parent account after the console rules are installed. Local saving and file exports remain available without sign-in. The shape is geometry, not a prescribed purpose. No Clubhouse, map editor, activity editor or complex bespoke assets yet.
 
 - [Workshop design and ideas](docs/workshop.md)
 - [Workshop Idea Box (optional brainstorm)](docs/idea-box.md)
 - [Architecture and constraints](docs/architecture.md)
 - [Art direction and reference](docs/art-style.md)
-- [Project files and optional cloud-save design](docs/decisions/project-files-and-cloud-save.md)
+- [Project files and original cloud-save design](docs/decisions/project-files-and-cloud-save.md)
+- [Firebase cloud-save implementation and security](docs/decisions/firebase-cloud-save.md)
 - [Executable architecture policy](architecture/rules.json)
 
 ## Development
