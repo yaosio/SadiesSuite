@@ -56,18 +56,40 @@ function membersFor(doc,id){
  const ids=new Set(group.ids);
  return doc.pieces.filter(p=>ids.has(p.id));
 }
-function anchorForMembers(members){
+function boundsForMembers(members){
+ if(!Array.isArray(members)||members.length===0)throw Error('Object has no pieces');
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(const p of members){
   const half=halfExtents(p);
   for(let i=0;i<3;i++){min[i]=Math.min(min[i],p.position[i]-half[i]);max[i]=Math.max(max[i],p.position[i]+half[i]);}
  }
+ return {min,max};
+}
+function anchorForMembers(members){
+ const {min,max}=boundsForMembers(members);
  return Object.freeze(min.map((v,i)=>(v+max[i])/2));
 }
 // A group is a flat relation among editable pieces, not a new merged mesh.
 // Its anchor is the center of the union's world-axis extent.
 export function groupAnchor(doc,id){
  return anchorForMembers(membersFor(doc,id));
+}
+// A portable object has the same validated model format as a full project.
+export function objectAnchor(model){
+ return anchorForMembers(model?.pieces);
+}
+export function extractGroupDocument(doc,groupId){
+ const members=membersFor(doc,groupId);
+ const anchor=anchorForMembers(members);
+ // At the extreme edges of the world, a very asymmetric group can have a
+ // bounding midpoint that would push one recentered piece past +/-100.
+ // Clamp the origin to a feasible interval; the source's actual union
+ // anchor will still be used when it is inserted into another build.
+ const origin=anchor.map((v,i)=>clamp(v,
+  Math.max(...members.map(p=>p.position[i]))-maxPosition,
+  Math.min(...members.map(p=>p.position[i]))+maxPosition));
+ const pieces=members.map((p,i)=>({...p,id:'p'+(i+1),position:p.position.map((v,j)=>v-origin[j])}));
+ return buildDocument(pieces,pieces.length+1,[{id:'g1',ids:pieces.map(p=>p.id)}],2);
 }
 export function makePiece(shape,color='wood',material,tint=null){if(!Object.hasOwn(SHAPES,shape))throw Error('Unknown shape');return Object.freeze({shape,...finishFor(color,material,tint),size:SHAPES[shape],rotation:0,tilt:0})}
 export function applyCommand(doc,c){
@@ -99,19 +121,23 @@ export function applyCommand(doc,c){
    const q=validatedPiece({...p,position:p.position.map((v,i)=>v+delta[i])});
    return [q.id,q];
   }));
-  // Cull outside pieces that cannot even meet the entire moved group,
-  // before the per-piece exact enclosure checks. This is only a broad phase.
-  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  for(const q of moved.values()){
-   const half=halfExtents(q);
-   for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.position[i]-half[i]);hi[i]=Math.max(hi[i],q.position[i]+half[i])}
-  }
-  const nearby=outside.filter(p=>{
-   const half=halfExtents(p);
-   return half.every((h,i)=>p.position[i]+h>=lo[i]-1e-6&&p.position[i]-h<=hi[i]+1e-6);
-  });
-  for(const q of moved.values())preventEnclosure(q,nearby);
+  preventAssemblyEnclosure([...moved.values()],outside);
   return rebuild(ps.map(p=>moved.get(p.id)??p));
+ }
+ if(c.type==='insert-object'){
+  const source=loadDocument(c.model),members=source.pieces;
+  const anchor=anchorForMembers(members);
+  const target=vec(c.position,-maxPosition,maxPosition,'object position');
+  if(ps.length+members.length>maxPieces||!Number.isSafeInteger(doc.nextId+members.length))throw Error('Too many pieces');
+  const inserted=members.map((p,i)=>validatedPiece({...p,id:'p'+(doc.nextId+i),
+   position:p.position.map((v,j)=>target[j]+(v-anchor[j]))}));
+  // Unlike transporting an already-authored group, importing creates new
+  // pieces. Reject a legacy file that would introduce hidden members.
+  preventInternalEnclosure(inserted);
+  preventAssemblyEnclosure(inserted,ps);
+  const grouped=inserted.length>1;
+  const updatedGroups=grouped?[...groups,{id:'g'+doc.nextGroupId,ids:inserted.map(p=>p.id)}]:groups;
+  return rebuild([...ps,...inserted],doc.nextId+inserted.length,updatedGroups,doc.nextGroupId+(grouped?1:0));
  }
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
@@ -212,6 +238,30 @@ function preventEnclosure(candidate,pieces){
   if(pieceContains(candidate,other)||pieceContains(other,candidate))throw Error('A piece cannot completely enclose another piece.');
  }
 }
+// Group and object insertion share the same broad cull, followed by the
+// real primitive enclosure test for every potentially touching outsider.
+function preventAssemblyEnclosure(members,outside){
+ const {min,max}=boundsForMembers(members);
+ const nearby=outside.filter(p=>{
+  const half=halfExtents(p);
+  return half.every((h,i)=>p.position[i]+h>=min[i]-1e-6&&p.position[i]-h<=max[i]+1e-6);
+ });
+ for(const q of members)preventEnclosure(q,nearby);
+}
+// Sweep the source pieces along world X before exact pairwise checks. A
+// hundred disconnected details do not require a quadratic full comparison.
+function preventInternalEnclosure(members){
+ const ordered=members.map(piece=>{
+  const half=halfExtents(piece)[0];
+  return {piece,min:piece.position[0]-half,max:piece.position[0]+half};
+ }).sort((a,b)=>a.min-b.min);
+ let active=[];
+ for(const entry of ordered){
+  active=active.filter(other=>other.max>=entry.min-1e-6);
+  for(const other of active)preventEnclosure(entry.piece,[other.piece]);
+  active.push(entry);
+ }
+}
 // Directional support of the actual rendered polytope, including the
 // asymmetric wedge and softened corners. The origin is the editor pivot.
 export function pieceSupport(piece,direction){
@@ -240,7 +290,13 @@ export function snapPlacement(piece,hit,snap=true,step=.25){
 // Surface placement of a group uses the union support, not a box that
 // could cause a wedge or an assembly to float above its real contact point.
 export function snapGroupPlacement(doc,id,hit,snap=true,step=.25){
- const members=membersFor(doc,id),anchor=anchorForMembers(members);
+ return snapAssemblyPlacement(membersFor(doc,id),hit,snap,step);
+}
+export function snapObjectPlacement(model,hit,snap=true,step=.25){
+ return snapAssemblyPlacement(model?.pieces,hit,snap,step);
+}
+function snapAssemblyPlacement(members,hit,snap,step){
+ const anchor=anchorForMembers(members);
  const point=vec(hit.point,-maxPosition,maxPosition,'hit point');
  const n=vec(hit.normal,-1.001,1.001,'hit normal'),length=Math.hypot(...n);
  if(length<.0001||!finite(step)||step<=0)throw Error('Invalid placement');

@@ -144,6 +144,23 @@ try{
   await page.locator('#object-menu').click();await page.locator('#group-action').click();
   assert.equal((await saved()).groups.length,0);
   await page.locator('#undo').click();assert.deepEqual(await saved(),joined);
+  if(name==='desktop'||name==='phone'){
+   // Export just the group, add its file back without replacing the build.
+   if(!(await page.locator('#save-object').isVisible()))await page.locator('#object-menu').click();
+   await page.locator('#save-object').click();assert.equal(await page.locator('#project-title').textContent(),'Save object');
+   await page.locator('#project-name').fill('Reusable toy');
+   const exporting=page.waitForEvent('download');await page.locator('#download-project').click();
+   const exportFile=await exporting,objectBytes=await readFile(await exportFile.path()),asset=JSON.parse(objectBytes.toString());
+   assert.equal(asset.name,'Reusable toy');assert.equal(asset.model.pieces.length,2);assert.equal(asset.model.groups.length,1);
+   assert.deepEqual(await saved(),joined,'saving an object does not alter the original build');
+   await page.locator('#close-projects').click();await page.locator('#projects-toggle').click();
+   await page.locator('#object-file-input').setInputFiles({name:'Reusable toy.sadie.json',mimeType:'application/json',buffer:objectBytes});
+   await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Tap to place Reusable toy');
+   await tapAt([bounds.x+bounds.width*.30,bounds.y+bounds.height*.65]);
+   const copies=await saved();assert.equal(copies.pieces.length,4);assert.equal(copies.groups.length,2);
+   assert.equal(new Set(copies.pieces.map(p=>p.id)).size,4);
+   await page.locator('#undo').click();assert.deepEqual(await saved(),joined);
+  }
   if(await page.locator('#deselect').isVisible())await page.locator('#deselect').click();
   await page.waitForTimeout(200);
   await page.screenshot({path:resolve(root,'test-results/'+name+'-pieces.png')});

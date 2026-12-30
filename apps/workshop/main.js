@@ -1,7 +1,7 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.5.0';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement} from '../../packages/model/index.js?v=0.5.0';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.5.0';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.6.0';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement} from '../../packages/model/index.js?v=0.6.0';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.6.0';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,scheduled=false;
 const storageKey='sadies-suite-workshop-document-v1',nameKey='sadies-suite-workshop-name-v1',previousKey='sadies-suite-workshop-previous-v1';
@@ -11,6 +11,8 @@ try{
  const name=localStorage.getItem(nameKey);if(name)projectName=normalizeProjectName(name);
 }catch{savedLocally=false;loadError=true}
 let editor=createEditor(saved);
+let objectExportModel=null,objectExportName='My object',placingObject=null;
+const isPlacing=()=>!!(placing||placingObject);
 let selected=null,placing=null,color='wood',material='timber',tint=null,snapping=true,ghost=null;
 let groupDraft=null,editingGroupId=null;
 let brush=false,textureOpen=false,feedbackTimer=null,stroke=null,strokePreview=null,editPreview=null,moveCandidate=null,resizeDrag=null,menuOpen=false,lastPick=null;
@@ -28,7 +30,7 @@ function refresh(){
  $('heading').textContent=directions[(Math.round(view.yaw/(Math.PI/4))+8)%8];
  $('projection').textContent=label.toUpperCase();
  $('camera-status').textContent=label+' · '+Math.round(view.zoom*100)+'% zoom';
- canvas.style.cursor=pan?'move':placing||brush?'crosshair':'grab';repaint();
+ canvas.style.cursor=pan?'move':isPlacing()||brush?'crosshair':'grab';repaint();
 }
 function apply(command,hideIntro=true){view=viewCommand(view,command);if(hideIntro)$('intro').hidden=true;refresh();}
 $('restricted').onclick=()=>apply({type:'mode',mode:'restricted'});
@@ -36,7 +38,7 @@ $('free').onclick=()=>apply({type:'mode',mode:'free'});
 $('turn-left').onclick=()=>apply({type:'turn',steps:-1});$('turn-right').onclick=()=>apply({type:'turn',steps:1});
 $('zoom-in').onclick=()=>apply({type:'zoom',factor:1.22});$('zoom-out').onclick=()=>apply({type:'zoom',factor:1/1.22});
 $('home').onclick=()=>{pan=false;apply({type:'reset'});};
-$('pan').onclick=()=>{pan=!pan;if(pan){brush=false;cancelStroke();placing=null;ghost=null}$('intro').hidden=true;updateEditor()};
+$('pan').onclick=()=>{pan=!pan;if(pan){brush=false;cancelStroke();placing=null;placingObject=null;ghost=null}$('intro').hidden=true;updateEditor()};
 function help(open){$('help-card').hidden=!open;$('help').setAttribute('aria-expanded',String(open))}
 $('help').onclick=()=>help($('help-card').hidden);$('close-help').onclick=()=>help(false);
 const full=$('fullscreen');
@@ -96,7 +98,7 @@ $('edit-group').onclick=()=>{const g=activeGroup();if(g){editingGroupId=g.id;men
 $('finish-group-edit').onclick=()=>{const g=editor.snapshot().groups?.find(g=>g.id===editingGroupId);editingGroupId=null;lastPick=null;choose(g?.ids.includes(selected)?selected:g?.ids[0]??null)};
 
 function updateSaveStatus(){
- const status=$('save-status');status.dataset.error=String(!savedLocally);
+ const status=$('save-status');if(objectExportModel){status.dataset.error='false';status.textContent='Reusable object file — your creation stays open';return}status.dataset.error=String(!savedLocally);
  status.textContent=savedLocally?'Saved on this device':loadError?'Could not read previous autosave':'Not saved on this device — save a file';
 }
 function persist(){
@@ -108,16 +110,19 @@ function projectMessage(message='',error=false){
  const box=$('project-message');box.textContent=message;box.hidden=!message;box.dataset.error=String(error);
 }
 function readName(){
- try{projectName=normalizeProjectName($('project-name').value);$('project-name').value=projectName;persist();return true}
+ try{const name=normalizeProjectName($('project-name').value);$('project-name').value=name;if(objectExportModel)objectExportName=name;else{projectName=name;persist()}return true}
  catch(error){projectMessage(error.message,true);return false}
 }
 function hasPrevious(){try{return !!localStorage.getItem(previousKey)}catch{return false}}
-function showProjects(open){
+function showProjects(open,objectModel=null){
  $('project-card').hidden=!open;$('projects-toggle').setAttribute('aria-expanded',String(open));
- if(!open)return;
+ objectExportModel=open?objectModel:null;if(!open)return;
  setTray(false);setPaint(false);setCameraTools(false);help(false);clearGroupMode();choose(null);clearFeedback();
- $('project-name').value=projectName;updateSaveStatus();projectMessage();$('restore-project').hidden=!hasPrevious();
- try{$('share-project').hidden=!canShareProject(buildProjectFile(projectName,editor.snapshot()))}
+ $('project-title').textContent=objectModel?'Save object':'My creation';
+ objectExportName='My object';$('project-name').value=objectModel?objectExportName:projectName;updateSaveStatus();projectMessage();
+ for(const id of ['open-project','new-project','add-object-file'])$(id).hidden=!!objectModel;
+ $('restore-project').hidden=!!objectModel||!hasPrevious();
+ try{$('share-project').hidden=!canShareProject(buildProjectFile(objectExportModel?objectExportName:projectName,objectExportModel??editor.snapshot()))}
  catch{$('share-project').hidden=true}
 }
 $('projects-toggle').onclick=()=>showProjects($('project-card').hidden);
@@ -125,12 +130,12 @@ $('close-projects').onclick=()=>showProjects(false);
 $('project-name').addEventListener('change',()=>{readName()});
 $('download-project').onclick=()=>{
  if(!readName())return;
- try{downloadProjectFile(buildProjectFile(projectName,editor.snapshot()));projectMessage('Download started. Keep the file to reopen later.')}
+ try{downloadProjectFile(buildProjectFile(objectExportModel?objectExportName:projectName,objectExportModel??editor.snapshot()));projectMessage('Download started. Keep the file to reopen later.')}
  catch(error){projectMessage(error.message,true)}
 };
 $('share-project').onclick=async()=>{
  if(!readName())return;
- try{const outcome=await shareOrDownloadProject(buildProjectFile(projectName,editor.snapshot()));projectMessage(outcome==='shared'?'Share completed — choose where to keep your file.':outcome==='downloaded'?'Download started.':'Share cancelled.')}
+ try{const outcome=await shareOrDownloadProject(buildProjectFile(objectExportModel?objectExportName:projectName,objectExportModel??editor.snapshot()));projectMessage(outcome==='shared'?'Share completed — choose where to keep your file.':outcome==='downloaded'?'Download started.':'Share cancelled.')}
  catch(error){projectMessage(error.message,true)}
 };
 // Opening a validated file first stores the previous work as a reversible
@@ -152,6 +157,16 @@ $('project-file').addEventListener('change',async()=>{
  const file=$('project-file').files[0];$('project-file').value='';if(!file)return;
  try{const project=await readProjectFile(file);switchProject(project)}catch(error){projectMessage(error.message,true)}
 });
+$('save-object').onclick=()=>{
+ const g=activeGroup();if(!g)return;
+ try{showProjects(true,extractGroupDocument(editor.snapshot(),g.id))}catch(error){showFeedback(error.message)}
+};
+$('add-object-file').onclick=()=>$('object-file-input').click();
+$('object-file-input').addEventListener('change',async()=>{
+ const file=$('object-file-input').files[0];$('object-file-input').value='';if(!file)return;
+ try{const object=await readProjectFile(file);objectAnchor(object.model);showProjects(false);clearGroupMode();choose(null);placingObject=object;pan=false;brush=false;ghost=null;updateEditor()}
+ catch(error){projectMessage(error.message,true)}
+});
 $('new-project').onclick=()=>{try{switchProject({name:'My creation',model:emptyDocument()})}catch(error){projectMessage(error.message,true)}};
 $('restore-project').onclick=()=>{
  try{const raw=localStorage.getItem(previousKey);if(!raw)throw Error('No previous creation found.');switchProject(decodeProjectFile(raw))}
@@ -164,12 +179,12 @@ function updateEditor(){
  const g=activeGroup();
  if(lastPick){const ids=new Set(editor.snapshot().pieces.map(p=>p.id));if(!selected||!lastPick.ids.includes(selected)||lastPick.ids.some(id=>!ids.has(id)))lastPick=null}
  $('edit-panel').hidden=!piece||!menuOpen||!!groupDraft||!$('paint-panel').hidden;
- $('resize-handles').hidden=!piece||brush||!!placing||!!groupDraft;
+ $('resize-handles').hidden=!piece||brush||isPlacing()||!!groupDraft;
  const paintOpen=!$('paint-panel').hidden;
  $('paint-tool').setAttribute('aria-expanded',String(paintOpen));
  $('paint-tool').setAttribute('aria-pressed',String(paintOpen));
  $('brush-mode').setAttribute('aria-pressed',String(brush));
- $('brush-mode').hidden=!!placing;
+ $('brush-mode').hidden=isPlacing();
  $('textures-toggle').hidden=brush||!!g||(!piece&&!placing);
  $('textures-toggle').setAttribute('aria-expanded',String(textureOpen));
  $('material-tray').hidden=!textureOpen||brush||!!g||(!piece&&!placing);
@@ -182,7 +197,7 @@ function updateEditor(){
  }
  $('group-hint').hidden=!groupDraft;$('group-edit-hint').hidden=!editingGroupId;
  if(groupDraft){$('group-hint-text').textContent=groupDraft.size+' piece'+(groupDraft.size===1?'':'s')+' selected';$('confirm-group').disabled=groupDraft.size<2}
- $('group-action').textContent=g?'Ungroup':'Join pieces';$('group-action').hidden=!!editingGroupId;$('edit-group').hidden=!g;
+ $('group-action').textContent=g?'Ungroup':'Join pieces';$('group-action').hidden=!!editingGroupId;$('edit-group').hidden=!g;$('save-object').hidden=!g;
  for(const id of ['rotate-piece','flip-piece','copy-piece','delete-piece'])$(id).hidden=!!g;
  $('undo').disabled=!editor.canUndo();$('redo').disabled=!editor.canRedo();
  $('snap').setAttribute('aria-pressed',String(snapping));
@@ -196,7 +211,7 @@ function updateEditor(){
 function edit(command){
  try{editor.dispatch(command);persist();clearFeedback();updateEditor();return true}catch(error){showFeedback(error.message);return false}
 }
-function choose(id){if(selected!==id)menuOpen=false;if(editingGroupId&&groupOf(id)?.id!==editingGroupId)editingGroupId=null;selected=id;placing=null;ghost=null;editPreview=null;moveCandidate=null;if(id)setTray(false);updateEditor()}
+function choose(id){if(selected!==id)menuOpen=false;if(editingGroupId&&groupOf(id)?.id!==editingGroupId)editingGroupId=null;selected=id;placing=null;placingObject=null;ghost=null;editPreview=null;moveCandidate=null;if(id)setTray(false);updateEditor()}
 function setTray(open){$('piece-tray').hidden=!open;$('pieces-toggle').setAttribute('aria-expanded',String(open))}
 function setPaint(open){$('paint-panel').hidden=!open;if(!open){textureOpen=false;brush=false;cancelStroke()}}
 function setCameraTools(open){$('camera-advanced').hidden=!open;$('camera-tools-toggle').setAttribute('aria-expanded',String(open))}
@@ -218,8 +233,8 @@ function showFeedback(message){
  clearTimeout(feedbackTimer);feedbackTimer=setTimeout(()=>box.hidden=true,1800);
 }
 function updatePlacementHint(reason){
- const chip=$('placement-hint');chip.hidden=!placing;if(!placing)return;
- const name=placing[0].toUpperCase()+placing.slice(1),valid=!!ghost;
+ const chip=$('placement-hint');chip.hidden=!isPlacing();if(!isPlacing())return;
+ const name=placingObject?placingObject.name:placing[0].toUpperCase()+placing.slice(1),valid=!!ghost;
  $('placement-text').textContent=valid?(pointers.size?'Release to place ':'Tap to place ')+name:reason==='blocked'?'Choose a clear spot':reason==='outside'?'Move to a surface':'Tap to place '+name;
  chip.dataset.ready=String(valid);
 }
@@ -228,20 +243,29 @@ function positionFrom(piece,x,y,exclude=null){
  const hit=adapter?.hitTest(x,y,exclude);
  return hit?snapPlacement(piece,hit,snapping):null;
 }
-function preview(piece,x,y,exclude=null){
- const position=positionFrom(piece,x,y,exclude);
- ghost=null;
- if(position){
-  try{applyCommand(editor.snapshot(),{type:'add',...piece,position});ghost={...piece,position};clearFeedback()}catch(error){showFeedback(error.message)}
+function placementCommand(x,y){
+ const hit=adapter?.hitTest(x,y);if(!hit)return null;
+ if(placingObject)return {type:'insert-object',model:placingObject.model,position:snapObjectPlacement(placingObject.model,hit,snapping)};
+ if(placing){const piece=makePiece(placing,color,material,tint);return {type:'add',...piece,position:snapPlacement(piece,hit,snapping)}}
+ return null
+}
+function previewPlacement(x,y){
+ const command=placementCommand(x,y);ghost=null;
+ if(command){
+  try{
+   const original=editor.snapshot(),proposed=applyCommand(original,command);
+   const additions=proposed.pieces.slice(original.pieces.length);ghost=placingObject?additions:additions[0];
+   clearFeedback();
+  }catch(error){showFeedback(error.message)}
  }
- updatePlacementHint(position?'blocked':'outside');repaint();
+ updatePlacementHint(command?'blocked':'outside');repaint()
 }
 $('pieces-toggle').onclick=()=>{
- const open=$('piece-tray').hidden;setTray(open);if(open){clearGroupMode();setPaint(false);setCameraTools(false);menuOpen=false;brush=false;cancelStroke();selected=null;placing=null;ghost=null}
+ const open=$('piece-tray').hidden;setTray(open);if(open){clearGroupMode();setPaint(false);setCameraTools(false);menuOpen=false;brush=false;cancelStroke();selected=null;placing=null;placingObject=null;ghost=null}
  $('intro').hidden=true;updateEditor();
 };
 for(const b of document.querySelectorAll('[data-shape]'))b.onclick=()=>{
- clearGroupMode();placing=placing===b.dataset.shape?null:b.dataset.shape;selected=null;ghost=null;pan=false;brush=false;cancelStroke();menuOpen=false;setTray(false);setPaint(false);
+ clearGroupMode();placingObject=null;placing=placing===b.dataset.shape?null:b.dataset.shape;selected=null;ghost=null;pan=false;brush=false;cancelStroke();menuOpen=false;setTray(false);setPaint(false);
  if(placing)$('intro').hidden=true;updateEditor();
 };
 for(const key of PALETTE){
@@ -274,7 +298,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function placeButton(button,x,y){button.style.left=x+'px';button.style.top=y+'px'}
 function positionHandles(){
  const piece=projectedPiece(),overlay=$('resize-handles'),lines=$('handle-lines'),doc=editPreview??editor.snapshot(),g=activeGroup(doc);
- if(!piece||brush||placing||groupDraft||!$('paint-panel').hidden||!adapter){overlay.hidden=true;$('edit-panel').hidden=true;lines.replaceChildren();return}
+ if(!piece||brush||isPlacing()||groupDraft||!$('paint-panel').hidden||!adapter){overlay.hidden=true;$('edit-panel').hidden=true;lines.replaceChildren();return}
  const data=g?[]:adapter.projectHandles(piece);if(!g&&data.length!==3){overlay.hidden=true;$('edit-panel').hidden=true;return}
  const center=g?adapter.projectPoint(groupAnchor(doc,g.id)):data[0].origin;if(!center){overlay.hidden=true;return}
  if(center.x<-25||center.x>innerWidth+25||center.y<22||center.y>innerHeight-22){overlay.hidden=true;$('edit-panel').hidden=true;return}
@@ -334,6 +358,7 @@ for(const button of document.querySelectorAll('[data-axis]')){
  });
 }
 $('paint-tool').onclick=()=>{
+ if(placingObject){showFeedback('Place your object before painting it');return}
  const opening=$('paint-panel').hidden;setPaint(opening);
  if(opening){
   groupDraft=null;
@@ -372,23 +397,23 @@ canvas.addEventListener('pointerdown',e=>{
  if(!$('project-card').hidden)showProjects(false);
  if(e.pointerType==='mouse'&&e.button!==0&&e.button!==1&&e.button!==2)return;
  canvas.setPointerCapture(e.pointerId);
- let hit=placing||pan||brush||e.shiftKey||e.button!==0?null:adapter?.hitTest(e.clientX,e.clientY);
+ let hit=isPlacing()||pan||brush||e.shiftKey||e.button!==0?null:adapter?.hitTest(e.clientX,e.clientY);
  const stack=hit?.id?adapter.pickStack(e.clientX,e.clientY):[];const hitId=stack.includes(selected)?selected:hit?.id??null;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,button:e.button,hitId,move:false});
  if(pointers.size===1){multi=false;
   if(brush&&!pan&&e.button===0)beginStroke(e.clientX,e.clientY);
-  else if(placing)preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);
+  else if(isPlacing())previewPlacement(e.clientX,e.clientY);
   else if(hitId&&selected!==hitId&&!groupDraft)choose(hitId);
  }else{multi=true;ghost=null;editPreview=null;moveCandidate=null;cancelStroke();repaint()}
 });
 canvas.addEventListener('pointermove',e=>{
  let old=pointers.get(e.pointerId);
- if(!old){if(placing&&e.pointerType==='mouse')preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);return}
+ if(!old){if(isPlacing()&&e.pointerType==='mouse')previewPlacement(e.clientX,e.clientY);return}
  const pt={...old,x:e.clientX,y:e.clientY},dx=pt.x-old.x,dy=pt.y-old.y;
  if(pointers.size===2){const before=measure();pointers.set(e.pointerId,pt);const after=measure();translate(after.x-before.x,after.y-before.y);if(before.d>2&&after.d>2)apply({type:'zoom',factor:after.d/before.d});return}
  pointers.set(e.pointerId,pt);if(pointers.size!==1||multi||(groupDraft&&!pan))return;
  if(brush&&!pan){strokeSegment(old.x,old.y,pt.x,pt.y);return}
- if(placing&&!pan){preview(makePiece(placing,color,material,tint),e.clientX,e.clientY);return}
+ if(isPlacing()&&!pan){previewPlacement(e.clientX,e.clientY);return}
  if(old.hitId&&!pan&&!e.shiftKey&&old.button===0){
   if(Math.hypot(pt.x-pt.startX,pt.y-pt.startY)>5||old.move){pt.move=true;const p=selectedPiece(),g=activeGroup();if(p){
    const doc=editor.snapshot(),hit=adapter?.hitTest(pt.x,pt.y,g?new Set(g.ids):p.id);
@@ -409,8 +434,9 @@ function end(e,cancelled=false){
  if(!cancelled&&pointers.size===1&&!multi&&!pan&&p.button===0){
   if(groupDraft){if(Math.hypot(p.x-p.startX,p.y-p.startY)<8)toggleDraftAt(e.clientX,e.clientY)}
   else if(brush){endStroke(e.clientX,e.clientY);}
-  else if(placing){let piece=makePiece(placing,color,material,tint),position=positionFrom(piece,e.clientX,e.clientY);
-   ghost=null;if(position&&edit({type:'add',shape:piece.shape,color:piece.color,material:piece.material,tint:piece.tint,position,size:piece.size,rotation:piece.rotation})){lastPick=null;choose(editor.snapshot().pieces.at(-1).id)}else{updatePlacementHint(position?'blocked':'outside');repaint()};
+  else if(isPlacing()){
+   const command=placementCommand(e.clientX,e.clientY),before=editor.snapshot().pieces.length;
+   ghost=null;if(command&&edit(command)){lastPick=null;choose(editor.snapshot().pieces[before].id)}else{updatePlacementHint(command?'blocked':'outside');repaint()};
   }else if(p.hitId&&p.move){const command=moveCandidate;moveCandidate=null;editPreview=null;lastPick=null;if(command)edit(command);else updateEditor();}
   else if(p.hitId)selectAt(e.clientX,e.clientY);
 
@@ -420,7 +446,7 @@ function end(e,cancelled=false){
  if(!pointers.size){multi=false;if(cancelled){ghost=null;editPreview=null;moveCandidate=null;cancelStroke();updatePlacementHint();repaint()}}
 }
 canvas.addEventListener('pointerup',e=>end(e));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));
-canvas.addEventListener('pointerleave',()=>{if(placing&&!pointers.size){ghost=null;updatePlacementHint();repaint()}});
+canvas.addEventListener('pointerleave',()=>{if(isPlacing()&&!pointers.size){ghost=null;updatePlacementHint();repaint()}});
 canvas.addEventListener('wheel',e=>{e.preventDefault();apply({type:'zoom',factor:Math.exp(-e.deltaY*.0015)})},{passive:false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{
