@@ -1,6 +1,7 @@
 // Optional focused browser smoke test. No full-suite browser runs for an ordinary content edit.
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {halfExtents} from '../packages/model/index.js';
 import {createServer} from 'node:http';
 import {readFile,mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -28,8 +29,8 @@ try{
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))errors.push(name+' '+m.text())});
   await page.goto(url+'/',{waitUntil:'load'});
   await page.waitForURL('**/apps/workshop/');
-  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.8\.1$/);
-  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.8\.1$/);
+  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.8\.2$/);
+  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.8\.2$/);
   await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
   assert.equal(await page.locator('#notice').isVisible(),false);assert.equal(await page.locator('#finish-toggle').count(),0);
   const before=await page.locator('#workbench').screenshot();
@@ -113,7 +114,8 @@ try{
   await page.locator('#paint-tool').click();if(await page.locator('#brush-mode').getAttribute('aria-pressed')!=='true')await page.locator('#brush-mode').click();await page.locator('[data-color=ochre]').click();
   const bounds=await page.locator('#workbench').boundingBox(),a=Math.PI/4,b=Math.asin(1/Math.sqrt(3));
   const span=13*Math.max(1,1.05/(bounds.width/bounds.height)),pixels=bounds.height/span;
-  const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+p.position[1]*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];
+  // Aim at actual visible top-face centers, not occluded volume centers.
+  const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+(p.position[1]+halfExtents(p)[1])*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];
   const [start,finish]=beforeBrush.pieces.map(screen);const beforeBrushPixels=await page.locator('#workbench').screenshot();
   // Brush circles are separate 44px touch targets and each new gesture
   // stores its chosen width, without changing base finish or prior art.
