@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull} from '../model/index.js?v=0.7.1';
-import {createPieceLibrary} from './pieces.js?v=0.7.1';
+import {localAxes,pieceContains,primitiveHull} from '../model/index.js?v=0.7.2';
+import {createPieceLibrary} from './pieces.js?v=0.7.2';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -39,6 +39,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   for(const [id,outline] of draftOutlines)if(!wanted.has(id)){scene.remove(outline);outline.geometry.dispose();outline.material.dispose();draftOutlines.delete(id)}
  }
  const ghostMaterial=new THREE.MeshBasicMaterial({color:0x83baf1,transparent:true,opacity:.48,depthWrite:false});
+ const invalidGhostMaterial=new THREE.MeshBasicMaterial({color:0xda6167,transparent:true,opacity:.44,depthWrite:false});
  const ghosts=[];let activeCamera=orthographic,previous=null;
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  function sync(snapshot,selected,ghost){
@@ -81,7 +82,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   for(let i=0;i<proposed.length;i++){
    const p=proposed[i];let m=ghosts[i];
    if(!m||m.userData.ghostShape!==p.shape){if(m)scene.remove(m);m=library.meshFor(p);m.userData.ghostShape=p.shape;m.material=ghostMaterial;m.castShadow=false;m.receiveShadow=false;m.renderOrder=2;scene.add(m);ghosts[i]=m}
-   m.visible=true;m.position.set(...p.position);m.scale.set(...p.size);m.rotation.order="YXZ";m.rotation.y=p.rotation*Math.PI/2;m.rotation.x=(p.tilt??0)*Math.PI/2;
+   m.visible=true;m.material=p.invalid?invalidGhostMaterial:ghostMaterial;m.position.set(...p.position);m.scale.set(...p.size);m.rotation.order="YXZ";m.rotation.y=p.rotation*Math.PI/2;m.rotation.x=(p.tilt??0)*Math.PI/2;
   }
  }
  function hitTest(clientX,clientY,exclude){
@@ -209,5 +210,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();library.dispose();ghostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();renderer.dispose()}});
 }

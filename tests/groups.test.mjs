@@ -59,8 +59,9 @@ test('invalid delta, world bounds and true outside-group enclosure reject entire
   {type:'move-group',id:'g1',delta:[0,0,0],position:[0,0,0]},
   {type:'move-group',id:'g99',delta:[0,0,0]},
  ]){assert.throws(()=>editor.dispatch(command));assert.equal(editor.snapshot(),before)}
- editor.dispatch({type:'move-group',id:'g1',delta:[4,0,0]});
- assert.deepEqual(editor.snapshot().pieces.map(p=>p.position),[[4,.5,0],[6,.125,0],[8,2,0]]);
+ assert.throws(()=>editor.dispatch({type:'move-group',id:'g1',delta:[4,0,0]}),/overlap/);
+ editor.dispatch({type:'move-group',id:'g1',delta:[3,0,0]});
+ assert.deepEqual(editor.snapshot().pieces.map(p=>p.position),[[3,.5,0],[5,.125,0],[8,2,0]]);
 });
 test('member paint and individual edits preserve groups; deleting or ungrouping never deletes other geometry',()=>{
  let doc=grouped();

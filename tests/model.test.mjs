@@ -89,7 +89,7 @@ test('unsnapped resize remains smooth; bounds clamp the size without sliding the
  assert.throws(()=>resizeFromFace(piece,3,1));assert.throws(()=>resizeFromFace(piece,1,NaN));
 });
 
-test('normal building prevents either piece swallowing the other, while allowing contact and partial overlaps',()=>{
+test('normal building prevents either piece swallowing the other, and partial overlap, while allowing flush contact',()=>{
  const e=createEditor();
  e.dispatch({type:'add',shape:'cylinder',size:[1,1,1],position:[0,.5,0]});
  e.dispatch({type:'add',shape:'block',size:[3,3,3],position:[5,1.5,0]});
@@ -100,7 +100,7 @@ test('normal building prevents either piece swallowing the other, while allowing
   {type:'add',shape:'sphere',size:[.5,.5,.5],position:[5,1.5,0]},
   {type:'resize',id:'p1',size:[16,5,8],position:[2,2.5,0]},
  ]){assert.throws(()=>e.dispatch(c),/enclose/);assert.equal(e.snapshot(),before)}
- e.dispatch({type:'move',id:'p2',position:[1.75,1.5,0]}); // partial attachment
+ assert.throws(()=>e.dispatch({type:'move',id:'p2',position:[1.75,1.5,0]}),/overlap/); // partial crossing
  e.dispatch({type:'move',id:'p2',position:[2,1.5,0]}); // face contact
  assert.equal(e.snapshot().pieces.length,2);
 });

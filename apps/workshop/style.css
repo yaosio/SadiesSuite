@@ -211,3 +211,14 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 #snap-cue{position:fixed;z-index:2;pointer-events:none;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;font-size:14px;font-weight:750;color:#24704e;background:#f2fff6d9;border:1px solid #72b891;border-radius:50%;box-shadow:0 0 0 3px #72b89130}
 #snap-cue[hidden]{display:none}
 #snap[data-contact=true]{color:#24704e;background:#d9f1e0}
+.piece-tray button{touch-action:none;cursor:grab}
+.piece-tray button:active{cursor:grabbing}
+#snap-cue[data-blocked=true]{color:#a33d44;background:#fff2f1e8;border-color:#d98b8c;box-shadow:0 0 0 3px #da61672c}
+#snap-cue{width:30px;height:30px;font-size:18px;border-width:2px;box-shadow:0 0 0 4px #72b89140}
+#snap-cue[data-blocked=true]{box-shadow:0 0 0 4px #da616740}
+/* Three everyday tool labels help new builders discover the controls
+   without increasing the dock's touch footprint. */
+@media(max-width:620px),(max-height:480px) and (orientation:landscape){
+ #pieces-toggle,#snap,#paint-tool{flex-direction:column;gap:1px}
+ #pieces-toggle span,#snap span,#paint-tool span{display:block;font-size:9px;line-height:1.05}
+}

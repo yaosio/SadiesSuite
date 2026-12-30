@@ -21,8 +21,9 @@ test('nearby same-edge alignment uses real extents; it does not jump from a dist
  const doc=targetBlock(),hit={id:'p1',point:[.62,1,.17],normal:[0,1,0]};
  const result=assistPlacement(doc,block,hit);
  assert.equal(result.kind,'face');near(result.position[0]+pieceSupport(block,[1,0,0]),.13+pieceSupport(doc.pieces[0],[1,0,0]));
- const distant={id:'p1',point:[.39,1,.44],normal:[0,1,0]};
- const other=assistPlacement(doc,block,distant);
+ const broad=add(emptyDocument(),'block',[.13,.5,.17],[4,1,4]);
+ const distant={id:'p1',point:[.86,1,.90],normal:[0,1,0]};
+ const other=assistPlacement(broad,block,distant);
  assert.equal(other.assisted,false);assert.deepEqual(other.position,snapPlacement(block,distant,true));
 });
 
@@ -56,14 +57,14 @@ test('curved target side and missed support footprint cannot manufacture a flat 
  assert.equal(assistPlacement(cylinder,block,cap).kind,'face');
 });
 
-test('an assisted candidate that would newly enclose another object falls back to ordinary placement',()=>{
+test('an assisted candidate that would newly overlap another object falls back to ordinary placement',()=>{
  let doc=add(emptyDocument(),'block',[.12,.5,0],[2,1,2]);
- doc=add(doc,'sphere',[.55,1.5,0],[.125,.125,.125]);
+ doc=add(doc,'sphere',[.565,1.5,0],[.125,.125,.125]);
  const hit={id:'p1',point:[.11,1,0],normal:[0,1,0]};
  const result=assistPlacement(doc,block,hit);
  assert.equal(result.assisted,false);assert.deepEqual(result.position,result.ordinary);
  assert.doesNotThrow(()=>add(doc,'block',result.position,block.size));
- assert.throws(()=>add(doc,'block',[.12,1.5,0],block.size),/enclose/);
+ assert.throws(()=>add(doc,'block',[.12,1.5,0],block.size),/overlap/);
 });
 
 test('existing drag excludes the moving object and can magnetically settle without changing size or orientation',()=>{
