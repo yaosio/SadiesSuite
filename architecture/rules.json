@@ -46,9 +46,54 @@
       ]
     },
     {
+      "prefix": "packages/model/",
+      "publicEntry": "packages/model/index.js",
+      "allowedImports": [],
+      "forbidGlobals": [
+        "window",
+        "document",
+        "globalThis",
+        "navigator",
+        "localStorage",
+        "sessionStorage",
+        "HTMLElement",
+        "WebGLRenderingContext",
+        "fetch",
+        "XMLHttpRequest",
+        "WebSocket",
+        "Worker",
+        "process",
+        "require",
+        "setTimeout",
+        "setInterval",
+        "requestAnimationFrame",
+        "Date",
+        "performance",
+        "crypto",
+        "screen",
+        "location",
+        "history",
+        "documentElement",
+        "self",
+        "indexedDB",
+        "BroadcastChannel",
+        "MessageChannel",
+        "SharedWorker",
+        "WebAssembly",
+        "cancelAnimationFrame",
+        "clearInterval",
+        "clearTimeout",
+        "queueMicrotask"
+      ],
+      "forbidMembers": [
+        "Math.random"
+      ]
+    },
+    {
       "prefix": "packages/view3d/",
       "publicEntry": "packages/view3d/index.js",
       "allowedImports": [
+        "packages/model/index.js",
         "packages/camera/index.js",
         "vendor/three.module.min.js"
       ],
@@ -58,6 +103,7 @@
       "prefix": "apps/workshop/",
       "publicEntry": "apps/workshop/main.js",
       "allowedImports": [
+        "packages/model/index.js",
         "packages/camera/index.js",
         "packages/view3d/index.js"
       ],

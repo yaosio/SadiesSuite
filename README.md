@@ -1,14 +1,14 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — first workbench milestone.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.2: first building kit.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
 - **Activity Editor** — give objects and places behavior (later).
 - **Clubhouse** — explore and play the published world (later).
 
-The initial Workshop is an empty 3D workbench with orthographic isometric and free perspective cameras, quarter-turn controls, drag-to-orbit, move, zoom, two-finger pan/pinch, and reset. It is designed first for tablets and phones. No building tools or game features yet.
+The Workshop has an empty 3D workbench, isometric/free cameras and a small freeform building kit: rounded block, slab, cylinder, sphere and wedge. Place on ground or other surfaces, toggle grid snapping, drag, stretch, turn, lift, color, copy, delete, undo/redo. Work is automatically saved locally in this browser. The shape is geometry, not a prescribed purpose. No Clubhouse, map editor, activity editor or complex bespoke assets yet.
 
 - [Workshop design and ideas](docs/workshop.md)
 - [Architecture and constraints](docs/architecture.md)
@@ -19,7 +19,7 @@ The initial Workshop is an empty 3D workbench with orthographic isometric and fr
 Serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000`.
 The static browser app bundles Three.js locally; no backend or CDN.
 
-`npm ci` and `npm run check` run the fast architecture gate and camera unit tests.
+`npm ci` and `npm run check` run the fast architecture gate and camera/model/primitive unit tests.
 For a focused desktop/tablet/phone browser smoke test, install Chromium using `npx playwright-core install chromium` and run `npm run check:browser`; alternatively set `CHROMIUM_PATH` to an existing compatible Chromium. Test screenshots go to ignored `test-results/`. The browser test is separate from the fast gate; no full-game browser tour on every change.
 
 The current layer boundaries are checked against parsed JavaScript imports/reexports/dynamic imports, public entry points, forbidden globals, HTML entries and pinned vendor hashes. Negative fixtures deliberately exercise forbidden patterns. These are structural development safeguards, not a hostile-code sandbox; owner-visible rule changes are required.

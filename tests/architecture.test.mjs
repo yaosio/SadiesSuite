@@ -46,3 +46,10 @@ test('release cache keys cannot change the resolved dependency boundary',()=>{
  assert.notEqual(checkSource('apps/workshop/main.js',"import '../../packages/camera/index.js?other=1';",known).length,0);
  assert.deepEqual(checkHTML('apps/workshop/index.html','<script type="module" src="./main.js?v=0.1.1"></script>'),[]);
 });
+
+test('model and rendering remain separate for the first building kit',()=>{
+ const paths=new Set([...known,'packages/model/index.js']);
+ assert.deepEqual(checkSource('apps/workshop/main.js',"import {} from '../../packages/model/index.js?v=0.2.0';",paths),[]);
+ assert.match(checkSource('packages/model/index.js',"import '../view3d/index.js?v=0.2.0';",paths).join(),/forbidden dependency/);
+ assert.match(checkSource('packages/model/index.js',"document.createElement('div');",paths).join(),/forbidden identifier document/);
+});
