@@ -75,4 +75,25 @@ try{
  assert.deepEqual((await getDoc()).pieces.map(p=>p.position),guardFixture.pieces.map(p=>p.position));
  assert.deepEqual(errors,[]);console.log('Invalid enclosure drag blocked; clear drag and undo work.');
  await guard.close();
+ // Target-aware snapping aligns an off-grid top face, and lowering cannot
+ // let a piece vanish through the floor even with snapping turned off.
+ const magnetic=await browser.newPage({viewport:{width:1000,height:700}});magnetic.on('pageerror',e=>errors.push(e.message));
+ const magneticFixture={version:1,nextId:2,pieces:[
+  {id:'p1',shape:'block',color:'wood',position:[.12,.5,.12],size:[1,1,1],rotation:0,tilt:0}
+ ]};
+ await magnetic.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v1',JSON.stringify(doc)),magneticFixture);
+ await magnetic.goto(url+'/apps/workshop/',{waitUntil:'load'});await magnetic.waitForTimeout(160);
+ await magnetic.locator('#pieces-toggle').click();await magnetic.locator('[data-shape=block]').click();
+ const top=screen([.12,1,.12]);await magnetic.mouse.move(...top);await magnetic.mouse.down();
+ await magnetic.locator('#snap-cue').waitFor({state:'visible'});await magnetic.mouse.up();
+ const magneticSaved=()=>magnetic.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')));
+ const placed=await magneticSaved();assert.equal(placed.pieces.length,2);
+ assert.ok(Math.abs(placed.pieces[1].position[0]-.12)<1e-5&&Math.abs(placed.pieces[1].position[2]-.12)<1e-5,'off-grid top face aligned');
+ await magnetic.locator('#undo').click();
+ await magnetic.mouse.click(...screen([.12,.7,.12]));
+ await magnetic.locator('#object-menu').click();await magnetic.locator('#more-actions').click();await magnetic.locator('#snap').click();
+ await magnetic.locator('#lower-piece').click();
+ assert.ok(Math.abs((await magneticSaved()).pieces[0].position[1]-.5)<1e-5,'piece stays on floor');
+ assert.deepEqual(errors,[]);console.log('Visible magnetic near-face alignment and floor stop verified.');
+ await magnetic.close();
 }finally{await browser.close();server.close();}

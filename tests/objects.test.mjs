@@ -69,7 +69,7 @@ test('single-piece imports remain individual pieces; placement uses the same sur
 
 test('invalid source, containment, center bounds and capacity reject the entire insert command',()=>{
  const source=extractGroupDocument(buildSource(),'g1');
- const editor=createEditor();editor.dispatch({type:'add',shape:'block',size:[8,8,8],position:[0,3,0]});
+ const editor=createEditor();editor.dispatch({type:'add',shape:'block',size:[8,8,8],position:[0,4,0]});
  const before=editor.snapshot();
  const enclosed=loadDocument({version:1,nextId:3,pieces:[
   {id:'p1',shape:'block',color:'wood',size:[4,4,4],position:[0,2,0],rotation:0},
@@ -79,7 +79,7 @@ test('invalid source, containment, center bounds and capacity reject the entire 
   {type:'insert-object',model:emptyDocument(),position:[10,2,0]},
   {type:'insert-object',model:{version:2,nextId:1,pieces:[]},position:[10,2,0]},
   {type:'insert-object',model:enclosed,position:[10,2,0]},
-  {type:'insert-object',model:source,position:[0,3,0]},
+  {type:'insert-object',model:source,position:[0,4,0]},
   {type:'insert-object',model:source,position:[100,2,0]},
   {type:'insert-object',model:source,position:[NaN,2,0]},
  ]){assert.throws(()=>editor.dispatch(command));assert.equal(editor.snapshot(),before)}
@@ -89,8 +89,8 @@ test('invalid source, containment, center bounds and capacity reject the entire 
 
 test('edge-spanning asymmetric groups can still be exported without overflowing relative center bounds',()=>{
  let doc=emptyDocument();
- doc=applyCommand(doc,{type:'add',shape:'block',size:[20,1,1],position:[-100,0,0]});
- doc=applyCommand(doc,{type:'add',shape:'slab',size:[.125,.125,.125],position:[100,0,0]});
+ doc=applyCommand(doc,{type:'add',shape:'block',size:[20,1,1],position:[-100,.5,0]});
+ doc=applyCommand(doc,{type:'add',shape:'slab',size:[.125,.125,.125],position:[100,.0625,0]});
  doc=applyCommand(doc,{type:'create-group',ids:['p1','p2']});
  const source=extractGroupDocument(doc,'g1');
  assert.equal(source.pieces[1].position[0]-source.pieces[0].position[0],200);

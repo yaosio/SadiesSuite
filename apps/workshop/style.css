@@ -179,3 +179,35 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .cloud-buttons button:disabled{opacity:.45}
 #cloud-list{display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:auto}
 .cloud-row{display:flex;align-items:center;gap:3px}.cloud-row .cloud-open{flex:1;min-width:0;justify-content:flex-start;padding-left:8px;background:#edf3f9;font-size:11px;overflow-wrap:anywhere;text-align:left}.cloud-row .cloud-delete{font-size:10px;color:#a14b48}
+/* Individual contextual actions float around the actual object. There is no
+   background card; the invisible screen-sized layer never intercepts gestures. */
+#edit-panel{position:fixed;inset:0;width:auto;max-width:none;min-width:0;height:auto;margin:0;padding:0;display:block;background:transparent;border:0;border-radius:0;box-shadow:none;pointer-events:none;z-index:4}
+#edit-panel[hidden]{display:none}
+#edit-panel .edit-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+#edit-panel .edit-actions,#edit-panel .group-actions{display:contents}
+#edit-panel button:not([hidden]){position:absolute;width:44px;height:44px;min-width:44px;min-height:44px;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:0;pointer-events:auto;padding:2px;font-size:17px;line-height:1.05;background:#f9fcfff0;border:1px solid #c7d7e6;border-radius:13px;box-shadow:0 2px 6px #344b6525}
+#edit-panel button span{font-size:9px;line-height:1.05;font-weight:650;white-space:nowrap}
+#edit-panel button b{font-size:17px;font-weight:600}
+#edit-panel button[hidden]{display:none}
+#edit-panel[data-layout=edge] button:not([hidden]){background:#f5faffdf}
+#edit-panel[data-layout=overflow]{inset:auto 8px 66px;display:flex;align-items:center;gap:4px;overflow-x:auto;max-width:calc(100vw - 16px);background:#f8fbffdb;padding:2px;pointer-events:auto;border-radius:9px}
+#edit-panel[data-layout=overflow] button:not([hidden]){position:static;transform:none;flex:0 0 44px}
+#edit-panel[data-layout=overflow][hidden]{display:none}
+/* The paint panel is a single compact row of swatches or textures, not a stack. */
+#paint-panel{padding:3px;gap:2px}
+#paint-panel .paint-heading button{min-height:44px;padding:0 6px}
+#paint-panel .colors{flex-wrap:wrap;gap:1px;justify-content:flex-start}
+#paint-panel .custom-color{order:3;width:44px;height:44px;min-width:44px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0;font-size:8px;gap:0;cursor:pointer}
+#paint-panel .custom-color input{width:27px;height:27px;min-width:0;padding:1px;border-radius:50%;border:1px solid #9baab8;cursor:pointer}
+#paint-panel .custom-color span{font-size:9px;line-height:1}
+#paint-panel .colors[hidden]{display:none}
+#paint-panel .material-tray button{height:48px;min-width:55px}
+#paint-panel .material-tray .texture{height:23px;width:28px}
+.project-tabs{display:flex;gap:3px}.project-tabs button{flex:1;font-size:11px;min-height:44px;background:#edf3f9}
+#project-file-panel{display:flex;flex-direction:column;gap:4px}#project-file-panel[hidden],.project-tabs[hidden]{display:none}
+.project-secondary{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.project-secondary button{font-size:11px;min-height:44px;justify-content:center;padding:0 3px}
+#cloud-panel{border-top:0;padding:3px 0 0}
+#snap-cue{position:fixed;z-index:2;pointer-events:none;transform:translate(-50%,-50%);display:grid;place-items:center;width:24px;height:24px;font-size:14px;font-weight:750;color:#24704e;background:#f2fff6d9;border:1px solid #72b891;border-radius:50%;box-shadow:0 0 0 3px #72b89130}
+#snap-cue[hidden]{display:none}
+#snap[data-contact=true]{color:#24704e;background:#d9f1e0}
