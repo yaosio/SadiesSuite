@@ -22,14 +22,14 @@ const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePat
 const errors=[];
 await mkdir(resolve(root,'test-results'),{recursive:true});
 try{
- for(const [name,opts] of [['desktop',{viewport:{width:1200,height:800}}],['tablet',{viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1}],['phone',{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}]]){
+ for(const [name,opts] of [['desktop',{viewport:{width:1200,height:800}}],['tablet',{viewport:{width:820,height:1180},isMobile:true,hasTouch:true,deviceScaleFactor:1}],['phone',{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}],['landscape',{viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1}]]){
   const page=await browser.newPage(opts);
   page.on('pageerror',e=>errors.push(name+' '+e.message));
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))errors.push(name+' '+m.text())});
   await page.goto(url+'/',{waitUntil:'load'});
   await page.waitForURL('**/apps/workshop/');
   await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
-  assert.equal(await page.locator('#notice').isVisible(),false);
+  assert.equal(await page.locator('#notice').isVisible(),false);assert.equal(await page.locator('#finish-toggle').count(),0);
   const before=await page.locator('#workbench').screenshot();
   await page.screenshot({path:resolve(root,'test-results/'+name+'.png')});
   const initialHeading=await page.locator('#heading').textContent();
@@ -54,16 +54,25 @@ try{
   // Build in the real UI, not through a test-only model API.
   await page.locator('#home').click();
   if(await page.locator('#camera-advanced').isVisible())await page.locator('#camera-tools-toggle').click();
-  await page.locator('#pieces-toggle').click();await page.locator('[data-shape=block]').click();
+  await page.locator('#pieces-toggle').click();await page.locator('[data-shape=block]').click();assert.match(await page.locator('#placement-text').textContent(),/Tap to place Block/);
   const work=await page.locator('#workbench').boundingBox();
-  await page.mouse.click(work.x+work.width*.60,work.y+work.height*.40);
+  const placeAt={x:work.x+work.width*.60,y:work.y+work.height*.40};
+  if(opts.hasTouch){
+   const touch=await page.context().newCDPSession(page);
+   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...placeAt,id:1}]});
+   await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Block');
+   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }else{
+   await page.mouse.move(placeAt.x,placeAt.y);await page.mouse.down();
+   await page.waitForFunction(()=>document.querySelector('#placement-text').textContent==='Release to place Block');await page.mouse.up();
+  }
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v1')||'{"pieces":[]}'));
-  let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');
-  await page.locator('#finish-toggle').click();await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
-  await page.locator('[data-material=stone]').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
+  let doc=await saved();assert.equal(doc.pieces.length,1);assert.equal(doc.pieces[0].shape,'block');assert.equal(await page.locator('#placement-hint').isVisible(),false);
+  await page.locator('#paint-tool').click();await page.locator('[data-color=coral]').click();doc=await saved();assert.equal(doc.pieces[0].color,'coral');assert.equal(doc.pieces[0].material,'timber');
+  await page.locator('#textures-toggle').click();await page.locator('[data-material=stone]').click();doc=await saved();assert.equal(doc.pieces[0].material,'stone');assert.equal(doc.pieces[0].color,'coral');
   await page.locator('#custom-color').evaluate(el=>{el.value='#507bbd';el.dispatchEvent(new Event('change',{bubbles:true}))});
   doc=await saved();assert.equal(doc.pieces[0].tint,'#507bbd');assert.equal(doc.pieces[0].material,'stone');
-  await page.locator('#finish-toggle').click();
+  await page.locator('#paint-tool').click();
   // Resize by pulling the projected width handle, not through a screen slider.
   const handle=page.locator('#resize-handles button[data-axis="0"]');await handle.waitFor({state:'visible'});await page.screenshot({path:resolve(root,'test-results/'+name+'-selected.png')});
   const han=await handle.boundingBox(),angle=await handle.evaluate(el=>parseFloat(el.style.getPropertyValue('--angle')));
@@ -83,7 +92,7 @@ try{
   await page.locator('#redo').click();assert.equal((await saved()).pieces.length,2);
   // A real gesture across two pieces should be one undoable stroke.
   const beforeBrush=await saved();
-  await page.locator('#paint-tool').click();await page.locator('[data-color=ochre]').click();
+  await page.locator('#paint-tool').click();if(await page.locator('#brush-mode').getAttribute('aria-pressed')!=='true')await page.locator('#brush-mode').click();await page.locator('[data-color=ochre]').click();
   const bounds=await page.locator('#workbench').boundingBox(),a=Math.PI/4,b=Math.asin(1/Math.sqrt(3));
   const span=13*Math.max(1,1.05/(bounds.width/bounds.height)),pixels=bounds.height/span;
   const screen=p=>[bounds.x+bounds.width/2+(p.position[0]*Math.cos(a)-p.position[2]*Math.sin(a))*pixels,bounds.y+bounds.height/2-(-p.position[0]*Math.sin(a)*Math.sin(b)+p.position[1]*Math.cos(b)-p.position[2]*Math.cos(a)*Math.sin(b))*pixels];

@@ -38,6 +38,7 @@ export function applyCommand(doc,c){
  const ps=doc.pieces;
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0});
+  preventEnclosure(p,ps);
   return buildDocument([...ps,p],doc.nextId+1);
  }
  if(c.type==='paint-many'){
@@ -58,7 +59,9 @@ export function applyCommand(doc,c){
   case 'finish':patch={material:c.material};break;
   default:throw Error('Unknown edit command: '+c.type);
  }
- const q=validatedPiece({...p,...patch});const next=[...ps];next[at]=q;
+ const q=validatedPiece({...p,...patch});
+ if(['move','resize','rotate'].includes(c.type))preventEnclosure(q,ps);
+ const next=[...ps];next[at]=q;
  return buildDocument(next,doc.nextId);
 }
 export function createEditor(initial=emptyDocument()){
@@ -76,6 +79,19 @@ export function halfExtents(piece){
  let [x,y,z]=piece.size.map(x=>x/2);
  if((piece.tilt??0)%2)[y,z]=[z,y];
  return piece.rotation%2?[z,y,x]:[x,y,z];
+}
+// Logical, quarter-turn-aligned bounds—not renderer triangles. Contact and
+// partial overlap remain valid, but completely hiding a piece is not a normal
+// construction operation. Legacy documents can still load and be repaired.
+export function boundsContain(outer,inner){
+ const a=halfExtents(outer),b=halfExtents(inner);
+ return a.every((h,i)=>Math.abs(outer.position[i]-inner.position[i])+b[i]<=h+1e-8);
+}
+function preventEnclosure(candidate,pieces){
+ for(const other of pieces){
+  if(other.id===candidate.id)continue;
+  if(boundsContain(candidate,other)||boundsContain(other,candidate))throw Error('A piece cannot completely enclose another piece.');
+ }
 }
 export function snapPlacement(piece,hit,snap=true,step=.25){
  const point=vec(hit.point,-maxPosition,maxPosition,'hit point');
