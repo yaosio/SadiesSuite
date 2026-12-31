@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.20: reusable household objects, support surfaces, and study furniture.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.21: individual declarative household object files and a checked shared asset catalog.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -39,3 +39,7 @@ For a focused desktop/tablet/phone browser smoke test, install Chromium using `n
 The current layer boundaries are checked against parsed JavaScript imports/reexports/dynamic imports, public entry points, forbidden globals, HTML entries and pinned vendor hashes. Negative fixtures deliberately exercise forbidden patterns. These are structural development safeguards, not a hostile-code sandbox; owner-visible rule changes are required.
 
 This is an independent project. The original Sadie's Clubhouse is untouched.
+
+### Reusable household catalog
+
+Each asset is a separate versioned JSON descriptor in [content/household/](content/household/). It specifies local parts, material roles, artwork and actual horizontal support spots. Run `npm run assets:build` after changing or adding a descriptor; `npm run check` rejects a stale generated catalog or invalid assets. The shared model API `buildHouseholdObject(id, finishes)` instantiates an ordinary, editable Workshop document and returns the object's support surfaces. Toy Room recipes compose these same assets; future apps can consume the API without importing the toy UI.

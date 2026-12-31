@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "book-wide",
+  "foot": [
+    0.26,
+    0.31
+  ],
+  "height": 0.125,
+  "parts": [
+    {
+      "name": "book",
+      "shape": "slab",
+      "size": [
+        0.26,
+        0.125,
+        0.31
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

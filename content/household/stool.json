@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "stool",
+  "foot": [
+    0.38,
+    0.38
+  ],
+  "height": 0.405,
+  "parts": [
+    {
+      "name": "leg",
+      "shape": "cylinder",
+      "size": [
+        0.25,
+        0.28,
+        0.25
+      ],
+      "position": [
+        0,
+        0.14,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat",
+      "shape": "slab",
+      "size": [
+        0.38,
+        0.125,
+        0.38
+      ],
+      "position": [
+        0,
+        0.3425,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

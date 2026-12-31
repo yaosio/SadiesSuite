@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "nightstand",
+  "foot": [
+    0.39,
+    0.39
+  ],
+  "height": 0.48,
+  "parts": [
+    {
+      "name": "nightstand",
+      "shape": "block",
+      "size": [
+        0.39,
+        0.48,
+        0.39
+      ],
+      "position": [
+        0,
+        0.24,
+        0
+      ],
+      "finish": "wood"
+    }
+  ],
+  "strokes": [],
+  "spots": {
+    "top": {
+      "part": 0,
+      "allows": [
+        "cup",
+        "book",
+        "lamp"
+      ]
+    }
+  }
+}

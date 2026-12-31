@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "sink",
+  "foot": [
+    0.39,
+    0.3
+  ],
+  "height": 0.125,
+  "parts": [
+    {
+      "name": "sink",
+      "shape": "slab",
+      "size": [
+        0.39,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "blue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

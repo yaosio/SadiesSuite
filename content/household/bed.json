@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "bed",
+  "foot": [
+    0.87,
+    1.46
+  ],
+  "height": 0.64,
+  "parts": [
+    {
+      "name": "bed-frame",
+      "shape": "block",
+      "size": [
+        0.87,
+        0.22,
+        1.2
+      ],
+      "position": [
+        0,
+        0.11,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "mattress",
+      "shape": "slab",
+      "size": [
+        0.84,
+        0.18,
+        1.17
+      ],
+      "position": [
+        0,
+        0.31,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "blanket",
+      "shape": "slab",
+      "size": [
+        0.84,
+        0.125,
+        0.7
+      ],
+      "position": [
+        0,
+        0.4625,
+        0.21
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "pillow",
+      "shape": "slab",
+      "size": [
+        0.62,
+        0.125,
+        0.25
+      ],
+      "position": [
+        0,
+        0.4625,
+        -0.4
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "headboard",
+      "shape": "block",
+      "size": [
+        0.87,
+        0.42,
+        0.125
+      ],
+      "position": [
+        0,
+        0.43,
+        -0.6675
+      ],
+      "finish": "wood"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

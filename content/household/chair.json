@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "chair",
+  "foot": [
+    0.42,
+    0.46
+  ],
+  "height": 0.84,
+  "parts": [
+    {
+      "name": "chair-base",
+      "shape": "cylinder",
+      "size": [
+        0.28,
+        0.35,
+        0.28
+      ],
+      "position": [
+        0,
+        0.175,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "chair-seat",
+      "shape": "slab",
+      "size": [
+        0.42,
+        0.125,
+        0.4
+      ],
+      "position": [
+        0,
+        0.4125,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "chair-back",
+      "shape": "block",
+      "size": [
+        0.42,
+        0.365,
+        0.125
+      ],
+      "position": [
+        0,
+        0.6575,
+        0.1675
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

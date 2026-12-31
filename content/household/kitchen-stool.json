@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "kitchen-stool",
+  "foot": [
+    0.39,
+    0.39
+  ],
+  "height": 0.445,
+  "parts": [
+    {
+      "name": "stool",
+      "shape": "cylinder",
+      "size": [
+        0.32,
+        0.32,
+        0.32
+      ],
+      "position": [
+        0,
+        0.16,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stool-seat",
+      "shape": "slab",
+      "size": [
+        0.39,
+        0.125,
+        0.39
+      ],
+      "position": [
+        0,
+        0.3825,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

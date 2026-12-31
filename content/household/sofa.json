@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "id": "sofa",
+  "foot": [
+    1.3,
+    0.6699999999999999
+  ],
+  "height": 0.83,
+  "parts": [
+    {
+      "name": "sofa-base",
+      "shape": "block",
+      "size": [
+        1.3,
+        0.33,
+        0.6
+      ],
+      "position": [
+        0,
+        0.165,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "sofa-seat",
+      "shape": "slab",
+      "size": [
+        1.04,
+        0.125,
+        0.43
+      ],
+      "position": [
+        0,
+        0.3925,
+        0.12
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "sofa-back",
+      "shape": "block",
+      "size": [
+        1.3,
+        0.5,
+        0.18
+      ],
+      "position": [
+        0,
+        0.58,
+        -0.21
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "sofa-arm",
+      "shape": "block",
+      "size": [
+        0.13,
+        0.32,
+        0.43
+      ],
+      "position": [
+        -0.585,
+        0.49,
+        0.12
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "sofa-arm",
+      "shape": "block",
+      "size": [
+        0.13,
+        0.32,
+        0.43
+      ],
+      "position": [
+        0.585,
+        0.49,
+        0.12
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {
+    "seat": {
+      "part": 1,
+      "allows": [
+        "cushion"
+      ]
+    }
+  }
+}

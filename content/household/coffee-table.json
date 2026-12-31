@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "coffee-table",
+  "foot": [
+    0.65,
+    0.65
+  ],
+  "height": 0.445,
+  "parts": [
+    {
+      "name": "table",
+      "shape": "cylinder",
+      "size": [
+        0.58,
+        0.32,
+        0.58
+      ],
+      "position": [
+        0,
+        0.16,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "table-top",
+      "shape": "slab",
+      "size": [
+        0.65,
+        0.125,
+        0.65
+      ],
+      "position": [
+        0,
+        0.3825,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [],
+  "spots": {
+    "top": {
+      "part": 1,
+      "allows": [
+        "cup",
+        "book",
+        "book-wide"
+      ]
+    }
+  }
+}
