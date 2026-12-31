@@ -1,7 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.9.22';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.23';
 
-// Five normalized, reusable building shapes. All are centered at the origin,
+// Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
 const PALETTE = Object.freeze({
  wood:  {color:0xb37e50, surface:'timber', roughness:.74, bump:.023},
@@ -22,6 +22,8 @@ const SURFACES = Object.freeze({
  plaster:{roughness:.86,bump:.014},
  stone:{roughness:.84,bump:.018},
  paint:{roughness:.72,bump:.008},
+ ceramic:{roughness:.34,bump:.003},
+ fabric:{roughness:.94,bump:.012},
 });
 
 // Canonical convex triangulation for rounded blocks and the wedge.
@@ -75,19 +77,10 @@ function hullGeometry(shape,smooth,joinMask=0,hullOverride=null){
 }
 function roundedBlock(){return hullGeometry('block',true)}
 
-function roundedCylinder(){
- // Flat caps with shallow, softened lips. A lathe keeps the two cap rims
- // perfectly continuous with the sides and avoids geometry per placed piece.
- const profile=[
-  [0,-.5],[.40,-.5],[.449,-.49],[.483,-.465],
-  [.5,-.427],[.5,.427],[.483,.465],[.449,.49],
-  [.40,.5],[0,.5],
- ].map(([r,y])=>new THREE.Vector2(r,y));
- const geometry=new THREE.LatheGeometry(profile,24);
- geometry.computeBoundingBox();geometry.computeBoundingSphere();
- return geometry;
+function roundedLathe(name){
+ const geometry=new THREE.LatheGeometry(PRIMITIVE_PROFILES[name].map(([r,y])=>new THREE.Vector2(r,y)),24);
+ geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
 }
-
 function roundedWedge(){return hullGeometry('wedge',false)}
 
 // Three texture samples in a common physical frame. Mirrored repetition
@@ -124,7 +117,7 @@ export function configureContinuousMaterial(material,componentOrigin=null){
 
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const geometries={};
- const factories={block:roundedBlock,cylinder:roundedCylinder,sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge};
+ const factories={block:roundedBlock,cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge};
  const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
   if(piece.joinHull){

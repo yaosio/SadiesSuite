@@ -1,6 +1,6 @@
 // A small art kit rather than independently random furniture colors.
 // Every finish uses ordinary validated material/color/tint fields.
-import {floorRoomCells} from './floor-space.js?v=0.9.22';
+import {floorRoomCells} from './floor-space.js?v=0.9.23';
 const paint=(color,tint)=>Object.freeze({color,material:'paint',tint});
 const wood=tint=>Object.freeze({color:'wood',material:'timber',tint});
 const theme=(name,primary,accent,light,grain)=>Object.freeze({name,primary,accent,light:paint('cream',light),wood:wood(grain)});
@@ -34,11 +34,11 @@ export function decorThemeMap(cells,read=null){
 }
 export function themedFinish(part,finish,index){
  if(index===undefined||!part.startsWith('furniture-'))return finish;
- const t=DECOR_THEMES[index];
+ const t=DECOR_THEMES[index],surface=style=>finish.material==='ceramic'||finish.material==='fabric'?{...style,material:finish.material}:style;
  if(finish.material==='timber')return t.wood;
  // Keep recognizable functional colors on fixtures and plants.
  if(/(?:sink|tap|lamp-stem|leaves)$/.test(part))return finish;
- if(/(?:book|cup|bowl|pot|stool-seat|cushion)$/.test(part))return t.accent;
- if(finish.color==='cream')return t.light;
- return t.primary;
+ if(/(?:book|cup|bowl|pot|stool-seat|cushion)$/.test(part))return surface(t.accent);
+ if(finish.color==='cream')return surface(t.light);
+ return surface(t.primary);
 }

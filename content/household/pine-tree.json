@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "pine-tree",
+  "foot": [
+    0.72,
+    0.72
+  ],
+  "height": 1.15,
+  "parts": [
+    {
+      "name": "trunk",
+      "shape": "cylinder",
+      "size": [
+        0.2,
+        0.35,
+        0.2
+      ],
+      "position": [
+        0,
+        0.175,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "canopy",
+      "shape": "cone",
+      "size": [
+        0.72,
+        0.8,
+        0.72
+      ],
+      "position": [
+        0,
+        0.75,
+        0
+      ],
+      "finish": "sage"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

@@ -33,3 +33,11 @@ test('invalid data cannot bypass the common asset/geometry validation boundary',
  assert.throws(()=>buildHouseholdObject('missing'),/Invalid household object/);
  assert.throws(()=>buildHouseholdObject('cup',{hue:{color:'not-a-color'}}),/Unknown color/);
 });
+
+test('new convex primitives and independent materials are real editable asset parts',()=>{
+ const lamp=buildHouseholdObject('mushroom-lamp').model,tree=buildHouseholdObject('pine-tree').model;
+ assert.ok(lamp.pieces.some(p=>p.shape==='dome'&&p.material==='ceramic'));
+ assert.ok(tree.pieces.some(p=>p.shape==='cone'));
+ const chair=buildHouseholdObject('chair',{hue:{color:'azure',material:'fabric'}}).model;
+ assert.ok(chair.pieces.some(p=>p.color==='azure'&&p.material==='fabric'));
+});
