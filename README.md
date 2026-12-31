@@ -2,8 +2,9 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.10.5
-Drag a finger or mouse across the grass to grow a town. The builder decides where streets, street-facing homes and gardens fit, using continuous coordinates rather than world tiles. Two fingers pan/pinch; on a mouse use right-drag or Shift-drag and the wheel. Turn changes the isometric viewing angle; Home fits the town; Undo reverses one complete swipe. The browser saves this experiment locally. The first slice is outdoor growth only, not a complete city simulator. Try the [editable Little Town showcase](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town), produced by six recorded growth swipes in an independent save.
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.11.0
+
+Brush the grass to discover a continuous storybook town. A hidden, seeded street-and-lot plan creates a village green, connected blocks, distinctive neighborhoods, real multiroom homes, gardens and orchards as the brush reaches them. Revisit developed places to refine and extend them with their visible neighborhood context. Tap a house to look inside; two fingers pan/pinch; Undo reverses a whole stroke. Try the [editable storybook showcase](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town), made from normal brush strokes. Old free-street towns and saves are preserved at [Free-growth prototype](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
 
@@ -20,9 +21,11 @@ Drag a finger or mouse across the grass to grow a town. The builder decides wher
 
 - [Current design](docs/workshop.md), [architecture and checks](docs/architecture.md), [growth plan](docs/decisions/continuous-growth.md), [art style](docs/art-style.md), [idea box](docs/idea-box.md).
 - [Benchmarks](docs/benchmarks/) (historical and local measurements distinguished). [Cloud saving](docs/decisions/firebase-cloud-save.md) applies to Advanced Workshop.
+- `npm run check:story-growth`: actual default brush, repaint, interiors and touch interaction.
 - `npm ci && npm run check`: fast checked model, asset catalog and architecture.
 - `npm run serve`: local static server at port 8000. Three.js is bundled locally.
-- `npm run check:growth`: actual desktop and touch interaction test; `npm run check:growth-scale`: isolated large-town portrait fit and render diagnostics; `npm run check:growth-overview`: direct/cache navigation, visual comparison and edit invalidation; `npm run check:growth-coarse`: live batching equivalence and append/undo. `npm run check:browser`: legacy and advanced browser checks. Set CHROMIUM_PATH to an installed Chromium or use `npx playwright-core install chromium`.
+- `npm run check:growth`: preserved free-growth desktop/touch regression; `npm run check:growth-scale`: isolated large-town portrait fit and render diagnostics; `npm run check:growth-overview`: direct/cache navigation, visual comparison and edit invalidation; `npm run check:growth-coarse`: live batching equivalence and append/undo. `npm run check:browser`: legacy and advanced browser checks. Set CHROMIUM_PATH to an installed Chromium or use `npx playwright-core install chromium`.
+- `npm run example:story-growth`: regenerates the editable storybook fixture from recorded strokes.
 - `npm run assets:build` after editing independent catalog JSON. CI rejects stale generated data.
 
 No Map Editor, Activity Editor or Clubhouse game has been started in this repository. The original Sadie's Clubhouse repository is untouched.

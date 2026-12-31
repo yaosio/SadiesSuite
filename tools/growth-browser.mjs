@@ -9,7 +9,7 @@ const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
-const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html',errors=[];
+const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?layout=free',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
@@ -75,7 +75,7 @@ try{
  const p=await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-growth-town-v1')));console.log('Desktop plan',p.roads.length,p.places.length);assert.deepEqual(loadGrowthPlan(p),p);
  await desktop.screenshot({path:resolve(root,'test-results/growth-desktop.png')});assert.ok(p.roads.length>=8&&p.places.length>=10);
  console.log('Desktop:',p.roads.length,'roads',p.places.length,'places',await desktop.locator('#town').evaluate(e=>({...e.dataset})));assert.deepEqual(errors,[]);
- await desktop.goto(url+'?example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.places)>30);
+ await desktop.goto(url+'&example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.places)>30);
  await desktop.waitForTimeout(800);
  const isolated=await desktop.evaluate(()=>({normal:JSON.parse(localStorage.getItem('sadies-growth-town-v1')),showcase:JSON.parse(localStorage.getItem('sadies-growth-showcase-v1'))}));
  assert.deepEqual(isolated.normal,p);assert.ok(isolated.showcase.places.length>30);assert.deepEqual(loadGrowthPlan(isolated.showcase),isolated.showcase);

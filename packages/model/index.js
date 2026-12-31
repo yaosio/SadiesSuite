@@ -1138,11 +1138,11 @@ export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v
 
 export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.10.4';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.10.4';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.11.0';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.10.4';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.11.0';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1173,7 +1173,8 @@ export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.
 import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.10.4';
 import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.10.4';
 import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.10.4';
-export function furnishPlannedFloor(cells,target,seed){
+export function furnishPlannedFloor(cells,target,seed,{purpose='home'}={}){
+ if(!['home','cafe','school'].includes(purpose))throw Error('Invalid room furnishing purpose.');
  if(!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid floor.');
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid furnishing seed.');
  const key=c=>[c.x,c.y,c.z].join(','),selected=cells.find(c=>key(c)===key(target));
@@ -1190,7 +1191,7 @@ export function furnishPlannedFloor(cells,target,seed){
   const theme=themeFromSeed(nextSeed()),privateRoom=initial.roomUse==='bedroom',bathroom=initial.roomUse==='bathroom';
   // A small private bedroom needs a bed; a common area gets complementary
   // living/dining/kitchen uses. Larger rooms may accept a study as well.
-  const desired=bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?(theme%2?['play-nook','study']:['study','play-nook']):[])]:['living','kitchen','dining',...(room.length>3?(theme%2?['play-nook','study']:['study','play-nook']):[]),'reading-nook'];
+  const desired=purpose==='school'?['study','reading-nook','play-nook']:purpose==='cafe'?['kitchen','dining','living','reading-nook']:bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?(theme%2?['play-nook','study']:['study','play-nook']):[])]:['living','kitchen','dining',...(room.length>3?(theme%2?['play-nook','study']:['study','play-nook']):[]),'reading-nook'];
   const maxGroups=bathroom?1:Math.min(privateRoom?2:4,room.length+1);let placed=0;
   // Sample actual room-cell centers. The shared planner finds continuous
   // positions near them, respecting furniture, doors and partition walls.
@@ -1220,21 +1221,62 @@ export function furnishPlannedFloor(cells,target,seed){
 
 export {planToyNeighborhood} from './neighborhood.js?v=0.10.4';
 
-export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight} from './growth-plan.js?v=0.10.4';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LIMITS,GROWTH_GARDEN_HALF,growthAssetHeight} from './growth-plan.js?v=0.10.4';
-// Growth placements reference a bounded set of canonical, ordinary
-// Workshop assets. Arbitrary yaw is a rigid transform of a validated
-// assembly, never an unvalidated individual solid.
-const growthAssetCache=new Map();
-export function buildGrowthAsset(place){
- const house=place?.kind==='house';
- if(house&&(!GROWTH_STYLES.includes(place.style)||!GROWTH_COLORS.includes(place.color)||!Number.isInteger(place.variant)||place.variant<0||place.variant>5)||!house&&(!GROWTH_ASSETS.includes(place?.asset)||place.kind!=='garden'))throw Error('Invalid growth asset.');
- const key=house?[place.style,place.color,place.variant].join(':'):place.asset;
- if(!growthAssetCache.has(key)){
-  const model=house?buildToyTown(Array.from({length:place.style==='townhouse'&&place.variant>=4?2:1},(_,y)=>({x:0,y,z:0,kit:5,style:place.style,seed:[0,3,32,35,64,67][place.variant],color:place.color,house:'growth-asset',roomUse:y?'bedroom':'common',...(y?{}:{entry:'2:1'})}))).model:buildHouseholdObject(place.asset,{sage:{color:'sage',material:'paint',tint:'#78a969'}}).model;
-  const half=house?GROWTH_LIMITS.houseHalf:GROWTH_GARDEN_HALF[place.asset];
-  for(const piece of model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0])+h[0]>half[0]+1e-6||Math.abs(piece.position[2])+h[2]>half[1]+1e-6||piece.position[1]+h[1]>growthAssetHeight(place)+1e-6)throw Error('Growth asset exceeds its checked placement envelope.')}
-  growthAssetCache.set(key,model);
- }
- return growthAssetCache.get(key);
+export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.11.0';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.11.0';
+import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.10.4';
+import {GROWTH_SITE_RECIPES} from './growth-site-recipes.js?v=0.11.0';
+// Ordinary checked Workshop assets, transformed as rigid assemblies.
+// World footprints and door alignments account for every actual room.
+const growthAssetCache=new Map(),growthInteriorCache=new Map();
+export function growthAssetKey(p){return p.kind==='house'?[p.style,p.color,p.variant,p.layout??'single',p.use??'home'].join(':'):p.asset}
+function buildGrowthSite(kind){
+ const recipe=GROWTH_SITE_RECIPES[kind],surface=recipe.surface;
+ let model=applyCommand(emptyDocument(),{type:'add',shape:'slab',...surface,position:[0,surface.size[1]/2,0]});
+ for(const [x,z,w,d] of recipe.paths)model=applyCommand(model,{type:'add',shape:'slab',size:[w,.125,d],position:[x,.1875,z],material:'paving',color:'cream',tint:'#d9c6a0'});
+ for(const [asset,x,z,scale=1,y=surface.size[1]] of recipe.parts)emitCatalogObject(asset,[0,0,0],(_part,shape,size,px,py,pz,finish)=>{
+  model=applyCommand(model,{type:'add',shape,size:size.map(v=>v*scale),position:[x+px*scale,y+py*scale,z+pz*scale],...finish});return model.pieces.at(-1).id;
+ },(id,face,points,color,width)=>{model=applyCommand(model,{type:'draw-stroke',segments:[{id,face,points,color,width}]})},householdDefaults);
+ model=applyCommand(model,{type:'create-group',ids:model.pieces.map(p=>p.id)});
+ return {model,cells:[],owners:{}};
 }
+function decorateGrowthPublic(result,purpose){
+ if(!['cafe','school'].includes(purpose))return result;
+ const entry=result.cells.find(c=>c.y===0&&c.entry==='2:1');if(!entry)return result;
+ let model=result.model;const owners={...result.owners};
+ for(const g of model.groups)model=applyCommand(model,{type:'ungroup',id:g.id});
+ emitCatalogObject(purpose+'-sign',[entry.x*HOME_CELL,1.70,entry.z*HOME_CELL+1.3125],(_part,shape,size,x,y,z,finish)=>{
+  model=applyCommand(model,{type:'add',shape,size,position:[x,y,z],...finish});
+  const id=model.pieces.at(-1).id;owners[id]={x:entry.x,y:entry.y,z:entry.z,house:entry.house,part:'public-sign',face:{axis:2,sign:1}};return id;
+ },(id,face,points,color,width)=>{model=applyCommand(model,{type:'draw-stroke',segments:[{id,face,points,color,width}]})},householdDefaults);
+ model=applyCommand(model,{type:'create-group',ids:model.pieces.map(x=>x.id)});
+ return Object.freeze({...result,model,owners:Object.freeze(owners)});
+}
+export function buildGrowthAssetDetails(place,{furnished=false}={}){
+ const house=place?.kind==='house';
+ if(house&&(!GROWTH_STYLES.includes(place.style)||!GROWTH_COLORS.includes(place.color)||!Number.isInteger(place.variant)||place.variant<0||place.variant>5||place.layout!==undefined&&!GROWTH_LAYOUTS.includes(place.layout)||place.use!==undefined&&!['home','cafe','school'].includes(place.use))||!house&&(![...GROWTH_ASSETS,...GROWTH_SITE_ASSETS].includes(place?.asset)||place.kind!=='garden'))throw Error('Invalid growth asset.');
+ const key=growthAssetKey(place),cache=furnished&&house?growthInteriorCache:growthAssetCache;
+ if(!cache.has(key)){
+  let result;
+  if(house){
+   const n=place.style==='townhouse'&&place.variant>=4?2:1,layout=growthLayout(place),seed=(place.layout?[0,2,4,6,32,35]:[0,3,32,35,64,67])[place.variant];
+   let cells=Array.from({length:n},(_,y)=>layout.cells.map(([x,z])=>({x,y,z,kit:5,style:place.style,seed,color:place.color,house:'growth-asset'}))).flat();
+   if(place.layout){
+    cells=planGrowthRooms(cells);
+    if(place.use==='cafe')cells=cells.map(({dividers,roomUse,...c})=>({...c,roomUse:'common',...(c.y===0?{entry:c.x===0&&c.z===0?'2:1':null}:{})}));
+    if(place.use==='school')cells=cells.map(c=>({...c,roomUse:'common'}));
+   }else cells=cells.map(c=>({...c,roomUse:c.y?'bedroom':'common',...(c.y?{}:{entry:'2:1'})}));
+   if(furnished){
+    for(let y=0;y<n;y++){
+     const target=cells.find(c=>c.y===y);
+     try{cells=furnishPlannedFloor(cells,target,seed+347+y,{purpose:place.use??'home'})}catch(e){if(!/No clear place to furnish/.test(e.message))throw e}
+    }
+   }
+   result=decorateGrowthPublic(buildToyTown(cells),place.use);
+  }else result=GROWTH_SITE_RECIPES[place.asset]?buildGrowthSite(place.asset):buildHouseholdObject(place.asset,{sage:{color:'sage',material:'paint',tint:'#78a969'}});
+  const half=growthHalf(place),center=house?growthLayout(place).center:[0,0];
+  for(const piece of result.model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0]-center[0])+h[0]>half[0]+1e-6||Math.abs(piece.position[2]-center[1])+h[2]>half[1]+1e-6||piece.position[1]+h[1]>growthAssetHeight(place)+1e-6)throw Error('Growth asset exceeds its checked placement envelope: '+key)}
+  cache.set(key,Object.freeze(result));
+ }
+ return cache.get(key);
+}
+export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).model}

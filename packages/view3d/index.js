@@ -339,4 +339,4 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs,lastBakeTiles,lastBakeCalls,meshReconcile:lastMeshReconcile}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }
 
-export {createGrowthView} from './growth-view.js?v=0.10.4';
+export {createGrowthView} from './growth-view.js?v=0.11.0';

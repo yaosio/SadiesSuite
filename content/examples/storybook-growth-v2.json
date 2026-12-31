@@ -1,0 +1,2049 @@
+{
+  "version": 2,
+  "seed": 12345,
+  "blueprint": {
+    "origin": [
+      0,
+      0
+    ],
+    "heading": 0
+  },
+  "roads": [
+    {
+      "id": "r0",
+      "a": [
+        6.524718,
+        2.427121
+      ],
+      "b": [
+        4.986149,
+        4.703708
+      ],
+      "source": 1,
+      "role": "center"
+    },
+    {
+      "id": "r1",
+      "a": [
+        5.287378,
+        -4.513307
+      ],
+      "b": [
+        6.675332,
+        -2.181386
+      ],
+      "source": 15,
+      "role": "center"
+    },
+    {
+      "id": "r2",
+      "a": [
+        8.063287,
+        0.150535
+      ],
+      "b": [
+        6.524718,
+        2.427121
+      ],
+      "source": 0,
+      "role": "center"
+    },
+    {
+      "id": "r3",
+      "a": [
+        6.675332,
+        -2.181386
+      ],
+      "b": [
+        8.063287,
+        0.150535
+      ],
+      "source": 16,
+      "role": "center"
+    },
+    {
+      "id": "r4",
+      "a": [
+        4.986149,
+        4.703708
+      ],
+      "b": [
+        3.44758,
+        6.980294
+      ],
+      "source": 2,
+      "role": "center"
+    },
+    {
+      "id": "r5",
+      "a": [
+        3.899423,
+        -6.845228
+      ],
+      "b": [
+        5.287378,
+        -4.513307
+      ],
+      "source": 14,
+      "role": "center"
+    },
+    {
+      "id": "r6",
+      "a": [
+        8.063287,
+        0.150535
+      ],
+      "b": [
+        11.668811,
+        1.027433
+      ],
+      "source": 17,
+      "role": "main"
+    },
+    {
+      "id": "r7",
+      "a": [
+        11.668811,
+        1.027433
+      ],
+      "b": [
+        15.326484,
+        1.427252
+      ],
+      "source": 18,
+      "role": "main"
+    },
+    {
+      "id": "r8",
+      "a": [
+        15.326484,
+        1.427252
+      ],
+      "b": [
+        19.036306,
+        1.349994
+      ],
+      "source": 19,
+      "role": "main"
+    },
+    {
+      "id": "r9",
+      "a": [
+        15.746324,
+        -5.038427
+      ],
+      "b": [
+        17.362161,
+        -1.831262
+      ],
+      "source": 72,
+      "role": "local"
+    },
+    {
+      "id": "r10",
+      "a": [
+        17.362161,
+        -1.831262
+      ],
+      "b": [
+        19.036306,
+        1.349994
+      ],
+      "source": 73,
+      "role": "local"
+    },
+    {
+      "id": "r11",
+      "a": [
+        -6.749062,
+        -2.085553
+      ],
+      "b": [
+        -5.345119,
+        -4.450127
+      ],
+      "source": 9,
+      "role": "center"
+    },
+    {
+      "id": "r12",
+      "a": [
+        -5.345119,
+        -4.450127
+      ],
+      "b": [
+        -3.941176,
+        -6.8147
+      ],
+      "source": 10,
+      "role": "center"
+    },
+    {
+      "id": "r13",
+      "a": [
+        -8.153005,
+        0.27902
+      ],
+      "b": [
+        -6.749062,
+        -2.085553
+      ],
+      "source": 8,
+      "role": "center"
+    },
+    {
+      "id": "r14",
+      "a": [
+        -1.327643,
+        -6.824876
+      ],
+      "b": [
+        1.28589,
+        -6.835052
+      ],
+      "source": 12,
+      "role": "center"
+    },
+    {
+      "id": "r15",
+      "a": [
+        -3.941176,
+        -6.8147
+      ],
+      "b": [
+        -1.327643,
+        -6.824876
+      ],
+      "source": 11,
+      "role": "center"
+    },
+    {
+      "id": "r16",
+      "a": [
+        1.28589,
+        -6.835052
+      ],
+      "b": [
+        3.899423,
+        -6.845228
+      ],
+      "source": 13,
+      "role": "center"
+    },
+    {
+      "id": "r17",
+      "a": [
+        -6.654875,
+        2.655692
+      ],
+      "b": [
+        -8.153005,
+        0.27902
+      ],
+      "source": 7,
+      "role": "center"
+    },
+    {
+      "id": "r18",
+      "a": [
+        -5.156744,
+        5.032365
+      ],
+      "b": [
+        -6.654875,
+        2.655692
+      ],
+      "source": 6,
+      "role": "center"
+    },
+    {
+      "id": "r19",
+      "a": [
+        -3.941176,
+        -6.8147
+      ],
+      "b": [
+        -5.396615,
+        -9.487933
+      ],
+      "source": 31,
+      "role": "main"
+    },
+    {
+      "id": "r20",
+      "a": [
+        -8.153005,
+        0.27902
+      ],
+      "b": [
+        -11.174077,
+        -0.182397
+      ],
+      "source": 27,
+      "role": "main"
+    },
+    {
+      "id": "r21",
+      "a": [
+        -3.658614,
+        7.409037
+      ],
+      "b": [
+        -5.156744,
+        5.032365
+      ],
+      "source": 5,
+      "role": "center"
+    },
+    {
+      "id": "r22",
+      "a": [
+        -0.105517,
+        7.194665
+      ],
+      "b": [
+        -3.658614,
+        7.409037
+      ],
+      "source": 4,
+      "role": "center"
+    },
+    {
+      "id": "r23",
+      "a": [
+        3.44758,
+        6.980294
+      ],
+      "b": [
+        -0.105517,
+        7.194665
+      ],
+      "source": 3,
+      "role": "center"
+    },
+    {
+      "id": "r24",
+      "a": [
+        -11.174077,
+        -0.182397
+      ],
+      "b": [
+        -14.204355,
+        -0.465207
+      ],
+      "source": 28,
+      "role": "main"
+    },
+    {
+      "id": "r25",
+      "a": [
+        -14.204355,
+        -0.465207
+      ],
+      "b": [
+        -17.247651,
+        -0.49543
+      ],
+      "source": 29,
+      "role": "main"
+    },
+    {
+      "id": "r26",
+      "a": [
+        -17.247651,
+        -0.49543
+      ],
+      "b": [
+        -20.300153,
+        -0.347046
+      ],
+      "source": 30,
+      "role": "main"
+    },
+    {
+      "id": "r27",
+      "a": [
+        -15.910614,
+        5.304248
+      ],
+      "b": [
+        -18.082264,
+        2.462462
+      ],
+      "source": 54,
+      "role": "local"
+    },
+    {
+      "id": "r28",
+      "a": [
+        -18.082264,
+        2.462462
+      ],
+      "b": [
+        -20.300153,
+        -0.347046
+      ],
+      "source": 55,
+      "role": "local"
+    },
+    {
+      "id": "r29",
+      "a": [
+        -13.819051,
+        8.20194
+      ],
+      "b": [
+        -15.910614,
+        5.304248
+      ],
+      "source": 53,
+      "role": "local"
+    },
+    {
+      "id": "r30",
+      "a": [
+        -20.300153,
+        -0.347046
+      ],
+      "b": [
+        -18.613927,
+        -3.393054
+      ],
+      "source": 56,
+      "role": "local"
+    },
+    {
+      "id": "r31",
+      "a": [
+        -18.613927,
+        -3.393054
+      ],
+      "b": [
+        -16.87477,
+        -6.404898
+      ],
+      "source": 57,
+      "role": "local"
+    },
+    {
+      "id": "r32",
+      "a": [
+        -20.300153,
+        -0.347046
+      ],
+      "b": [
+        -23.42551,
+        0.24995
+      ],
+      "source": 87,
+      "role": "lane"
+    },
+    {
+      "id": "r33",
+      "a": [
+        3.899423,
+        -6.845228
+      ],
+      "b": [
+        5.16582,
+        -9.899056
+      ],
+      "source": 35,
+      "role": "main"
+    },
+    {
+      "id": "r34",
+      "a": [
+        -5.396615,
+        -9.487933
+      ],
+      "b": [
+        -6.739966,
+        -12.212487
+      ],
+      "source": 32,
+      "role": "main"
+    },
+    {
+      "id": "r35",
+      "a": [
+        5.16582,
+        -9.899056
+      ],
+      "b": [
+        6.627296,
+        -12.844099
+      ],
+      "source": 36,
+      "role": "main"
+    },
+    {
+      "id": "r36",
+      "a": [
+        -2.571825,
+        -18.255627
+      ],
+      "b": [
+        0.643048,
+        -18.370032
+      ],
+      "source": 64,
+      "role": "local"
+    },
+    {
+      "id": "r37",
+      "a": [
+        0.643048,
+        -18.370032
+      ],
+      "b": [
+        3.859723,
+        -18.408837
+      ],
+      "source": 65,
+      "role": "local"
+    },
+    {
+      "id": "r38",
+      "a": [
+        -5.785139,
+        -18.07575
+      ],
+      "b": [
+        -2.571825,
+        -18.255627
+      ],
+      "source": 63,
+      "role": "local"
+    },
+    {
+      "id": "r39",
+      "a": [
+        6.627296,
+        -12.844099
+      ],
+      "b": [
+        8.364654,
+        -15.635294
+      ],
+      "source": 37,
+      "role": "main"
+    },
+    {
+      "id": "r40",
+      "a": [
+        -6.739966,
+        -12.212487
+      ],
+      "b": [
+        -7.924803,
+        -15.009619
+      ],
+      "source": 33,
+      "role": "main"
+    },
+    {
+      "id": "r41",
+      "a": [
+        -8.997552,
+        -17.858072
+      ],
+      "b": [
+        -5.785139,
+        -18.07575
+      ],
+      "source": 62,
+      "role": "local"
+    },
+    {
+      "id": "r42",
+      "a": [
+        -7.924803,
+        -15.009619
+      ],
+      "b": [
+        -8.997552,
+        -17.858072
+      ],
+      "source": 34,
+      "role": "main"
+    },
+    {
+      "id": "r43",
+      "a": [
+        3.859723,
+        -18.408837
+      ],
+      "b": [
+        7.077957,
+        -18.38217
+      ],
+      "source": 66,
+      "role": "local"
+    },
+    {
+      "id": "r44",
+      "a": [
+        7.077957,
+        -18.38217
+      ],
+      "b": [
+        10.297091,
+        -18.317703
+      ],
+      "source": 67,
+      "role": "local"
+    },
+    {
+      "id": "r45",
+      "a": [
+        8.364654,
+        -15.635294
+      ],
+      "b": [
+        10.297091,
+        -18.317703
+      ],
+      "source": 38,
+      "role": "main"
+    },
+    {
+      "id": "r46",
+      "a": [
+        3.44758,
+        6.980294
+      ],
+      "b": [
+        4.283634,
+        9.718662
+      ],
+      "source": 20,
+      "role": "main"
+    },
+    {
+      "id": "r47",
+      "a": [
+        -3.658614,
+        7.409037
+      ],
+      "b": [
+        -4.61993,
+        10.903888
+      ],
+      "source": 24,
+      "role": "main"
+    },
+    {
+      "id": "r48",
+      "a": [
+        4.283634,
+        9.718662
+      ],
+      "b": [
+        5.384175,
+        12.321161
+      ],
+      "source": 21,
+      "role": "main"
+    },
+    {
+      "id": "r49",
+      "a": [
+        -4.61993,
+        10.903888
+      ],
+      "b": [
+        -6.076461,
+        14.178467
+      ],
+      "source": 25,
+      "role": "main"
+    },
+    {
+      "id": "r50",
+      "a": [
+        5.384175,
+        12.321161
+      ],
+      "b": [
+        6.858759,
+        14.731514
+      ],
+      "source": 22,
+      "role": "main"
+    },
+    {
+      "id": "r51",
+      "a": [
+        1.935029,
+        16.188695
+      ],
+      "b": [
+        -1.390178,
+        16.23405
+      ],
+      "source": 47,
+      "role": "local"
+    },
+    {
+      "id": "r52",
+      "a": [
+        -1.390178,
+        16.23405
+      ],
+      "b": [
+        -4.710654,
+        16.626236
+      ],
+      "source": 48,
+      "role": "local"
+    },
+    {
+      "id": "r53",
+      "a": [
+        5.264967,
+        16.49017
+      ],
+      "b": [
+        1.935029,
+        16.188695
+      ],
+      "source": 46,
+      "role": "local"
+    },
+    {
+      "id": "r54",
+      "a": [
+        -4.710654,
+        16.626236
+      ],
+      "b": [
+        -8.028207,
+        17.232775
+      ],
+      "source": 49,
+      "role": "local"
+    },
+    {
+      "id": "r55",
+      "a": [
+        -6.076461,
+        14.178467
+      ],
+      "b": [
+        -8.028207,
+        17.232775
+      ],
+      "source": 26,
+      "role": "main"
+    },
+    {
+      "id": "r56",
+      "a": [
+        8.597829,
+        17.005998
+      ],
+      "b": [
+        5.264967,
+        16.49017
+      ],
+      "source": 45,
+      "role": "local"
+    },
+    {
+      "id": "r57",
+      "a": [
+        6.858759,
+        14.731514
+      ],
+      "b": [
+        8.597829,
+        17.005998
+      ],
+      "source": 23,
+      "role": "main"
+    },
+    {
+      "id": "r58",
+      "a": [
+        19.036306,
+        1.349994
+      ],
+      "b": [
+        17.636089,
+        4.185706
+      ],
+      "source": 39,
+      "role": "local"
+    },
+    {
+      "id": "r59",
+      "a": [
+        19.036306,
+        1.349994
+      ],
+      "b": [
+        22.512593,
+        1.864284
+      ],
+      "source": 74,
+      "role": "lane"
+    },
+    {
+      "id": "r60",
+      "a": [
+        17.636089,
+        4.185706
+      ],
+      "b": [
+        16.144895,
+        6.960759
+      ],
+      "source": 40,
+      "role": "local"
+    },
+    {
+      "id": "r61",
+      "a": [
+        14.231479,
+        -8.290468
+      ],
+      "b": [
+        15.746324,
+        -5.038427
+      ],
+      "source": 71,
+      "role": "local"
+    },
+    {
+      "id": "r62",
+      "a": [
+        16.144895,
+        6.960759
+      ],
+      "b": [
+        14.496126,
+        9.630751
+      ],
+      "source": 41,
+      "role": "local"
+    },
+    {
+      "id": "r63",
+      "a": [
+        22.512593,
+        1.864284
+      ],
+      "b": [
+        25.955326,
+        1.928124
+      ],
+      "source": 75,
+      "role": "lane"
+    },
+    {
+      "id": "r64",
+      "a": [
+        14.496126,
+        9.630751
+      ],
+      "b": [
+        12.665403,
+        12.179427
+      ],
+      "source": 42,
+      "role": "local"
+    },
+    {
+      "id": "r65",
+      "a": [
+        12.665403,
+        12.179427
+      ],
+      "b": [
+        10.677104,
+        14.623042
+      ],
+      "source": 43,
+      "role": "local"
+    },
+    {
+      "id": "r66",
+      "a": [
+        10.677104,
+        14.623042
+      ],
+      "b": [
+        8.597829,
+        17.005998
+      ],
+      "source": 44,
+      "role": "local"
+    },
+    {
+      "id": "r67",
+      "a": [
+        10.297091,
+        -18.317703
+      ],
+      "b": [
+        11.536017,
+        -14.94306
+      ],
+      "source": 68,
+      "role": "local"
+    },
+    {
+      "id": "r68",
+      "a": [
+        10.297091,
+        -18.317703
+      ],
+      "b": [
+        12.57511,
+        -20.86332
+      ],
+      "source": 95,
+      "role": "lane"
+    },
+    {
+      "id": "r69",
+      "a": [
+        11.536017,
+        -14.94306
+      ],
+      "b": [
+        12.833252,
+        -11.594326
+      ],
+      "source": 69,
+      "role": "local"
+    },
+    {
+      "id": "r70",
+      "a": [
+        12.833252,
+        -11.594326
+      ],
+      "b": [
+        14.231479,
+        -8.290468
+      ],
+      "source": 70,
+      "role": "local"
+    },
+    {
+      "id": "r71",
+      "a": [
+        12.57511,
+        -20.86332
+      ],
+      "b": [
+        14.648923,
+        -23.55031
+      ],
+      "source": 96,
+      "role": "lane"
+    },
+    {
+      "id": "r72",
+      "a": [
+        14.648923,
+        -23.55031
+      ],
+      "b": [
+        16.433946,
+        -26.437231
+      ],
+      "source": 97,
+      "role": "lane"
+    },
+    {
+      "id": "r73",
+      "a": [
+        -11.819965,
+        11.164188
+      ],
+      "b": [
+        -13.819051,
+        8.20194
+      ],
+      "source": 52,
+      "role": "local"
+    },
+    {
+      "id": "r74",
+      "a": [
+        -9.900967,
+        14.182343
+      ],
+      "b": [
+        -11.819965,
+        11.164188
+      ],
+      "source": 51,
+      "role": "local"
+    },
+    {
+      "id": "r75",
+      "a": [
+        -8.028207,
+        17.232775
+      ],
+      "b": [
+        -9.900967,
+        14.182343
+      ],
+      "source": 50,
+      "role": "local"
+    },
+    {
+      "id": "r76",
+      "a": [
+        -22.01651,
+        14.066214
+      ],
+      "b": [
+        -24.108272,
+        11.071257
+      ],
+      "source": 112,
+      "role": "lane"
+    },
+    {
+      "id": "r77",
+      "a": [
+        -19.955461,
+        17.082389
+      ],
+      "b": [
+        -22.01651,
+        14.066214
+      ],
+      "source": 111,
+      "role": "lane"
+    },
+    {
+      "id": "r78",
+      "a": [
+        -17.923621,
+        20.118744
+      ],
+      "b": [
+        -19.955461,
+        17.082389
+      ],
+      "source": 110,
+      "role": "lane"
+    },
+    {
+      "id": "r79",
+      "a": [
+        -24.108272,
+        11.071257
+      ],
+      "b": [
+        -26.229243,
+        8.09648
+      ],
+      "source": 113,
+      "role": "lane"
+    },
+    {
+      "id": "r80",
+      "a": [
+        -16.87477,
+        -6.404898
+      ],
+      "b": [
+        -15.043934,
+        -9.357567
+      ],
+      "source": 58,
+      "role": "local"
+    },
+    {
+      "id": "r81",
+      "a": [
+        -15.043934,
+        -9.357567
+      ],
+      "b": [
+        -13.107236,
+        -12.241907
+      ],
+      "source": 59,
+      "role": "local"
+    },
+    {
+      "id": "r82",
+      "a": [
+        -23.42551,
+        0.24995
+      ],
+      "b": [
+        -26.537792,
+        0.438976
+      ],
+      "source": 88,
+      "role": "lane"
+    },
+    {
+      "id": "r83",
+      "a": [
+        -13.107236,
+        -12.241907
+      ],
+      "b": [
+        -11.07886,
+        -15.067072
+      ],
+      "source": 60,
+      "role": "local"
+    },
+    {
+      "id": "r84",
+      "a": [
+        -11.07886,
+        -15.067072
+      ],
+      "b": [
+        -8.997552,
+        -17.858072
+      ],
+      "source": 61,
+      "role": "local"
+    },
+    {
+      "id": "r85",
+      "a": [
+        -26.863822,
+        -9.132449
+      ],
+      "b": [
+        -24.938666,
+        -11.944634
+      ],
+      "source": 120,
+      "role": "lane"
+    },
+    {
+      "id": "r86",
+      "a": [
+        -28.804077,
+        -6.33039
+      ],
+      "b": [
+        -26.863822,
+        -9.132449
+      ],
+      "source": 119,
+      "role": "lane"
+    },
+    {
+      "id": "r87",
+      "a": [
+        -24.938666,
+        -11.944634
+      ],
+      "b": [
+        -23.031262,
+        -14.768723
+      ],
+      "source": 121,
+      "role": "lane"
+    },
+    {
+      "id": "r88",
+      "a": [
+        -23.031262,
+        -14.768723
+      ],
+      "b": [
+        -21.142521,
+        -17.605328
+      ],
+      "source": 122,
+      "role": "lane"
+    },
+    {
+      "id": "r89",
+      "a": [
+        -30.755303,
+        -3.535688
+      ],
+      "b": [
+        -28.804077,
+        -6.33039
+      ],
+      "source": 118,
+      "role": "lane"
+    },
+    {
+      "id": "r90",
+      "a": [
+        -26.537792,
+        0.438976
+      ],
+      "b": [
+        -29.631582,
+        0.051046
+      ],
+      "source": 89,
+      "role": "lane"
+    },
+    {
+      "id": "r91",
+      "a": [
+        -29.631582,
+        0.051046
+      ],
+      "b": [
+        -32.712297,
+        -0.744854
+      ],
+      "source": 90,
+      "role": "lane"
+    },
+    {
+      "id": "r92",
+      "a": [
+        -30.538934,
+        2.193729
+      ],
+      "b": [
+        -32.712297,
+        -0.744854
+      ],
+      "source": 116,
+      "role": "lane"
+    },
+    {
+      "id": "r93",
+      "a": [
+        -28.375063,
+        5.138868
+      ],
+      "b": [
+        -30.538934,
+        2.193729
+      ],
+      "source": 115,
+      "role": "lane"
+    },
+    {
+      "id": "r94",
+      "a": [
+        -32.712297,
+        -0.744854
+      ],
+      "b": [
+        -30.755303,
+        -3.535688
+      ],
+      "source": 117,
+      "role": "lane"
+    },
+    {
+      "id": "r95",
+      "a": [
+        -26.229243,
+        8.09648
+      ],
+      "b": [
+        -28.375063,
+        5.138868
+      ],
+      "source": 114,
+      "role": "lane"
+    }
+  ],
+  "places": [
+    {
+      "id": "p0",
+      "road": "r0",
+      "t": 0.5977683531835396,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 0,
+      "asset": "village-square",
+      "setback": 2.294985
+    },
+    {
+      "id": "p1",
+      "road": "r0",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "house",
+      "source": 1,
+      "style": "townhouse",
+      "color": "ochre",
+      "variant": 1,
+      "layout": "deep",
+      "use": "cafe"
+    },
+    {
+      "id": "p2",
+      "road": "r6",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 21,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p3",
+      "road": "r6",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "source": 22,
+      "style": "cottage",
+      "color": "coral",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p4",
+      "road": "r7",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.88,
+      "kind": "garden",
+      "source": 23,
+      "asset": "pocket-park"
+    },
+    {
+      "id": "p5",
+      "road": "r7",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 24,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p6",
+      "road": "r9",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 53,
+      "style": "cottage",
+      "color": "plum",
+      "variant": 1,
+      "layout": "deep",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p7",
+      "road": "r10",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "source": 54,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 2
+    },
+    {
+      "id": "p8",
+      "road": "r24",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 11,
+      "style": "villa",
+      "color": "cream",
+      "variant": 0,
+      "layout": "wing",
+      "use": "home",
+      "revision": 5
+    },
+    {
+      "id": "p9",
+      "road": "r25",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 27,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p10",
+      "road": "r27",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 42,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p11",
+      "road": "r27",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.88,
+      "kind": "garden",
+      "source": 43,
+      "asset": "pocket-park"
+    },
+    {
+      "id": "p12",
+      "road": "r28",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 44,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p13",
+      "road": "r29",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 40,
+      "style": "villa",
+      "color": "cream",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 5
+    },
+    {
+      "id": "p14",
+      "road": "r29",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 41,
+      "style": "villa",
+      "color": "cream",
+      "variant": 3,
+      "layout": "deep",
+      "use": "home",
+      "revision": 5
+    },
+    {
+      "id": "p15",
+      "road": "r30",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 45,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p16",
+      "road": "r31",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 6,
+      "style": "villa",
+      "color": "cream",
+      "variant": 3,
+      "layout": "wing",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p17",
+      "road": "r32",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 61,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p18",
+      "road": "r33",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 29,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p19",
+      "road": "r34",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 12,
+      "style": "cottage",
+      "color": "plum",
+      "variant": 0,
+      "layout": "wing",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p20",
+      "road": "r35",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 13,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 1,
+      "layout": "wing",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p21",
+      "road": "r35",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 30,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p22",
+      "road": "r37",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 49,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p23",
+      "road": "r38",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 8,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 2,
+      "layout": "wing",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p24",
+      "road": "r39",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 31,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p25",
+      "road": "r40",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 28,
+      "style": "cottage",
+      "color": "plum",
+      "variant": 2,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p26",
+      "road": "r41",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 48,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p27",
+      "road": "r43",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 9,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 3,
+      "layout": "wing",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p28",
+      "road": "r46",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 25,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p29",
+      "road": "r48",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.85,
+      "kind": "house",
+      "source": 2,
+      "style": "villa",
+      "color": "azure",
+      "variant": 2,
+      "layout": "family",
+      "use": "school"
+    },
+    {
+      "id": "p30",
+      "road": "r49",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.88,
+      "kind": "garden",
+      "source": 26,
+      "asset": "pocket-park"
+    },
+    {
+      "id": "p31",
+      "road": "r51",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 39,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 1,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p32",
+      "road": "r53",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 38,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 1,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p33",
+      "road": "r56",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 37,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 2,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p34",
+      "road": "r60",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 3,
+      "style": "cottage",
+      "color": "coral",
+      "variant": 1,
+      "layout": "wing",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p35",
+      "road": "r60",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 32,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p36",
+      "road": "r61",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 52,
+      "style": "cottage",
+      "color": "plum",
+      "variant": 3,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p37",
+      "road": "r62",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 33,
+      "asset": "oak-tree"
+    },
+    {
+      "id": "p38",
+      "road": "r63",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 55,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p39",
+      "road": "r64",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 34,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p40",
+      "road": "r65",
+      "t": 0.182573,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 4,
+      "style": "cottage",
+      "color": "ochre",
+      "variant": 2,
+      "layout": "deep",
+      "use": "home"
+    },
+    {
+      "id": "p41",
+      "road": "r65",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 35,
+      "style": "cottage",
+      "color": "ochre",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home"
+    },
+    {
+      "id": "p42",
+      "road": "r66",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 36,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p43",
+      "road": "r69",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.88,
+      "kind": "garden",
+      "source": 50,
+      "asset": "pocket-park"
+    },
+    {
+      "id": "p44",
+      "road": "r70",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 10,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 3,
+      "layout": "wing",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p45",
+      "road": "r70",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 51,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p46",
+      "road": "r71",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 19,
+      "style": "cottage",
+      "color": "plum",
+      "variant": 2,
+      "layout": "family",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p47",
+      "road": "r71",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 64,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 1,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p48",
+      "road": "r73",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 5,
+      "style": "villa",
+      "color": "azure",
+      "variant": 1,
+      "layout": "wing",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p49",
+      "road": "r77",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 20,
+      "style": "villa",
+      "color": "azure",
+      "variant": 1,
+      "layout": "wing",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p50",
+      "road": "r77",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 72,
+      "style": "cottage",
+      "color": "azure",
+      "variant": 2,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p51",
+      "road": "r78",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 71,
+      "style": "cottage",
+      "color": "azure",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p52",
+      "road": "r79",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 73,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 3,
+      "layout": "deep",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p53",
+      "road": "r81",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 7,
+      "style": "villa",
+      "color": "cream",
+      "variant": 0,
+      "layout": "family",
+      "use": "home",
+      "revision": 1
+    },
+    {
+      "id": "p54",
+      "road": "r82",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8,
+      "kind": "house",
+      "source": 17,
+      "style": "villa",
+      "color": "azure",
+      "variant": 1,
+      "layout": "family",
+      "use": "home",
+      "revision": 5
+    },
+    {
+      "id": "p55",
+      "road": "r82",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "source": 62,
+      "style": "villa",
+      "color": "azure",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home",
+      "revision": 5
+    },
+    {
+      "id": "p56",
+      "road": "r83",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 46,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p57",
+      "road": "r84",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.87,
+      "kind": "house",
+      "source": 47,
+      "style": "villa",
+      "color": "azure",
+      "variant": 0,
+      "layout": "deep",
+      "use": "home"
+    },
+    {
+      "id": "p58",
+      "road": "r85",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "source": 76,
+      "style": "cottage",
+      "color": "azure",
+      "variant": 3,
+      "layout": "deep",
+      "use": "home",
+      "revision": 3
+    },
+    {
+      "id": "p59",
+      "road": "r86",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "source": 75,
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p60",
+      "road": "r95",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "source": 74,
+      "style": "cottage",
+      "color": "sage",
+      "variant": 3,
+      "layout": "deep",
+      "use": "home",
+      "revision": 1
+    }
+  ]
+}

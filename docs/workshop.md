@@ -4,12 +4,12 @@
 
 ## Little Town: current prototype
 
-- One creative action: drag to grow. The stroke indicates where development is wanted; the model chooses valid, useful placement proposals. One undo per stroke, including when a second finger finishes the visible construction. Two-finger pan/pinch, mouse right/Shift drag and wheel, intentional isometric quarter turns.
-- The visible town is continuous rather than tiled: real street segments and rotated building footprints, frontage-facing doors, joined paving over one continuous lawn.
-- The planner rejects collisions, protects entrance access and favors useful connections and available frontage. Local context and seeded variety control styles/colors rather than blindly choosing objects.
-- Initial work is outdoors (homes, paths, gardens). An existing advanced house recipe can still provide actual hollow geometry. Interior viewing/furnishing is in the previous prototype; reintegrate deliberately after growth is good.
-- Stable object identities and validated footprints prepare for moving things later. A grabbed place should eventually cause sensible local reflow, reconnect its access, and preserve unrelated areas. This is **not implemented** yet.
-- Save locally, load through the same validation boundary. Do not silently convert free-yaw placement into an incompatible old Workshop file.
+- One creative action: brush the grass to discover and refine a little world, not trace a road. An underlying seed-based continuous street scaffold and planned lots produce a coherent village center, branching blocks, residential areas and rural destinations. Newly revealed data alone is rendered.
+- Rebrush developed areas to improve visible neighborhood context: a reserved house may expand into a wing/family home without moving its entrance; a green site may become a park or orchard; homes can vary roof/color within a local palette. No budgets, management, zoning controls or other simulation chores. One undo per stroke.
+- Real continuous street geometry and arbitrary-yaw whole-house transforms, door approaches, connected paving and continuous lawn. No world tile grid. Room recipes may use connected local modules internally; this does not quantize world placement.
+- Tap a house to inspect the actual furnished cutaway, turn it in isometric and return to the same town. No first-person navigation in the toy. Two-finger pan/pinch preserves visible construction. Advanced Workshop and reusable assets remain independent.
+- Stable place identities, reserved maximum lot footprints and checked access are the basis for future richer local reflow or moving objects. Manual grab/move and terrain elevation are not implemented.
+- New storybook local saves are separate; the prior free-growth town and original legacy prototype remain accessible. See [storybook growth](decisions/storybook-growth.md).
 
 ## Advanced Workshop
 
