@@ -1,4 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
+import {flexField,flexSample,flexAffects} from '../model/index.js?v=0.15.6';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -100,6 +101,7 @@ function elasticComponents(x,z,nx,nz,visual,out){
 }
 function axesFor(k,visual){
  if(visual?.axis===2)return [0,2,1];
+ if(visual?.flexNodes)return [0,2];
  const axes=k?[0]:[];
  if(visual){const ai=visual.axis===0?0:2,bi=ai===0?2:0;if(!axes.includes(ai))axes.push(ai);if((!visual.openMin||!visual.openMax)&&!axes.includes(bi))axes.push(bi)}
  return axes
@@ -120,11 +122,11 @@ export function boundsFromBox(geometry){
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null;
+ const elastic=!!visual?.residual,flex=flexField(visual?.flexNodes),coeff=elastic||flex?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex?new Float64Array(6):null;
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
   let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
-  if(elastic){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
+  if(elastic||flex){if(elastic){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
   else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
   const u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   points[i]=a;points[i+1]=y;points[i+2]=b;normals[i]=nx/m;normals[i+1]=ny/m;normals[i+2]=nz/m;
@@ -133,7 +135,7 @@ function fill(out,section,k,visual){
  }
  position.needsUpdate=true;normal.needsUpdate=true;out.boundingBox??=new THREE.Box3();out.boundingBox.min.set(xmin,ymin,zmin);out.boundingBox.max.set(xmax,ymax,zmax);boundsFromBox(out);return true;
 }
-export function prepareBendSection(source,matrix){sectionBasis(source,matrix,[0])}
+export function prepareBendSection(source,matrix,flex=false){sectionBasis(source,matrix,flex?[0,2]:[0])}
 const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null){
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
@@ -143,7 +145,7 @@ export function bendGeometry(source,matrix,k,visual=null){
  fill(out,section,k,visual);return out
 }
 function affected(section,v){
- if(!v?.residual)return false;const q=section.limits;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
+ const q=section.limits;if(flexAffects(v?.flexNodes,q[0],q[1],q[2],q[3]))return true;if(!v?.residual)return false;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
  if(v.sign>0?q[a+1]<=v.end-2.5:q[a]>=v.end+2.5)return false;
  if(!v.openMin&&q[b+1]<=v.crossMin||!v.openMax&&q[b]>=v.crossMax)return false;
  return true
