@@ -38,3 +38,9 @@ test('a grab on the middle cell of a long exposed wall extrudes one narrow wing 
  const grew=e.extend([at[0],at[1]+2.5]);assert.equal(grew.places[0].cells.length,6);assert.deepEqual(grew.places[0].cells.filter(c=>c[1]===1),[[2,1]]);
  const final=e.end();assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(e.replace(initial),initial)
 });
+
+test('tapping a pinned entrance unpins without moving it or losing its checked explicit position',()=>{
+ const p=house([[0,0],[1,0],[2,0]]),e=createDirectEditor(plan(p)),entry={cell:[2,0],face:'0:1'},target=directDoor({...p,entry}).step;
+ assert.ok(e.begin('shape',directDoor(p).step,{houseId:p.id,shapeMode:'door'}));e.extend(target);const pinned=e.end().places[0];assert.equal(pinned.entryPinned,true);
+ assert.ok(e.begin('shape',target,{houseId:p.id,shapeMode:'door'}));const unpinned=e.end({tap:true});assert.equal(unpinned.places[0].entryPinned,undefined);assert.deepEqual(unpinned.places[0].entry,entry);assert.deepEqual(loadDirectPlan(unpinned),unpinned)
+});

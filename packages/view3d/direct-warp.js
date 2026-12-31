@@ -32,11 +32,11 @@ function baseSectionGeometry(source,matrix,axes){
  }
  function bands(poly,axis){
   let min=Infinity,max=-Infinity;for(const v of poly){min=Math.min(min,v.p[axis]);max=Math.max(max,v.p[axis])}
-  const first=Math.floor(min/STEP),last=Math.max(first,Math.ceil(max/STEP)-1);
+  const step=axis===1?2:STEP,first=Math.floor(min/step),last=Math.max(first,Math.ceil(max/step)-1);
   // Most detailed furniture triangles fit entirely inside one band.
   // Preserve the triangle without needless polygon clipping.
   if(first===last)return [poly];
-  const out=[];for(let band=first;band<=last;band++){let p=poly;if(band!==first)p=clip(p,band*STEP,1,axis);if(band!==last)p=clip(p,(band+1)*STEP,-1,axis);if(p.length>=3)out.push(p)}return out;
+  const out=[];for(let band=first;band<=last;band++){let p=poly;if(band!==first)p=clip(p,band*step,1,axis);if(band!==last)p=clip(p,(band+1)*step,-1,axis);if(p.length>=3)out.push(p)}return out;
  }
  const n=index?.length??pos.count;
  for(let i=0;i+2<n;i+=3){
@@ -49,7 +49,7 @@ function baseSectionGeometry(source,matrix,axes){
  }
  g.dispose();const pts=new Float32Array(points),xs=[],map=new Map(),xIndex=new Uint32Array(pts.length/3);
  for(let i=0;i<pts.length;i+=3){const x=pts[i];let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
- const limits=[Infinity,-Infinity,Infinity,-Infinity];for(let i=0;i<pts.length;i+=3){limits[0]=Math.min(limits[0],pts[i]);limits[1]=Math.max(limits[1],pts[i]);limits[2]=Math.min(limits[2],pts[i+2]);limits[3]=Math.max(limits[3],pts[i+2])}
+ const limits=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];for(let i=0;i<pts.length;i+=3){limits[0]=Math.min(limits[0],pts[i]);limits[1]=Math.max(limits[1],pts[i]);limits[2]=Math.min(limits[2],pts[i+2]);limits[3]=Math.max(limits[3],pts[i+2]);limits[4]=Math.min(limits[4],pts[i+1]);limits[5]=Math.max(limits[5],pts[i+1])}
  const result={limits,points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),xs:new Float64Array(xs),xIndex,index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
 }
  // Strip planes repeat every STEP. Translating a local source by
@@ -57,7 +57,7 @@ function baseSectionGeometry(source,matrix,axes){
  // Reuse the original indexed section in a normalized local cell and
  // translate its coordinates, while retaining normals/UVs/index data.
  function sectionBasis(source,matrix,axes){
-  const normalized=matrix.clone(),shift=[12,13,14].map(i=>Math.round(matrix.elements[i]/STEP)*STEP);
+  const normalized=matrix.clone(),shift=[12,13,14].map(i=>{const step=i===13&&axes.includes(1)?2:STEP;return Math.round(matrix.elements[i]/step)*step});
   for(let i=0;i<3;i++)normalized.elements[12+i]-=shift[i];
   return {base:baseSectionGeometry(source,normalized,axes),shift}
  }
@@ -65,7 +65,7 @@ function baseSectionGeometry(source,matrix,axes){
   const {base,shift}=sectionBasis(source,matrix,axes);if(shift.every(x=>x===0))return base;
   const points=new Float32Array(base.points.length);
   for(let i=0;i<points.length;i+=3){points[i]=base.points[i]+shift[0];points[i+1]=base.points[i+1]+shift[1];points[i+2]=base.points[i+2]+shift[2]}
-  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits:base.limits.map((v,i)=>Math.fround(v+shift[i<2?0:2])),trig:null}
+  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits:base.limits.map((v,i)=>Math.fround(v+shift[i<2?0:i<4?2:1])),trig:null}
  }
 const clamp01=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>t*t*(3-2*t);
@@ -82,12 +82,24 @@ function elasticComponents(x,z,nx,nz,visual,out){
   du=1+(progress>0&&progress<1?r*w/2.5:0),dv=sign*r*t*(dl*h+l*dh),p=u+sign*r*t*w,n=nu/du,m=nv-dv*n;
  out[0]=ax?p:v;out[1]=ax?v:p;out[2]=ax?n:m;out[3]=ax?m:n
 }
-export function elasticPoint(position,normal,visual){
+// A roof pull deforms the top storey vertically. Smooth side margins
+ // let adjacent roof sections stay connected, and lower floors stay put.
+ function heightWeight(x,lo,hi,openLo,openHi,out){
+  const left=lo-(openLo?.65:0),right=hi+(openHi?.65:0),l=clamp01((x-left)/.35),h=clamp01((right-x)/.35);
+  const a=smooth(l),b=smooth(h);out[0]=a*b;out[1]=6*l*(1-l)/.35*b-a*6*h*(1-h)/.35
+ }
+ function heightComponents(x,y,z,nx,ny,nz,v,out,wx,wz){
+  heightWeight(x,v.xmin,v.xmax,v.xlo,v.xhi,wx);heightWeight(z,v.zmin,v.zmax,v.zlo,v.zhi,wz);
+  const progress=(y-v.end+2)/2,t=clamp01(progress),w=wx[0]*wz[0],r=v.residual,dy=1+(progress>0&&progress<1?r*w/2:0),n=ny/dy;
+  out[0]=y+r*t*w;out[1]=nx-r*t*wx[1]*wz[0]*n;out[2]=n;out[3]=nz-r*t*wx[0]*wz[1]*n
+ }
+ export function elasticPoint(position,normal,visual){
  if(!visual?.residual)return {position,normal};
- const out=new Float64Array(4);elasticComponents(position[0],position[2],normal[0],normal[2],visual,out);
+ const out=new Float64Array(4);if(visual.axis===2){heightComponents(...position,...normal,visual,out,new Float64Array(2),new Float64Array(2));return {position:[position[0],out[0],position[2]],normal:[out[1],out[2],out[3]]}}elasticComponents(position[0],position[2],normal[0],normal[2],visual,out);
  return {position:[out[0],position[1],out[1]],normal:[out[2],normal[1],out[3]]}
 }
 function axesFor(k,visual){
+ if(visual?.axis===2)return [0,2,1];
  const axes=k?[0]:[];
  if(visual){const ai=visual.axis===0?0:2,bi=ai===0?2:0;if(!axes.includes(ai))axes.push(ai);if((!visual.openMin||!visual.openMax)&&!axes.includes(bi))axes.push(bi)}
  return axes
@@ -108,11 +120,11 @@ export function boundsFromBox(geometry){
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null;
+ const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null;
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
   let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
-  if(elastic){elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3];if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
+  if(elastic){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
   else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
   const u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   points[i]=a;points[i+1]=y;points[i+2]=b;normals[i]=nx/m;normals[i+1]=ny/m;normals[i+2]=nz/m;
@@ -131,7 +143,7 @@ export function bendGeometry(source,matrix,k,visual=null){
  fill(out,section,k,visual);return out
 }
 function affected(section,v){
- if(!v?.residual)return false;const a=v.axis*2,b=2-a,q=section.limits;
+ if(!v?.residual)return false;const q=section.limits;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
  if(v.sign>0?q[a+1]<=v.end-2.5:q[a]>=v.end+2.5)return false;
  if(!v.openMin&&q[b+1]<=v.crossMin||!v.openMax&&q[b]>=v.crossMax)return false;
  return true
