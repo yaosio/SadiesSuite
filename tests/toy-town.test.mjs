@@ -55,3 +55,49 @@ test('transient worker join state equals joins derived after document transfer',
  const message=structuredClone({model:t.model,joins:deriveJoinState(t.model)});
  assert.deepEqual(message.joins,deriveJoinState(loadDocument(message.model)));
 });
+test('gardens choose four editable varieties and cannot support a room',()=>{
+ const signatures=new Set();
+ for(let seed=0;seed<4;seed++){
+  const g={...cell(0,0,0,seed),kind:'garden'},t=buildToyTown([g]);
+  signatures.add(t.model.pieces.map(p=>p.shape+':'+p.size.join(',')).join('|'));
+  assert.equal(t.model.groups.length,1);assert.ok(Object.values(t.owners).every(o=>o.kind==='garden'));
+  assert.deepEqual(decodeProjectFile(encodeProjectFile('Garden',t.model)).model,t.model);
+  assert.throws(()=>buildToyTown([g,cell(0,1)]),/another room/);
+ }
+ assert.equal(signatures.size,4);
+});
+test('fence segments connect at straight and corner boundaries, not through houses',()=>{
+ const f=(x,z)=>({...cell(x,0,z,1),kind:'fence',house:'f'+x+'_'+z});
+ const isolated=buildToyTown([f(0,0)]),joined=buildToyTown([f(0,0),f(1,0),f(1,1)]);
+ assert.equal(isolated.model.groups.length,1);assert.equal(joined.model.groups.length,3);
+ const rails=joined.model.pieces.filter(p=>joined.owners[p.id].part==='fence-rail');
+ assert.ok(rails.some(p=>Math.abs(p.position[0]+p.size[0]/2-1.25)<1e-8));
+ assert.ok(rails.some(p=>Math.abs(p.position[0]-p.size[0]/2-1.25)<1e-8));
+ const home=buildToyTown([cell()]),withOutdoor=buildToyTown([cell(),f(1,0),{...f(0,1),kind:'garden',seed:3}]);
+ const houseParts=t=>t.model.pieces.filter(p=>!t.owners[p.id].kind).map(({id,...p})=>p);
+ assert.deepEqual(houseParts(home),houseParts(withOutdoor));
+ assert.equal(withOutdoor.model.groups.length,3);
+});
+test('new kit makes multiple window counts and preserves old layout data',()=>{
+ const counts=new Set();
+ for(const seed of [0,8192,16384,24576,32768,40960]){
+  const a=buildToyTown([{...cell(0,0,0,seed),kit:2}]);
+  counts.add(Object.values(a.owners).filter(o=>o.part==='window'&&o.face.axis===0&&o.face.sign===1).length);
+ }
+ assert.deepEqual([...counts].sort(),[1,2,3]);
+ assert.equal(buildToyTown([cell()]).cells[0].kit,undefined);
+});
+test('32 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
+ const cells=Array.from({length:32},(_,i)=>({...cell((i%8)-3,0,Math.floor(i/8)-1,i*17731),kind:i%3===1?'garden':i%3===2?'fence':undefined,kit:2,house:'h'+i}));
+ const t=buildToyTown(cells);assert.equal(t.cells.length,32);assert.ok(t.model.pieces.length>220);
+ const dense=Array.from({length:32},(_,i)=>({...cell(i%4,Math.floor(i/16),Math.floor(i/4)%4,16384+i*7),kit:2,house:'h'+i}));
+ assert.equal(buildToyTown(dense).cells.length,32);
+ assert.throws(()=>buildToyTown([...cells,cell(10,0,10)]),/full/);
+});
+test('path stones connect on the common boundary and leave neighboring doors clear',()=>{
+ const p=(x,z)=>({...cell(x,0,z,2),kind:'path',house:'p'+x+'_'+z});
+ const t=buildToyTown([p(0,0),p(1,0),p(1,1),cell(-1,0,0)]);
+ const arms=t.model.pieces.filter(q=>t.owners[q.id].kind==='path'&&q.size[0]<.9&&q.size[2]===.92);
+ assert.equal(arms.length,2);assert.ok(arms.some(q=>Math.abs(q.position[0]+q.size[0]/2-1.25)<1e-8));assert.ok(arms.some(q=>Math.abs(q.position[0]-q.size[0]/2-1.25)<1e-8));
+ assert.equal(t.model.groups.length,4);
+});

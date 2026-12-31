@@ -18,7 +18,7 @@ try{
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
  const tap=async p=>{const q=screen(p);await page.touchscreen.tap(q.x,q.y)};
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
- await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=3);
+ await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=4);
  await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await page.screenshot({path:resolve(root,'test-results/phone-toy-town.png')});
  assert.equal(await page.locator('#choice').count(),0,'no preview popup');
  await page.locator('#new-town').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===0);
@@ -44,6 +44,27 @@ try{
  await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await page.locator('#erase').click();await tap([0,1,1.25]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===0);
  await page.locator('#undo').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===1);
  const download=page.waitForEvent('download');await page.locator('#save').click();assert.match((await download).suggestedFilename(),/sadie/i);
+ // A child selects a general category, then a single tap places a
+ // context-aware ordinary editable plot, without any preview popup.
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');
+ await page.locator('#build').click();await page.locator('[data-category="garden"]').click();assert.equal(await page.locator('[data-category="garden"]').getAttribute('aria-pressed'),'true');
+ await tap([0,0,2.5]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).some(c=>c.kind==='garden'));
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await page.locator('[data-category="fence"]').click();
+ await tap([2.5,0,0]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.kind==='fence').length===1);
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await tap([2.5,0,2.5]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.kind==='fence').length===2);
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');
+ const carousel=page.locator('#category-carousel'),car=await carousel.boundingBox();await carousel.evaluate(e=>{e.scrollLeft=0});await page.waitForTimeout(400);
+ const categoryTouch=await page.context().newCDPSession(page);
+ await categoryTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:car.x+car.width*.83,y:car.y+car.height/2,id:1}]});
+ await categoryTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:car.x+car.width*.25,y:car.y+car.height/2,id:1}]});
+ await categoryTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await page.waitForFunction(()=>document.querySelector('#category-carousel').scrollLeft>30);
+ await page.locator('[data-category="path"]').click();assert.equal(await page.locator('[data-category="path"]').getAttribute('aria-pressed'),'true');
+ await tap([0,0,5]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.kind==='path').length===1);
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await tap([2.5,0,5]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.kind==='path').length===2);
+ await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');const mixed=await save();
+ await page.screenshot({path:resolve(root,'test-results/phone-toy-categories.png')});
+ await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label').includes('5 outside'));assert.deepEqual(await save(),mixed);
  // Hold the real worker URL so a slow build is reproducible without making
  // the whole page slow. Input/animation frames must remain usable while busy.
  const slow=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
@@ -72,8 +93,14 @@ try{
  await slow.close();
  const desktop=await browser.newPage({viewport:{width:1200,height:800}});
  desktop.on('pageerror',e=>errors.push(e.message));
- await desktop.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify([{x:0,y:0,z:0,color:'cream',seed:12345,house:'h1'},{x:1,y:0,z:0,color:'coral',seed:54321,house:'h2'},{x:0,y:1,z:0,color:'cream',seed:67890,house:'h1'}])));
- await desktop.goto(url+'toy.html',{waitUntil:'load'});await desktop.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms');await desktop.screenshot({path:resolve(root,'test-results/desktop-toy-town.png')});
+ await desktop.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify([{x:0,y:0,z:0,color:'cream',seed:16384,kit:2,house:'h1'},{x:1,y:0,z:0,color:'coral',seed:54321,kit:2,house:'h2'},{x:0,y:1,z:0,color:'cream',seed:67890,kit:2,house:'h1'},{x:0,y:0,z:1,color:'sage',seed:0,kind:'garden',house:'g1'},{x:1,y:0,z:1,color:'azure',seed:2,kind:'garden',house:'g2'},{x:-1,y:0,z:0,color:'cream',seed:1,kind:'fence',house:'f1'},{x:-1,y:0,z:1,color:'cream',seed:1,kind:'fence',house:'f2'},{x:0,y:0,z:2,color:'cream',seed:1,kind:'path',house:'p1'},{x:1,y:0,z:2,color:'cream',seed:1,kind:'path',house:'p2'}])));
+ await desktop.goto(url+'toy.html',{waitUntil:'load'});await desktop.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms, 6 outside');await desktop.mouse.wheel(0,220);await desktop.waitForTimeout(300);await desktop.screenshot({path:resolve(root,'test-results/desktop-toy-town.png')});
+ const large=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+ large.on('pageerror',e=>errors.push(e.message));
+ await large.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(Array.from({length:32},(_,i)=>({x:i%8-3,z:Math.floor(i/8)-1,y:0,color:'cream',seed:i*17731,kit:2,house:'h'+i,kind:['room','garden','fence','path'][i%4]})))));
+ await large.goto(url+'toy.html',{waitUntil:'load'});await large.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 8 rooms, 24 outside');
+ await large.mouse.wheel(0,700);await large.waitForTimeout(300);await large.screenshot({path:resolve(root,'test-results/phone-toy-32-plots.png')});
+ assert.equal(await large.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length),32);await large.close();
  const doorPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  doorPage.on('pageerror',e=>{errors.push(e.message);console.log('door page error',e.message)});
  const fixture={version:3,nextId:2,nextGroupId:1,groups:[],pieces:[{id:'p1',shape:'block',color:'cream',material:'paint',tint:null,size:[2.5,2.5,2.5],position:[0,1.25,0],rotation:0,tilt:0,art:[]}]};
@@ -85,5 +112,5 @@ try{
  await doorPage.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')).pieces.length===9);
  await doorPage.screenshot({path:resolve(root,'test-results/phone-smart-door.png')});
  await doorPage.locator('#undo').tap();await doorPage.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')).pieces.length===1);
- assert.deepEqual(errors,[]);console.log('Toy Town: one-tap wall/house/room/floor, new town with cross-reload undo, surprise/remove, editable download, real worker, world-anchored dust and camera pan during pending generation, phone pixel cap; advanced smart door creates nine editable solids.');
+ assert.deepEqual(errors,[]);console.log('Toy Town: scrollable categories, garden/fence/path additions, 32 mixed plots, one-tap wall/house/room/floor, new town with cross-reload undo, surprise/remove, editable download, real worker, world-anchored dust and camera pan during pending generation, phone pixel cap; advanced smart door creates nine editable solids.');
 }finally{await browser.close();server.close()}
