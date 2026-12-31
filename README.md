@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.8.9: free-view Look mode, smooth bridge seams and stretch-safe joins.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.0: experimental Toy Town and reversible smart door rooms.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -17,6 +17,12 @@ The Workshop has an empty 3D workbench, isometric/free cameras and a small freef
 - [Project files and original cloud-save design](docs/decisions/project-files-and-cloud-save.md)
 - [Firebase cloud-save implementation and security](docs/decisions/firebase-cloud-save.md)
 - [Executable architecture policy](architecture/rules.json)
+
+## Toy Town (experimental)
+
+**[Play Toy Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)**. Tap the ground to plop a seeded cottage, tap an exterior face to add a room or roof to add a floor; remove or reroll the starter house. Windows, doors, awnings, roofs and planters are generated through normal Workshop commands based on neighboring rooms. Look around, choose a room color, undo, and export the resulting editable Workshop model. Toy Town has its own local save, deliberately never overwrites the main Workshop creation. This first kit is a small exterior-house experiment, not the map editor or the complete interior furnishing vision.
+
+The advanced Workshop's Door tile makes a true hollow room from an unpainted independent block by a single validated, undoable command. Nine editable pieces form the shell and open door; painted blocks and grouped blocks are protected from accidental destructive conversion.
 
 ## Example creation
 [Download Sadie's Cat Café](content/examples/sadies-cat-cafe.sadie.txt) and open it through Workshop → Files → Open file. All 63 pieces and surface artwork are authored through the public Workshop command API. Regenerate the sample with `node tools/build-cafe-example.mjs`.

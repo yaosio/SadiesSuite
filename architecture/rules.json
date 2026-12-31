@@ -117,6 +117,9 @@
     "index.html": [],
     "apps/workshop/index.html": [
       "apps/workshop/main.js"
+    ],
+    "apps/workshop/toy.html": [
+      "apps/workshop/toy.js"
     ]
   },
   "vendor": {

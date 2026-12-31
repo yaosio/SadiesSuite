@@ -1,10 +1,10 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.8.9';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.8.9';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.8.9';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.8.9';
-import {layoutActions} from './action-layout.js?v=0.8.9';
-import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.8.9';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.0';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.9.0';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.9.0';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.9.0';
+import {layoutActions} from './action-layout.js?v=0.9.0';
+import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.9.0';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,look=false,scheduled=false;
 // Isolate v3 artwork from older cached Workshop versions, which cannot
@@ -323,6 +323,7 @@ function showFeedback(message){
 function updatePlacementHint(reason){
  const chip=$('placement-hint');chip.hidden=!isPlacing();if(!isPlacing())return;
  const name=placingObject?placingObject.name:placing[0].toUpperCase()+placing.slice(1),valid=ghostValid;
+ if(placing==='door'){$('placement-text').textContent=valid?'Release to make a room':'Tap a solid block’s side for a room';chip.dataset.ready=String(valid);return}
  $('placement-text').textContent=valid?(snapCue?(pointers.size?'Snapped · Release to place ':'Snapped · Tap to place '):(pointers.size?'Release to place ':'Tap to place '))+name:reason==='blocked'?'Choose a clear spot':reason==='outside'?'Move to a surface':'Tap to place '+name;
  chip.dataset.ready=String(valid);
 }
@@ -353,6 +354,12 @@ function assistedPosition(doc,piece,hit,excludeId=null){
 function placementCommand(x,y){
  ensurePickGeometry();proposedSnap=null;const hit=adapter?.hitTest(x,y);placementHit=hit;if(!hit)return null;
  if(placingObject)return {type:'insert-object',model:placingObject.model,position:snapObjectPlacement(placingObject.model,hit,snapping)};
+ if(placing==='door'){
+  const axis=Math.abs(hit.normal[0])>Math.abs(hit.normal[2])?0:2;
+  if(!hit.id||Math.abs(hit.normal[axis])<.92)return null;
+  proposedSnap={point:hit.point,targetId:hit.id,kind:'door',normal:hit.normal,assisted:true};
+  return {type:'hollow-room',id:hit.id,axis,sign:Math.sign(hit.normal[axis])};
+ }
  if(placing){const piece=makePiece(placing,color,material,tint);return {type:'add',...piece,position:assistedPosition(editor.snapshot(),piece,hit)}}
  return null
 }
@@ -361,12 +368,12 @@ function previewPlacement(x,y){
  if(command){
   try{
    const original=editor.snapshot(),proposed=applyCommand(original,command);
-   const additions=proposed.pieces.slice(original.pieces.length);ghost=placingObject?additions:additions[0];ghostValid=true;snapCue=proposedSnap;announceSnap(snapCue);
+   const additions=proposed.pieces.slice(original.pieces.length);ghost=command.type==='hollow-room'?null:placingObject?additions:additions[0];ghostValid=true;snapCue=proposedSnap;announceSnap(snapCue);
    clearFeedback();
   }catch(error){
    showFeedback(error.message);blockedCue=placementHit?{point:placementHit.point}:null;
    if(command.type==='add')ghost={...command,invalid:true};
-   else{
+   else if(command.type==='insert-object'){
     const anchor=objectAnchor(command.model);
     ghost=command.model.pieces.map(p=>({...p,position:p.position.map((v,i)=>v-anchor[i]+command.position[i]),invalid:true}))
    }
@@ -575,6 +582,7 @@ for(const button of document.querySelectorAll('[data-axis]')){
  });
 }
 $('paint-tool').onclick=()=>{
+ if(placing==='door'){showFeedback('Make the room before painting it.');return}
  if(placingObject){showFeedback('Place your object before painting it');return}
  const opening=$('paint-panel').hidden;setPaint(opening);
  if(opening){
@@ -665,8 +673,8 @@ function end(e,cancelled=false){
   if(groupDraft){if(Math.hypot(p.x-p.startX,p.y-p.startY)<8)toggleDraftAt(e.clientX,e.clientY)}
   else if(brush){endStroke(e.clientX,e.clientY);}
   else if(isPlacing()){
-   const command=stageDrop(e.clientX,e.clientY)?placementCommand(e.clientX,e.clientY):null,before=editor.snapshot().pieces.length;
-   ghost=null;ghostValid=false;blockedCue=null;if(command&&edit(command)){announceSnap(proposedSnap);lastPick=null;choose(editor.snapshot().pieces[before].id)}else if(p.fromTray&&!stageDrop(e.clientX,e.clientY)){choose(null);setTray(true);updateEditor()}else{updatePlacementHint(command?'blocked':'outside');repaint()};
+   const command=stageDrop(e.clientX,e.clientY)?placementCommand(e.clientX,e.clientY):null,before=editor.snapshot().pieces.length,firstId='p'+editor.snapshot().nextId;
+   ghost=null;ghostValid=false;blockedCue=null;if(command&&edit(command)){announceSnap(proposedSnap);lastPick=null;choose(command.type==='hollow-room'?firstId:editor.snapshot().pieces[before].id)}else if(p.fromTray&&!stageDrop(e.clientX,e.clientY)){choose(null);setTray(true);updateEditor()}else{updatePlacementHint(command?'blocked':'outside');repaint()};
   }else if(p.hitId&&p.move){const command=moveCandidate;moveCandidate=null;editPreview=null;snapCue=null;blockedCue=null;lastPick=null;if(command)edit(command);else updateEditor();}
   else if(p.hitId)selectAt(e.clientX,e.clientY);
 

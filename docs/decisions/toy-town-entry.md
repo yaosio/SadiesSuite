@@ -1,0 +1,5 @@
+# Toy-first building kit experiment
+
+The owner asked for a toy that produces charming buildings with one touch rather than a child's CAD tool. Preserve Workshop as the advanced editor and validated model. The explicitly registered second entry `apps/workshop/toy.html` uses its own small UI, the public model and renderer, and the same validated commands to construct standard editable pieces. The architecture allowlist gains exactly this entry; no dependency, security, model, or vendor rule is removed. A separate local toy cell layout prevents overwriting existing creations; exported files are ordinary Workshop v3 projects. Building variation uses saved seeds, and topology selects exposed walls, doors, windows, awnings and roofs. Furniture suggestions, wall-specific variants, arbitrary room layouts and map/Clubhouse are future experiments, not claims about this prototype.
+
+The smart Door command is independent of Toy Town. It transforms one compatible, unpainted, ungrouped block into a group of real convex shell parts and an open editable door leaf, atomically with normal collision and undo. No new file schema, hidden nonconvex rendering, or baked bespoke asset.
