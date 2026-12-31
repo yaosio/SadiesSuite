@@ -1,9 +1,10 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {validatedAccents} from './toy-interior.js?v=0.9.16';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.16';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.16';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.17';
+import {validatedAccents} from './toy-interior.js?v=0.9.17';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.17';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.17';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -56,8 +57,8 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
-  const accents=validatedAccents(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(accents.length?{accents}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  const accents=validatedAccents(c),zones=validatedZones(c);
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
@@ -127,6 +128,7 @@ export function townRecipe(input){
   }
   if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
   if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T);
+  if(c.zones?.length)zoneRecipe(c,cells,add,paint);
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.
