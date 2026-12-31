@@ -4,7 +4,7 @@
 
 ## Little Town: current prototype
 
-- One creative action: drag to grow. The stroke indicates where development is wanted; the model chooses valid, useful placement proposals. One undo per complete stroke. Two-finger pan/pinch, mouse right/Shift drag and wheel, intentional isometric quarter turns.
+- One creative action: drag to grow. The stroke indicates where development is wanted; the model chooses valid, useful placement proposals. One undo per stroke, including when a second finger finishes the visible construction. Two-finger pan/pinch, mouse right/Shift drag and wheel, intentional isometric quarter turns.
 - The visible town is continuous rather than tiled: real street segments and rotated building footprints, frontage-facing doors, joined paving over one continuous lawn.
 - The planner rejects collisions, protects entrance access and favors useful connections and available frontage. Local context and seeded variety control styles/colors rather than blindly choosing objects.
 - Initial work is outdoors (homes, paths, gardens). An existing advanced house recipe can still provide actual hollow geometry. Interior viewing/furnishing is in the previous prototype; reintegrate deliberately after growth is good.

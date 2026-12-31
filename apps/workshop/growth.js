@@ -17,6 +17,7 @@ async function start(){
  function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
  function persist(){try{localStorage.setItem(storage,JSON.stringify(editor.snapshot()))}catch{notice('Town could not be saved on this device.')}}
  function push(before){history.push(before);if(history.length>32)history.shift()}
+ function commitBuild(){const next=editor.end();if(next!==prior){push(prior);persist()}else if(next.roads.length+next.places.length>=GROWTH_LIMITS.maxRecords)notice('This little town is very full.')}
  function pan(dx,dy){const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
  function center(){const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
  const world=e=>adapter.planePoint(e.clientX,e.clientY);
@@ -24,7 +25,7 @@ async function start(){
  canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&![0,1,2].includes(e.button))return;
   canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size>1){if(gesture==='build')editor.cancel();gesture='navigate';prior=null;schedule();return}
+  if(pointers.size>1){if(gesture==='build'){if(editor.snapshot()!==prior)commitBuild();else editor.cancel()}gesture='navigate';prior=null;schedule();return}
   if(e.pointerType==='mouse'&&(e.button!==0||e.shiftKey)){gesture='navigate';return}
   const p=world(e);if(p&&editor.begin(p)){prior=editor.snapshot();gesture='build'}
  });
@@ -40,7 +41,7 @@ async function start(){
  });
  function finish(e,cancel=false){
   if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
-  if(gesture==='build'&&!pointers.size){if(cancel)editor.cancel();else{const p=world(e);if(p)editor.extend(p);const next=editor.end();if(next!==prior){push(prior);persist()}else if(next.roads.length+next.places.length>=GROWTH_LIMITS.maxRecords)notice('This little town is very full.')}} 
+  if(gesture==='build'&&!pointers.size){if(cancel)editor.cancel();else{const p=world(e);if(p)editor.extend(p);commitBuild()}} 
   if(!pointers.size){gesture=null;prior=null}schedule();
  }
  canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});

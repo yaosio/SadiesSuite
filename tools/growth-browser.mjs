@@ -24,6 +24,34 @@ try{
  assert.ok(angles.some(a=>Math.abs(a/(Math.PI/2)-Math.round(a/(Math.PI/2)))>.05));
  // Two-finger navigation never changes the semantic model.
  await touch('touchStart',[[130,400,1],[240,400,2]]);await touch('touchMove',[[100,420,1],[270,420,2]]);await touch('touchEnd',[]);assert.deepEqual(await read(),first);
+ // A second finger must commit the build already under the first finger,
+ // then navigate without adding more roads from either finger.
+ await page.locator('#home').tap();await page.waitForTimeout(300);
+ const heldStroke=Array.from({length:16},(_,i)=>[330-i*18,520-95*Math.sin(i/15*Math.PI),1]);
+ async function buildThenPinch(){
+  await touch('touchStart',[heldStroke[0]]);
+  for(const point of heldStroke.slice(1)){await touch('touchMove',[point]);await page.waitForTimeout(18)}
+  await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)>n,first.roads.length);
+  const visible=await page.locator('#town').evaluate(e=>({roads:Number(e.dataset.roads),places:Number(e.dataset.places)}));
+  assert.deepEqual(await read(),first,'held stroke is still uncommitted');
+  const lastPoint=heldStroke.at(-1);
+  await touch('touchStart',[lastPoint,[250,500,2]]);
+  const committed=await read();assert.ok(committed.roads.length>=visible.roads&&committed.places.length>=visible.places,'pinch preserves visible construction');
+  assert.deepEqual(loadGrowthPlan(committed),committed);
+  await touch('touchMove',[[30,560,1],[290,480,2]]);
+  await touch('touchMove',[[30,560,1]]);await touch('touchMove',[[50,600,1]]);
+  await touch('touchEnd',[]);assert.deepEqual(await read(),committed,'navigation and remaining finger do not build');
+  return committed;
+ }
+ await buildThenPinch();
+ await page.locator('#undo').tap();assert.deepEqual(await read(),first,'one undo restores the pre-swipe town');
+ await page.locator('#home').tap();await page.waitForTimeout(300);
+ const committed=await buildThenPinch();
+ await page.reload({waitUntil:'load'});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)===n,committed.roads.length);
+ assert.deepEqual(await read(),committed,'pinch-committed town survives reload');
+ console.log('Build-to-pinch regression: visible construction survives navigation, undo and reloading.');
+ // Keep the original test's baseline so its ordinary swipe/undo coverage is unchanged.
+ await page.evaluate(plan=>localStorage.setItem('sadies-growth-town-v1',JSON.stringify(plan)),first);await page.reload({waitUntil:'load'});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)===n,first.roads.length);
  await page.locator('#turn').tap();await page.waitForTimeout(300);assert.deepEqual(await read(),first);
  await page.locator('#home').tap();await page.waitForTimeout(300);
  await swipe(Array.from({length:16},(_,i)=>[330-i*18,520-95*Math.sin(i/15*Math.PI)]));await page.waitForTimeout(300);
