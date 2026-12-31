@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.8.4';
+import {primitiveHull} from '../model/index.js?v=0.8.5';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -28,8 +28,8 @@ const SURFACES = Object.freeze({
 // It removes tiny inward tessellation diagonals while retaining the original
 // visible edge vertices. Block normals remain smoothly rounded; wedge facets
 // have flat normals. Model collision uses these very same supporting planes.
-function hullGeometry(shape,smooth,joinMask=0){
- const {vertices,triangles}=primitiveHull(shape,joinMask),positions=[],normals=[],uvs=[];
+function hullGeometry(shape,smooth,joinMask=0,hullOverride=null){
+ const {vertices,triangles}=hullOverride??primitiveHull(shape,joinMask),positions=[],normals=[],uvs=[];
  const vec=i=>new THREE.Vector3(...vertices[i]);
  const core=.425;
  for(let i=0;i<triangles.length;i+=3){
@@ -39,13 +39,14 @@ function hullGeometry(shape,smooth,joinMask=0){
   for(const p of points){
    positions.push(p.x,p.y,p.z);
    let norm=smooth?p.clone().sub(p.clone().clampScalar(-core,core)):face.clone();
-   if(smooth&&joinMask){
+   if(smooth&&(joinMask||hullOverride?.joinMask)){
     // On an unrounded joined end, side normals must continue along the
     // longitudinal cross-section, while the interior cap retains its own
     // outward face normal. The actual geometry is the model's convex hull.
     for(let k=0;k<3;k++){
      const coord=p.getComponent(k),bit=1<<(2*k+(coord>0?1:0));
-     if(joinMask&bit&&Math.abs(coord)>.499999){
+     const expanded=(joinMask&bit)||((hullOverride?.joinMask??0)&bit)&&[0,1,2].some(i=>i!==k&&Math.abs(p.getComponent(i))>core+1e-6);
+     if(expanded&&Math.abs(coord)>.499999){
       if(axis===k&&Math.abs(face.getComponent(k))>.99999){norm.copy(face);break}
       norm.setComponent(k,0);
      }
@@ -118,8 +119,12 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const block=roundedBlock();
  const geometries={block,slab:block,cylinder:roundedCylinder(),
   sphere:new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge()};
- const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map();
+ const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
+  if(piece.joinHull){
+   const h=piece.joinHull;if(!dynamicGeometries.has(h.key))dynamicGeometries.set(h.key,hullGeometry('block',true,piece.joinMask,h));
+   return dynamicGeometries.get(h.key);
+  }
   if(piece.joinMask&&(piece.shape==='block'||piece.shape==='slab')){
    if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
    return joined.get(piece.joinMask);
@@ -175,11 +180,12 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  }
  function pruneComponents(used){for(const [key,material] of componentMaterials)if(!used.has(key)){material.dispose();componentMaterials.delete(key)}}
  function pruneMaterials(used){pruneComponents(used);for(const [key,material] of materials)if(!used.has(key)){material.dispose();materials.delete(key)}}
+ function pruneGeometry(used){for(const [key,geometry] of dynamicGeometries)if(!used.has(key)){geometry.dispose();dynamicGeometries.delete(key)}}
  function dispose(){
-  for(const geometry of new Set([...Object.values(geometries),...joined.values()]))geometry.dispose();
+  for(const geometry of new Set([...Object.values(geometries),...joined.values(),...dynamicGeometries.values()]))geometry.dispose();
   for(const material of [...materials.values(),...componentMaterials.values()])material.dispose();
   for(const texture of textures.values())texture.dispose();
-  materials.clear();componentMaterials.clear();textures.clear();joined.clear();
+  materials.clear();componentMaterials.clear();textures.clear();joined.clear();dynamicGeometries.clear();
  }
- return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,dispose});
 }

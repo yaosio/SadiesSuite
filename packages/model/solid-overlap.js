@@ -1,10 +1,11 @@
 // Solid intersection of the actual canonical convex primitives.
 // Broad phase is handled by the caller. GJK is the fast common case;
 // ambiguous/degenerate simplices fall back to the complete polyhedral SAT.
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.4';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.5';
 
 export const CONTACT_EPS=2e-6;
 const keyFor=piece=>piece.shape==='block'||piece.shape==='slab'?'block'+(piece.joinMask||''):piece.shape;
+const dynamicVertices=new WeakMap();
 const vertices=Object.fromEntries(Object.entries(SHAPE_HULLS).map(([key,h])=>[key,new Float64Array(h.vertices.flat())]));
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
@@ -15,7 +16,9 @@ function descriptor(piece,axes,shrink){
  // asymmetric wedges. Max displacement is at most CONTACT_EPS, rather than
  // an amount proportional to the entire world or to the smallest dimension.
  const factor=shrink?1-CONTACT_EPS/Math.max(...piece.size):1;
- return {shape:keyFor(piece),position:piece.position,axes,size:piece.size.map(v=>v*factor),verts:vertices[keyFor(piece)]};
+ const shape=keyFor(piece),hull=piece.joinHull??SHAPE_HULLS[shape];
+ if(piece.joinHull&&!dynamicVertices.has(hull))dynamicVertices.set(hull,new Float64Array(hull.vertices.flat()));
+ return {shape,hull,dynamic:!!piece.joinHull,position:piece.position,axes,size:piece.size.map(v=>v*factor),verts:piece.joinHull?dynamicVertices.get(hull):vertices[shape]};
 }
 function supportRelative(p,d){
  const [x,y,z]=p.axes.map((a,i)=>dot(a,d)*p.size[i]);
@@ -94,16 +97,16 @@ function gjk(a,b,onSeparate=null){
 // Complete polyhedral SAT fallback. All candidate true edge directions are
 // obtained from the support planes and vertices; extra coplanar diagonals
 // are harmless (a separating projection is valid in any direction).
-const edges=new Map();
+const edges=new WeakMap();
 function axisKey(v){
  const length=Math.sqrt(norm2(v));if(length<1e-10)return null;
  let n=v.map(x=>x/length);
  const first=n.find(x=>Math.abs(x)>1e-9);if(first<0)n=n.map(x=>-x);
  return {n,key:n.map(x=>Math.round(x*1e7)).join(',')};
 }
-function shapeEdges(shape){
- if(edges.has(shape))return edges.get(shape);
- const hull=SHAPE_HULLS[shape],unique=new Map();
+function shapeEdges(hull){
+ if(edges.has(hull))return edges.get(hull);
+ const unique=new Map();
  for(const [a,b,c,d] of hull.planes){
   const face=hull.vertices.filter(v=>Math.abs(a*v[0]+b*v[1]+c*v[2]-d)<2e-6);
   for(let i=0;i<face.length;i++)for(let j=i+1;j<face.length;j++){
@@ -111,7 +114,7 @@ function shapeEdges(shape){
    if(axis&&!unique.has(axis.key))unique.set(axis.key,axis.n);
   }
  }
- const result=[...unique.values()];edges.set(shape,result);return result;
+ const result=[...unique.values()];edges.set(hull,result);return result;
 }
 function transformLocal(p,v,inverseScale=false){
  const a=v[0]*(inverseScale?1/p.size[0]:p.size[0]),b=v[1]*(inverseScale?1/p.size[1]:p.size[1]),c=v[2]*(inverseScale?1/p.size[2]:p.size[2]);
@@ -129,9 +132,9 @@ function sat(a,b){
   const maxB=dot(supportRelative(b,n),n),minB=dot(supportRelative(b,negative),n);
   return Math.min(maxA,maxB)-Math.max(minA,minB)<=CONTACT_EPS;
  }
- for(const p of [a,b])for(const plane of SHAPE_HULLS[p.shape].planes)
+ for(const p of [a,b])for(const plane of p.hull.planes)
   if(separating(transformLocal(p,plane,true)))return false;
- const ae=shapeEdges(a.shape).map(v=>transformLocal(a,v)),be=shapeEdges(b.shape).map(v=>transformLocal(b,v));
+ const ae=shapeEdges(a.hull).map(v=>transformLocal(a,v)),be=shapeEdges(b.hull).map(v=>transformLocal(b,v));
  for(const u of ae)for(const v of be)if(separating(cross(u,v)))return false;
  return true;
 }
@@ -163,12 +166,12 @@ export function verticalOverlapInterval(a,b,axesA,axesB){
  }
  // World alignment supplies cheap early exits before detailed face axes.
  for(const axis of [[1,0,0],[0,1,0],[0,0,1]])if(!constrain(axis))return null;
- for(const p of [A,B])for(const plane of SHAPE_HULLS[p.shape].planes)if(!constrain(transformLocal(p,plane,true)))return null;
+ for(const p of [A,B])for(const plane of p.hull.planes)if(!constrain(transformLocal(p,plane,true)))return null;
  // Identically oriented, homothetic centrally symmetric hulls have a
  // Minkowski difference of the same shape; its face normals suffice.
  const ratio=A.size[0]/B.size[0];
  const symmetric=['block','sphere','cylinder','block3','block12','block48'].includes(A.shape);
- if(symmetric&&A.shape===B.shape&&A.axes.every((axis,i)=>axis.every((v,j)=>v===B.axes[i][j]))&&A.size.every((v,i)=>Math.abs(v/B.size[i]-ratio)<1e-12))return {low,high};
+ if(!A.dynamic&&!B.dynamic&&symmetric&&A.shape===B.shape&&A.axes.every((axis,i)=>axis.every((v,j)=>v===B.axes[i][j]))&&A.size.every((v,i)=>Math.abs(v/B.size[i]-ratio)<1e-12))return {low,high};
  // In the usual case, face bounds already locate both ends. A GJK
  // witness just inside each gives a proof of interval endpoints to
  // subpixel precision. Returning the conservative face bounds cannot
@@ -187,7 +190,7 @@ export function verticalOverlapInterval(a,b,axesA,axesB){
   if(r1===true&&r2===true)return {low,high};
   if(before-(high-low)<1e-8)break;
  }
- const ae=shapeEdges(A.shape).map(v=>transformLocal(A,v)),be=shapeEdges(B.shape).map(v=>transformLocal(B,v));
+ const ae=shapeEdges(A.hull).map(v=>transformLocal(A,v)),be=shapeEdges(B.hull).map(v=>transformLocal(B,v));
  for(const u of ae)for(const v of be)if(!constrain(cross(u,v)))return null;
  return {low,high};
 }
