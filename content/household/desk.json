@@ -60,7 +60,8 @@
       "allows": [
         "cup",
         "book",
-        "lamp"
+        "lamp",
+        "mushroom-lamp"
       ]
     }
   }

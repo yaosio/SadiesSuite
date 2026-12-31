@@ -2,6 +2,7 @@
 // Requires Python 3 with numpy and scipy; normal build/tests do not need them.
 // Run from repo root: node tools/generate-shape-hulls.mjs
 import * as THREE from '../vendor/three.module.min.js';
+import {PRIMITIVE_PROFILES} from '../packages/model/primitive-profiles.js';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
@@ -16,17 +17,14 @@ function blockSeed(){
  }
  return geometry;
 }
-function cylinderSeed(){
- const profile=[[0,-.5],[.40,-.5],[.449,-.49],[.483,-.465],[.5,-.427],[.5,.427],[.483,.465],[.449,.49],[.40,.5],[0,.5]].map(([r,y])=>new THREE.Vector2(r,y));
- return new THREE.LatheGeometry(profile,24);
-}
+function latheSeed(name){return new THREE.LatheGeometry(PRIMITIVE_PROFILES[name].map(([r,y])=>new THREE.Vector2(r,y)),24);}
 function wedgeSeed(){
  const shape=new THREE.Shape();shape.moveTo(-.405,-.4);shape.lineTo(.405,-.4);shape.lineTo(0,.395);shape.closePath();
  const geometry=new THREE.ExtrudeGeometry(shape,{depth:.86,bevelEnabled:true,bevelThickness:.07,bevelSize:.065,bevelSegments:3,curveSegments:1,steps:1});
  geometry.computeBoundingBox();const center=geometry.boundingBox.getCenter(new THREE.Vector3()),size=geometry.boundingBox.getSize(new THREE.Vector3());
  geometry.translate(-center.x,-center.y,-center.z);geometry.scale(1/size.x,1/size.y,1/size.z);return geometry;
 }
-const shapes={block:blockSeed(),cylinder:cylinderSeed(),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed()};
+const shapes={block:blockSeed(),cylinder:latheSeed('cylinder'),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed(),cone:latheSeed('cone'),dome:latheSeed('dome')};
 const data={};for(const [name,g] of Object.entries(shapes)){
  const p=g.attributes.position;data[name]=Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)]);g.dispose();
 }

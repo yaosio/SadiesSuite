@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "mushroom-lamp",
+  "foot": [
+    0.42,
+    0.42
+  ],
+  "height": 0.675,
+  "parts": [
+    {
+      "name": "lamp-base",
+      "shape": "cylinder",
+      "size": [
+        0.3,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "lamp-stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.3,
+        0.125
+      ],
+      "position": [
+        0,
+        0.275,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "lamp-shade",
+      "shape": "dome",
+      "size": [
+        0.42,
+        0.25,
+        0.42
+      ],
+      "position": [
+        0,
+        0.55,
+        0
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

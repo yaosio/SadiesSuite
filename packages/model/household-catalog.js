@@ -587,7 +587,8 @@ export const HOUSEHOLD_CATALOG={
         "allows": [
           "cup",
           "book",
-          "lamp"
+          "lamp",
+          "mushroom-lamp"
         ]
       }
     }
@@ -884,6 +885,64 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "mushroom-lamp": {
+    "version": 1,
+    "id": "mushroom-lamp",
+    "foot": [
+      0.42,
+      0.42
+    ],
+    "height": 0.675,
+    "parts": [
+      {
+        "name": "lamp-base",
+        "shape": "cylinder",
+        "size": [
+          0.3,
+          0.125,
+          0.3
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "lamp-stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.3,
+          0.125
+        ],
+        "position": [
+          0,
+          0.275,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "lamp-shade",
+        "shape": "dome",
+        "size": [
+          0.42,
+          0.25,
+          0.42
+        ],
+        "position": [
+          0,
+          0.55,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "nightstand": {
     "version": 1,
     "id": "nightstand",
@@ -920,6 +979,49 @@ export const HOUSEHOLD_CATALOG={
         ]
       }
     }
+  },
+  "pine-tree": {
+    "version": 1,
+    "id": "pine-tree",
+    "foot": [
+      0.72,
+      0.72
+    ],
+    "height": 1.15,
+    "parts": [
+      {
+        "name": "trunk",
+        "shape": "cylinder",
+        "size": [
+          0.2,
+          0.35,
+          0.2
+        ],
+        "position": [
+          0,
+          0.175,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "canopy",
+        "shape": "cone",
+        "size": [
+          0.72,
+          0.8,
+          0.72
+        ],
+        "position": [
+          0,
+          0.75,
+          0
+        ],
+        "finish": "sage"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
   },
   "plant": {
     "version": 1,

@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.22';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.23';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.22';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.22';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.22';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.23';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.23';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.23';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
@@ -27,12 +27,12 @@ export function zoneBlueprint(kind,seed){
   }
  }
  else if(kind==='study'){
-  const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},finishes={wood,light,hue,metal};
+  const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},finishes={wood,light,hue,metal,glaze:{color:'cream',material:'ceramic',tint:'#f5e6ce'}};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
   const desk=emitHousehold('desk',[-.20,0,-.49],p,paint,finishes);
-  emitHousehold('chair',[-.2,0,.13],p,paint,finishes);
+  emitHousehold('chair',[-.2,0,.13],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
   const shelf=emitHousehold('bookcase',[.78,0,-.58],p,paint,finishes);
-  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],['lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],['cup',shelf.shelf2,[0,0],'shelf-top-']]){
+  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],['cup',shelf.shelf2,[0,0],'shelf-top-']]){
    const origin=assetOnSurface(kind,surface,offset);if(!origin)throw Error('Object does not fit its surface.');
    emitHousehold(kind,origin,p,paint,finishes,prefix);
   }
