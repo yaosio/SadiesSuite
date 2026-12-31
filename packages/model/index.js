@@ -470,25 +470,52 @@ export function deriveJoinState(input){
  }
  // Curved contacts must share an actual support point/edge/face.
  // Convex collars stay within the original bounds, with a common plane.
+ const safe=[],remaining=[];
  for(const [a,b] of curved){
   const patch=normalizedCurvedPatch(a,b);if(!patch)continue;
-  const n=patch.normal,negative=n.map(v=>-v),gap=(x,y)=>dot(y.position.map((v,i)=>v-x.position[i]),n)-pieceSupport(x,n)-pieceSupport(y,negative);
+  const n=patch.normal,negative=n.map(v=>-v),axis=n.findIndex(v=>Math.abs(v)>1-1e-10);
+  const gap=(x,y)=>axis>=0?Math.abs(y.position[axis]-x.position[axis])-halfExtents(x)[axis]-halfExtents(y)[axis]:dot(y.position.map((v,i)=>v-x.position[i]),n)-pieceSupport(x,n)-pieceSupport(y,negative);
   if(Math.abs(gap(a,b))>CONTACT_EPS)continue;
-  const state={masks,hulls},actualA=joinGeometry(a,state),actualB=joinGeometry(b,state);
+  const pair={a,b,patch,gap};
+  // AABB-plane neighbors with no positive-volume broad-phase neighbors
+  // cannot collide regardless of how their within-box convex caps combine.
+  // Batch their patches to avoid rebuilding dense sphere grids per edge.
+  if(axis>=0&&!neighbors.get(a.id).length&&!neighbors.get(b.id).length)safe.push(pair);else remaining.push(pair);
+ }
+ const state={masks,hulls};
+ function extend(p,points,plane){
+  const old=masks[p.id]??0,pa=[...(patches[p.id]??[]),...points],planes=[...(curvedPlanes[p.id]??[]),plane];
+  const hull=dynamicJoinHull(primitiveHull(p.shape,old),pa,hulls[p.id]?.joinMask??old,old,p.shape==='sphere'?'sphere':'block',planes);
+  return {p,pa,planes,hull};
+ }
+ function accept(e){patches[e.p.id]=e.pa;curvedPlanes[e.p.id]=e.planes;hulls[e.p.id]=e.hull}
+ if(safe.length){
+  const combined=new Map(),links=[];
+  function gather(p,points,plane){
+   if(!patchAdds(pieceHull(joinGeometry(p,state)),points))return false;
+   let e=combined.get(p.id);if(!e){e={p,pa:[...(patches[p.id]??[])],planes:[...(curvedPlanes[p.id]??[])]};combined.set(p.id,e)}
+   e.pa.push(...points);e.planes.push(plane);return true;
+  }
+  for(const {a,b,patch} of safe){const x=gather(a,patch.pa,patch.planeA),y=gather(b,patch.pb,patch.planeB);if(x||y)links.push([a,b])}
+  let valid=true;
+  for(const e of combined.values()){
+   const old=masks[e.p.id]??0;e.hull=dynamicJoinHull(primitiveHull(e.p.shape,old),e.pa,hulls[e.p.id]?.joinMask??old,old,e.p.shape==='sphere'?'sphere':'block',e.planes);
+   if(!e.hull){valid=false;break}
+  }
+  if(valid){for(const e of combined.values())accept(e);for(const [a,b] of links)connect(a.id,b.id)}
+  else remaining.push(...safe);
+ }
+ for(const {a,b,patch,gap} of remaining){
+  const actualA=joinGeometry(a,state),actualB=joinGeometry(b,state);
   const addA=patchAdds(pieceHull(actualA),patch.pa),addB=patchAdds(pieceHull(actualB),patch.pb);
   if(!addA&&!addB)continue;
-  const pa=[...(patches[a.id]??[]),...patch.pa],pb=[...(patches[b.id]??[]),...patch.pb];
-  const planesA=[...(curvedPlanes[a.id]??[]),patch.planeA],planesB=[...(curvedPlanes[b.id]??[]),patch.planeB];
-  const oldA=masks[a.id]??0,oldB=masks[b.id]??0;
-  const ha=addA?dynamicJoinHull(primitiveHull(a.shape,oldA),pa,hulls[a.id]?.joinMask??oldA,oldA,a.shape==='sphere'?'sphere':'block',planesA):actualA.joinHull;
-  const hb=addB?dynamicJoinHull(primitiveHull(b.shape,oldB),pb,hulls[b.id]?.joinMask??oldB,oldB,b.shape==='sphere'?'sphere':'block',planesB):actualB.joinHull;
-  if(addA&&!ha||addB&&!hb)continue;
-  const expandedA={...actualA,joinHull:ha},expandedB={...actualB,joinHull:hb};
+  const ea=addA?extend(a,patch.pa,patch.planeA):null,eb=addB?extend(b,patch.pb,patch.planeB):null;
+  if(addA&&!ea.hull||addB&&!eb.hull)continue;
+  const expandedA={...actualA,joinHull:ea?.hull??actualA.joinHull},expandedB={...actualB,joinHull:eb?.hull??actualB.joinHull};
   if(gap(expandedA,expandedB)<-CONTACT_EPS&&piecesOverlap(expandedA,expandedB))continue;
   const collides=(p,mate)=>neighbors.get(p.id).some(other=>other.id!==mate.id&&piecesOverlap(p,joinGeometry(other,state)));
   if(addA&&collides(expandedA,b)||addB&&collides(expandedB,a))continue;
-  if(addA){patches[a.id]=pa;curvedPlanes[a.id]=planesA;hulls[a.id]=ha}
-  if(addB){patches[b.id]=pb;curvedPlanes[b.id]=planesB;hulls[b.id]=hb}
+  if(ea)accept(ea);if(eb)accept(eb);
   connect(a.id,b.id);
  }
  for(const id of parents.keys())components[id]=root(id);

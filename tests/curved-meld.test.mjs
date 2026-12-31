@@ -56,3 +56,13 @@ test('new neck truly collides with a tiny outsider, existing outsider stops meld
  const above={...probe,position:[.488,2.276,0]},doc=applyCommand(joined,{type:'add',...above});
  const range=verticalMoveRange(doc,['p1','p2']);assert.ok(range.max>0&&range.max<=1,JSON.stringify(range));
 });
+
+test('multiple safe axis contacts batch into one convex hull per sphere, preserving every neighboring contact',()=>{
+ const pieces=[sphere('p1',[1,1,1],[0,1,0]),sphere('p2',[1,1,1],[1,1,0]),sphere('p3',[1,1,1],[2,1,0]),sphere('p4',[1,1,1],[1,2,0])];
+ const state=deriveJoinState(pieces);assert.equal(Object.keys(state.hulls).length,4);
+ assert.equal(state.hulls.p2.joinPlanes.length,3);
+ assert.deepEqual(state.components,{p1:'p1',p2:'p1',p3:'p1',p4:'p1'});
+ for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++)assert.equal(piecesOverlap(joinGeometry(pieces[i],state),joinGeometry(pieces[j],state)),false);
+ const shifted=pieces.map(p=>({...p,position:p.position.map((v,i)=>v+[4,2,3][i])}));
+ assert.equal(deriveJoinState(shifted).hulls.p2,state.hulls.p2,'rigid translation reuses combined hull');
+});
