@@ -81,4 +81,4 @@ export function fitGrowthPoints(view,points,aspect){
  return viewCommand(focused,{type:'zoom',factor:13*Math.max(1,1.05/aspect)/span,range:'growth'});
 }
 
-export {centralRoom,foregroundOccluders,floorFrame} from './toy-focus.js?v=0.10.3';
+export {centralRoom,foregroundOccluders,floorFrame} from './toy-focus.js?v=0.10.4';

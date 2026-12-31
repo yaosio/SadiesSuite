@@ -16,7 +16,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html',er
 async function openFixture(plan,direct=false){
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(p=>localStorage.setItem('sadies-growth-test-v1',JSON.stringify(p)),plan);
- await page.goto(url+'?growth-test=1'+(direct?'&direct=1':''),{waitUntil:'load',timeout:120000});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.places)===n,plan.places.length,{timeout:120000});
+ await page.goto(url+'?growth-test=1'+(direct?'&direct=1&fine=1':''),{waitUntil:'load',timeout:120000});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.places)===n,plan.places.length,{timeout:120000});
  const read=()=>page.locator('#town').evaluate(e=>({...e.dataset})),waitFrame=async old=>{await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.frame)>Number(n),old,{timeout:120000});return read()};
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-growth-test-v1')));
  await page.waitForTimeout(1000);let old=await read();await page.locator('#home').tap({timeout:120000});await waitFrame(old.frame);await page.waitForTimeout(500);const home=await read();
@@ -51,7 +51,7 @@ try{
   assert.equal(d.cachedOverview,'true');assert.equal(d.drawCalls,'1');assert.equal(d.overviewBakes,cached.home.overviewBakes,'camera-only pan must not rebake');
  }
  let old=await cached.read();await cached.page.locator('#turn').tap();await cached.waitFrame(old.frame);let turned=await cached.read();assert.equal(turned.cachedOverview,'true');assert.ok(Number(turned.overviewBakes)>Number(old.overviewBakes));
- old=await cached.read();await cached.page.mouse.move(195,400);await cached.page.mouse.wheel(0,-2000);await cached.waitFrame(old.frame);const close=await cached.read();assert.equal(close.cachedOverview,'false');assert.ok(Number(close.drawCalls)>1,'near view keeps actual meshes');assert.deepEqual(await cached.saved(),large);
+ old=await cached.read();await cached.page.mouse.move(195,400);await cached.page.mouse.wheel(0,-2000);await cached.waitFrame(old.frame);const close=await cached.read();assert.equal(close.cachedOverview,'false');assert.equal(close.coarseActive,'false');assert.ok(Number(close.drawCalls)>1,'near view keeps actual meshes');assert.deepEqual(await cached.saved(),large);
  await cached.page.close();
  // Actual wide edit and one-gesture undo: never show a stale cached town.
  const p=growthScaleFixture(false),editor=await openFixture(p);assert.equal(editor.home.cachedOverview,'true');
