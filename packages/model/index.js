@@ -1,7 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.9';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.9';
-import {contactPlane,collar} from './curved-join.js?v=0.8.9';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.9';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.0';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.0';
+import {contactPlane,collar} from './curved-join.js?v=0.9.0';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.0';
+import {townRecipe} from './toy-town.js';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from './toy-town.js';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -218,6 +220,45 @@ export function applyCommand(doc,c){
  }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
  const p=ps[at];
+ // A smart door converts one unpainted stand-alone block into an
+ // editable room. The geometry is entirely existing convex primitives,
+ // not a visual cutout: walls, floor and ceiling are actual solids.
+ // The transformation is one validated command/undo and retains v3 files.
+ if(c.type==='hollow-room'){
+  if(p.shape!=='block')throw Error('Choose a solid block for the door.');
+  if(p.art.length)throw Error('Use an unpainted block so your drawing is not lost.');
+  if(groups.some(g=>g.ids.includes(p.id)))throw Error('Separate this block from its group first.');
+  if(![0,2].includes(c.axis)||![-1,1].includes(c.sign))throw Error('Choose a side for the door.');
+  const n=c.axis,u=2-n,sign=c.sign,half=halfExtents(p),width=2*half[u],depth=2*half[n],height=2*half[1];
+  if(Math.min(width,depth,height)<.875)throw Error('Stretch the block a little bigger for a room.');
+  const t=Math.max(minSize,Math.min(.25,Math.min(width,depth,height)*.1)),
+   ih=height-2*t,id=depth-2*t,doorW=Math.min(width*.5,width-2*minSize,id-minSize),
+   doorH=Math.min(height*.75,ih-minSize),jamb=(width-doorW)/2;
+  if([t,ih,id,doorW,doorH,jamb,ih-doorH].some(x=>x<minSize-1e-9))throw Error('Stretch the block a little bigger for a room.');
+  const walls=[],baseY=-half[1]+t;
+  function part(w,h,d,x,y,z,door=false){
+   const size=[0,h,0],position=[...p.position];
+   size[u]=w;size[n]=d;position[u]+=x;position[1]+=y;position[n]+=z;
+   const finish=door?{color:'azure',material:'paint',tint:'#438c90'}:{color:p.color,material:p.material,tint:p.tint};
+   walls.push(validatedPiece({id:'p'+(doc.nextId+walls.length),shape:'block',...finish,size,position,rotation:0,tilt:0,art:EMPTY_ART}))
+  }
+  part(width,t,depth,0,-half[1]+t/2,0); // floor
+  part(width,t,depth,0,half[1]-t/2,0); // removable ceiling
+  part(width,ih,t,0,0,-sign*(half[n]-t/2)); // back
+  for(const side of [-1,1])part(t,ih,id,side*(half[u]-t/2),0,0);
+  for(const side of [-1,1])part(jamb,ih,t,side*(doorW/2+jamb/2),0,sign*(half[n]-t/2));
+  part(doorW,ih-doorH,t,0,baseY+doorH+(ih-doorH)/2,sign*(half[n]-t/2));
+  // Open leaf sits in the room, beside (not across) the doorway.
+  part(minSize,doorH,doorW,-doorW/2+minSize/2,baseY+doorH/2,sign*(half[n]-t-doorW/2),true);
+  if(ps.length-1+walls.length>maxPieces||!Number.isSafeInteger(doc.nextId+walls.length))throw Error('Too many pieces');
+  const outside=ps.filter(x=>x.id!==p.id);
+  for(const q of walls)requireAboveFloor(q);
+  const roomState=deriveJoinState(walls);
+  for(let i=0;i<walls.length;i++)for(let j=i+1;j<walls.length;j++)
+   if(piecesOverlap(joinGeometry(walls[i],roomState),joinGeometry(walls[j],roomState)))throw Error('Room parts overlap.');
+  preventAssemblyOverlap(walls,outside);
+  return rebuild([...outside,...walls],doc.nextId+walls.length,[...groups,{id:'g'+doc.nextGroupId,ids:walls.map(q=>q.id)}],doc.nextGroupId+1)
+ }
  if(c.type==='delete'){
   const remaining=groups.map(group=>({id:group.id,ids:group.ids.filter(id=>id!==c.id)})).filter(group=>group.ids.length>=2);
   return rebuild(ps.filter(x=>x.id!==c.id),doc.nextId,remaining);
@@ -947,4 +988,12 @@ export function verticalMoveDelta(range,delta,snap=true,step=.125){
  // Quantize the requested displacement, then clamp to true off-grid
  // contact when reaching a support or ceiling.
  return clamp(snap?Math.round(delta/step)*step:delta,range.min,range.max);
+}
+
+// The same validated editor API used by ordinary Workshop pieces authors
+// every part of the smart town. It also produces a portable regular v3 model.
+export function buildToyTown(cells){
+ const recipe=townRecipe(cells),editor=createEditor();
+ for(const command of recipe.commands)editor.dispatch(command);
+ return Object.freeze({model:editor.snapshot(),owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
 }

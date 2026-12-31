@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.8.9';
+import {primitiveHull} from '../model/index.js?v=0.9.0';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.

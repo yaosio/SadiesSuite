@@ -294,3 +294,5 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 #resize-handles #horizontal-move[hidden]{display:none}
 .toolbar #look svg,.toolbar #look span{pointer-events:none}
 .toolbar #look{touch-action:manipulation}
+
+.toy-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--accent);text-decoration:none;font-weight:650;font-size:13px;background:#edf5fb}

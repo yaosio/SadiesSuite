@@ -1,0 +1,98 @@
+// A small deterministic building recipe, authored entirely as ordinary
+// Workshop commands. One cell is a room; exterior detail is derived from
+// occupancy so neighbors and stories automatically change the building.
+export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=18;
+const T=.16,COLORS=['cream','coral','sage','azure','plum','ochre'];
+export function townRecipe(input){
+ if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
+ const cells=input.map(c=>{
+  if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
+  const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house};
+ }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
+ const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
+ if(by.size!==cells.length)throw Error('A room already exists there.');
+ for(const c of cells)if(c.y>0&&!by.has(key(c.x,c.y-1,c.z)))throw Error('A room needs something below it.');
+ const has=(x,y,z)=>by.has(key(x,y,z)),commands=[],owners={};let next=1;
+ const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
+ const add=(c,part,shape,size,position,finish,face=null)=>{
+  const id='p'+next++;commands.push({type:'add',shape,size,position,rotation:0,tilt:0,...finish});
+  owners[id]={x:c.x,y:c.y,z:c.z,house:c.house,part,face};return id;
+ };
+ const paint=(id,face,points,color,width)=>commands.push({type:'draw-stroke',segments:[{id,face,points,color,width}]});
+ const roofs=[{color:'azure',material:'paint',tint:'#3f878c'},{color:'coral',material:'paint',tint:'#b75f50'},{color:'plum',material:'paint',tint:'#8973a3'},{color:'sage',material:'paint',tint:'#62936d'}];
+ const trim={color:'wood',material:'timber',tint:'#b88d60'},glass={color:'azure',material:'paint',tint:'#82c6db'},door={color:'azure',material:'paint',tint:'#427982'};
+ for(const c of cells){
+  const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2,wall={color:c.color,material:'plaster',tint:tint[c.color]};
+  const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
+  const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz));
+  const entrance=c.y===0?(exposed.find(f=>f.axis===2&&f.sign===1)??exposed.at(0)):null;
+  add(c,'floor','slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],c.y===0?trim:wall);
+  for(const face of exposed){
+   const {axis:n,sign}=face,u=2-n,base=[X,Y,Z],h=TOWN_STORY-T;
+   // X walls span the cell; Z walls leave precisely the room's exposed
+   // perpendicular walls. Shared faces are omitted rather than buried.
+   let lo=-R,hi=R;
+   if(n===2){if(!has(c.x-1,c.y,c.z))lo+=T;if(!has(c.x+1,c.y,c.z))hi-=T}
+   const center=(lo+hi)/2,length=hi-lo;
+   const part=(part,ww,hh,dd,px,py,pz,finish,shape='block')=>{
+    const sz=[0,hh,0],pos=[...base];sz[u]=ww;sz[n]=dd;
+    pos[u]+=px;pos[1]+=py;pos[n]+=pz;
+    return add(c,part,shape,sz,pos,finish,{axis:n,sign});
+   };
+   const wallN=sign*(R-T/2),isDoor=face===entrance;
+   if(isDoor){
+    const dw=.82,dh=1.28,j=(length-dw)/2;
+    for(const side of [-1,1])part('wall',j,h,T,center+side*(dw/2+j/2),T+h/2,wallN,wall);
+    part('lintel',dw,h-dh,T,center,T+dh+(h-dh)/2,wallN,wall);
+    // An open leaf on the inside edge: it is actual editable solid geometry.
+    part('door',.125,dh,dw,center-dw/2+.0625,T+dh/2,sign*(R-T-dw/2),door);
+    part('step',1.04,.125,.22,center,.0625,sign*(R+.11),trim,'slab');
+    const stripes=3+(c.seed%2),awning=roofs[(c.seed>>>3)%roofs.length];for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
+    part('planter',.30,.25,.30,center+Math.min(.85,length/2-.2),.125,sign*(R+.18),{color:'coral',material:'paint',tint:'#bd7157'},'cylinder');
+    part('plant',.28,.32,.28,center+Math.min(.85,length/2-.2),.41,sign*(R+.18),{color:'sage',material:'paint',tint:'#78a965'},'sphere');
+
+   }else{
+    part('wall',length,h,T,center,T+h/2,wallN,wall);
+    // A neighboring lower roof can rise through the normal window/sill
+    // zone. Keep that wall plain rather than embed a decorative object.
+    if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
+    const ww=.8+.1*((c.seed>>>7)%4),wh=.70+.04*((c.seed>>>10)%4);const windowId=part('window',ww,wh,.125,center,T+1.02,sign*(R+.0625),glass);
+    // White trim and panes are normal local artwork; no special renderer.
+    const f=n*2+(sign===1?1:0),ink='#eaf4e6';
+    // Atlas tangents are in ascending axis order. For X faces the first
+    // tangent is vertical, for Z faces it is horizontal.
+    const xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
+    paint(windowId,f,xy([[110,110],[910,110],[910,910],[110,910],[110,110]]),ink,44);
+    paint(windowId,f,xy([[512,110],[512,910]]),ink,39);
+    paint(windowId,f,xy([[110,512],[910,512]]),ink,39);
+    part('sill',ww+.14,.125,.24,center,T+1.02-wh/2-.0625,sign*(R+.12),trim,'slab');
+   }
+  }
+ }
+ // Make a roof per connected straight run of exposed tops, which adapts
+ // when a neighbor is added. Raised rooms naturally lose the roof below.
+ const tops=cells.filter(c=>!has(c.x,c.y+1,c.z)),remaining=new Set(tops.map(c=>key(c.x,c.y,c.z)));
+ for(const a of tops){
+  const k=key(a.x,a.y,a.z);if(!remaining.has(k))continue;
+  let last=a.x;
+  while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z)))last++;
+  for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
+  const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
+  add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],trim);
+  const roof=roofs[(a.seed>>>1)%roofs.length],rh=.55+.13*((a.seed>>>5)%5);if((a.seed>>>12)%4===3){add(a,'roof','slab',[w,.28,TOWN_CELL],[X,Y+.18+.14,Z],roof);add(a,'roof','slab',[w-.32,.18,TOWN_CELL-.32],[X,Y+.46+.09,Z],roof)}else add(a,'roof','wedge',[w,rh,TOWN_CELL],[X,Y+.18+rh/2,Z],roof);
+ }
+ // A connected toy building exports as a reusable assembly; the user
+ // can still edit individual pieces inside Workshop.
+ const visited=new Set(),ownerByCell=new Map();
+ for(const [id,c] of Object.entries(owners)){const k=key(c.x,c.y,c.z),ids=ownerByCell.get(k)??[];ids.push(id);ownerByCell.set(k,ids)}
+ for(const first of cells){const k=key(first.x,first.y,first.z);if(visited.has(k))continue;
+  const stack=[first],ids=[];visited.add(k);
+  while(stack.length){const c=stack.pop(),ck=key(c.x,c.y,c.z);ids.push(...(ownerByCell.get(ck)??[]));
+   for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]]){
+    const k=key(c.x+dx,c.y+dy,c.z+dz);if(by.has(k)&&!visited.has(k)){visited.add(k);stack.push(by.get(k))}
+   }
+  }
+  if(ids.length>1)commands.push({type:'create-group',ids});
+ }
+ return {cells,commands,owners};
+}
