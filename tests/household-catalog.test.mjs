@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {validateHouseholdCatalog,householdSpecs} from '../packages/model/household-objects.js';
-import {buildHouseholdObject,encodeProjectFile,decodeProjectFile} from '../packages/model/index.js';
+import {buildHouseholdObject,encodeProjectFile,decodeProjectFile,applyCommand} from '../packages/model/index.js';
 
 test('individual household data files exactly match the generated catalog and instantiate as editable assets',()=>{
  const dir=new URL('../content/household/',import.meta.url),files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort();
@@ -40,4 +40,13 @@ test('new convex primitives and independent materials are real editable asset pa
  assert.ok(tree.pieces.some(p=>p.shape==='cone'));
  const chair=buildHouseholdObject('chair',{hue:{color:'azure',material:'fabric'}}).model;
  assert.ok(chair.pieces.some(p=>p.color==='azure'&&p.material==='fabric'));
+});
+
+test('bathroom example uses individually reusable ceramic fixtures and a truly hollow tub',()=>{
+ const bath=decodeProjectFile(readFileSync(new URL('../content/examples/sadies-bathroom.sadie.txt',import.meta.url),'utf8')).model;
+ assert.ok(bath.groups.length>=4);assert.ok(bath.pieces.some(p=>p.material==='ceramic'));assert.ok(bath.pieces.some(p=>p.material==='fabric'));
+ const tub=buildHouseholdObject('bathtub').model;
+ assert.equal(tub.pieces.length,6);
+ // The basin is an actual empty cavity in the middle, not a painted solid.
+ assert.doesNotThrow(()=>applyCommand(tub,{type:'add',shape:'block',size:[.3,.2,.2],position:[0,.225,0],color:'azure'}));
 });

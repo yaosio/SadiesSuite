@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.27';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.28';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.27';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.27';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.27';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.28';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.28';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.28';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
@@ -47,20 +47,16 @@ export function zoneBlueprint(kind,seed){
   }
  }
  else{
-  const wood={color:'wood',material:'timber',tint:'#b79067'},cream={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'};
+  const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},finishes={wood,light,hue};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-  const rug=p('rug','slab',[1.56,.125,1.42],0,.0625,0,hue);
-  paint(rug,3,[[80,80],[944,80],[944,944],[80,944],[80,80]],'#f6e6d4',44);
-  p('table-leg','cylinder',[.32,.5,.32],0,.375,0,wood);
-  const table=p('table-top','slab',[1.02,.125,.56],0,.6875,0,cream);
+  emitHousehold('dining-rug',[0,0,0],p,paint,finishes);
+  const table=emitHousehold('dining-table',[0,.125,0],p,paint,finishes);
   for(const side of [-1,1]){
-   const z=side*.51;
-   p('stool-leg','cylinder',[.24,.28,.24],0,.265,z,wood);
-   p('stool-seat','slab',[.32,.125,.32],0,.4675,z,hue);
-   paint(table,3,[[side===1?600:130,200],[side===1?890:420,200],[side===1?890:420,824],[side===1?600:130,824],[side===1?600:130,200]],'#c3a986',24);
-   p('dish','cylinder',[.16,.125,.16],side*.30,.8125,0,cream);
+   emitHousehold('dining-stool',[0,.125,side*.51],p,paint,finishes);
+   emitHousehold('dish',assetOnSurface('dish',table.top,[side*.30,0]),p,paint,finishes);
   }
-  p('bowl','cylinder',[.23,.16,.23],0,.83,0,hue);
+  emitHousehold('bowl',assetOnSurface('bowl',table.top),p,paint,finishes);
+
  }
  const halves=p=>p.rotation%2?[p.size[2]/2,p.size[1]/2,p.size[0]/2]:p.size.map(s=>s/2);
  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];

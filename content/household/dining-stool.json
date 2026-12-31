@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "dining-stool",
+  "foot": [
+    0.32,
+    0.32
+  ],
+  "height": 0.405,
+  "parts": [
+    {
+      "name": "stool-leg",
+      "shape": "cylinder",
+      "size": [
+        0.24,
+        0.28,
+        0.24
+      ],
+      "position": [
+        0,
+        0.14,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stool-seat",
+      "shape": "slab",
+      "size": [
+        0.32,
+        0.125,
+        0.32
+      ],
+      "position": [
+        0,
+        0.3425,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

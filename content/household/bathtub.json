@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "id": "bathtub",
+  "foot": [
+    1.5,
+    0.82
+  ],
+  "height": 0.725,
+  "parts": [
+    {
+      "name": "tub-base",
+      "shape": "slab",
+      "size": [
+        1.5,
+        0.125,
+        0.82
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "tub-side",
+      "shape": "block",
+      "size": [
+        1.5,
+        0.37,
+        0.16
+      ],
+      "position": [
+        0,
+        0.31,
+        -0.33
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "tub-side",
+      "shape": "block",
+      "size": [
+        1.5,
+        0.37,
+        0.16
+      ],
+      "position": [
+        0,
+        0.31,
+        0.33
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "tub-end",
+      "shape": "block",
+      "size": [
+        0.16,
+        0.37,
+        0.5
+      ],
+      "position": [
+        -0.67,
+        0.31,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "tub-end",
+      "shape": "block",
+      "size": [
+        0.16,
+        0.37,
+        0.5
+      ],
+      "position": [
+        0.67,
+        0.31,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "tub-tap",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.23,
+        0.125
+      ],
+      "position": [
+        -0.67,
+        0.61,
+        0
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          240,
+          250
+        ],
+        [
+          760,
+          250
+        ],
+        [
+          760,
+          770
+        ],
+        [
+          240,
+          770
+        ],
+        [
+          240,
+          250
+        ]
+      ],
+      "color": "#c8d9d8",
+      "width": 26
+    }
+  ],
+  "spots": {}
+}

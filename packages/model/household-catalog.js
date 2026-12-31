@@ -1,5 +1,388 @@
 // Generated from content/household/*.json by npm run assets:build. Do not edit.
 export const HOUSEHOLD_CATALOG={
+  "bath-mat": {
+    "version": 1,
+    "id": "bath-mat",
+    "foot": [
+      0.65,
+      0.38
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "bath-mat",
+        "shape": "slab",
+        "size": [
+          0.65,
+          0.125,
+          0.38
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "textile"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            100,
+            100
+          ],
+          [
+            924,
+            100
+          ],
+          [
+            924,
+            924
+          ],
+          [
+            100,
+            924
+          ],
+          [
+            100,
+            100
+          ]
+        ],
+        "color": "#f0e8dc",
+        "width": 48
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            170,
+            350
+          ],
+          [
+            854,
+            350
+          ]
+        ],
+        "color": "#f0e8dc",
+        "width": 34
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            170,
+            650
+          ],
+          [
+            854,
+            650
+          ]
+        ],
+        "color": "#f0e8dc",
+        "width": 34
+      }
+    ],
+    "spots": {}
+  },
+  "bath-vanity": {
+    "version": 1,
+    "id": "bath-vanity",
+    "foot": [
+      0.75,
+      0.52
+    ],
+    "height": 1,
+    "parts": [
+      {
+        "name": "vanity-cabinet",
+        "shape": "block",
+        "size": [
+          0.7,
+          0.55,
+          0.48
+        ],
+        "position": [
+          0,
+          0.275,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "vanity-top",
+        "shape": "slab",
+        "size": [
+          0.75,
+          0.125,
+          0.52
+        ],
+        "position": [
+          0,
+          0.6125,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "vanity-sink",
+        "shape": "slab",
+        "size": [
+          0.35,
+          0.125,
+          0.3
+        ],
+        "position": [
+          0,
+          0.7375,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "vanity-tap",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.22,
+          0.125
+        ],
+        "position": [
+          0.25,
+          0.785,
+          -0.13
+        ],
+        "finish": "metal"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            80,
+            100
+          ],
+          [
+            944,
+            100
+          ],
+          [
+            944,
+            924
+          ],
+          [
+            80,
+            924
+          ],
+          [
+            80,
+            100
+          ]
+        ],
+        "color": "#e9d9bf",
+        "width": 39
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            512,
+            100
+          ],
+          [
+            512,
+            924
+          ]
+        ],
+        "color": "#e9d9bf",
+        "width": 24
+      },
+      {
+        "part": 2,
+        "face": 3,
+        "points": [
+          [
+            240,
+            500
+          ],
+          [
+            280,
+            320
+          ],
+          [
+            500,
+            240
+          ],
+          [
+            720,
+            320
+          ],
+          [
+            780,
+            500
+          ],
+          [
+            720,
+            700
+          ],
+          [
+            500,
+            780
+          ],
+          [
+            280,
+            700
+          ],
+          [
+            240,
+            500
+          ]
+        ],
+        "color": "#9fbcc2",
+        "width": 55
+      }
+    ],
+    "spots": {}
+  },
+  "bathtub": {
+    "version": 1,
+    "id": "bathtub",
+    "foot": [
+      1.5,
+      0.82
+    ],
+    "height": 0.725,
+    "parts": [
+      {
+        "name": "tub-base",
+        "shape": "slab",
+        "size": [
+          1.5,
+          0.125,
+          0.82
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "tub-side",
+        "shape": "block",
+        "size": [
+          1.5,
+          0.37,
+          0.16
+        ],
+        "position": [
+          0,
+          0.31,
+          -0.33
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "tub-side",
+        "shape": "block",
+        "size": [
+          1.5,
+          0.37,
+          0.16
+        ],
+        "position": [
+          0,
+          0.31,
+          0.33
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "tub-end",
+        "shape": "block",
+        "size": [
+          0.16,
+          0.37,
+          0.5
+        ],
+        "position": [
+          -0.67,
+          0.31,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "tub-end",
+        "shape": "block",
+        "size": [
+          0.16,
+          0.37,
+          0.5
+        ],
+        "position": [
+          0.67,
+          0.31,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "tub-tap",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.23,
+          0.125
+        ],
+        "position": [
+          -0.67,
+          0.61,
+          0
+        ],
+        "finish": "metal"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            240,
+            250
+          ],
+          [
+            760,
+            250
+          ],
+          [
+            760,
+            770
+          ],
+          [
+            240,
+            770
+          ],
+          [
+            240,
+            250
+          ]
+        ],
+        "color": "#c8d9d8",
+        "width": 26
+      }
+    ],
+    "spots": {}
+  },
   "bed": {
     "version": 1,
     "id": "bed",
@@ -314,6 +697,34 @@ export const HOUSEHOLD_CATALOG={
       }
     }
   },
+  "bowl": {
+    "version": 1,
+    "id": "bowl",
+    "foot": [
+      0.23,
+      0.23
+    ],
+    "height": 0.16,
+    "parts": [
+      {
+        "name": "bowl",
+        "shape": "cylinder",
+        "size": [
+          0.23,
+          0.16,
+          0.23
+        ],
+        "position": [
+          0,
+          0.08,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "chair": {
     "version": 1,
     "id": "chair",
@@ -592,6 +1003,244 @@ export const HOUSEHOLD_CATALOG={
         ]
       }
     }
+  },
+  "dining-rug": {
+    "version": 1,
+    "id": "dining-rug",
+    "foot": [
+      1.56,
+      1.42
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "rug",
+        "shape": "slab",
+        "size": [
+          1.56,
+          0.125,
+          1.42
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            80,
+            80
+          ],
+          [
+            944,
+            80
+          ],
+          [
+            944,
+            944
+          ],
+          [
+            80,
+            944
+          ],
+          [
+            80,
+            80
+          ]
+        ],
+        "color": "#f6e6d4",
+        "width": 44
+      }
+    ],
+    "spots": {}
+  },
+  "dining-stool": {
+    "version": 1,
+    "id": "dining-stool",
+    "foot": [
+      0.32,
+      0.32
+    ],
+    "height": 0.405,
+    "parts": [
+      {
+        "name": "stool-leg",
+        "shape": "cylinder",
+        "size": [
+          0.24,
+          0.28,
+          0.24
+        ],
+        "position": [
+          0,
+          0.14,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "stool-seat",
+        "shape": "slab",
+        "size": [
+          0.32,
+          0.125,
+          0.32
+        ],
+        "position": [
+          0,
+          0.3425,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
+  "dining-table": {
+    "version": 1,
+    "id": "dining-table",
+    "foot": [
+      1.02,
+      0.56
+    ],
+    "height": 0.625,
+    "parts": [
+      {
+        "name": "table-leg",
+        "shape": "cylinder",
+        "size": [
+          0.32,
+          0.5,
+          0.32
+        ],
+        "position": [
+          0,
+          0.25,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "table-top",
+        "shape": "slab",
+        "size": [
+          1.02,
+          0.125,
+          0.56
+        ],
+        "position": [
+          0,
+          0.5625,
+          0
+        ],
+        "finish": "light"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            130,
+            200
+          ],
+          [
+            420,
+            200
+          ],
+          [
+            420,
+            824
+          ],
+          [
+            130,
+            824
+          ],
+          [
+            130,
+            200
+          ]
+        ],
+        "color": "#c3a986",
+        "width": 24
+      },
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            600,
+            200
+          ],
+          [
+            890,
+            200
+          ],
+          [
+            890,
+            824
+          ],
+          [
+            600,
+            824
+          ],
+          [
+            600,
+            200
+          ]
+        ],
+        "color": "#c3a986",
+        "width": 24
+      }
+    ],
+    "spots": {
+      "top": {
+        "part": 1,
+        "allows": [
+          "dish",
+          "bowl",
+          "cup",
+          "book"
+        ]
+      }
+    }
+  },
+  "dish": {
+    "version": 1,
+    "id": "dish",
+    "foot": [
+      0.16,
+      0.16
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "dish",
+        "shape": "cylinder",
+        "size": [
+          0.16,
+          0.125,
+          0.16
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "light"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
   },
   "fridge": {
     "version": 1,
@@ -1189,6 +1838,64 @@ export const HOUSEHOLD_CATALOG={
       }
     }
   },
+  "standing-mirror": {
+    "version": 1,
+    "id": "standing-mirror",
+    "foot": [
+      0.52,
+      0.39
+    ],
+    "height": 0.78,
+    "parts": [
+      {
+        "name": "mirror-base",
+        "shape": "slab",
+        "size": [
+          0.52,
+          0.125,
+          0.32
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "mirror-frame",
+        "shape": "block",
+        "size": [
+          0.46,
+          0.65,
+          0.14
+        ],
+        "position": [
+          0,
+          0.45,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "mirror-glass",
+        "shape": "slab",
+        "size": [
+          0.34,
+          0.53,
+          0.125
+        ],
+        "position": [
+          0,
+          0.45,
+          0.1325
+        ],
+        "finish": "blue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "stool": {
     "version": 1,
     "id": "stool",
@@ -1258,6 +1965,175 @@ export const HOUSEHOLD_CATALOG={
       }
     ],
     "strokes": [],
+    "spots": {}
+  },
+  "toilet": {
+    "version": 1,
+    "id": "toilet",
+    "foot": [
+      0.48,
+      1
+    ],
+    "height": 0.84,
+    "parts": [
+      {
+        "name": "toilet-pedestal",
+        "shape": "cylinder",
+        "size": [
+          0.3,
+          0.35,
+          0.4
+        ],
+        "position": [
+          0,
+          0.175,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "toilet-bowl",
+        "shape": "cylinder",
+        "size": [
+          0.48,
+          0.24,
+          0.58
+        ],
+        "position": [
+          0,
+          0.47,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "toilet-tank-support",
+        "shape": "block",
+        "size": [
+          0.24,
+          0.4,
+          0.2
+        ],
+        "position": [
+          0,
+          0.2,
+          -0.4
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "toilet-tank",
+        "shape": "block",
+        "size": [
+          0.45,
+          0.44,
+          0.2
+        ],
+        "position": [
+          0,
+          0.62,
+          -0.4
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "flush-handle",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0.14,
+          0.67,
+          -0.2375
+        ],
+        "finish": "metal"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            240,
+            500
+          ],
+          [
+            280,
+            320
+          ],
+          [
+            500,
+            240
+          ],
+          [
+            720,
+            320
+          ],
+          [
+            780,
+            500
+          ],
+          [
+            720,
+            700
+          ],
+          [
+            500,
+            780
+          ],
+          [
+            280,
+            700
+          ],
+          [
+            240,
+            500
+          ]
+        ],
+        "color": "#8eabb1",
+        "width": 88
+      },
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            350,
+            500
+          ],
+          [
+            400,
+            390
+          ],
+          [
+            600,
+            390
+          ],
+          [
+            650,
+            500
+          ],
+          [
+            600,
+            610
+          ],
+          [
+            400,
+            610
+          ],
+          [
+            350,
+            500
+          ]
+        ],
+        "color": "#c1d6d7",
+        "width": 50
+      }
+    ],
     "spots": {}
   }
 };
