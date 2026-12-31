@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.40';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.41';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.40';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.40';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.40';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.41';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.41';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.41';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];

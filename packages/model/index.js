@@ -1,12 +1,13 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.40';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.40';
-import {contactPlane,collar} from './curved-join.js?v=0.9.40';
-import {aabbGridSeparated} from './aabb-certificate.js?v=0.9.40';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.40';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.40';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.40';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.40';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.40';
+import {potentialNeighbors,curvedCandidates} from './join-neighbors.js?v=0.9.41';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.41';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.41';
+import {contactPlane,collar} from './curved-join.js?v=0.9.41';
+import {aabbGridSeparated} from './aabb-certificate.js?v=0.9.41';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.41';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.41';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.41';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.41';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.41';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -412,18 +413,6 @@ const faceBit=(p,worldAxis,worldSign)=>{
  return 1<<(2*local+(axes[local][worldAxis]*worldSign>0?1:0));
 };
 const joinFinish=p=>[p.color,p.material??defaultMaterial(p.color),p.tint??null].join('|');
-function potentialNeighbors(pieces){
- const list=pieces.map(p=>{const h=halfExtents(p);return {p,min:p.position.map((v,i)=>v-h[i]),max:p.position.map((v,i)=>v+h[i])}}).sort((a,b)=>a.min[0]-b.min[0]);
- const neighbors=new Map(pieces.map(p=>[p.id,[]]));let active=[];
- for(const entry of list){
-  active=active.filter(other=>other.max[0]-entry.min[0]>CONTACT_EPS);
-  for(const other of active)if([1,2].every(i=>Math.min(entry.max[i],other.max[i])-Math.max(entry.min[i],other.min[i])>CONTACT_EPS)){
-   neighbors.get(entry.p.id).push(other.p);neighbors.get(other.p.id).push(entry.p);
-  }
-  active.push(entry);
- }
- return neighbors;
-}
 // The flat part of an original rounded block's face is the central
 // rectangle with normalized tangential coordinates in [-.425,.425].
 // A smaller cap that fits wholly inside it can meet that surface without
@@ -468,16 +457,6 @@ function normalizedPairPatch(a,b,axis,plane,maskA=0,maskB=0){
  return result;
 }
 const eligibleCurved=p=>(p.shape==='sphere'||p.shape==='block'||p.shape==='slab')&&!(p.art?.length);
-function curvedCandidates(pieces){
- const ordered=pieces.filter(eligibleCurved).map(p=>{const h=halfExtents(p);return {p,h,min:p.position.map((x,i)=>x-h[i]),max:p.position.map((x,i)=>x+h[i]),finish:joinFinish(p)}}).sort((a,b)=>a.min[0]-b.min[0]);
- const pairs=[];let active=[];
- for(const a of ordered){
-  active=active.filter(b=>b.max[0]+CONTACT_EPS>=a.min[0]);
-  for(const b of active)if((a.p.shape==='sphere'||b.p.shape==='sphere')&&a.finish===b.finish&&[1,2].every(i=>Math.min(a.max[i],b.max[i])+CONTACT_EPS>=Math.max(a.min[i],b.min[i])))pairs.push([b.p,a.p]);
-  active.push(a);
- }
- return pairs.sort((a,b)=>a[0].id.localeCompare(b[0].id)||a[1].id.localeCompare(b[1].id));
-}
 function contactDescriptor(p){
  const h=primitiveHull(p.shape),axes=localAxes(p);
  const map=(v,normal)=>[0,1,2].map(i=>axes.reduce((s,a,j)=>s+a[i]*v[j]*(normal?1/p.size[j]:p.size[j]),normal?0:p.position[i]));
@@ -554,11 +533,11 @@ export function deriveJoinState(input){
    (entry.sign>0?activePos:activeNeg).push(entry);
   }
  }
- const curved=pieces.some(p=>p.shape==='sphere'&&eligibleCurved(p))?curvedCandidates(pieces):[];
+ const curved=pieces.some(p=>p.shape==='sphere'&&eligibleCurved(p))?curvedCandidates(pieces,halfExtents,eligibleCurved,joinFinish,CONTACT_EPS):[];
  if(!pairs.length&&!curved.length)return result();
  // Keep complete straight joins first, then compatible one-sided joins.
  pairs.sort((x,y)=>Number(x.partial)-Number(y.partial)||Number(y.full)-Number(x.full)||x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
- const neighbors=potentialNeighbors(pieces),state={masks,hulls},dynamic=[];
+ const neighbors=potentialNeighbors(pieces,halfExtents,CONTACT_EPS),state={masks,hulls},dynamic=[];
  const compatible=(old,bit)=>!bit||!old||axisBits(old)===axisBits(bit);
  const collides=p=>neighbors.get(p.id).some(other=>piecesOverlap(p,joinGeometry(other,state)));
  // Static straight chains remain cheap. Contacts on a second local axis
@@ -1150,20 +1129,20 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.9.40';
+export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.9.41';
 
 export function planInteriorZone(town,cell,hit,seed,options){return planZone(town,cell,hit,seed,halfExtents,options)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.40';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.41';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.40';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.41';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.40';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.41';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.40';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.41';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1182,18 +1161,18 @@ export function buildHouseholdObject(kind,finishes={}){
  return Object.freeze({model,surfaces});
 }
 
-export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.40';
+export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.41';
 
-export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.9.40';
+export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.9.41';
 
 
 // A whole planned storey can be furnished as one undoable transaction. Plan
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.9.40';
-import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.9.40';
-import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.9.40';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.9.41';
+import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.9.41';
+import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.9.41';
 export function furnishPlannedFloor(cells,target,seed){
  if(!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid floor.');
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid furnishing seed.');
@@ -1239,4 +1218,4 @@ export function furnishPlannedFloor(cells,target,seed){
  return cells.map(c=>changed.get(key(c))??c);
 }
 
-export {planToyNeighborhood} from './neighborhood.js?v=0.9.40';
+export {planToyNeighborhood} from './neighborhood.js?v=0.9.41';
