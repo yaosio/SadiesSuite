@@ -1,5 +1,5 @@
-import {householdSpecs} from './household-objects.js?v=0.9.21';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.21';
+import {householdSpecs} from './household-objects.js?v=0.9.22';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.22';
 // Room accents are small, reusable semantic assets. All coordinates are
 // continuous in the same entrance-relative frame as the furnished room.
 export const accentSpecs=Object.freeze({
@@ -24,13 +24,16 @@ export function nearestClearPoint(touch,limits,obstacles,maxDistance=1,{support=
  for(const [a,b,c,d] of obstacles){if(a>=xmin&&a<=xmax)xs.add(a);if(b>=xmin&&b<=xmax)xs.add(b);if(c>=zmin&&c<=zmax)zs.add(c);if(d>=zmin&&d<=zmax)zs.add(d)}
  for(const x of edgesX)if(x>=xmin&&x<=xmax)xs.add(x);for(const z of edgesZ)if(z>=zmin&&z<=zmax)zs.add(z);
  let best=null,dist=maxDistance*maxDistance;
- for(const x0 of xs)for(const z0 of zs){
-  // round for stable portable saves. The obstacle expansion retains a
-  // margin, so one-thousandth-unit rounding remains physically safe.
-  const x=Math.round(x0*1000)/1000,z=Math.round(z0*1000)/1000;
-  if(x<xmin-.001||x>xmax+.001||z<zmin-.001||z>zmax+.001||obstacles.some(([a,b,c,d])=>x>a+.001&&x<b-.001&&z>c+.001&&z<d-.001))continue;
+ // One coordinate alone cannot consume more than the full squared-distance
+ // budget. Apply this after portable rounding, preserving candidate order.
+ // This removes remote floor edges before taking the Cartesian product.
+ const round=n=>Math.round(n*1000)/1000;
+ const localX=[...xs].map(round).filter(x=>x>=xmin-.001&&x<=xmax+.001&&(x-touch[0])**2<=dist);
+ const localZ=[...zs].map(round).filter(z=>z>=zmin-.001&&z<=zmax+.001&&(z-touch[1])**2<=dist);
+ for(const x of localX)for(const z of localZ){
   const delta=(x-touch[0])**2+(z-touch[1])**2;
-  if(delta<=dist&&support(x,z)&&(best===null||delta<dist)){best=[x,z];dist=delta}
+  if(delta>dist||obstacles.some(([a,b,c,d])=>x>a+.001&&x<b-.001&&z>c+.001&&z<d-.001))continue;
+  if(support(x,z)&&(best===null||delta<dist)){best=[x,z];dist=delta}
  }
  return best;
 }
@@ -40,11 +43,11 @@ function floorAccent(town,cell,hit,seed,halfExtents,themeSeed){
  const touch=[hit.point[0],hit.point[2]],base=cell.y*2+.16,margin=.015;
  const xmin=Math.min(...space.rects.map(r=>r[0])),xmax=Math.max(...space.rects.map(r=>r[1])),zmin=Math.min(...space.rects.map(r=>r[2])),zmax=Math.max(...space.rects.map(r=>r[3]));
  const wallSide=Math.min(touch[0]-xmin,xmax-touch[0],touch[1]-zmin,zmax-touch[1])<.4;
- const kinds=themeSeed%3===0||wallSide?['plant','stool']:['stool','plant'],candidates=[];
+ const kinds=themeSeed%3===0||wallSide?['plant','stool']:['stool','plant'],candidates=[],pieces=town.model.pieces.map(p=>({q:p.position,h:halfExtents(p)}));
  for(const kind of kinds){
   const spec=accentSpecs[kind],hx=spec.foot[0]/2+margin,hz=spec.foot[1]/2+margin,obstacles=[],edgesX=[],edgesZ=[];
   for(const [a,b,c,d] of space.rects){edgesX.push(a-hx,a+hx,b-hx,b+hx);edgesZ.push(c-hz,c+hz,d-hz,d+hz)}
-  for(const p of town.model.pieces){const q=p.position,h=halfExtents(p);
+  for(const {q,h} of pieces){
    if(q[1]+h[1]<=base+1e-6||q[1]-h[1]>=base+spec.height-1e-6||Math.abs(q[0]-touch[0])>h[0]+1.4||Math.abs(q[2]-touch[1])>h[2]+1.4)continue;
    obstacles.push([q[0]-h[0]-hx,q[0]+h[0]+hx,q[2]-h[2]-hz,q[2]+h[2]+hz]);
   }
@@ -104,10 +107,10 @@ export function validatedAccents(room){
  });
 }
 
-export function floorAccentSupported(cells,cell,a){
- if(a.anchor!=='floor-space')return true;const spec=accentSpecs[a.kind],space=floorSpace(cells,cell),x=cell.x*2.5+a.x,z=cell.z*2.5+a.z,hx=spec.foot[0]/2,hz=spec.foot[1]/2;
+export function floorAccentSupported(cells,cell,a,space=floorSpace(cells,cell)){
+ if(a.anchor!=='floor-space')return true;const spec=accentSpecs[a.kind],x=cell.x*2.5+a.x,z=cell.z*2.5+a.z,hx=spec.foot[0]/2,hz=spec.foot[1]/2;
  return footprintOnFloor(space.rects,x,z,hx,hz)&&!footprintBlocksDoor(space.doors,x,z,hx,hz);
 }
 export function removeUnsupportedFloorAccents(cells){
- return cells.map(c=>c.accents?{...c,accents:c.accents.filter(a=>floorAccentSupported(cells,c,a))}:c);
+ const read=createFloorSpaceReader(cells);return cells.map(c=>c.accents?{...c,accents:c.accents.filter(a=>a.anchor!=='floor-space'||floorAccentSupported(cells,c,a,read(c)))}:c);
 }

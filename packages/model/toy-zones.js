@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.21';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.22';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.21';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.21';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.21';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.22';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.22';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.22';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
@@ -75,16 +75,16 @@ function placedParts(blueprint,turn){
 function zoneDoorClear(doors,blueprint,turn,x,z){
  return placedParts(blueprint,turn).filter(p=>p.y+p.hy>.20&&p.y-p.hy<1.28).every(p=>!footprintBlocksDoor(doors,x+p.x,z+p.z,p.hx,p.hz));
 }
-export function zoneSupported(cells,cell,v){
- const b=zoneBlueprint(v.kind,v.seed),[hx,hz]=halfZone(b,v.turn),space=floorSpace(cells,cell),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;
+export function zoneSupported(cells,cell,v,space=floorSpace(cells,cell)){
+ const b=zoneBlueprint(v.kind,v.seed),[hx,hz]=halfZone(b,v.turn),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;
  return footprintOnFloor(space.rects,x,z,hx,hz)&&zoneDoorClear(space.doors,b,v.turn,x,z);
 }
 export function pruneUnsupportedZones(cells){
- return cells.map(c=>c.zones?{...c,zones:c.zones.filter(v=>zoneSupported(cells,c,v))}:c);
+ const read=createFloorSpaceReader(cells);return cells.map(c=>c.zones?{...c,zones:c.zones.filter(v=>zoneSupported(cells,c,v,read(c)))}:c);
 }
-export function zoneRecipe(cell,cells,add,paint){
+export function zoneRecipe(cell,cells,add,paint,space=floorSpace(cells,cell)){
  for(const [index,v] of (cell.zones??[]).entries()){
-  if(!zoneSupported(cells,cell,v))throw Error('This furniture group needs a clear supported floor.');
+  if(!zoneSupported(cells,cell,v,space))throw Error('This furniture group needs a clear supported floor.');
   const b=zoneBlueprint(v.kind,v.seed),cos=[1,0,-1,0][v.turn],sin=[0,1,0,-1][v.turn];
   for(const p of b.pieces){const [x,y,z]=p.position,id=add(cell,'furniture-zone-'+index+'-'+p.part,p.shape,p.size,[cell.x*2.5+v.x+x*cos+z*sin,cell.y*2+.16+y,cell.z*2.5+v.z-x*sin+z*cos],p.finish,null,(p.rotation+v.turn)%4);
    for(const a of p.art)paint(id,a.face,a.points,a.color,a.width)
@@ -101,13 +101,14 @@ export function planZone(town,cell,hit,seed,halfExtents){
  order.sort((a,b)=>Number(existing.includes(a))-Number(existing.includes(b)));
  const touch=[hit.point[0],hit.point[2]],base=cell.y*2+.16,margin=.08,rects=space.rects;
  const xmin=Math.min(...rects.map(r=>r[0])),xmax=Math.max(...rects.map(r=>r[1])),zmin=Math.min(...rects.map(r=>r[2])),zmax=Math.max(...rects.map(r=>r[3]));
+ const pieces=town.model.pieces.map(p=>({p,q:p.position,h:halfExtents(p)}));
  const preferred=[[touch[1]-zmin,0],[touch[0]-xmin,1],[zmax-touch[1],2],[xmax-touch[0],3]].sort((a,b)=>a[0]-b[0])[0][1],candidates=[];
  for(const kind of order){
   const blueprint=zoneBlueprint(kind,seed);
   for(let turn=0;turn<4;turn++){
    const [hx0,hz0]=halfZone(blueprint,turn),hx=hx0+margin,hz=hz0+margin,edgesX=[],edgesZ=[],obstacles=[],parts=placedParts(blueprint,turn);
    for(const [a,b,c,d] of rects){edgesX.push(a-hx,a+hx,b-hx,b+hx);edgesZ.push(c-hz,c+hz,d-hz,d+hz)}
-   for(const p of town.model.pieces){const q=p.position,h=halfExtents(p);
+   for(const {p,q,h} of pieces){
     if(q[1]+h[1]<=base+1e-6||q[1]-h[1]>=base+blueprint.height-1e-6||Math.abs(q[0]-touch[0])>h[0]+hx+2.1||Math.abs(q[2]-touch[1])>h[2]+hz+2.1)continue;
     if(town.owners[p.id]?.part==='door'){
      for(const part of parts)if(base+part.y+part.hy>q[1]-h[1]+1e-6&&base+part.y-part.hy<q[1]+h[1]-1e-6)obstacles.push([q[0]-h[0]-part.hx-.02-part.x,q[0]+h[0]+part.hx+.02-part.x,q[2]-h[2]-part.hz-.02-part.z,q[2]+h[2]+part.hz+.02-part.z]);
