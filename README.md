@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.19: cottages, townhouses and villas with shared interior themes.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.20: reusable household objects, support surfaces, and study furniture.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).

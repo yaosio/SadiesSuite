@@ -1,11 +1,11 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.19';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.19';
-import {contactPlane,collar} from './curved-join.js?v=0.9.19';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.19';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.19';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.19';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.19';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.19';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.20';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.20';
+import {contactPlane,collar} from './curved-join.js?v=0.9.20';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.20';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.20';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.20';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.20';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.20';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -1158,11 +1158,13 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells} from './floor-space.js?v=0.9.19';
+export {floorRoomCells} from './floor-space.js?v=0.9.20';
 
 export function planInteriorZone(town,cell,hit,seed){return planZone(town,cell,hit,seed,halfExtents)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.19';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.20';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.19';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.20';
+
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.20';

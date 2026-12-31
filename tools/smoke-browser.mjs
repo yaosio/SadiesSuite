@@ -29,8 +29,8 @@ try{
   page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))errors.push(name+' '+m.text())});
   await page.goto(url+'/',{waitUntil:'load'});
   await page.waitForURL('**/apps/workshop/');
-  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.19$/);
-  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.9\.19$/);
+  assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.20$/);
+  assert.match(await page.locator('link[rel=stylesheet]').getAttribute('href'),/v=0\.9\.20$/);
   await page.locator('#workbench').waitFor();await page.waitForTimeout(150);
   assert.equal(await page.locator('#notice').isVisible(),false);assert.equal(await page.locator('#finish-toggle').count(),0);
   const before=await page.locator('#workbench').screenshot();

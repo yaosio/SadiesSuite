@@ -47,3 +47,28 @@ test('connected floor shares one palette across different furniture groups, pres
  assert.throws(()=>buildToyTown([{...cells(1)[0],decorTheme:9}]),/theme/);
  assert.throws(()=>buildToyTown([{...cells(1)[0],kind:'garden',decorTheme:0}]),/theme/);
 });
+
+test('a reusable cup fits multiple declared support surfaces and the study uses shared assets',async()=>{
+ const {householdSpecs,householdSurface,assetOnSurface,emitHousehold}=await import('../packages/model/household-objects.js');
+ const table=householdSurface([2,.57,3],[.65,.65],['cup','book']),counter=householdSurface([0,.9,1],[1,.45],['cup','book']);
+ assert.deepEqual(assetOnSurface('cup',table,[.225,.23]),[2.225,.57,3.23]);
+ assert.deepEqual(assetOnSurface('cup',counter),[0,.9,1]);
+ assert.equal(assetOnSurface('cup',table,[.3,0]),null);
+ assert.throws(()=>householdSurface([0,0,0],[NaN,1],['cup']),/support/);
+ assert.equal(assetOnSurface('cup',{center:[0,0,0],foot:[NaN,1],allows:['cup']}),null);
+ assert.equal(assetOnSurface('cup',householdSurface([0,0,0],[1,1],['book'])),null);
+ assert.equal(assetOnSurface('book',householdSurface([0,0,0],[.2,.2],['book'])),null);
+ const hue={color:'sage',material:'paint'},pieces=[],strokes=[];
+ for(const s of [table,counter])emitHousehold('cup',assetOnSurface('cup',s),(part,shape,size,x,y,z,finish)=>{pieces.push({part,shape,size,position:[x,y,z],finish});return pieces.length},(id,face,points,color,width)=>strokes.push({face,points,color,width}),{hue});
+ assert.deepEqual(pieces[0].size,pieces[1].size);assert.deepEqual(strokes[0],strokes[1]);assert.deepEqual(pieces[0].size.filter((_,i)=>i!==1),householdSpecs.cup.foot);
+ let town=buildToyTown(cells());
+ for(let i=0;i<5;i++){
+  const c=town.cells[i],zone=planInteriorZone(town,c,{point:[i*2.5,.16,0]},123+i);assert.ok(zone);
+  town=buildToyTown(town.cells.map(p=>p===c?{...p,zones:[zone]}:p));
+ }
+ assert.ok(town.cells.some(c=>c.zones?.some(z=>z.kind==='study')));
+ for(const k of ['living','kitchen'])assert.ok(zoneBlueprint(k,123).pieces.some(p=>p.part==='cup'),'same cup on '+k+' surface');
+ const parts=Object.values(town.owners).map(o=>o.part);
+ for(const name of ['desk-top','chair-seat','bookcase-shelf','desk-cup','shelf-top-cup'])assert.ok(parts.some(p=>p.endsWith(name)),name);
+ assert.deepEqual(buildToyTown(town.cells),town);
+});
