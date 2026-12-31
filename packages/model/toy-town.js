@@ -1,8 +1,9 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.11';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.11';
+import {validatedAccents} from './toy-interior.js?v=0.9.12';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.12';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.12';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -55,7 +56,8 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  const accents=validatedAccents(c);
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(accents.length?{accents}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');

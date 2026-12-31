@@ -1,9 +1,9 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents} from '../../packages/model/index.js?v=0.9.11';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders} from '../../packages/camera/index.js?v=0.9.11';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.11';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.11';
-import {loadStressPlan} from './stress-plan.js?v=0.9.11';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.11';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorAccent} from '../../packages/model/index.js?v=0.9.12';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders} from '../../packages/camera/index.js?v=0.9.12';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.12';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.12';
+import {loadStressPlan} from './stress-plan.js?v=0.9.12';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.12';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
@@ -76,7 +76,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.11',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.12',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -146,12 +146,12 @@ function actAt(x,y){
  }
  if(inside&&category==='room'){
   if(!cell||owner.kind)return;
-  if(!same(inside,cell))openRoom(cell);
-  furnishRoom(cell,false);return;
+  const current=same(inside,cell);if(!current)openRoom(cell);
+  furnishRoom(cell,false,current?hit:null);return;
  }
  if(category==='inside'){
   if(!cell||owner.kind){notice('Tap a house to open a room.');return}
-  openRoom(cell);furnishRoom(cell,false);return;
+  const current=inside&&same(inside,cell);if(!current)openRoom(cell);furnishRoom(cell,false,current?hit:null);return;
  }
  if(category!=='room'){
   let t;
@@ -182,10 +182,15 @@ function actAt(x,y){
  const additions=label==='Make house'?housePlan(t,seed,house,color,town.cells):[{...t,seed,house,color,kit:2}];
  replace([...town.cells,...additions],{anchor:site(t),label:label==='Make house'?'Sadie is making a house':label==='Add floor'?'Sadie is adding a floor':'Sadie is adding a room'});
 }
-function furnishRoom(cell,again){
+function furnishRoom(cell,again,hit=null){
  const selected=by(cell.x,cell.y,cell.z);
- if(selected.furnishSeed!==undefined&&!again){refresh();return}
- replace(town.cells.map(c=>same(c,cell)?{...c,furnishSeed:freshSeed()}:c),{anchor:site(cell),label:'Sadie is furnishing this room'});
+ if(selected.furnishSeed!==undefined&&!again){
+  if(!hit){refresh();return}
+  const accent=planInteriorAccent(town,selected,hit,freshSeed());
+  if(!accent){notice('That spot is full. Try a clear surface or corner.');return}
+  replace(town.cells.map(c=>same(c,cell)?{...c,accents:[...(c.accents??[]),accent]}:c),{anchor:hit.point,label:'Sadie is adding a '+accent.kind});return;
+ }
+ replace(town.cells.map(c=>{if(!same(c,cell))return c;const {accents,...room}=c;return {...room,furnishSeed:freshSeed()}}),{anchor:site(cell),label:'Sadie is furnishing this room'});
 }
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function pan(dx,dy){const {w,h}=dimensions(),u=cameraFrame(view,w/h).verticalSpan/h;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
@@ -264,7 +269,7 @@ $('profile-test').onclick=async()=>{
   await phase('overview-pan',24,t=>focus(-5+10*t,-3+6*t,.24));
   await phase('close-pan',24,t=>focus(-5+10*t,-3+6*t,4));
   await phase('wide-to-close',24,t=>focus(0,0,.24*Math.pow(4/.24,t)));
-  const report={version:'0.9.11',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases};
+  const report={version:'0.9.12',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases};
   output.value=JSON.stringify(report,null,2);output.hidden=false;actions.hidden=false;status.textContent='Performance test complete. Copy or download the report.';
  }catch(error){status.textContent=error.message;actions.hidden=false;$('copy-profile').hidden=true;$('download-profile').hidden=true}
  finally{profiling=false;view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh()}
