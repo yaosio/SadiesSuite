@@ -1,10 +1,11 @@
+import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.9.30';
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.9.29';
-import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.29';
-import {visibleToyIds} from './visible-set.js?v=0.9.29';
-import {createPieceLibrary} from './pieces.js?v=0.9.29';
-import {createSurfacePainter} from './surface-paint.js?v=0.9.29';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.9.30';
+import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.30';
+import {visibleToyIds} from './visible-set.js?v=0.9.30';
+import {createPieceLibrary} from './pieces.js?v=0.9.30';
+import {createSurfacePainter} from './surface-paint.js?v=0.9.30';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false,toyGround=false,streamView=false,cacheOverview=true,partialOverview=true}={}){
@@ -96,10 +97,20 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
   scene.updateMatrixWorld(true);
  }
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+ let lastMeshReconcile=null;
  function sync(snapshot,selected,ghost,guide,preparedJoins,wantedIds=null,subsetChanged=false){
   if(previous!==snapshot||subsetChanged){
-   const wanted=new Set(wantedIds??snapshot.pieces.map(p=>p.id)),{masks:joined,hulls,components}=preparedJoins??deriveJoinState(snapshot),descriptors=new Map(snapshot.pieces.map(p=>[p.id,p])),materialKeys=new Set(),geometryKeys=new Set();let shadowChanged=false;
-   for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
+   const wanted=new Set(wantedIds??snapshot.pieces.map(p=>p.id)),joins=preparedJoins??deriveJoinState(snapshot),{masks:joined,hulls,components}=joins,descriptors=new Map(snapshot.pieces.map(p=>[p.id,p])),materialKeys=new Set(),geometryKeys=new Set();let shadowChanged=false;
+   let visualKeys=null;
+   if(streamView&&previous!==snapshot){
+    const oldRecords=[...pieces].map(([id,m])=>({id,key:m.userData.visualKey,shape:m.userData.pieceShape}));
+    const nextRecords=snapshot.pieces.filter(p=>wanted.has(p.id)).map(p=>({id:p.id,key:pieceVisualKey(p,joins,descriptors),shape:p.shape}));
+    visualKeys=new Map(nextRecords.map(r=>[r.id,r.key]));
+    const plan=reconcileVisualRecords(oldRecords,nextRecords),old=new Map(pieces);pieces.clear();
+    for(const a of plan.assignments)if(a.previousId!==null){const m=old.get(a.previousId);m.userData.pieceId=a.nextId;pieces.set(a.nextId,m)}
+    for(const id of plan.removed){const m=old.get(id);painter.remove(m);group.remove(m);shadowChanged=true}
+    lastMeshReconcile=plan.stats;
+   }else for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     if(!wanted.has(piece.id))continue;
     let m=pieces.get(piece.id);
@@ -113,11 +124,14 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
      m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
      m.userData.transformKey=transformKey;shadowChanged=true;
     }
-    const root=components[piece.id],component=root?{id:root,origin:descriptors.get(root).position}:null;
-    const finishKey=[piece.color,piece.material,piece.tint,root,...(component?.origin??[])].join('|');
+    const root=components[piece.id],origin=root?descriptors.get(root).position:null;
+    const component=root?{id:streamView?'origin:'+origin.join('|'):root,origin}:null;
+    const finishKey=[piece.color,piece.material,piece.tint,component?.id,...(origin??[])].join('|');
     if(m.userData.finishKey!==finishKey){library.setColor(m,piece.color,piece.material,piece.tint,component);m.userData.finishKey=finishKey}
     materialKeys.add(m.material.userData.cacheKey);
-    painter.update(m,piece.art??[]);
+    const visual=streamView?(visualKeys?.get(piece.id)??(previous===snapshot&&m.userData.visualKey!==undefined?m.userData.visualKey:pieceVisualKey(piece,joins,descriptors))):undefined;
+    if(!streamView||m.userData.visualKey!==visual)painter.update(m,piece.art??[]);
+    if(streamView)m.userData.visualKey=visual;
    }
    library.pruneMaterials(materialKeys);library.pruneGeometry(geometryKeys);previous=snapshot;if(shadowChanged)renderer.shadowMap.needsUpdate=true;
   }
@@ -315,12 +329,12 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
    if(overviewDirty||!overview.matches(state,snapshot)){
     const t=performance.now(),joins=preparedJoins??deriveJoinState(snapshot),byId=new Map(snapshot.pieces.map(p=>[p.id,p]));
     const records=snapshot.pieces.map(p=>({position:p.position,half:halfExtents(p),
-     signature:JSON.stringify([p.shape,p.position,p.size,p.rotation,p.tilt,p.color,p.material,p.tint,p.art,joins.masks[p.id]??0,joins.hulls[p.id]?.key??null,byId.get(joins.components[p.id])?.position??null])}));
+     signature:pieces.get(p.id)?.userData.visualKey??pieceVisualKey(p,joins,byId)}));
     const baked=overview.capture(scene,state,snapshot,records,overviewDirty);
     lastBakeDispatchMs=performance.now()-t;lastBakeTiles=baked.tiles;lastBakeCalls=baked.calls;if(baked.tiles)overviewBakes++;overviewDirty=false
    }
    overview.render(state,f);
   }else renderer.render(scene,camera);
  }
- return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs,lastBakeTiles,lastBakeCalls}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs,lastBakeTiles,lastBakeCalls,meshReconcile:lastMeshReconcile}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }

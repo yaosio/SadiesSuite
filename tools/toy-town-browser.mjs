@@ -14,7 +14,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.9.29');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
+ await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.9.30');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
  assert.equal(await page.locator('#fill-test').isVisible(),false);assert.equal(await page.locator('#profile-test').isVisible(),false);
  const rect=await page.locator('#town').boundingBox(),span=13/1.65*Math.max(1,1.05/(rect.width/rect.height)),u=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
@@ -125,6 +125,8 @@ try{
   const e=report.edits[name][edit];assert.ok(e.firstRenderedMs>0);assert.ok(e.workerBreakdown.total>0);assert.ok(e.workerBreakdown.replayed>=0&&e.workerBreakdown.replayed<=e.workerBreakdown.total);assert.ok(e.overviewBakes>=1);
  }
  assert.equal(await stress.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-test-v1')).length),188,'temporary edit benchmark restores the fixture');
+ assert.ok(report.edits.early.remove.meshReconcile.remapped>1000,'renumbered unchanged pieces keep actual live meshes');
+ assert.ok(report.edits.early.remove.meshReconcile.created<50,'local removal does not recreate the town');
  console.log('Local browser benchmark report:',JSON.stringify(report));
  const profileDownload=stress.waitForEvent('download');await stress.locator('#download-profile').click();assert.equal((await profileDownload).suggestedFilename(),'sadies-phone-performance.txt');
  assert.deepEqual(await save(),normalBefore);await stress.close();
