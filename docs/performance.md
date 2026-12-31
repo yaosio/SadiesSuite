@@ -18,9 +18,22 @@ Reproduce the current workload with `node tools/benchmark-direct-shape.mjs`. To 
 
 ## Renderer / interaction
 
-The actual mobile-sized Chromium scale fixture has 200 houses across 437 × 432 units, including 7,789 ordinary instances. Home fits the portrait viewport. A settled wide-pan render uses one exact cached draw, with 64 coarse capture groups versus 200 fine scene chunks; the capture itself used 2,179 draw calls. An actual local garden edit and a real whole-house Shape drag each change one owner and rebuild one affected chunk, with every other placement unchanged. The actual stretch/bend/move/inspect/undo sequence returns dynamic join geometry cache count from its initial 6 back to 6. Bent pieces batch by compatible material, and dynamic join geometry is pruned when no current template or focus owns it.
+The actual mobile-sized Chromium scale fixture has 200 houses across 437 × 432 units, including 7,789 ordinary instances. Home fits the portrait viewport. A settled wide-pan render uses one exact cached draw, with 64 coarse capture groups versus 200 fine scene chunks; the capture itself used 2,179 draw calls. An actual local garden edit changes one owner and rebuilds its affected chunk. A grabbed Shape owner now has an independent render group: unchanged neighbors are not rebatch-built during same-topology movement, and the owner returns to its static chunk on release. The actual stretch/bend/move/inspect/undo sequence returns dynamic join geometry cache count from its initial 6 back to 6. Bent pieces batch by compatible material, and dynamic join geometry is pruned when no current template or focus owns it.
 
 Relevant current browser commands: `npm run check:direct-shape`, `check:direct-town`, `check:direct-furnishing`, `check:direct-scale`. They exercise actual gestures, model persistence, Undo, curved rendering and reveal through the normal entry point. The [dated benchmark reports](benchmarks/) contain earlier prototype/device evidence, not current A36-frame-rate claims. Re-measure on the physical A36 before claiming equivalent real-device timings.
+
+## Shape render latency
+
+Actual 390 × 844 touch-browser benchmark: bend a four-room house through positive and negative curvature, with and without the furnished cutaway. The same input produces the same independently validated final plan. Before retaining templates, a changed sample rebuilt the curved exterior and, when focused, its furnished cutaway. Indexed sections, reusable dynamic buffers, stable cutaway materials, and a temporary owner group eliminate that repeated work. Input samples and display updates share one animation frame. The nearest visible Shape house can warm exact subdivision data in short idle slices; this stops on touch and does not precompute the town.
+
+| Changed frame (local software Chromium) | Before | Current (1 s idle preparation) |
+|---|---:|---:|
+| Exterior median | 67.1 ms | 2.9 ms |
+| Furnished cutaway median | 713.6 ms | 10.5 ms |
+| Exterior p95 | 173.7 ms | 6.7 ms |
+| Furnished cutaway p95 | 1285.4 ms | 28.8 ms |
+
+The first changed frame still has one-time geometry and render preparation (22.7 ms exterior, 140.1 ms cutaway in this warmed trial); an immediate cold gesture may take longer. Model preview median was about 0.4 ms in the current trial. No physical phone FPS claim is made. Reproduce the immediate-input benchmark with `npm run check:direct-shape-perf`, or set `SHAPE_WARM_MS=1000` for the idle-prepared case. Timing is observational, not a device-independent pass/fail threshold.
 
 ## Middle-distance panning and overview
 

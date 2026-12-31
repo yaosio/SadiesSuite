@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directWorld,directLocal,directPlacement,directRoomRect,directDoor,directRoofCellAt,directCellYaw,arcPoint,arcInverse,arcSafe,arcBounds,buildDirectAssetDetails} from '../packages/model/index.js';
-import {bendGeometry,elasticPoint} from '../packages/view3d/direct-warp.js';
+import {bendGeometry,elasticPoint,updateBentGeometry} from '../packages/view3d/direct-warp.js';
 import * as THREE from '../vendor/three.module.min.js';
 const stroke=(e,b,a,c,o={})=>{assert.ok(e.begin(b,a,o));if(c)e.extend(c);return e.end({tap:!c})};
 const house=(cells,bend=0)=>({kind:'house',id:'p0',anchor:[2,-3],yaw:.6,style:'cottage',color:'cream',variant:0,cells,...(bend?{bend}:{})});
@@ -45,6 +45,18 @@ test('warped real triangle meshes share the boundary between adjacent floors and
  const g=new THREE.BoxGeometry(2.5,.16,2.5),a=bendGeometry(g,new THREE.Matrix4(),.12),b=bendGeometry(g,new THREE.Matrix4().makeTranslation(2.5,0,0),.12);
  const seam=geo=>{const p=geo.getAttribute('position'),set=new Set();for(let i=0;i<p.count;i++){const [x,z]=arcInverse(.12,p.getX(i),p.getZ(i));if(Math.abs(x-1.25)<1e-5)set.add([p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(6)).join(','));assert.ok(Number.isFinite(p.getX(i))&&Number.isFinite(p.getZ(i)))}return set};
  assert.deepEqual(seam(a),seam(b));assert.ok(seam(a).size>=4);for(const geo of [a,b]){const n=geo.getAttribute('normal');assert.equal(n.count,geo.getAttribute('uv').count);for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5);geo.dispose()}g.dispose();
+});
+test('indexed live curvature updates reproduce freshly generated geometry and retain the exact shared tessellation',()=>{
+ const source=new THREE.BoxGeometry(5,.3,2.5),matrix=new THREE.Matrix4().makeTranslation(2.5,.15,0),live=bendGeometry(source,matrix,.02),index=live.index,uv=live.getAttribute('uv'),position=live.getAttribute('position');
+ assert.ok(index.count>position.count);const initialTriangles=index.count/3;
+ for(const k of [.04,-.05,.11,-.08]){
+  assert.ok(updateBentGeometry(live,source,matrix,k,null));const fresh=bendGeometry(source,matrix,k);
+  assert.equal(live.index,index);assert.equal(live.getAttribute('uv'),uv);assert.equal(live.getAttribute('position'),position);assert.equal(fresh.index.count/3,initialTriangles);
+  assert.deepEqual(live.index.array,fresh.index.array);assert.deepEqual(position.array,fresh.getAttribute('position').array);assert.deepEqual(live.getAttribute('normal').array,fresh.getAttribute('normal').array);
+  for(let i=0;i<position.count;i++){const point=new THREE.Vector3().fromBufferAttribute(position,i);assert.ok(live.boundingBox.containsPoint(point));assert.ok(live.boundingSphere.center.distanceTo(point)<=live.boundingSphere.radius+1e-6)}fresh.dispose();
+ }
+ assert.equal(updateBentGeometry(live,source,new THREE.Matrix4(),.04,null),false);assert.equal(updateBentGeometry(live,source,matrix,0,null),false);
+ live.dispose();source.dispose();
 });
 test('local shape preview passes independent full replay at every accepted point, keeps other owner records immutable, and commits once',()=>{
  const e=createDirectEditor(emptyDirectPlan(91));stroke(e,'path',[-10,0],[10,0]);const h=stroke(e,'building',[0,4]).places[0];stroke(e,'building',[12,8]);stroke(e,'garden',[9,-4]);const prior=e.snapshot(),other=prior.places.filter(p=>p.id!==h.id);
