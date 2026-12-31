@@ -75,27 +75,44 @@ test('a reusable cup fits multiple declared support surfaces and the study uses 
 
 test('versioned room recipes preserve legacy saves; new reusable details use checked surfaces',async()=>{
  const {createHash}=await import('node:crypto'),{householdSurface,assetOnSurface}=await import('../packages/model/household-objects.js');
- const legacy={};
+ const legacy={},version2={};
  for(const kind of ZONE_KINDS)for(const seed of [0,1,2,123,4294967295]){
   legacy[kind+':'+seed]=zoneBlueprint(kind,seed);
+  version2[kind+':'+seed]=zoneBlueprint(kind,seed,2);
   assert.deepEqual(legacy[kind+':'+seed],zoneBlueprint(kind,seed,1));
  }
  assert.equal(createHash('sha256').update(JSON.stringify(legacy)).digest('hex'),'e3e8f7c83e9d3b97867c5f38faa38b2afada492e1075564478880d56aaba1747');
- assert.throws(()=>zoneBlueprint('living',0,3),/version/);
+ assert.equal(createHash('sha256').update(JSON.stringify(version2)).digest('hex'),'3a50f25178c27bf1267d6fa101f67e43414a9ac21a4494885b639255858f905a');
+ assert.throws(()=>zoneBlueprint('living',0,4),/version/);
  let town=buildToyTown(cells());
  for(let i=0;i<5;i++){
   const cell=town.cells[i],zone=planInteriorZone(town,cell,{point:[i*2.5,.16,0]},123+i);
-  assert.ok(zone);assert.equal(zone.version,2);
+  assert.ok(zone);assert.equal(zone.version,3);
   town=buildToyTown(town.cells.map(c=>c===cell?{...c,zones:[zone]}:c));
  }
  const names=Object.values(town.owners).map(o=>o.part);
- for(const name of ['toaster','serving-plate','fruit','shelf-top-preserve-jar'])assert.ok(names.some(n=>n.endsWith(name)),name);
+ for(const name of ['toaster','serving-plate','fruit','shelf-top-preserve-jar','basin-side-sink','faucet-mouth-tap'])assert.ok(names.some(n=>n.endsWith(name)),name);
  assert.equal(names.filter(n=>n.endsWith('-fruit')).length,3);
  assert.deepEqual(buildToyTown(JSON.parse(JSON.stringify(town.cells))),town);
  const legacyCells=town.cells.map(c=>c.zones?{...c,zones:c.zones.map(({version,...z})=>z)}:c);
  assert.ok(!Object.values(buildToyTown(legacyCells).owners).some(o=>o.part.endsWith('toaster')));
- assert.throws(()=>buildToyTown(town.cells.map(c=>c.zones?{...c,zones:c.zones.map(z=>({...z,version:3}))}:c)),/Invalid interior group/);
+ assert.throws(()=>buildToyTown(town.cells.map(c=>c.zones?{...c,zones:c.zones.map(z=>({...z,version:4}))}:c)),/Invalid interior group/);
  const plate=householdSurface([0,.125,0],[.35,.34],['fruit']);
  assert.deepEqual(assetOnSurface('fruit',plate,[.09,-.07]),[.09,.125,-.07]);
  assert.equal(assetOnSurface('fruit',plate,[.15,0]),null);
+});
+
+test('new kitchen uses real supported sink and faucet with seeded cooking or toast appliances',()=>{
+ for(let seed=0;seed<20;seed++){
+  const bp=zoneBlueprint('kitchen',seed,3);
+  assert.equal(bp.pieces.filter(p=>p.part.endsWith('sink')).length,5);
+  assert.equal(bp.pieces.filter(p=>p.part.endsWith('tap')).length,3);
+  assert.ok(bp.pieces.some(p=>p.part===(seed%2?'toaster':'cooktop')));
+  const base=buildToyTown(cells(3)),cell=base.cells[1];
+  // The shared exact planner checks the complete assembled model, rather
+  // than relying on the asset footprints alone to establish no overlap.
+  const zone=planInteriorZone(base,cell,{point:[2.5,.16,0]},seed,{kinds:['kitchen']});assert.ok(zone);
+  const built=buildToyTown(base.cells.map(c=>c===cell?{...c,zones:[zone]}:c));
+  assert.deepEqual(built,buildToyTown(built.cells,{certificate:false}));
+ }
 });
