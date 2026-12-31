@@ -1,7 +1,7 @@
 import {touchAction} from './touch-action.js?v=0.12.2';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.14.0';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.14.0';
-import {createDirectView} from '../../packages/view3d/index.js?v=0.14.0';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.14.1';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.14.1';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.14.1';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v3':showcase?'sadies-direct-showcase-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
@@ -9,7 +9,8 @@ let frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=nu
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const hints={building:'Tap ground or roof to build · Pinch to look inside',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull a wall to grow · Grab the roof to move'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.14.0')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
+let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.14.1')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
+const atlasEnabled=!(diagnostic&&params.has('no-atlas')),atlas=createDirectAtlas($('town-atlas'));
 const adapter=createDirectView(canvas,{invalidate:schedule,coarseLive:!(diagnostic&&params.has('fine-batches')),pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
@@ -17,13 +18,14 @@ function draw(){
  const started=diagnostic?performance.now():0,p=editor.snapshot();
  if(floorTween){const t=Math.min(1,(performance.now()-floorTween.start)/250),a=t*t*(3-2*t);view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:floorTween.from+(floorTween.to-floorTween.from)*a,zoom:view.zoom,range:'direct'});if(t===1)floorTween=null;else schedule()}
  let visual=editor.visualPreview();if(!visual&&settleVisual){const t=Math.min(1,(performance.now()-settleVisual.started)/230),residual=Math.round(settleVisual.residual*(1-t)**3*20)/20;if(t>=1||!residual)settleVisual=null;else{visual={...settleVisual,residual};schedule()}}
- adapter.draw(view,p,{animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,visual});animateNext=false;
+ const map=atlasEnabled?atlas.draw(view,p,shapeSelected):{opacity:0,full:false,visibleHouses:0,ms:0};$('atlas-tag').hidden=map.opacity<.6;
+ adapter.draw(view,p,{skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,visual});animateNext=false;
  const s=adapter.stats(),g=editor.statistics(),houses=p.places.filter(v=>v.kind==='house'),rooms=houses.reduce((n,h)=>n+h.cells.length+(h.upper?.length??0),0);
  updateShapeMode();
  Object.assign(canvas.dataset,{inspect:s.focus??'',interiorFade:s.interiorFade??0,interiorLevel:s.interiorLevel??0,brush,roads:p.roads.length,places:p.places.length,houses:houses.length,rooms,instances:s.instances,drawCalls:s.drawCalls,animations:s.animations,settled:s.settled,chunks:s.chunks,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,queries:g.queries});
- if(diagnostic)Object.assign(canvas.dataset,{shapeSelected:shapeSelected??'',view:JSON.stringify(view),drawMs:(performance.now()-started).toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,lastBakeCalls:s.lastBakeCalls,lastBakeMs:s.lastBakeMs,coarseBuildMs:s.lastCoarseBuildMs,coarseChunks:s.coarseChunks,coarseActive:String(s.coarseActive),geometryCache:s.dynamicGeometries,templates:s.templates,elastic:visual?.residual??0,shapeAction,frame:++frameId});
+ if(diagnostic)Object.assign(canvas.dataset,{shapeSelected:shapeSelected??'',view:JSON.stringify(view),drawMs:(performance.now()-started).toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,lastBakeCalls:s.lastBakeCalls,lastBakeMs:s.lastBakeMs,coarseBuildMs:s.lastCoarseBuildMs,coarseChunks:s.coarseChunks,coarseActive:String(s.coarseActive),geometryCache:s.dynamicGeometries,templates:s.templates,elastic:visual?.residual??0,shapeAction,atlasOpacity:map.opacity,atlasHouses:map.visibleHouses,atlasDrawMs:map.ms,renderSkipped:String(s.renderSkipped),frame:++frameId});
  const focused=houses.find(v=>v.id===s.focus),level=Math.round(focusLevel??s.interiorLevel??0);
- $('hint').textContent=brush==='building'&&s.interiorFade>.25?'Drag to look around · Tap Build to close':brush==='shape'?(shapeAction==='bend'?'Grab either end and drag to curve':gesture==='build'&&visual?'Pull to grow · Release to settle':'Pull a wall to grow · Grab roof/floor to move'):hints[brush];
+ $('hint').textContent=map.opacity>.6&&brush==='path'?'Draw between places · Doorways snap close':map.opacity>.6&&brush==='building'?'Tap grass to build · Pinch in for details':brush==='building'&&s.interiorFade>.25?'Drag to look around · Tap Build to close':brush==='shape'?(shapeAction==='bend'?'Grab either end and drag to curve':gesture==='build'&&visual?'Pull to grow · Release to settle':'Pull a wall to grow · Grab roof/floor to move'):hints[brush];
  const showFloors=!!(focused&&directLevels(focused)>1&&s.interiorFade>.2);
  $('direct-floors').hidden=!showFloors;if(showFloors){$('direct-floor-label').textContent='Floor '+(Math.min(level,directLevels(focused)-1)+1);$('direct-floor-down').disabled=level<=0;$('direct-floor-up').disabled=level>=directLevels(focused)-1}
  const empty=!p.roads.length&&!p.places.length;$('welcome').hidden=!empty;$('undo').disabled=!history.length;$('new-town').disabled=empty;
@@ -40,7 +42,7 @@ function commitBuild(tap=false){
  else if(brush==='shape'&&dragged&&!preview?.residual)notice('Try pulling in another direction or give it some space.');
  if(editor.outcome())notice(editor.outcome());
 }
-function choose(next){const previous=brush;brush=next;if(next==='shape'&&previous!=='shape')shapeAction='pull';if(next==='building'){inspectionEnabled=false;zoomRoom=null;focusHint=null;focusLevel=null}if(next!=='shape')shapeSelected=null;for(const b of $('brushes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));$('hint').textContent=hints[brush];schedule()}
+function choose(next){const previous=brush;brush=next;if(next==='shape'&&previous!=='shape')shapeAction='pull';if(next==='building'){inspectionEnabled=false;zoomRoom=null;focusHint=null;focusLevel=null}if(next!=='shape')shapeSelected=null;for(const b of $('brushes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));$('hint').textContent=hints[brush];updateShapeMode();schedule()}
 for(const b of $('brushes').querySelectorAll('button'))touchAction(b,()=>{if(!pointers.size)choose(b.dataset.brush)});
 for(const b of $('shape-mode').querySelectorAll('button'))touchAction(b,()=>{if(!pointers.size){shapeAction=b.dataset.shapeAction;schedule()}});
 function updateShapeMode(){const bar=$('shape-mode');bar.hidden=brush!=='shape';for(const b of bar.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.shapeAction===shapeAction))}
@@ -120,7 +122,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&(e.button!==0||e.shiftKey)){gesture='navigate';return}
  tapStart={x:e.clientX,y:e.clientY};dragged=false;
  if(brush==='building'&&inspectionEnabled&&(adapter.stats().interiorFade??0)>.25){gesture='inspect-pan';return}
- settleVisual=null;dragOffset=[0,0];const p=world(e),hit=brush==='shape'?adapter.pickShapeHit(e.clientX,e.clientY,editor.snapshot()):brush==='erase'?adapter.pickPlaceHit(e.clientX,e.clientY,editor.snapshot(),true):adapter.pickHouseHit(e.clientX,e.clientY,editor.snapshot());
+ settleVisual=null;dragOffset=[0,0];const p=world(e),mapPick=atlasEnabled&&atlasAmount(view.zoom)>.6,hit=mapPick?atlas.hit(view,editor.snapshot(),e.clientX,e.clientY,brush==='erase'):brush==='shape'?adapter.pickShapeHit(e.clientX,e.clientY,editor.snapshot()):brush==='erase'?adapter.pickPlaceHit(e.clientX,e.clientY,editor.snapshot(),true):adapter.pickHouseHit(e.clientX,e.clientY,editor.snapshot());
  if(brush==='shape'){
   if(!hit?.place||hit.place.kind!=='house'){gesture='navigate';shapeSelected=null;schedule();return}
   shapeSelected=hit.place.id;if(inspectionEnabled)focusHint=directPlacement(hit.place).center;dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
@@ -129,6 +131,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:shapeAction==='bend'?'bend':'stretch',edge})){prior=editor.snapshot();gesture='build';schedule()}return
  }
 
+ if(p&&mapPick&&hit?.place.kind==='house'&&brush==='path'){const door=directDoor(hit.place);dragOffset=[door.approach[0]-p[0],door.approach[1]-p[1]]}
  if(p&&hit&&brush==='building')dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
  if(p&&editor.begin(brush,hit?.place.kind==='garden'?hit.point:world(e),{houseId:hit?.place.kind==='house'?hit.place.id:null,cell:hit?.cell,face:hit?.face,roof:!!hit?.roof&&(adapter.stats().interiorFade??0)<.35})){prior=editor.snapshot();gesture='build'}
 });
@@ -153,7 +156,7 @@ function finish(e,cancel=false){
   else if(cancel){editor.cancel();animateNext=false}
   else if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5){
    commitBuild(true);
-  }else{const before=editor.snapshot(),p=world(e);if(p)editor.extend(p);if(before!==editor.snapshot())animateNext=true;commitBuild()}
+  }else{const before=editor.snapshot(),mapHit=brush==='path'&&atlasEnabled?atlas.hit(view,before,e.clientX,e.clientY):null,p=mapHit?.place.kind==='house'?directDoor(mapHit.place).approach:world(e);if(p)editor.extend(p);if(before!==editor.snapshot())animateNext=true;commitBuild()}
  }
  if(!pointers.size){gesture=null;prior=null;tapStart=null;dragged=false;dragOffset=[0,0];zoomRoom=null}schedule();
 }

@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {arcPoint} from '../model/index.js?v=0.14.0';
+import {arcPoint} from '../model/index.js?v=0.14.1';
 const STEP=.25,EPS=1e-7;
 function lerp(a,b,t){return a.map((x,i)=>x+(b[i]-x)*t)}
 function mix(a,b,t){return {p:lerp(a.p,b.p,t),n:lerp(a.n,b.n,t),uv:lerp(a.uv,b.uv,t)}}
