@@ -4,8 +4,9 @@
 // two Jacobian columns have length <= .54 and ||D displacement|| < .764.
 // Identity + displacement is globally injective and has a unique
 // contraction inverse. All geometry uses this same mapping.
-const CELL=2.5,MIN=-15,MAX=15,SIDE=MAX-MIN+3,MAX_NODES=256,MAX_SHIFT=6,MAX_DIFF=.36*CELL,EPS=1e-8;
-const gridIndex=(x,z)=>((z-MIN+1)*SIDE+x-MIN+1)*2;
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.15.9';
+const CELL=DIRECT_LIMITS.room,MAX=DIRECT_LIMITS.localCell+3,MIN=-MAX,MAX_NODES=DIRECT_LIMITS.maxFlexNodes,MAX_DIFF=.36*CELL,EPS=1e-8;
+const gridIndex=(field,x,z)=>((z-field.minZ+1)*field.width+x-field.minX+1)*2;
 const key=(x,z)=>x+','+z;
 const round=n=>Math.round(n*10000)/10000;
 const fields=new WeakMap();
@@ -14,7 +15,7 @@ export function validFlex(nodes){
  if(!Array.isArray(nodes)||!nodes.length||nodes.length>MAX_NODES)return false;
  const by=new Map();
  for(const n of nodes){
-  if(!Array.isArray(n)||n.length!==4||!n.slice(0,2).every(v=>Number.isInteger(v)&&v>=MIN&&v<=MAX)||!n.slice(2).every(Number.isFinite)||Math.hypot(n[2],n[3])>MAX_SHIFT+EPS||by.has(key(n[0],n[1])))return false;
+  if(!Array.isArray(n)||n.length!==4||!n.slice(0,2).every(v=>Number.isInteger(v)&&v>=MIN&&v<=MAX)||!n.slice(2).every(Number.isFinite)||by.has(key(n[0],n[1])))return false;
   by.set(key(n[0],n[1]),n)
  }
  for(const [x,z,dx,dz] of nodes)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
@@ -24,15 +25,18 @@ export function validFlex(nodes){
 }
 export function flexField(nodes){
  if(!nodes?.length)return null;if(fields.has(nodes))return fields.get(nodes);
- const data=new Float64Array(SIDE*SIDE*2);let xmin=Infinity,xmax=-Infinity,zmin=Infinity,zmax=-Infinity;
- for(const [x,z,a,b] of nodes){const i=gridIndex(x,z);data[i]=a;data[i+1]=b;xmin=Math.min(xmin,(x-1.5)*CELL);xmax=Math.max(xmax,(x+.5)*CELL);zmin=Math.min(zmin,(z-1.5)*CELL);zmax=Math.max(zmax,(z+.5)*CELL)}
- const field={data,xmin,xmax,zmin,zmax};fields.set(nodes,field);return field
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ for(const [x,z] of nodes){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z)}
+ // Only allocate the actual sparse control rectangle plus one zero
+ // border. A tiny house does not pay for the whole allowable world.
+ const width=maxX-minX+3,height=maxZ-minZ+3,data=new Float64Array(width*height*2),field={data,minX,maxX,minZ,maxZ,width,height,xmin:(minX-1.5)*CELL,xmax:(maxX+.5)*CELL,zmin:(minZ-1.5)*CELL,zmax:(maxZ+.5)*CELL};
+ for(const [x,z,a,b] of nodes){const i=gridIndex(field,x,z);data[i]=a;data[i+1]=b}fields.set(nodes,field);return field
 }
 // Output mapped point and the full 2x2 Jacobian in reusable storage.
 export function flexSample(field,x,z,out){
  out[0]=x;out[1]=z;out[2]=1;out[3]=0;out[4]=0;out[5]=1;
  if(!field||x<=field.xmin||x>=field.xmax||z<=field.zmin||z>=field.zmax)return out;
- const u=x/CELL+.5,v=z/CELL+.5,i=Math.floor(u),j=Math.floor(v),tx=u-i,tz=v-j,s=tx*tx*(3-2*tx),t=tz*tz*(3-2*tz),ds=6*tx*(1-tx)/CELL,dt=6*tz*(1-tz)/CELL,a=gridIndex(i,j),b=a+2,c=a+SIDE*2,d=c+2,q=field.data;
+ const u=x/CELL+.5,v=z/CELL+.5,i=Math.floor(u),j=Math.floor(v),tx=u-i,tz=v-j,s=tx*tx*(3-2*tx),t=tz*tz*(3-2*tz),ds=6*tx*(1-tx)/CELL,dt=6*tz*(1-tz)/CELL,a=gridIndex(field,i,j),b=a+2,c=a+field.width*2,d=c+2,q=field.data;
  for(let k=0;k<2;k++){
   const p=q[a+k],r=q[b+k],m=q[c+k],n=q[d+k],bottom=p+(r-p)*s,top=m+(n-m)*s;
   out[k]+=bottom+(top-bottom)*t;
@@ -55,7 +59,7 @@ export function flexBounds(nodes,xmin,xmax,zmin,zmax){
  for(const x of coords(xmin,xmax))for(const z of coords(zmin,zmax)){flexSample(f,x,z,out);a=Math.min(a,out[0]);b=Math.max(b,out[0]);c=Math.min(c,out[1]);d=Math.max(d,out[1])}
  return [a,b,c,d]
 }
-export function flexAffects(nodes,xmin,xmax,zmin,zmax){const f=flexField(nodes);if(!f||xmax<=f.xmin||xmin>=f.xmax||zmax<=f.zmin||zmin>=f.zmax)return false;for(let j=Math.max(MIN,Math.floor(zmin/CELL+.5));j<=Math.min(MAX,Math.ceil(zmax/CELL+.5));j++)for(let i=Math.max(MIN,Math.floor(xmin/CELL+.5));i<=Math.min(MAX,Math.ceil(xmax/CELL+.5));i++){const k=gridIndex(i,j);if(f.data[k]||f.data[k+1])return true}return false}
+export function flexAffects(nodes,xmin,xmax,zmin,zmax){const f=flexField(nodes);if(!f||xmax<=f.xmin||xmin>=f.xmax||zmax<=f.zmin||zmin>=f.zmax)return false;for(let j=Math.max(f.minZ,Math.floor(zmin/CELL+.5));j<=Math.min(f.maxZ,Math.ceil(zmax/CELL+.5));j++)for(let i=Math.max(f.minX,Math.floor(xmin/CELL+.5));i<=Math.min(f.maxX,Math.ceil(xmax/CELL+.5));i++){const k=gridIndex(f,i,j);if(f.data[k]||f.data[k+1])return true}return false}
 // Local grip adds a compact radial displacement field relative to the
 // immutable start of the gesture. The caller backs off rejected
 // proposals and runs the ordinary collision/entrance/shape checks.

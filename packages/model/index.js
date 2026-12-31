@@ -2,12 +2,12 @@ import {potentialNeighbors,curvedCandidates} from './join-neighbors.js?v=0.10.4'
 import {SHAPE_HULLS} from './shape-hulls.js?v=0.10.4';
 import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.10.4';
 import {contactPlane,collar} from './curved-join.js?v=0.10.4';
-import {aabbGridSeparated} from './aabb-certificate.js?v=0.10.4';
+import {aabbGridSeparated,visitGridPairs} from './aabb-certificate.js?v=0.10.4';
 import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.10.4';
 import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.13.0';
 import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.10.4';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.15.8';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.15.8';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.15.9';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.15.9';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -1035,8 +1035,9 @@ function townUsage(recipe){
  return {pieces,segments,samples};
 }
 function fitsTownBudget(usage){return usage.pieces<=maxPieces&&usage.segments<=MAX_ART_SEGMENTS&&usage.samples<=MAX_ART_SAMPLES}
-function checkedTownRecipe(cells){
- const recipe=townRecipe(cells),{pieces,segments,samples}=townUsage(recipe);
+function checkedTownRecipe(cells){return checkedRecipeBudget(townRecipe(cells))}
+function checkedRecipeBudget(recipe){
+ const {pieces,segments,samples}=townUsage(recipe);
  if(pieces>maxPieces)throw Error('This town is very detailed: '+pieces+' pieces (limit '+maxPieces+').');
  if(segments>MAX_ART_SEGMENTS)throw Error('This town is very detailed: '+segments+' paint strokes (limit '+MAX_ART_SEGMENTS+').');
  if(samples>MAX_ART_SAMPLES)throw Error('This town is very detailed: '+samples+' paint points (limit '+MAX_ART_SAMPLES+').');
@@ -1069,33 +1070,71 @@ function townResult(recipe,model){
 function allAabbsSeparated(pieces){
  return aabbGridSeparated(pieces,cachedHalfExtents,broadOverlap,CONTACT_EPS);
 }
-function certifiedTownModel(recipe){
- const pieces=[],art=new Map(),groups=[];
+// Bulk generation is not a succession of document edits. Enumerate
+// the exact broad-phase pairs once for the complete immutable recipe,
+// then check each surviving add against the same *prefix* join state
+// ordinary edits use, including artwork already applied at that point.
+// A potential overlap still falls back to ordinary replay for its exact
+// error. No final join state is used as a substitute for an earlier one.
+function prefixRecipeSeparated(pieces,paintEvents,report){
+ if(allAabbsSeparated(pieces))return true;
+ const halves=pieces.map(cachedHalfExtents),boxes=pieces.map((p,i)=>[p.position.map((v,a)=>v-halves[i][a]),p.position.map((v,a)=>v+halves[i][a])]),candidates=pieces.map(()=>[]),joinNeighbors=pieces.map(()=>[]);
+ // A possible flush or curved join requires the same finish and
+ // touching AABBs. Pad generously: extras are checked, never removed.
+ const pad=.001;
+ visitGridPairs(boxes,pad,(i,j)=>{
+  const a=pieces[i],b=pieces[j];if(broadOverlap(a,b,halves[i]))candidates[i].push(j);
+  if(eligibleCurved(a)&&eligibleCurved(b)&&joinFinish(a)===joinFinish(b)&&[0,1,2].every(k=>Math.abs(a.position[k]-b.position[k])<=halves[i][k]+halves[j][k]+pad)){joinNeighbors[i].push(j);joinNeighbors[j].push(i)}
+  return true
+ });
+ const prefix=[];let paintAt=0;
+ for(let i=0;i<pieces.length;i++){
+  while(paintAt<paintEvents.length&&paintEvents[paintAt].at===i){
+   const event=paintEvents[paintAt++],p=prefix[event.index];
+   prefix[event.index]=validatedPiece({...p,art:[...p.art,event.segment]})
+  }
+  const candidate=pieces[i];let state=null;
+  for(const j of candidates[i]){
+   const other=prefix[j];
+   // Ineligible shapes or pieces with no possible prior matching join
+   // retain their original exact hull. Otherwise derive over the whole
+   // prefix, never an incomplete local subset.
+   const canJoin=eligibleCurved(other)&&joinNeighbors[j].some(k=>k<i);
+   if(canJoin&&!state)state=deriveJoinState(prefix);
+   if(piecesOverlap(candidate,canJoin?joinGeometry(other,state):other)){if(report)report.conflict=[candidate.id,other.id];return false}
+  }
+  prefix.push(candidate)
+ }
+ return true
+}
+function certifiedTownModel(recipe,report=null){
+ const pieces=[],art=new Map(),groups=[],paintEvents=[],indices=new Map();
  let groupsStarted=false;
  for(const c of recipe.commands){
   if(c.type==='add'&&!groupsStarted){
    const id='p'+(pieces.length+1),p=validatedPiece({id,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0,art:c.art===undefined?EMPTY_ART:c.art});
-   requireAboveFloor(p);pieces.push(p);art.set(id,[]);
+   requireAboveFloor(p);indices.set(id,pieces.length);pieces.push(p);art.set(id,[]);
   }else if(c.type==='draw-stroke'&&!groupsStarted){
    if(!Array.isArray(c.segments)||c.segments.length<1||c.segments.length>MAX_ART_SEGMENTS)return null;
    const budget={segments:0,samples:0};
-   for(const segment of c.segments){if(!art.has(segment.id))return null;art.get(segment.id).push(validatedArtSegment(segment,budget))}
+   for(const segment of c.segments){if(!art.has(segment.id))return null;const validated=validatedArtSegment(segment,budget);art.get(segment.id).push(validated);paintEvents.push({at:pieces.length,index:indices.get(segment.id),segment:validated})}
   }else if(c.type==='create-group'){
    groupsStarted=true;groups.push({id:'g'+(groups.length+1),ids:c.ids});
   }else return null;
  }
- if(!allAabbsSeparated(pieces))return null;
+ if(!prefixRecipeSeparated(pieces,paintEvents,report))return null;
  // All additions and paint charges are monotone, groups refer to existing
  // IDs only, and the same complete document validator checks final IDs,
  // budgets, shape records and group membership. No collision is skipped
- // without the identical broad-phase rejection certificate above.
+ // without the identical broad-phase and exact prefix hull checks above.
  return buildDocument(pieces.map(p=>art.get(p.id).length?{...p,art:[...p.art,...art.get(p.id)]}:p),pieces.length+1,groups,groups.length+1);
 }
-export function buildToyTown(cells,{certificate=true}={}){
- const recipe=checkedTownRecipe(cells),certified=certificate?certifiedTownModel(recipe):null;if(certified)return townResult(recipe,certified);let model=emptyDocument();
- for(const command of recipe.commands)model=applyCommand(model,command);
+function buildRecipeModel(recipe,certificate=true){
+ const report={},certified=certificate?certifiedTownModel(recipe,report):null;if(certified)return townResult(recipe,certified);let model=emptyDocument();
+ try{for(const command of recipe.commands)model=applyCommand(model,command)}catch(e){if(report.conflict)e.townConflict=report.conflict.map(id=>({id,...recipe.owners[id]}));throw e}
  return townResult(recipe,model);
 }
+export function buildToyTown(cells,{certificate=true}={}){return buildRecipeModel(checkedTownRecipe(cells),certificate)}
 // Retain bounded, immutable checkpoints from ONLY the previous successful
 // deterministic recipe. An exact matching command prefix has the exact
 // same intermediate model. All changed commands replay normally, with
@@ -1136,7 +1175,7 @@ export {zoneAtPoint,pruneUnsupportedZones};
 
 export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.10.4';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.15.8';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.15.9';
 
 export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.11.0';
 
@@ -1170,7 +1209,7 @@ export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.15.8';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.15.9';
 import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.10.4';
 import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.10.4';
 export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=false}={}){
@@ -1290,22 +1329,22 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.15.8';
+export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.15.9';
 export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.15.8';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.15.8';
-import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.15.8';
-import {furnishDirectRooms} from './direct-furnishing.js?v=0.15.8';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.15.9';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.15.9';
+import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.15.9';
+import {furnishDirectRooms} from './direct-furnishing.js?v=0.15.9';
 const directAssetModels=new Map(),directFurnishedModels=new Map(),directExteriorModels=new Map();
 export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false,exterior=false}={}){
  if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
  const cache=exterior?directExteriorModels:furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
  if(cache.has(key)){const old=cache.get(key);cache.delete(key);cache.set(key,old);return old}
- let cells,result;
+ let cells,result,alreadyFurnished=false,rootFailed=false,rootBudgeted=false,modern=null,rootProposal=null;
  const geometryFailure=e=>/overlap|enclose|budget|bounds|detailed|supported floor/i.test(e.message);
  function checkedShell(basic){
-  const proposed=basic.length>6?subdivideDirectRooms(basic):basic;
+  const proposed=basic===modern&&rootProposal?rootProposal:basic.length>6?subdivideDirectRooms(basic):basic;
   try{result=buildToyTown(proposed);cells=proposed}
   catch(e){if(proposed===basic||!geometryFailure(e))throw e;result=buildToyTown(basic);cells=basic}
  }
@@ -1314,8 +1353,17 @@ export function buildDirectAssetDetails(p,{furnished=false,exterior=false}={}){
   try{result=buildToyTown(shell);cells=shell}
   catch(e){if(!geometryFailure(e))throw e;cells=shell.map(({appearance,...cell})=>cell);result=buildToyTown(cells)}
  }else{
-  const modern=directHomeRooms(p);
-  try{checkedShell(modern)}catch(e){
+  modern=directHomeRooms(p);rootProposal=modern.length>6?subdivideDirectRooms(modern):modern;
+  // The modern room program is a pure proposal, not a partial authored
+  // document. Normal interiors can validate their structural and ruled
+  // furnishings together in one complete batch. If that proposal fails,
+  // keep the exact checked-shell and per-candidate fallback below.
+  if(furnished){
+   const seed=393+p.variant*31,theme=themeFromSeed(seed);
+   try{let full=furnishDirectRooms(rootProposal,seed,theme),recipe=townRecipe(full);if(townUsage(recipe).pieces>maxPieces){rootBudgeted=true;const budget=Math.max(0,maxPieces-townUsage(townRecipe(rootProposal)).pieces);full=furnishDirectRooms(rootProposal,seed,theme,undefined,{pieceBudget:budget});recipe=townRecipe(full)}result=buildRecipeModel(checkedRecipeBudget(recipe));cells=full;alreadyFurnished=true}
+   catch(e){if(!geometryFailure(e))throw e;rootFailed=true}
+  }
+  if(!alreadyFurnished)try{checkedShell(modern)}catch(e){
    if(!geometryFailure(e))throw e;
    try{checkedShell(modern.map(({appearance,...cell})=>cell))}
    catch(plain){
@@ -1325,13 +1373,24 @@ export function buildDirectAssetDetails(p,{furnished=false,exterior=false}={}){
    }
   }
  }
- if(furnished&&!exterior){
+ if(furnished&&!exterior&&!alreadyFurnished){
   const seed=393+p.variant*31,theme=themeFromSeed(seed),shell=cells;
   // A whole geometric proposal is ordinarily valid; validate the complete
   // checked model once, then use the slower per-candidate exact replay only
   // if a particular footprint's details reject that proposal.
-  try{cells=furnishDirectRooms(shell,seed,theme);result=buildToyTown(cells)}
-  catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e;const builder=createToyTownBuilder();cells=furnishDirectRooms(shell,seed,theme,proposed=>builder.build(proposed));result=builder.build(cells)}
+  const budget=Math.max(0,maxPieces-result.model.pieces.length);
+  function checkedFurnishing(budgeted=false){
+   // Try another complete deterministic room program before individual
+   // fallback. Essential-first ordering can resolve layout conflicts
+   // while remaining within the exact ordinary piece budget.
+   if(!budgeted)try{const full=furnishDirectRooms(shell,seed,theme,undefined,{pieceBudget:budget});result=buildToyTown(full);cells=full;return}catch(e){if(!geometryFailure(e))throw e}
+   const builder=createToyTownBuilder();cells=furnishDirectRooms(shell,seed,theme,proposed=>builder.build(proposed),budgeted?{pieceBudget:budget}:{});result=builder.build(cells)
+  }
+  if(rootFailed&&shell===rootProposal)checkedFurnishing(rootBudgeted);
+  else{let budgeted=false;
+   try{let full=furnishDirectRooms(shell,seed,theme),recipe=townRecipe(full);if(townUsage(recipe).pieces>maxPieces){budgeted=true;full=furnishDirectRooms(shell,seed,theme,undefined,{pieceBudget:budget});recipe=townRecipe(full)}result=buildRecipeModel(checkedRecipeBudget(recipe));cells=full}
+   catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e;checkedFurnishing(budgeted)}
+  }
 
  }
  checkDirectEnvelope(p,result);

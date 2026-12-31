@@ -6,9 +6,9 @@ const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
 function rectangle(c,z){const b=zoneBlueprint(z.kind,z.seed,z.version),[hx,hz]=half(b,z.turn),x=c.x*CELL+z.x,y=c.z*CELL+z.z;return {x,z:y,hx,hz,zone:z,cell:c}}
-function blockers(c,z){
+function blockers(c,z,minY=.2,maxY=1.6){
  const b=zoneBlueprint(z.kind,z.seed,z.version),[cos,sin]=turns[z.turn],x=c.x*CELL+z.x,zz=c.z*CELL+z.z;
- return b.pieces.filter(p=>p.position[1]+p.size[1]/2>.2&&p.position[1]-p.size[1]/2<1.6).map(p=>{
+ return b.pieces.filter(p=>p.position[1]+p.size[1]/2>minY&&p.position[1]-p.size[1]/2<maxY).map(p=>{
   const [a,,d]=p.position,rot=(p.rotation+z.turn)%4,hx=p.size[rot%2?2:0]/2,hz=p.size[rot%2?0:2]/2;
   return {x:x+a*cos+d*sin,z:zz-a*sin+d*cos,hx,hz};
  })
@@ -72,7 +72,7 @@ function candidates(space,kind,seed,existing){
  const push=(x,z,turn)=>{
   const v={kind,seed,version:CURRENT_ZONE_VERSION,turn,x:round(x-c.x*CELL),z:round(z-c.z*CELL)},g=rectangle(c,v),k=[v.x,v.z,turn].join(',');
   if(seen.has(k)||existing.some(o=>overlaps(o,g)))return;
-  const obstacles=blockers(g.cell,g.zone);if(obstacles.some(o=>space.doors.some(([a,b,c,d])=>o.x+o.hx>a-.10&&o.x-o.hx<b+.10&&o.z+o.hz>c-.10&&o.z-o.hz<d+.10))||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
+  const obstacles=blockers(g.cell,g.zone),doorSolids=blockers(g.cell,g.zone,.15,1.5);if(doorSolids.some(o=>space.doors.some(([a,b,c,d])=>o.x+o.hx>a-.10&&o.x-o.hx<b+.10&&o.z+o.hz>c-.10&&o.z-o.hz<d+.10))||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
   if(kind==='bathroom-wall'){
    const sideTurn=(turn+1)%4,sideWall=turn===0?g.x-g.hx-GAP:turn===1?g.z+g.hz+GAP:turn===2?g.x+g.hx+GAP:g.z-g.hz-GAP,center=sideTurn%2?g.z:g.x,span=sideTurn%2?g.hz:g.hx;
    if(!isWall(space,sideTurn,sideWall,center,span))return;
@@ -97,11 +97,23 @@ function candidates(space,kind,seed,existing){
 // The caller validates the complete proposal through the ordinary checked
 // room builder. If that rejects it, a second pass supplies the checked
 // builder per candidate. Distinct upper-floor groups are all visited.
-export function furnishDirectRooms(cells,seed,theme,build){
+export function furnishDirectRooms(cells,seed,theme,build,{pieceBudget=Infinity}={}){
  const roomKeys=new Set(),rooms=[],readFloor=createFloorSpaceReader(cells);
  for(const c of cells){if(roomKeys.has(key(c)))continue;const space=readFloor(c);for(const v of space.rooms)roomKeys.add(key(v));rooms.push({initial:c,space})}
  rooms.sort((a,b)=>a.initial.y-b.initial.y||Number(!a.space.rooms.some(c=>typeof c.entry==='string'))-Number(!b.space.rooms.some(c=>typeof c.entry==='string'))||a.initial.z-b.initial.z||a.initial.x-b.initial.x);
- let local=cells.map(c=>({...c,decorTheme:theme})),common=0;const used=new Set();
+ let local=cells.map(c=>({...c,decorTheme:theme})),common=0,remaining=pieceBudget;const used=new Set(),contexts=[];
+ function choose(ctx,options){
+  for(const kind of options){
+   if(Number.isFinite(pieceBudget)&&ctx.common&&kind==='dining'&&used.has('dining'))continue;
+   const cost=zoneBlueprint(kind,seed,CURRENT_ZONE_VERSION).pieces.length;if(cost>remaining)continue;
+   for(const g of candidates(ctx.space,kind,seed,ctx.groups).slice(0,14)){
+    if(!navigable(ctx.space,ctx.grid,[...ctx.groups,g]))continue;
+    const proposed=local.map(c=>key(c)===key(g.cell)?{...c,zones:[...(c.zones??[]),g.zone]}:c);
+    try{if(build)build(proposed);local=proposed;ctx.groups.push(g);remaining-=cost;if(!ctx.privateRoom&&!ctx.bath&&ctx.initial.y===0)used.add(kind==='kitchenette'?'kitchen':kind==='living-compact'?'living':kind);return true}
+    catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e}
+   }
+  }return false
+ }
  for(const {initial,space} of rooms){
   if(!space.rooms.length)continue;
   const grid=navigationGrid(space),area=space.rects.reduce((n,[a,b,c,d])=>n+(b-a)*(d-c),0),privateRoom=initial.roomUse==='bedroom',bath=initial.roomUse==='bathroom',kitchen=initial.roomUse==='kitchen';
@@ -115,18 +127,16 @@ export function furnishDirectRooms(cells,seed,theme,build){
    else if(index===0)programs=[area<7?['living-compact','living','reading-nook']:['living','living-compact','reading-nook'],...(area>11?[['dining']]:[])];
    else programs=[...(!used.has('dining')?[['dining']]:[]),['study','reading-nook','play-nook']];
   }
-  const groups=[];
-  for(const options of programs){
-   let accepted=false;
-   for(const kind of options){
-    for(const g of candidates(space,kind,seed,groups).slice(0,14)){
-     if(!navigable(space,grid,[...groups,g]))continue;
-     const proposed=local.map(c=>key(c)===key(g.cell)?{...c,zones:[...(c.zones??[]),g.zone]}:c);
-     try{if(build)build(proposed);local=proposed;groups.push(g);if(!privateRoom&&!bath&&initial.y===0)used.add(kind==='kitchenette'?'kitchen':kind==='living-compact'?'living':kind);accepted=true;break}catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e}
-    }
-    if(accepted)break;
-   }
-  }
+  const ctx={initial,space,grid,groups:[],programs,privateRoom,bath,common:!privateRoom&&!bath&&!kitchen,essential:privateRoom||bath||kitchen};
+  if(Number.isFinite(pieceBudget))contexts.push(ctx);else for(const options of programs)choose(ctx,options)
+ }
+ // Under the real ordinary-model piece budget, furnish the basic
+ // purpose of each room before spending it on optional secondary
+ // furniture. Never repeatedly attempt a known over-budget group.
+ if(contexts.length){
+  contexts.sort((a,b)=>Number(b.essential)-Number(a.essential)||a.initial.y-b.initial.y);
+  for(const ctx of contexts){let i=0;while(i<ctx.programs.length&&!choose(ctx,ctx.programs[i]))i++;ctx.next=i+1}
+  for(const ctx of contexts)for(let i=ctx.next;i<ctx.programs.length;i++)choose(ctx,ctx.programs[i])
  }
  return local;
 }

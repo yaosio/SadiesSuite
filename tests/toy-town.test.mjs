@@ -162,9 +162,9 @@ test('globally separated town certifies the same exact document, eliminating seq
  const original=reference.cells,early=original.find(c=>c.kind),late=original.findLast(c=>c.kind);
  for(const target of [early,late]){const reduced=original.filter(c=>c!==target);assert.deepEqual(builder.build(reduced),buildToyTown(reduced,{certificate:false}));assert.equal(builder.stats().certified,true);assert.deepEqual(builder.build(original),reference);assert.equal(builder.stats().replayed,0)}
 });
-test('a valid but AABB-overlapping curved arrangement falls back to original exact commands',()=>{
+test('a valid AABB-overlapping curved arrangement certifies exact prefix hulls in a bulk recipe',()=>{
  const base=cell(),accents=[{kind:'plant',anchor:'floor',x:-.9,z:.4,seed:1},{kind:'plant',anchor:'floor',x:-.6,z:.7,seed:2}];
- const rooms=[base,{...base,y:1,furnishSeed:0,accents}],b=createToyTownBuilder(),result=b.build(rooms);assert.deepEqual(result,buildToyTown(rooms,{certificate:false}));assert.equal(b.stats().certified,undefined);assert.equal(b.stats().replayed,b.stats().total);
+ const rooms=[base,{...base,y:1,furnishSeed:0,accents}],b=createToyTownBuilder(),result=b.build(rooms);assert.deepEqual(result,buildToyTown(rooms,{certificate:false}));assert.equal(b.stats().certified,true);assert.equal(b.stats().replayed,0);
  const bad=[base,{...rooms[1],accents:[accents[0],accents[0]]}],before=b.stats();assert.throws(()=>b.build(bad),/overlap|enclose/);assert.deepEqual(b.stats(),before);
 });
 

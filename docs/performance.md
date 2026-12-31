@@ -58,6 +58,17 @@ The far map is a deliberate readable cartographic view, not a degraded 3D screen
 
 A matched actual 200-house sequence kept the map crossfade enabled and compared the overview cache on/off: add a garden, pinch to 0.075 (~39% map opacity), pan, pinch to the fully opaque map, edit it, then pinch back to the live 3D town. Both outcomes had 202 places and byte-identical checked saved plans. At partial opacity the cached pan submitted 1 world draw plus the Canvas2D map (median local app draw 1.4 ms), versus 2,105 world draws and 14.7 ms without the overview. Both rendered zero world draws at full opacity and restored the actual edited 3D scene on return (1,102 draws). First release-to-ready wall times include browser protocol and software GPU queue delays and are not phone input latency; the cold partial frame was far costlier without the cache in this local run. Keep the cached overview during partial crossfade, not during the fully opaque map. Reproduce with `npm run check:direct-combined-overview` (diagnostic isolated saves).
 
+## Bulk checked interior generation
+
+A matched deterministic villa fixture establishes the exact shell budget before proposing furniture. Certified recipe batches enumerate possible touching pairs with a spatial index; if the exact prior-piece geometry cannot be certified, the ordinary checked sequential path remains authoritative. The essential-first budget avoids repeatedly replaying additions beyond the ordinary 3,000-piece limit, and the physical doorway rule excludes low rugs from the door leaf’s clearance.
+
+| Local CPU workload | Previous | Revised | Final checked solids |
+|---|---:|---:|---:|
+| 256 rooms | 9,623 ms | 3,268 ms | 2,939 |
+| 320 rooms | 53,466 ms | 2,282 ms | 2,998 |
+
+The revised generation intentionally changes placement where needed for door clearance and budget priorities. The certificate itself was compared before that rule change against sequential generation on six-, 36-, 64-, 96- and 128-room fixtures with identical generated document hashes. Reproduce with `node tools/benchmark-direct-bulk.mjs`. These are model-generation measurements, not phone render timings.
+
 ## Large-house cutaway and camera motion
 
 A matched 128-ground-module villa plus an eight-storey tower, 390 × 844 software Chromium: `npm run check:direct-large-pan` enters the cutaway, waits for the room waves, pans inside, exits, pans outside and reopens the same checked interior. Authored saves remain byte-identical. Large houses use exact spatial instance batches at fine/transition tiers, a bounded-time near-camera furnishing queue, and a single retained off-scene interior. Distant window, flower and rounded roof details use fewer triangles without changing checked or picked geometry.

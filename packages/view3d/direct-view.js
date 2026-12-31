@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.8';
-import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.8';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.8';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.8';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.9';
+import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.9';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.9';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.9';
 import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
@@ -24,7 +24,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  const staticRoot=new THREE.Group(),animationRoot=new THREE.Group(),broadRoot=new THREE.Group(),focusRoot=new THREE.Group(),shapeRoot=new THREE.Group();broadRoot.visible=false;scene.add(staticRoot,animationRoot,broadRoot,focusRoot,shapeRoot);
  const interiorCache=new Map();
  const owners=new Map(),chunks=new Map(),dirty=new Set(),broadGroups=new Map(),broadDirty=new Set(),moving=new Map(),templates=new Map(),focuses=new Map(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
- let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0;
+ let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0,worldHeight=0,shadowHeight=0;
  const chunk=p=>Math.floor(p[0]/16)+':'+Math.floor(p[1]/16);
  const compose=(p,yaw=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(p[0],0,p[1]),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(scale,scale,scale));
  const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
@@ -341,7 +341,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    if(keepFocus)openFocus(o,now,priorFocus.level,priorFocus);
 
   }
-  worldRadius=0;for(const o of owners.values())worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));
+  worldRadius=0;worldHeight=0;for(const o of owners.values()){worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));if(o.record.kind==='house')worldHeight=Math.max(worldHeight,3.6+2*(directLevels(o.record)-1))}
   previous=plan;previousVisual=vk;previousVisualOwner=visual?.id??null;overviewDirty=true;
  }
  function tick(now){
@@ -411,26 +411,28 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  }
  function focusCandidates(view,plan,hint,level,ownerId=null){
   const reveal=directRevealProgress(view.zoom);if(reveal<=.002)return [];
-  const project=orthographicProjector(view,{left:0,top:0,width,height}),span=cameraFrame(view,width/height).verticalSpan,pad=DIRECT_LIMITS.room*height/span*.9,center=[width/2,height/2],levelAt=Math.max(0,Math.round(level??((view.targetHeight??0)-.8)/2)),candidates=[];
+  const project=orthographicProjector(view,{left:0,top:0,width,height}),span=cameraFrame(view,width/height).verticalSpan,pad=DIRECT_LIMITS.room*height/span*.9,center=[width/2,height/2],levelAt=level==null?null:Math.max(0,Math.round(level)),candidates=[];
   for(const p of plan.places){
    if(p.kind!=='house')continue;const wanted=p.id===ownerId,o=owners.get(p.id);
    // A conservative projected envelope rejects remote owners before
    // mapping all their rooms. Tall roofs are included in the same
    // envelope; a ground-plane-only search misses towers.
    if(o&&!wanted){const r=Math.min(52,p.cells.length*DIRECT_LIMITS.room+2)*height/span*1.5,a=project([o.center[0],0,o.center[1]]),b=project([o.center[0],directLevels(p)*2+1.6,o.center[1]]);if(Math.max(a[0],b[0])+r<0||Math.min(a[0],b[0])-r>width||Math.max(a[1],b[1])+r<0||Math.min(a[1],b[1])-r>height)continue}
-   const rooms=lensRooms(p);let score=Infinity,anchor=false;
+   const rooms=lensRooms(p);let score=Infinity,anchor=false,bestLevel=Math.min(directLevels(p)-1,levelAt??0);
    for(const room of rooms){
     if(hint&&Math.hypot(room.point[0]-hint[0],room.point[1]-hint[1])<1.8)anchor=true;
-    const y=Math.min(room.top,levelAt)*2+.8,roof=room.top*2+2.55;
-    for(const h of [y,roof]){
+    // A camera pan chooses the actual projected closest supported
+    // floor, not a stale ground-floor index from an earlier building.
+    const ground=project([room.point[0],.8,room.point[1]]),next=project([room.point[0],2.8,room.point[1]]),projectedLevel=Math.max(0,Math.min(room.top,Math.round((center[1]-ground[1])/(next[1]-ground[1])))),chosen=Math.min(room.top,levelAt??projectedLevel);
+    for(const [h,lev] of [[chosen*2+.8,chosen],[room.top*2+2.55,levelAt==null?room.top:chosen]]){
      const [x,z]=project([room.point[0],h,room.point[1]]);if(x< -pad||x>width+pad||z< -pad||z>height+pad)continue;
-     const d=Math.max(Math.max(0,Math.abs(x-center[0])-pad*.4)/(width*.5),Math.max(0,Math.abs(z-center[1])-pad*.4)/(height*.5));score=Math.min(score,d)
+     const d=Math.max(Math.max(0,Math.abs(x-center[0])-pad*.4)/(width*.5),Math.max(0,Math.abs(z-center[1])-pad*.4)/(height*.5));if(d<score){score=d;bestLevel=lev}
     }
    }
-   if(wanted||anchor)score=wanted?-2:-1;
+   if(wanted||anchor){score=wanted?-2:-1;if(levelAt!==null)bestLevel=Math.min(directLevels(p)-1,levelAt)}
    if(score>1.22)continue;
    const weight=score<.95?1:Math.max(0,Math.min(1,(1.22-score)/.27));
-   if(weight*reveal>.002)candidates.push({p,level:Math.min(directLevels(p)-1,levelAt),alpha:reveal*weight,score})
+   if(weight*reveal>.002)candidates.push({p,level:levelAt===null?bestLevel:Math.min(directLevels(p)-1,levelAt),alpha:reveal*weight,score})
   }
   candidates.sort((a,b)=>a.score-b.score||a.p.id.localeCompare(b.p.id));
   return candidates.slice(0,view.zoom>.94?3:2)
@@ -462,7 +464,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   cancelInteriorJob();const job={id:++interiorSerial,key,owner:f.o.id,house:f.o.record,timer:undefined};interiorJob=job;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.15.8',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.15.9',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j)localInterior(j)};
    }
@@ -703,9 +705,10 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   const fr=setupCamera(view);changeShapeOwner(shapeOwner);reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture);if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);const afterFocus=performance.now();updateLod(total>=400&&view.zoom<.56&&!focuses.size);flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
   if(geometryDirty){const used=new Set();for(const t of templates.values())for(const k of t.geometryKeys)used.add(k);for(const f of focuses.values())for(const k of f.geometryKeys)used.add(k);if(cachedFocus)for(const k of cachedFocus.geometryKeys)used.add(k);if(nextWarm)for(const k of nextWarm.geometryKeys)used.add(k);library.pruneGeometry(used);geometryDirty=false}
   const span=worldRadius>125?2000:width<height?480:320,distant=total>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);
-  if(distant!==wideShadow||!distant&&Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>12){
-   wideShadow=distant;lightTarget=distant?[0,0]:[...view.target];const size=distant?Math.max(104,worldRadius*1.5):32,scale=distant?Math.max(6,size/20):1;light.position.set(lightTarget[0]-12*scale,23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],0,lightTarget[1]+0);
-   Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?scale*90:100});light.shadow.camera.updateProjectionMatrix();overviewDirty=shadowDirty=true;
+  const shadowY=distant?worldHeight/2:Math.max(0,Math.min(worldHeight/2,view.targetHeight??0));
+  if(distant!==wideShadow||Math.abs(shadowY-shadowHeight)>8||!distant&&Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>12){
+   wideShadow=distant;shadowHeight=shadowY;lightTarget=distant?[0,0]:[...view.target];const size=distant?Math.max(104,worldRadius*1.5):Math.max(32,Math.min(80,worldHeight*.7)),scale=distant?Math.max(6,size/20):Math.max(1,size/32);light.position.set(lightTarget[0]-12*scale,shadowHeight+23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],shadowHeight,lightTarget[1]);
+   Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?scale*90:Math.max(100,worldHeight+80)});light.shadow.camera.updateProjectionMatrix();overviewDirty=shadowDirty=true;
   }
   const deferClayShadow=shapeMotion==='clay'&&activeShape&&focuses.has(activeShape);if(shadowDirty&&!deferClayShadow){renderer.shadowMap.needsUpdate=true;shadowDirty=false;shadowUpdates++}
   const ready=overview&&overviewSpan===span&&!overviewDirty&&overview.matches(view,plan);

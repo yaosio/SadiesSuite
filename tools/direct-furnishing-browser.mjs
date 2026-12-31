@@ -18,7 +18,7 @@ try{
  const expected=buildDirectAssetDetails(plan.places[0],{furnished:true});assert.ok(expected.cells.flatMap(c=>c.zones??[]).length>=4);
  await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p)),plan);
  await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
- assert.equal(await page.locator('#app-version').textContent(),'v0.15.8');
+ assert.equal(await page.locator('#app-version').textContent(),'v0.15.9');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));
  await page.locator('#home').click();
  await page.waitForTimeout(300);
@@ -26,7 +26,7 @@ try{
  const target=expected.cells.find(c=>c.roomUse==='common'&&typeof c.entry==='string')??expected.cells.find(c=>c.roomUse==='common');
  const p=[house.anchor[0]+target.x*2.5,house.anchor[1]+target.z*2.5],c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
  const x=640+((p[0]-view.target[0])*c-(p[1]-view.target[1])*s)*900/fr.verticalSpan,y=450-((.8-(view.targetHeight??0))*cp-((p[0]-view.target[0])*s+(p[1]-view.target[1])*c)*sp)*900/fr.verticalSpan;
- await page.mouse.move(x,y);await page.mouse.wheel(0,-Math.log(Math.max(2.12,view.zoom*1.1)/view.zoom)/.0015);
+ await page.mouse.move(x,y);await page.mouse.wheel(0,-Math.log(Math.max(2.12,view.zoom*1.1)/view.zoom)/.0015);await page.locator('#roof-view').tap();
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95&&document.querySelector('#town').dataset.interiorReady==='true');
  await page.screenshot({path:resolve(root,'test-results/direct-furnishing-house.png'),timeout:90000});
  assert.deepEqual(await saved(),plan);assert.deepEqual(errors,[]);

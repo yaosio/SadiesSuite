@@ -1,9 +1,10 @@
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.15.9';
 import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
 import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.8';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.9';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
 import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
@@ -50,7 +51,7 @@ const T=.16,COLORS=['cream','coral','sage','azure','plum','ochre'];
 export function townRecipe(input){
  if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
  const cells=input.map(c=>{
-  if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>(c.kit===5?7:4)||!COLORS.includes(c.color))throw Error('Invalid town room.');
+  if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>(c.kit===5?DIRECT_LIMITS.localCell:12)||Math.abs(c.z)>(c.kit===5?DIRECT_LIMITS.localCell:12)||c.y<0||c.y>(c.kit===5?DIRECT_LIMITS.maxFloors-1:4)||!COLORS.includes(c.color))throw Error('Invalid town room.');
   const kind=c.kind??'room',kit=c.kit??1;
   if(c.furnishSeed!==undefined&&(kind!=='room'||!Number.isSafeInteger(c.furnishSeed)||c.furnishSeed<0||c.furnishSeed>4294967295))throw Error('Invalid room furnishings.');
   if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||(![1,2].includes(kit)&&!(['path','garden'].includes(kind)&&[3,4].includes(kit))&&!(kind==='room'&&[4,5].includes(kit))))throw Error('Invalid town category or style.');
