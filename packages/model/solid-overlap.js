@@ -1,7 +1,7 @@
 // Solid intersection of the actual canonical convex primitives.
 // Broad phase is handled by the caller. GJK is the fast common case;
 // ambiguous/degenerate simplices fall back to the complete polyhedral SAT.
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.5';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.6';
 
 export const CONTACT_EPS=2e-6;
 const keyFor=piece=>piece.shape==='block'||piece.shape==='slab'?'block'+(piece.joinMask||''):piece.shape;
@@ -193,4 +193,16 @@ export function verticalOverlapInterval(a,b,axesA,axesB){
  const ae=shapeEdges(A.hull).map(v=>transformLocal(A,v)),be=shapeEdges(B.hull).map(v=>transformLocal(B,v));
  for(const u of ae)for(const v of be)if(!constrain(cross(u,v)))return null;
  return {low,high};
+}
+
+
+// A separating GJK axis certifies a gap in the actual uncontracted hulls.
+export function separatingContactHint(a,b,axesA,axesB){
+ const A=descriptor(a,axesA,false),B=descriptor(b,axesB,false);let direction=null;
+ const result=gjk(A,B,d=>{direction=d});
+ if(result!==false||!direction)return null;
+ const n=axisKey(direction)?.n;if(!n)return null;
+ const delta=sub(B.position,A.position),normal=dot(delta,n)<0?n.map(v=>-v):n;
+ const gap=dot(delta,normal)+dot(supportRelative(B,normal.map(v=>-v)),normal)-dot(supportRelative(A,normal),normal);
+ return {normal,gap};
 }

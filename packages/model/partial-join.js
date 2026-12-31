@@ -25,16 +25,16 @@ export function intersect2(a,b){
  }
  return out.length>=3?hull2(out):[];
 }
-function triangle(vertices,a,b,c){
+function triangle(vertices,a,b,c,minArea=1e-10){
  const n=cross(sub(vertices[b],vertices[a]),sub(vertices[c],vertices[a])),len=norm(n);
- if(len<1e-10)return null;
+ if(len<minArea)return null;
  let normal=n.map(x=>x/len),d=dot(normal,vertices[a]);
  // All normalized original hulls contain local origin in their interior.
  if(d<0){[b,c]=[c,b];normal=normal.map(x=>-x);d=-d}
  return {a,b,c,n:normal,d};
 }
 const initialFaces=new WeakMap();
-function expandHull(base,patch){
+function expandHull(base,patch,tolerance=eps,minArea=1e-10){
  const verts=base.vertices.slice();
  if(!initialFaces.has(base)){
   const faces=[];for(let k=0;k<base.triangles.length;k+=3){const t=triangle(verts,base.triangles[k],base.triangles[k+1],base.triangles[k+2]);if(t)faces.push(t)}
@@ -42,7 +42,7 @@ function expandHull(base,patch){
  }
  let faces=initialFaces.get(base).slice();
  for(const point of patch){
-  const visible=faces.filter(t=>dot(t.n,point)-t.d>eps);
+  const visible=faces.filter(t=>dot(t.n,point)-t.d>tolerance);
   if(!visible.length)continue;
   const horizon=new Map();
   for(const t of visible)for(const [a,b] of [[t.a,t.b],[t.b,t.c],[t.c,t.a]]){
@@ -51,7 +51,7 @@ function expandHull(base,patch){
   }
   const discard=new Set(visible);faces=faces.filter(t=>!discard.has(t));
   const idx=verts.length;verts.push(point);
-  for(const [a,b] of horizon.values()){const t=triangle(verts,a,b,idx);if(t){t.added=true;faces.push(t)}}
+  for(const [a,b] of horizon.values()){const t=triangle(verts,a,b,idx,minArea);if(t){t.added=true;faces.push(t)}}
  }
  // Remove orphaned vertices and duplicate coplanar support planes.
  const used=[...new Set(faces.flatMap(t=>[t.a,t.b,t.c]))],index=new Map(used.map((n,i)=>[n,i]));
@@ -63,7 +63,7 @@ function expandHull(base,patch){
 // Bounded memoization by normalized geometry, independent of world pose.
 // Repeated grid layouts and rigid group transforms reuse the same hull.
 const hullCache=new Map(),maxVertices=250000;let cachedVertices=0;
-export function dynamicJoinHull(base,points,joinMask,baseMask=0){
+export function dynamicJoinHull(base,points,joinMask,baseMask=0,shape='block',joinPlanes=[]){
  const unique=new Map();
  for(const point of points){
   if(point.some(x=>!Number.isFinite(x)||Math.abs(x)>.500001))return null;
@@ -71,9 +71,10 @@ export function dynamicJoinHull(base,points,joinMask,baseMask=0){
   unique.set(p.join(','),p);
  }
  const patch=[...unique.values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);
- const key=baseMask+'/'+joinMask+'/'+patch.map(p=>p.join(',')).join(';');
+ const planes=joinPlanes.map(p=>p.map(x=>Math.round(x*1e7)/1e7)).sort((a,b)=>a.join(',').localeCompare(b.join(',')));
+ const key=shape+'/'+baseMask+'/'+joinMask+'/'+planes.map(p=>p.join(',')).join(';')+'/'+patch.map(p=>p.join(',')).join(';');
  if(hullCache.has(key)){const value=hullCache.get(key);hullCache.delete(key);hullCache.set(key,value);return value}
- const h=expandHull(base,patch),edges=new Map();
+ const h=expandHull(base,patch,shape==='sphere'?2e-9:eps,shape==='sphere'?1e-13:1e-10),edges=new Map();
  for(let i=0;i<h.triangles.length;i+=3){
   const [a,b,c]=h.triangles.slice(i,i+3);
   for(const [u,v] of [[a,b],[b,c],[c,a]]){const e=Math.min(u,v)+','+Math.max(u,v);edges.set(e,(edges.get(e)??0)+1)}
@@ -87,7 +88,7 @@ export function dynamicJoinHull(base,points,joinMask,baseMask=0){
   if(p[0]*v[0]+p[1]*v[1]+p[2]*v[2]>p[3]+1e-6)return null;
  for(const v of patch)for(const p of h.planes)
   if(p[0]*v[0]+p[1]*v[1]+p[2]*v[2]>p[3]+1e-6)return null;
- const frozen=Object.freeze({vertices:Object.freeze(h.vertices.map(v=>Object.freeze([...v]))),triangles:Object.freeze(h.triangles),planes:Object.freeze(h.planes.map(Object.freeze)),joinMask,key});
+ const frozen=Object.freeze({vertices:Object.freeze(h.vertices.map(v=>Object.freeze([...v]))),triangles:Object.freeze(h.triangles),planes:Object.freeze(h.planes.map(Object.freeze)),joinMask,joinPlanes:Object.freeze(planes.map(Object.freeze)),key});
  hullCache.set(key,frozen);cachedVertices+=frozen.vertices.length;
  while(cachedVertices>maxVertices&&hullCache.size>1){const k=hullCache.keys().next().value;cachedVertices-=hullCache.get(k).vertices.length;hullCache.delete(k)}
  return frozen;
