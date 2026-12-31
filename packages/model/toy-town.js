@@ -7,7 +7,15 @@ export function townRecipe(input){
  if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
  const cells=input.map(c=>{
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
-  const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house};
+  const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');const walls={};
+  if(c.walls!==undefined){
+   if(!c.walls||typeof c.walls!=='object'||Array.isArray(c.walls))throw Error('Invalid wall choices.');
+   for(const [k,v] of Object.entries(c.walls)){
+    if(!['0:-1','0:1','2:-1','2:1'].includes(k)||!v||!COLORS.includes(v.color)||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295)throw Error('Invalid wall choice.');
+    walls[k]={color:v.color,seed:v.seed};
+   }
+  }
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('A room already exists there.');
@@ -22,13 +30,16 @@ export function townRecipe(input){
  const roofs=[{color:'azure',material:'paint',tint:'#3f878c'},{color:'coral',material:'paint',tint:'#b75f50'},{color:'plum',material:'paint',tint:'#8973a3'},{color:'sage',material:'paint',tint:'#62936d'}];
  const trim={color:'wood',material:'timber',tint:'#b88d60'},glass={color:'azure',material:'paint',tint:'#82c6db'},door={color:'azure',material:'paint',tint:'#427982'};
  for(const c of cells){
-  const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2,wall={color:c.color,material:'plaster',tint:tint[c.color]};
+  const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
+  const wall={color:c.color,material:'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
   const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz));
   const entrance=c.y===0?(exposed.find(f=>f.axis===2&&f.sign===1)??exposed.at(0)):null;
   add(c,'floor','slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],c.y===0?trim:wall);
   for(const face of exposed){
    const {axis:n,sign}=face,u=2-n,base=[X,Y,Z],h=TOWN_STORY-T;
+   const choice=c.walls?.[n+':'+sign],wallColor=choice?.color??c.color,wallSeed=choice?.seed??c.seed;
+   const finishWall={color:wallColor,material:'plaster',tint:tint[wallColor]};
    // X walls span the cell; Z walls leave precisely the room's exposed
    // perpendicular walls. Shared faces are omitted rather than buried.
    let lo=-R,hi=R;
@@ -42,21 +53,21 @@ export function townRecipe(input){
    const wallN=sign*(R-T/2),isDoor=face===entrance;
    if(isDoor){
     const dw=.82,dh=1.28,j=(length-dw)/2;
-    for(const side of [-1,1])part('wall',j,h,T,center+side*(dw/2+j/2),T+h/2,wallN,wall);
-    part('lintel',dw,h-dh,T,center,T+dh+(h-dh)/2,wallN,wall);
+    for(const side of [-1,1])part('wall',j,h,T,center+side*(dw/2+j/2),T+h/2,wallN,finishWall);
+    part('lintel',dw,h-dh,T,center,T+dh+(h-dh)/2,wallN,finishWall);
     // An open leaf on the inside edge: it is actual editable solid geometry.
     part('door',.125,dh,dw,center-dw/2+.0625,T+dh/2,sign*(R-T-dw/2),door);
     part('step',1.04,.125,.22,center,.0625,sign*(R+.11),trim,'slab');
-    const stripes=3+(c.seed%2),awning=roofs[(c.seed>>>3)%roofs.length];for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
+    const stripes=3+(wallSeed%2),awning=roofs[(wallSeed>>>3)%roofs.length];for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
     part('planter',.30,.25,.30,center+Math.min(.85,length/2-.2),.125,sign*(R+.18),{color:'coral',material:'paint',tint:'#bd7157'},'cylinder');
     part('plant',.28,.32,.28,center+Math.min(.85,length/2-.2),.41,sign*(R+.18),{color:'sage',material:'paint',tint:'#78a965'},'sphere');
 
    }else{
-    part('wall',length,h,T,center,T+h/2,wallN,wall);
+    part('wall',length,h,T,center,T+h/2,wallN,finishWall);
     // A neighboring lower roof can rise through the normal window/sill
     // zone. Keep that wall plain rather than embed a decorative object.
     if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
-    const ww=.8+.1*((c.seed>>>7)%4),wh=.70+.04*((c.seed>>>10)%4);const windowId=part('window',ww,wh,.125,center,T+1.02,sign*(R+.0625),glass);
+    const ww=.8+.1*((wallSeed>>>7)%4),wh=.70+.04*((wallSeed>>>10)%4);const windowId=part('window',ww,wh,.125,center,T+1.02,sign*(R+.0625),glass);
     // White trim and panes are normal local artwork; no special renderer.
     const f=n*2+(sign===1?1:0),ink='#eaf4e6';
     // Atlas tangents are in ascending axis order. For X faces the first
