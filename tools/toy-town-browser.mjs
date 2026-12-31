@@ -101,10 +101,12 @@ try{
  await large.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(Array.from({length:128},(_,i)=>({x:i%12-5,z:Math.floor(i/12)-5,y:0,color:'cream',seed:i*17731,kit:2,house:'h'+i,kind:['room','garden','fence','path'][i%4]})))));
  await large.goto(url+'toy.html',{waitUntil:'load'});await large.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 32 rooms, 96 outside');
  await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)<Number(document.querySelector('#town').dataset.totalPieces));
- await large.mouse.move(195,380);await large.mouse.wheel(0,2400);
- await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)===Number(document.querySelector('#town').dataset.totalPieces));
+ const largeTouch=await large.context().newCDPSession(large);
+ const pinch=async(a,b)=>{const points=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];await largeTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(a)});await largeTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(b)});await largeTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+ await pinch(130,10);
+ await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)===Number(document.querySelector('#town').dataset.totalPieces),null,{timeout:60000});
  await large.screenshot({path:resolve(root,'test-results/phone-toy-128-plots.png')});
- await large.mouse.wheel(0,-4000);
+ await pinch(10,130);await pinch(10,130);
  await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)<Number(document.querySelector('#town').dataset.totalPieces)*.4);
  assert.equal(await large.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length),128);await large.close();
  const stress=await page.context().newPage();stress.on('pageerror',e=>errors.push(e.message));
