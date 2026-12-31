@@ -23,9 +23,9 @@ try{
  await page.touchscreen.tap(400-1.25*Math.sin(angle)*u,325-(Math.cos(elev)-1.25*Math.cos(angle)*Math.sin(elev))*u);
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.zones?.length).length>=2&&document.querySelector('#town').getAttribute('aria-busy')==='false');
- const built=await save();for(const use of ['bedroom','common'])assert.ok(built.some(c=>c.roomUse===use&&c.zones?.length));
- await page.screenshot({path:resolve(root,'test-results/auto-furnished-home.png')});
+ const built=await save();for(const use of ['bedroom','common','bathroom'])assert.ok(built.some(c=>c.roomUse===use&&c.zones?.length));
+ await page.screenshot({path:resolve(root,'test-results/auto-furnished-bathroom-home.png')});
  await page.locator('#undo').click();await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('sadies-toy-town-v1')).some(c=>c.zones?.length)&&document.querySelector('#town').getAttribute('aria-busy')==='false');
  assert.equal((await save()).length,4);assert.deepEqual(errors,[]);
- console.log('One actual Inside tap auto-furnished both planned rooms; single undo restored empty floor.');
+ console.log('One actual Inside tap auto-furnished all planned rooms including a bathroom; single undo restored empty floor.');
 }finally{await browser.close();server.close()}

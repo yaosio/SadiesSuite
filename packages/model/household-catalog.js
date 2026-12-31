@@ -835,6 +835,94 @@ export const HOUSEHOLD_CATALOG={
       }
     }
   },
+  "compact-sink": {
+    "version": 1,
+    "id": "compact-sink",
+    "foot": [
+      0.37,
+      0.32
+    ],
+    "height": 0.66,
+    "parts": [
+      {
+        "name": "sink-pedestal",
+        "shape": "cylinder",
+        "size": [
+          0.2,
+          0.5,
+          0.2
+        ],
+        "position": [
+          0,
+          0.25,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "sink-bowl",
+        "shape": "slab",
+        "size": [
+          0.37,
+          0.16,
+          0.32
+        ],
+        "position": [
+          0,
+          0.58,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            240,
+            500
+          ],
+          [
+            280,
+            320
+          ],
+          [
+            500,
+            240
+          ],
+          [
+            720,
+            320
+          ],
+          [
+            780,
+            500
+          ],
+          [
+            720,
+            700
+          ],
+          [
+            500,
+            780
+          ],
+          [
+            280,
+            700
+          ],
+          [
+            240,
+            500
+          ]
+        ],
+        "color": "#9fbcc2",
+        "width": 54
+      }
+    ],
+    "spots": {}
+  },
   "cup": {
     "version": 1,
     "id": "cup",
