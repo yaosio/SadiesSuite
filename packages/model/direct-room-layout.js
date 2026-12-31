@@ -77,7 +77,7 @@ function groundProgram(group,entry){
  return [...by.values()];
 }
 export function directHomeRooms(p){
- const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
+ const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
  const unvisited=new Set(raw.map(key)),by=new Map(raw.map(c=>[key(c),c])),cells=[];
  if(p.entry&&!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
  for(const initial of raw){if(!unvisited.has(key(initial)))continue;const group=[initial];unvisited.delete(key(initial));for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+c.y+','+(c.z+dz);if(unvisited.has(k)){unvisited.delete(k);group.push(by.get(k))}}
