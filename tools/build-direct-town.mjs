@@ -1,4 +1,4 @@
-import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directPlacement} from '../packages/model/index.js';
+import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directPlacement,directWorld} from '../packages/model/index.js';
 import {writeFile} from 'node:fs/promises';
 const e=createDirectEditor(emptyDirectPlan(12345));
 const stroke=(brush,points,opts={})=>{e.begin(brush,points[0],opts);for(const p of points.slice(1))e.extend(p);return e.end({tap:points.length===1})};
@@ -28,6 +28,10 @@ house([11,-5.6],[],0);
 house([-6,10],[],0);
 stroke('path',[[14,2],[17,4],[19,7],[20,11],[19,15]]);
 stamp([16,6]);stamp([16.7,10]);stamp([15.8,14]);
+// A connected, genuinely curved two-room house follows a bending street.
+stroke('path',[[6,-15],[14,-15],[19,-13.5],[24,-10]]);
+const curved=stamp([12,-12]).places.filter(p=>p.kind==='house').at(-1);
+if(curved)stamp(directWorld(curved,-2.5,0));
 stroke('garden',[[-15,-7],[-11,-9],[-8,-10]]);
 stroke('garden',[[-14,7],[-10,8],[-6,7]]);
 stroke('garden',[[1,9],[3,9],[6,9]]);

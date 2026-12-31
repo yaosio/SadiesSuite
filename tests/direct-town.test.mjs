@@ -79,7 +79,7 @@ test('erase splits a straight home without reusing identities and retains suppor
 test('automatic approaches clean up without deleting drawn street; v1 migration preserves legacy records',()=>{
  const e=createDirectEditor(emptyDirectPlan(1)),street=stroke(e,'path',[-8,0],[8,0]),linked=tap(e,'building',[0,4]);assert.ok(linked.places[0].link&&linked.roads.some(r=>r.autoFor));
  const erased=tap(e,'erase',linked.places[0].anchor);assert.deepEqual(erased.roads,street.roads);assert.equal(erased.places.length,0);assert.ok(erased.nextRoad>street.nextRoad);
- const old={type:'direct-town',version:1,seed:street.seed,roads:street.roads,places:[]},migrated=loadDirectPlan(old);assert.equal(migrated.version,2);assert.deepEqual(migrated.roads,old.roads);assert.equal(migrated.nextRoad,street.roads.length);
+ const old={type:'direct-town',version:1,seed:street.seed,roads:street.roads,places:[]},migrated=loadDirectPlan(old);assert.equal(migrated.version,3);assert.deepEqual(migrated.roads,old.roads);assert.equal(migrated.nextRoad,street.roads.length);
  const g=tap(e,'garden',[8,8]);assert.equal(g.places.length,1);assert.equal(tap(e,'erase',[8,8]).places.length,0);assert.ok(tap(e,'erase',[-7,0]).roads.length<street.roads.length);
 });
 test('a curved street guides separate pieces while an explicit extension preserves the local frame',()=>{

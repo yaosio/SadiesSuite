@@ -4,10 +4,10 @@ import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.10.4';
 import {contactPlane,collar} from './curved-join.js?v=0.10.4';
 import {aabbGridSeparated} from './aabb-certificate.js?v=0.10.4';
 import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.10.4';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.12.4';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.13.0';
 import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.10.4';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.12.4';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.12.4';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.13.0';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.13.0';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -1163,14 +1163,14 @@ export function buildHouseholdObject(kind,finishes={}){
 
 export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.10.4';
 
-export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.12.4';
+export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.13.0';
 
 
 // A whole planned storey can be furnished as one undoable transaction. Plan
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.12.4';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.13.0';
 import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.10.4';
 import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.10.4';
 export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=false}={}){
@@ -1230,7 +1230,7 @@ export {planToyNeighborhood} from './neighborhood.js?v=0.10.4';
 
 export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.11.0';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.11.0';
-import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.12.4';
+import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.13.0';
 import {GROWTH_SITE_RECIPES} from './growth-site-recipes.js?v=0.11.0';
 // Ordinary checked Workshop assets, transformed as rigid assemblies.
 // World footprints and door alignments account for every actual room.
@@ -1290,10 +1290,11 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect,directDoor,directTop,directLevels} from './direct-plan.js?v=0.12.4';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.4';
-import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms} from './direct-room-layout.js?v=0.12.4';
-import {furnishDirectRooms} from './direct-furnishing.js?v=0.12.4';
+export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directTop,directLevels} from './direct-plan.js?v=0.13.0';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.13.0';
+import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms} from './direct-room-layout.js?v=0.13.0';
+import {furnishDirectRooms} from './direct-furnishing.js?v=0.13.0';
 const directAssetModels=new Map(),directFurnishedModels=new Map();
 export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false}={}){
@@ -1317,7 +1318,7 @@ export function buildDirectAssetDetails(p,{furnished=false}={}){
   catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e;const builder=createToyTownBuilder();cells=furnishDirectRooms(shell,seed,theme,proposed=>builder.build(proposed));result=builder.build(cells)}
 
  }
- const t=directTransform(p);
+ const t=directTransform({...p,bend:0});
  for(const piece of result.model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0]-t.localCenter[0])+h[0]>t.half[0]+1e-6||Math.abs(piece.position[2]-t.localCenter[1])+h[2]>t.half[1]+1e-6||piece.position[1]+h[1]>t.height+1e-6)throw Error('Direct house exceeds its reserved envelope.')}
  cache.set(key,result);if(cache.size>(furnished?32:128))cache.delete(cache.keys().next().value);return result;
 }

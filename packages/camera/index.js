@@ -4,6 +4,8 @@ export const ISOMETRIC_PITCH=Math.asin(1/Math.sqrt(3));
 export const TOY_ZOOM=Object.freeze({min:.15,max:8});
 export const GROWTH_ZOOM=Object.freeze({min:.06,max:8});
 export const DIRECT_ZOOM=Object.freeze({min:.015,max:8});
+export const DIRECT_REVEAL=Object.freeze({start:.95,full:2.05});
+export function directRevealProgress(z){const t=Math.max(0,Math.min(1,(z-DIRECT_REVEAL.start)/(DIRECT_REVEAL.full-DIRECT_REVEAL.start)));return t*t*(3-2*t)}
 export const LIMITS=Object.freeze({minZoom:.5,maxZoom:3.4,minPitch:Math.PI/12,maxPitch:Math.PI*5/12,maxTarget:60});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const angle=y=>((y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
