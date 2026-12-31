@@ -110,3 +110,31 @@ test('drawing a path directly from a house and close to another doorway joins ch
  e.begin('path',a.anchor,{houseId:a.id});e.extend([bd.approach[0]-.2,bd.approach[1]+.2]);const r=e.end();
  assert.equal(r.places.length,2);for(const p of r.places)assert.ok(p.link);assert.equal(r.places[0].yaw,a.yaw);assert.equal(r.places[1].yaw,b.yaw);assert.ok(r.roads.some(x=>near(x.a,ad.approach,.3)||near(x.b,ad.approach,.3)));assert.ok(r.roads.some(x=>near(x.a,bd.approach,.4)||near(x.b,bd.approach,.4)));
 });
+
+test('one elastic end drag independently changes length and curvature, reverses and commits one exact checked plan',()=>{
+ const original={...house([[0,0],[1,0],[2,0]]),anchor:[0,0],yaw:0},initial=plan([original]),start=directWorld(original,6.25,0),fixed=directWorld(original,-1.25,0),e=createDirectEditor(initial);
+ assert.ok(e.begin('shape',start,{houseId:'p0',shapeMode:'edge',shapeIntent:'elastic',edge:{axis:0,sign:1,cell:[2,0]}}));
+ let sample=e.extend([start[0]+.6,start[1]+.7]);assert.equal(sample.places[0].cells.length,3);assert.ok(Math.abs(sample.places[0].bend)>.01&&e.visualPreview().residual>.5);
+ sample=e.extend([start[0]+2.8,start[1]+1.5]);assert.equal(sample.places[0].cells.length,4);assert.ok(Math.abs(sample.places[0].bend)>.01);assert.ok(near(fixed,directWorld(sample.places[0],-1.25,0),.002));assert.deepEqual(loadDirectPlan(sample),sample);
+ sample=e.extend([start[0]-1.8,start[1]+1.5]);assert.equal(sample.places[0].cells.length,2);assert.ok(Math.abs(sample.places[0].bend)>.01);assert.deepEqual(loadDirectPlan(sample),sample);
+ sample=e.extend([start[0]+2.8,start[1]-1.5]);assert.equal(sample.places[0].cells.length,4);assert.ok(sample.places[0].bend>0);const final=e.end();assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(e.replace(initial),initial);
+ assert.ok(e.begin('shape',start,{houseId:'p0',shapeMode:'edge',shapeIntent:'elastic',edge:{axis:0,sign:1,cell:[2,0]}}));e.extend([start[0]+2.8,start[1]+1.5]);assert.deepEqual(e.cancel(),initial);
+});
+
+test('strip-aligned section reuse preserves exact UVs and triangle topology under translated curved geometry',()=>{
+ const g=new THREE.BoxGeometry(2.5,.3,2.5),a=new THREE.Matrix4().makeTranslation(.08,.15,-.08),b=new THREE.Matrix4().makeTranslation(5.08,2.15,2.42);
+ const flat=bendGeometry(g,a,1e-10),shifted=bendGeometry(g,b,1e-10),curved=bendGeometry(g,b,.07);
+ assert.deepEqual(flat.index.array,shifted.index.array);assert.deepEqual(flat.getAttribute('uv').array,shifted.getAttribute('uv').array);
+ const p=flat.getAttribute('position'),q=shifted.getAttribute('position'),r=curved.getAttribute('position');
+ for(let i=0;i<p.count;i++){
+  assert.ok(Math.abs(q.getX(i)-p.getX(i)-5)<1e-6&&Math.abs(q.getY(i)-p.getY(i)-2)<1e-6&&Math.abs(q.getZ(i)-p.getZ(i)-2.5)<1e-6);
+  const [x,z]=arcPoint(.07,q.getX(i),q.getZ(i));assert.ok(Math.hypot(r.getX(i)-x,r.getZ(i)-z)<2e-6)
+ }
+ for(const geo of [flat,shifted,curved,g])geo.dispose()
+});
+test('unchanged distant elastic sections keep their existing vertex buffer while terminal sections update',()=>{
+ const source=new THREE.BoxGeometry(1,.16,1),v={axis:0,sign:1,end:3.75,residual:.3,crossMin:-1.25,crossMax:1.25,openMin:true,openMax:true},nearMatrix=new THREE.Matrix4().makeTranslation(3,0,0),farMatrix=new THREE.Matrix4(),far=bendGeometry(source,farMatrix,0,v),near=bendGeometry(source,nearMatrix,0,v),version=far.getAttribute('position').version;
+ const next={...v,residual:1.1};assert.ok(updateBentGeometry(far,source,farMatrix,0,next));assert.equal(far.getAttribute('position').version,version);assert.ok(updateBentGeometry(near,source,nearMatrix,0,next));
+ const fresh=bendGeometry(source,nearMatrix,0,next);assert.deepEqual(near.getAttribute('position').array,fresh.getAttribute('position').array);
+ for(const geo of [source,far,near,fresh])geo.dispose()
+});

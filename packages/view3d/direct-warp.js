@@ -15,7 +15,7 @@ function clip(poly,x,side,axis){
 // used by the model. Split at global local-x bands before warping so shared
 // wall/floor/roof edges meet on the same curved section boundaries.
 const subdivisions=new WeakMap();
-function sectionGeometry(source,matrix,axes){
+function baseSectionGeometry(source,matrix,axes){
  let cached=subdivisions.get(source);if(!cached){cached=new Map();subdivisions.set(source,cached)}
  const key=matrix.elements.map(n=>Math.round(n*1e7)).join(',')+':'+axes.join(',');if(cached.has(key)){const old=cached.get(key);cached.delete(key);cached.set(key,old);return old}
  // Preserve original indexed input. Transform and read each source
@@ -49,20 +49,43 @@ function sectionGeometry(source,matrix,axes){
  }
  g.dispose();const pts=new Float32Array(points),xs=[],map=new Map(),xIndex=new Uint32Array(pts.length/3);
  for(let i=0;i<pts.length;i+=3){const x=pts[i];let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
- const result={points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),xs:new Float64Array(xs),xIndex,index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
+ const limits=[Infinity,-Infinity,Infinity,-Infinity];for(let i=0;i<pts.length;i+=3){limits[0]=Math.min(limits[0],pts[i]);limits[1]=Math.max(limits[1],pts[i]);limits[2]=Math.min(limits[2],pts[i+2]);limits[3]=Math.max(limits[3],pts[i+2])}
+ const result={limits,points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),xs:new Float64Array(xs),xIndex,index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
 }
+ // Strip planes repeat every STEP. Translating a local source by
+ // a whole strip width cannot change which triangles the planes cut.
+ // Reuse the original indexed section in a normalized local cell and
+ // translate its coordinates, while retaining normals/UVs/index data.
+ function sectionBasis(source,matrix,axes){
+  const normalized=matrix.clone(),shift=[12,13,14].map(i=>Math.round(matrix.elements[i]/STEP)*STEP);
+  for(let i=0;i<3;i++)normalized.elements[12+i]-=shift[i];
+  return {base:baseSectionGeometry(source,normalized,axes),shift}
+ }
+ function sectionGeometry(source,matrix,axes){
+  const {base,shift}=sectionBasis(source,matrix,axes);if(shift.every(x=>x===0))return base;
+  const points=new Float32Array(base.points.length);
+  for(let i=0;i<points.length;i+=3){points[i]=base.points[i]+shift[0];points[i+1]=base.points[i+1]+shift[1];points[i+2]=base.points[i+2]+shift[2]}
+  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits:base.limits.map((v,i)=>Math.fround(v+shift[i<2?0:2])),trig:null}
+ }
 const clamp01=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>t*t*(3-2*t);
 // Elastic preview is a monotone deformation of the pulled terminal
 // section. Shared positions and normals use one function; no room record
 // is saved with this temporary scaling.
-export function elasticPoint(position,normal,visual){
- if(!visual?.residual)return {position,normal};
- const ai=visual.axis===0?0:2,bi=visual.axis===0?2:0,u=position[ai],v=position[bi],sign=visual.sign,r=visual.residual,
+// Scalar form shared by the public point helper and every moving vertex.
+// A single scratch array per fill replaces allocations at each vertex.
+function elasticComponents(x,z,nx,nz,visual,out){
+ if(!visual?.residual){out[0]=x;out[1]=z;out[2]=nx;out[3]=nz;return}
+ const ax=visual.axis===0,u=ax?x:z,v=ax?z:x,nu=ax?nx:nz,nv=ax?nz:nx,sign=visual.sign,r=visual.residual,
   progress=(sign*(u-visual.end)+2.5)/2.5,t=clamp01(progress),lo=visual.openMin?1:clamp01((v-visual.crossMin)/.35),hi=visual.openMax?1:clamp01((visual.crossMax-v)/.35),
   l=smooth(lo),h=smooth(hi),w=l*h,dl=visual.openMin||lo<=0||lo>=1?0:6*lo*(1-lo)/.35,dh=visual.openMax||hi<=0||hi>=1?0:-6*hi*(1-hi)/.35,
-  du=1+(progress>0&&progress<1?r*w/2.5:0),dv=sign*r*t*(dl*h+l*dh),p=[...position],n=[...normal];
- p[ai]+=sign*r*t*w;n[ai]/=du;n[bi]-=dv*n[ai];return {position:p,normal:n}
+  du=1+(progress>0&&progress<1?r*w/2.5:0),dv=sign*r*t*(dl*h+l*dh),p=u+sign*r*t*w,n=nu/du,m=nv-dv*n;
+ out[0]=ax?p:v;out[1]=ax?v:p;out[2]=ax?n:m;out[3]=ax?m:n
+}
+export function elasticPoint(position,normal,visual){
+ if(!visual?.residual)return {position,normal};
+ const out=new Float64Array(4);elasticComponents(position[0],position[2],normal[0],normal[2],visual,out);
+ return {position:[out[0],position[1],out[1]],normal:[out[2],normal[1],out[3]]}
 }
 function axesFor(k,visual){
  const axes=k?[0]:[];
@@ -85,11 +108,11 @@ export function boundsFromBox(geometry){
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS;
+ const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null;
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
   let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
-  if(elastic){const e=elasticPoint([x,y,z],[nx0,ny,nz0],visual);[x,y,z]=e.position;[nx0,ny,nz0]=e.normal;const t=k*x;c=Math.cos(t);s=Math.sin(t);a=straight?x:s/k+z*s;b=straight?z:-2*Math.sin(t/2)**2/k+z*c}
+  if(elastic){elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3];if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
   else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
   const u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   points[i]=a;points[i+1]=y;points[i+2]=b;normals[i]=nx/m;normals[i+1]=ny/m;normals[i+2]=nz/m;
@@ -98,19 +121,27 @@ function fill(out,section,k,visual){
  }
  position.needsUpdate=true;normal.needsUpdate=true;out.boundingBox??=new THREE.Box3();out.boundingBox.min.set(xmin,ymin,zmin);out.boundingBox.max.set(xmax,ymax,zmax);boundsFromBox(out);return true;
 }
-export function prepareBendSection(source,matrix){sectionGeometry(source,matrix,[0])}
+export function prepareBendSection(source,matrix){sectionBasis(source,matrix,[0])}
 const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null){
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
- geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section});out.setIndex(new THREE.BufferAttribute(section.index,1));
+ geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k,visual});out.setIndex(new THREE.BufferAttribute(section.index,1));
  out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
  out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
  fill(out,section,k,visual);return out
+}
+function affected(section,v){
+ if(!v?.residual)return false;const a=v.axis*2,b=2-a,q=section.limits;
+ if(v.sign>0?q[a+1]<=v.end-2.5:q[a]>=v.end+2.5)return false;
+ if(!v.openMin&&q[b+1]<=v.crossMin||!v.openMax&&q[b]>=v.crossMax)return false;
+ return true
 }
 export function updateBentGeometry(out,source,matrix,k,visual){
  const cached=geometrySections.get(out);
  if(!cached||cached.source!==source||cached.axes!==axesFor(k,visual).join(',')||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
  // Keep the live mesh's exact tessellation even if an inactive source
  // section fell out of the bounded shared cache.
- return fill(out,cached.section,k,visual)
+ const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual);
+ cached.k=k;cached.visual=visual;
+ return unchanged||fill(out,cached.section,k,visual)
 }

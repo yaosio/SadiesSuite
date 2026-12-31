@@ -2,7 +2,7 @@
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
 import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.12.1';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.0';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.1';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:36,maxFloors:5,maxRecords:4000});
@@ -426,27 +426,30 @@ export function createDirectEditorInternal(initial,validateHouse){
   }
   let v={...p,cells:sortedCells(cells),upper};if(p.entry&&!entryExposed(v))v=clearLink(v);return v
  }
- function bendFromGrip(p,edge,point){
-  const sh=stroke.shape;
-  if(!sh.bendControl){
-   const xs=p.cells.map(c=>c[0]*CELL),zs=p.cells.map(c=>c[1]*CELL),z=(Math.min(...zs)+Math.max(...zs))/2,pivot=[edge.sign>0?Math.min(...xs)-CELL/2:Math.max(...xs)+CELL/2,z],grip=[edge.sign>0?Math.max(...xs)+CELL/2:Math.min(...xs)-CELL/2,z];
-   sh.bendControl={pivot,grip,fixed:world(p,...pivot),old:world(p,...grip),lo:-maxBend(p.cells,-1),hi:maxBend(p.cells,1),oldK:bendOf(p)};
-  }
-  const {pivot,grip,fixed,old,lo,hi,oldK}=sh.bendControl,target=add(old,sub(point,stroke.start));let best={k:oldK,d:dist(old,target)},start=lo,end=hi;
-  // Score the analytic endpoint directly. The immutable footprint bounds
-  // were certified once at gesture start; constructing whole candidate
-  // house records is necessary only for the final quantized proposals.
+ function scoreGripBend(p,pivot,grip,target,lo,hi){
+  const fixed=world(p,...pivot),oldK=bendOf(p);let best={k:clamp(oldK,lo,hi),d:Infinity},start=lo,end=hi;
+  // Evaluate the real endpoint while anchoring the opposite end. Bounds
+  // are computed once per checked footprint; only the final proposals
+  // go through world collision and the shared ordinary asset validator.
   for(let pass=0;pass<3;pass++){
    const step=(end-start)/32;if(step<1e-7)break;
    for(let i=0;i<=32;i++){
-    const k=start+i*step,rk=round(k);if(rk<lo-EPS||rk>hi+EPS)continue;const angle=normalizeYaw(p.yaw+(oldK-rk)*pivot[0]),c=Math.cos(angle),s=Math.sin(angle),[a,b]=arcPoint(rk,...grip),[x,z]=arcPoint(rk,...pivot),anchor=q([fixed[0]-x*c-z*s,fixed[1]+x*s-z*c]),d=Math.hypot(anchor[0]+a*c+b*s-target[0],anchor[1]-a*s+b*c-target[1]);if(d<best.d)best={k,d}
+    const k=start+i*step,rk=round(k);if(rk<lo-EPS||rk>hi+EPS)continue;
+    const angle=normalizeYaw(p.yaw+(oldK-rk)*pivot[0]),c=Math.cos(angle),s=Math.sin(angle),[a,b]=arcPoint(rk,...grip),[x,z]=arcPoint(rk,...pivot),anchor=q([fixed[0]-x*c-z*s,fixed[1]+x*s-z*c]),d=Math.hypot(anchor[0]+a*c+b*s-target[0],anchor[1]-a*s+b*c-target[1]);if(d<best.d)best={k,d}
    }
-   start=Math.max(lo,best.k-step);end=Math.min(hi,best.k+step);
+   start=Math.max(lo,best.k-step);end=Math.min(hi,best.k+step)
   }
-  const k=clamp(Math.round(best.k*500)/500,lo,hi);
-  for(const t of [1,.75,.5,.25,0]){
-   const next=reshapeFrame(p,oldK+(k-oldK)*t,pivot);if(shapePreview(next))return true;
-  }return false
+  return clamp(Math.round(best.k*500)/500,lo,hi)
+ }
+ function bendFromGrip(p,edge,point){
+  const sh=stroke.shape,oldK=bendOf(p);
+  if(!sh.bendControl){
+   const xs=p.cells.map(c=>c[0]*CELL),zs=p.cells.map(c=>c[1]*CELL),z=(Math.min(...zs)+Math.max(...zs))/2,pivot=[edge.sign>0?Math.min(...xs)-CELL/2:Math.max(...xs)+CELL/2,z],grip=[edge.sign>0?Math.max(...xs)+CELL/2:Math.min(...xs)-CELL/2,z];
+   sh.bendControl={pivot,grip,old:world(p,...grip),lo:-maxBend(p.cells,-1),hi:maxBend(p.cells,1)};
+  }
+  const {pivot,grip,old,lo,hi}=sh.bendControl,k=scoreGripBend(p,pivot,grip,add(old,sub(point,stroke.start)),lo,hi);
+  for(const t of [1,.75,.5,.25,0])if(shapePreview(reshapeFrame(p,oldK+(k-oldK)*t,pivot)))return true;
+  return false
  }
  function guidedStretch(p,edge,n,dry=false){
   const next=stretchHouse(p,edge,n);if(!next)return false;let blockedCurve=false;
@@ -457,6 +460,37 @@ export function createDirectEditorInternal(initial,validateHouse){
   }
   const ok=shapePreview(next,dry);if(ok&&!dry)lastOutcome=blockedCurve?'Kept straight: the curved piece would not fit.':null;return ok
  }
+ // A terminal X edge can grow/shrink AND bend in the same gesture.
+ // Read length from motion along the original curved local strip. The
+ // transverse component seeks the actual held endpoint by changing the
+ // curvature, with the opposite end remaining fixed. No direction lock.
+ function elasticStretch(p,edge,n,requested,delta){
+  const sh=stroke.shape;
+  if(!sh.elasticControl){
+   const xs=p.cells.map(c=>c[0]*CELL),run=pullStrip(p,edge),zs=run?.strip.map(c=>c[1]*CELL)??[];
+   const terminal=edge.axis===0&&run&&run.boundary===(edge.sign>0?Math.max(...xs)/CELL:Math.min(...xs)/CELL);
+   const local=directLocal(p,stroke.start),z=zs.length?clamp(local[1],Math.min(...zs)-CELL/2,Math.max(...zs)+CELL/2):0;
+   const pivot=[edge.sign>0?Math.min(...xs)-CELL/2:Math.max(...xs)+CELL/2,z],grip=[(run?.boundary??0)*CELL+edge.sign*CELL/2,z];
+   sh.elasticControl={terminal,pivot,grip,old:world(p,...grip),byCount:new Map()}
+  }
+  const {terminal,pivot,grip,old,byCount}=sh.elasticControl;
+  const local=directLocal(p,add(stroke.start,delta)),from=directLocal(p,stroke.start),lateral=local[1]-from[1];
+  // Roads still guide a direct longitudinal extension. Sideways motion
+  // deliberately overrides that automatic preference, not collision.
+  if(!terminal||Math.abs(lateral)<.14)return guidedStretch(p,edge,n);
+  let candidate=byCount.get(n);
+  if(candidate===undefined){
+   const next=stretchHouse(p,edge,n);
+   candidate=next?{next,lo:-maxBend(next.cells,-1),hi:maxBend(next.cells,1)}:null;byCount.set(n,candidate)
+  }
+  if(!candidate)return false;
+  const {next,lo,hi}=candidate,span=grip[0]+edge.sign*(n*CELL+clamp(requested-n*CELL,-CELL*.49,CELL*.49)),held=[span,grip[1]];
+  const k=scoreGripBend(p,pivot,held,add(old,delta),lo,hi),oldK=clamp(bendOf(p),lo,hi);
+  for(const fraction of [1,.75,.5,.25,0]){
+   const curved=reshapeFrame(next,oldK+(k-oldK)*fraction,pivot);
+   if(shapePreview(curved)){lastOutcome=null;return true}
+  }return false
+ }
  function updateShape(point){
   const sh=stroke.shape;if(!sh)return false;const p=sh.house,delta=sub(point,stroke.start);
   if(sh.mode==='move'){sh.visual=null;return shapePreview({...p,anchor:q(add(p.anchor,delta))})}
@@ -466,18 +500,19 @@ export function createDirectEditorInternal(initial,validateHouse){
   const requested=d[edge.axis]*edge.sign,n=clamp(Math.round(requested/CELL),-12,12),sg=Math.sign(n),run=pullStrip(p,edge);
   if(!run)return false;
   let accepted=null;
-  for(let amount=n;;amount-=sg){if(guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
+  for(let amount=n;;amount-=sg){if(sh.intent==='elastic'?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
   if(accepted===null){sh.visual=null;return false}
   let residual=clamp(requested-accepted*CELL,-CELL*.49,CELL*.49);
   // Positive elastic growth must lie within the next checked strip. Cache
   // this yes/no test for the current discrete extent; no unchecked saved
   // geometry, no stretching through another house or road.
   if(residual>0){
-   if(!sh.visualCheck||sh.visualCheck.count!==accepted){
+   const current=plan.places[sh.index],certificate=JSON.stringify([accepted,bendOf(current),current.anchor,current.yaw,current.link??null]);
+   if(!sh.visualCheck||sh.visualCheck.key!==certificate){
     // Test the next strip in the *current* curved frame, not an eventual
     // different road-guided bend. That encloses the elastic preview.
-    const current=plan.places[sh.index],shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},next=stretchHouse(current,shifted,1);
-    sh.visualCheck={count:accepted,ok:!!next&&shapePreview(next,true)}
+    const shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},next=stretchHouse(current,shifted,1);
+    sh.visualCheck={key:certificate,ok:!!next&&shapePreview(next,true)}
    }if(!sh.visualCheck.ok)residual=0
   }
   const cross=1-edge.axis,coords=run.strip.map(c=>c[cross]*CELL),all=p.cells.map(c=>c[cross]*CELL);
@@ -511,7 +546,7 @@ export function createDirectEditorInternal(initial,validateHouse){
    const requested=s.byId.get(houseId),pathStart=brush==='path'&&requested?.kind==='house'?directDoor(requested):null;if(pathStart&&validPoint(pathStart.approach))point=pathStart.approach;const requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):brush==='shape'&&requested?.kind==='house'?houseId:null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
    if(brush==='shape'&&(!p||!['move','edge'].includes(shapeMode)||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign)||edge.cell!==undefined&&(!cellOK(edge.cell)||!p.cells.some(c=>key(c)===key(edge.cell))))))return false;
-   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,intent:['bend','stretch'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
+   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,intent:['bend','stretch','elastic'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
   extend(point){if(!stroke||!validPoint(point))return plan;if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];updateShape(point);return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);

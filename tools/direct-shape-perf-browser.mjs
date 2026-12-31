@@ -28,8 +28,8 @@ try{
   await page.mouse.move(...mid);await page.mouse.wheel(0,-Math.log(target/v.zoom)/.0015);
   await page.waitForFunction(z=>Math.abs(JSON.parse(document.querySelector('#town').dataset.view).zoom-z)<.025,target);
   if(inside){const before=JSON.parse((await stats()).view),point=directWorld(fixture.places[0],5,0),at=projectWorldPoint(before,rect,[point[0],2.3,point[1]]);await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.05/before.zoom)/.0015);await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.5)}
-  await page.locator('#brushes [data-brush=shape]').tap();await page.locator('#shape-mode [data-shape-action=bend]').tap();if(process.env.SHAPE_WARM_MS)await page.waitForTimeout(Number(process.env.SHAPE_WARM_MS));
-  const vv=JSON.parse((await stats()).view),world=directWorld(fixture.places[0],inside?5:6.7,0),a=projectWorldPoint(vv,rect,[world[0],inside?.16:2.25,world[1]]),b=projectWorldPoint(vv,rect,[world[0],inside?.16:2.25,world[1]+2.7]);
+  await page.locator('#brushes [data-brush=shape]').tap();if(process.env.SHAPE_WARM_MS)await page.waitForTimeout(Number(process.env.SHAPE_WARM_MS));
+  const vv=JSON.parse((await stats()).view),world=directWorld(fixture.places[0],8.7,0),a=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]]),b=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]+2.7]);
   assert.ok(a[0]>0&&a[0]<390&&a[1]>0&&a[1]<844,JSON.stringify({a,vv}));
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:1}))});
   await touch('touchStart',[a]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='true');
