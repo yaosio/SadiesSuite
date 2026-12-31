@@ -51,3 +51,12 @@ test('analytic joint pose derivative agrees with finite differences on both axes
   for(let i=0;i<j.turns.length;i++){const h=1e-6,change=d=>({...j,turns:j.turns.map(([k,t],n)=>[k,t+(n===i?d:0)])}),lo=change(-h),hi=change(h),q=posePoint(lo,jointPose(lo,b,point,heading),a),r=posePoint(hi,jointPose(hi,b,point,heading),a);for(let c=0;c<2;c++)assert.ok(Math.abs((r[c]-q[c])/(2*h)-analytic[i][c])<1e-4)}
  }}
 });
+
+test('a long held strip can coil beyond two complete turns without crossing or snapping closed',()=>{
+ const n=60,p={...house(n),cells:Array.from({length:n},(_,i)=>[i-30,0])},goal=straightJoints(p,0,0,0),pitch=6/(2*Math.PI);let theta=0;
+ for(const t of goal.turns){const r=5.5+pitch*theta,step=2.5/Math.hypot(r,pitch),mid=r+pitch*step/2;t[1]=(mid*mid+2*pitch*pitch)/(mid*mid+pitch*pitch)**1.5*2.5;theta+=step}
+ const known=doc({...p,joints:goal});assert.ok(known.places[0].joints.turns.reduce((s,v)=>s+v[1],0)>4*Math.PI);
+ const e=createDirectEditor(doc(p)),tip=[(p.cells.at(-1)[0]+.5)*2.5,0];e.begin('shape',tip,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:p.cells.at(-1)}});let previous=0,blocked=0;
+ for(let i=1;i<=140;i++){const j={...goal,turns:goal.turns.map(([k,t])=>[k,t*i/140])},target=jointPoint(j,...tip),q=e.extend(target,{clay:true}).places[0],total=q.joints?.turns.reduce((s,v)=>s+v[1],0)??0;assert.ok(!q.joints?.closed);assert.ok(total>=previous-.25);assert.equal(q.cells.length,n);previous=total;if(e.shapeFeedback().status==='blocked')blocked++;if(i%10===0)assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot())}
+ const result=e.end();assert.ok(result.places[0].joints.turns.reduce((s,v)=>s+v[1],0)>4*Math.PI);assert.ok(blocked<6);assert.deepEqual(doc(result.places[0]),result);
+});

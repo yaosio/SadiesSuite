@@ -24,7 +24,7 @@ try{
   const right=(x-view.target[0])*c-(z-view.target[1])*s,up=(y-(view.targetHeight??0))*cp-((x-view.target[0])*s+(z-view.target[1])*c)*sp;
   assert.ok(Math.abs(right)<=fr.verticalSpan*fr.aspect/2);assert.ok(Math.abs(up)<=fr.verticalSpan/2);
  }}
- assert.equal(Number(stats.drawCalls),1);assert.ok(Number(stats.lastBakeCalls)>0);assert.ok(Number(stats.captureGroups)>0&&Number(stats.captureGroups)<Number(stats.chunks));
+ assert.equal(Number(stats.drawCalls),1);assert.equal(Number(stats.residentFine),0);assert.ok(Number(stats.lastBakeCalls)>0);assert.ok(Number(stats.captureGroups)>0&&Number(stats.captureGroups)<Number(stats.chunks));
  await page.screenshot({path:resolve(root,'test-results/direct-scale-portrait.png')});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  await touch('touchStart',[[90,400,1],[270,400,2]]);await touch('touchMove',[[100,409,1],[280,409,2]]);await touch('touchEnd',[]);
@@ -37,6 +37,7 @@ try{
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#town').dataset.view).zoom>.5);
  await page.locator('#brushes [data-brush=garden]').tap();
  await page.evaluate(()=>{const c=document.querySelector('#town');window.chunkPeak=0;window.ownerPeak=0;new MutationObserver(()=>{window.chunkPeak=Math.max(window.chunkPeak,Number(c.dataset.rebuiltChunks));window.ownerPeak=Math.max(window.ownerPeak,Number(c.dataset.changedOwners))}).observe(c,{attributes:true,attributeFilter:['data-rebuilt-chunks','data-changed-owners']})});
+ const nearStats=await page.locator('#town').evaluate(c=>({...c.dataset}));assert.ok(Number(nearStats.residentFine)<Number(nearStats.chunks),JSON.stringify(nearStats));
  const localView=JSON.parse(await page.locator('#town').getAttribute('data-view')),localFr=cameraFrame(localView,390/844),sx=Math.sin(localView.yaw),cx=Math.cos(localView.yaw),pitch=Math.sin(localView.pitch),cosPitch=Math.cos(localView.pitch);
  function world(x,y){const right=(x-195)*localFr.verticalSpan/844,up=(422-y)*localFr.verticalSpan/844,back=(-up-(localView.targetHeight??0)*cosPitch)/pitch;return [localView.target[0]+right*cx+back*sx,localView.target[1]-right*sx+back*cx]}
  const spots=[[60,400],[195,400],[315,400],[110,510],[285,510]].filter(x=>{const at=world(...x);return Math.abs(at[0])<250&&Math.abs(at[1])<250&&plan.places.every(p=>Math.hypot(at[0]-p.anchor[0],at[1]-p.anchor[1])>4)});

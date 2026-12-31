@@ -114,3 +114,9 @@ test('one street connects many nearby houses atomically while preserving unrelat
 });
 
 test('spatial removal removes only that exact multi-bin item',()=>{const index=spatial(),a={id:'a'},b={id:'b'},handle=index.add(a,[-7,7,-7,7]);index.add(b,[0,9,0,9]);assert.deepEqual(index.query([-1,1,-1,1]),[a,b]);index.remove(handle);assert.deepEqual(index.query([-1,1,-1,1]),[b]);assert.deepEqual(index.query([-7,-6,-7,-6]),[]);index.remove(handle);assert.deepEqual(index.query([0,1,0,1]),[b])});
+
+test('ordinary full replays validate the entire world but share unchanged certified record identities with Undo',()=>{
+ const e=createDirectEditor(emptyDirectPlan(23));for(let i=0;i<40;i++){e.begin('building',[-45+i%10*9,-40+Math.floor(i/10)*10]);e.end({tap:true})}const before=loadDirectPlan(e.snapshot()),editor=createDirectEditor(before),again=loadDirectPlan(before);assert.deepEqual(again,before);for(let i=0;i<before.places.length;i++)assert.equal(again.places[i],before.places[i]);
+ const h=before.places[0];editor.begin('shape',h.anchor,{houseId:h.id,shapeMode:'move'});editor.extend([h.anchor[0]+1,h.anchor[1]+1]);const after=editor.end();assert.notEqual(after.places[0],h);for(let i=1;i<before.places.length;i++)assert.equal(after.places[i],before.places[i]);assert.deepEqual(loadDirectPlan(after),after);
+ const malformed={...after,places:[{...h,anchor:after.places[1].anchor},...after.places.slice(1)]};assert.throws(()=>loadDirectPlan(malformed));assert.deepEqual(editor.replace(before),before)
+});

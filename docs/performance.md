@@ -2,6 +2,24 @@
 
 Treat the validated semantic model as authoritative. Optimization must not weaken collision, support, save/Undo, or resource cleanup. Local CPU tests and software Chromium timings are not physical Samsung A36 FPS. Timings are evidence, not CI pass thresholds.
 
+## Current persistence and residency
+
+Matched deterministic single-room house fixtures, phone-sized software Chromium, overview enabled and atlas disabled for the demanding 3D overview workload. JavaScript heaps measured after explicit garbage collection; these figures exclude GPU memory and total browser/process memory.
+
+| Workload | Earlier | Current |
+|---|---:|---:|
+| 200-house local save text | 23,770 bytes | 3,941 bytes |
+| 1,000-house local save text | 117,866 bytes | 19,050 bytes |
+| 200-house retained JS heap | 28.4 MB | 21.3 MB |
+| 1,000-house retained JS heap | 68.0 MB | 32.9 MB |
+| 72 successive large layouts, retained Node heap | 46.7 MB | 23.0 MB |
+
+The compact transport round trips the exact checked plan. Shared owner-local matrices, camera-local instance residency and weighted derived caches avoid retaining redundant world-space data. The 200-house actual browser regression retains one-draw cached overview panning and changes only the edited owner/chunk. Reproduce with `npm run benchmark:direct-memory`, `npm run benchmark:direct-cache`, and `npm run check:direct-save`. A cached checked local interior is not a hidden GPU mesh; it is eligible for weight-based eviction. Complete replays preserve unchanged certified records and exact room envelopes across Undo snapshots. In 32 checked edits of a 1,000-house town, unique retained place records fell from 33,000 to 1,032, additional retained Node heap from 6.26 MB to 0.39 MB, and elapsed model time from 1,879 to 587 ms. Reproduce with `npm run benchmark:direct-history`. The actual 60-room winding test completed 2.05 open turns in 140 touch samples, no blocked samples, exact checked save/Undo. A three-room side wing on a 0.1-curvature strip increased its actual width by about 7%, versus about 67% without compensation.
+
+## Gesture responsiveness
+
+The 320-room local model growth peak fell from 114 ms to 27 ms in matched earlier touch comparisons. In the current 320-room broad clay test, an attempted pull previously had 12 of 23 samples constrained; with safe local strain and unlinked whole-footprint sliding, all 23 received samples were applied without blocking. An overreaching linked middle grip follows a feasible hinge direction, reducing hard stops in the matching model fixture from seven to two of 20 samples; the entire far branch and actual doorway remain fixed before and after held growth. The first cold render of a new deformation remains a separate latency hotspot. Rapid pure bends no longer start an invisible interior worker after release (one request to zero in the matched 40-room burst scenario). A soft local moving silhouette needed one world shadow refresh during that drag instead of four lagging refreshes. Retaining the uploaded private group reduced the sampled release draw from 142 to 89 ms; the first cold deformation is still a separate target. Trace native event delivery, coalesced/processed samples, constraint feedback and queued-to-model delay separately; synthetic input timestamps are not device latency measurements. Reproduce with `npm run check:direct-large-shape` and `npm run check:direct-string-anchor`.
+
 ## Room planning and furnishing
 
 The room program uses indexed components, exact articulation vertices and prefix/suffix connectivity. Subdivision rescans only the changed logical room. An exact comparison against the previous exhaustive room planner produced identical output hashes for 36-, 128-, 320- and 400-room villas and 45 irregular mixed-storey plans.
@@ -21,7 +39,7 @@ Reproduce with `npm run benchmark:direct-planning`, `node tools/benchmark-direct
 
 A checked local preview edits one owner and validates against the immutable start world; a complete ordinary replay is mandatory on release. A matched 200-house CPU benchmark reduced 120 move previews from 705→4.7 ms and 100 bend previews from 538→11.3 ms; saved plans matched exactly. Reproduce with `node tools/benchmark-direct-shape.mjs`.
 
-Articulated sections share exact band coefficients. In a matched 331-piece, 107,805-vertex furnished strip, 18 scalar deformation updates took 191–220 ms versus 121–138 ms using shared coefficients; position and normal buffers were byte-identical. Canonical construction panels use 12 triangles for precise wall, floor and roof-plate contact while retaining rounded decorative details. In the same 331-piece strip, tessellated vertices fell from 107,805 to 85,627 (21% less); the scalar and band buffers remained byte-identical. Active clay uses bounded shadow refresh and exact restoration on release. Reproduce with `npm run benchmark:direct-joints`, `npm run check:direct-joints`, and `npm run check:direct-quick-clay`.
+Articulated sections share exact band coefficients. In a matched 331-piece, 107,805-vertex furnished strip, 18 scalar deformation updates took 191–220 ms versus 121–138 ms using shared coefficients; position and normal buffers were byte-identical. Canonical construction panels use 12 triangles for precise wall, floor and roof-plate contact while retaining rounded decorative details. In the same 331-piece strip, tessellated vertices fell from 107,805 to 85,627 (21% less); the scalar and band buffers remained byte-identical. Exterior clay replaces its moving settled caster with a cheap soft live silhouette; the static shadow map no longer trails behind a dragged building and is restored on release. Reproduce with `npm run benchmark:direct-joints`, `npm run check:direct-joints`, and `npm run check:direct-quick-clay`.
 
 For a matched earlier actual two-room elastic pull into four rooms, checked next-section preparation and local retained furniture reduced sampled worst topology frames outside from 92.5→11.6 ms and inside from 100.6→23.3 ms. These are local observations; large-house scaling remains a separate workload. Reproduce with `npm run check:direct-extrude-perf`.
 

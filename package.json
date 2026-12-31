@@ -42,7 +42,14 @@
     "check:direct-string-anchor": "node tools/direct-string-anchor-browser.mjs",
     "check:direct-idle-interior": "node tools/direct-idle-interior-browser.mjs",
     "check:direct-large-shape": "node tools/direct-large-shape-browser.mjs",
-    "benchmark:direct-large-shape": "node tools/benchmark-direct-large-shape.mjs"
+    "benchmark:direct-large-shape": "node tools/benchmark-direct-large-shape.mjs",
+    "check:direct-save": "node tools/direct-save-browser.mjs",
+    "benchmark:direct-memory": "node tools/direct-memory-browser.mjs",
+    "benchmark:direct-cache": "node --expose-gc tools/benchmark-direct-cache.mjs",
+    "check:direct-release-burst": "node tools/direct-release-burst-browser.mjs",
+    "check:direct-coil": "node tools/direct-coil-browser.mjs",
+    "check:direct-wing": "node tools/direct-wing-browser.mjs",
+    "benchmark:direct-history": "node --expose-gc tools/benchmark-direct-history.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

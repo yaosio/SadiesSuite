@@ -3,7 +3,7 @@
 // position and tangent; each cell has a modest local curvature, while
 // many connected joints may turn a complete circle.
 import {arcPoint,arcInverse,arcBounds} from './direct-arc.js?v=0.13.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.2';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.3';
 const CELL=DIRECT_LIMITS.room,EPS=1e-8;
 export const MAX_JOINT_TURN=.55;
 const cache=new WeakMap();
@@ -231,6 +231,20 @@ export function smoothJointHint(start,grip,target,pivot,fixedPoint,fixedHeading,
  const j={axis,center:start.center,turns:start.turns.map(([i])=>[i,best.t])},pose=jointPose(j,pivot,fixedPoint,fixedHeading),point=posePoint(j,pose,grip);return {j,pose,point,distance:Math.hypot(target[0]-point[0],target[1]-point[1])}
 }
 
+ // A coiling strip needs increasing/decreasing radius to pass its
+ // earlier turns. A tapered-curvature family provides a local starting
+ // point for the ordinary endpoint solver, rather than forcing an
+ // impossible equal-radius ring or jumping to the opposite winding.
+ export function spiralJointHint(start,grip,target,pivot,fixedPoint,fixedHeading,limits,prior,wind){
+  const n=start.turns.length,previous=prior.turns.reduce((sum,v)=>sum+v[1],0),sign=Math.sign(wind),abs=Math.abs(previous),guess=Math.abs(wind)+.8;
+  const lo=Math.max(0,abs-1.15),hi=Math.min(n*MAX_JOINT_TURN,abs+1.15),tapers=[-10,-5,-2,0,2,5,10,16];
+  function make(total,taper){const t=Math.abs(taper),weights=Array.from({length:n},(_,i)=>1/Math.sqrt(1+t*(taper<0?1-i/(n-1):i/(n-1)))),sum=weights.reduce((a,b)=>a+b,0),values=weights.map(v=>sign*total*v/sum);if(values.some((v,i)=>v<limits[i][0]-EPS||v>limits[i][1]+EPS))return null;
+   const j={axis:start.axis,center:start.center,turns:start.turns.map(([k],i)=>[k,values[i]])},pose=jointPose(j,pivot,fixedPoint,fixedHeading),point=posePoint(j,pose,grip),distance=Math.hypot(target[0]-point[0],target[1]-point[1]),continuity=values.reduce((s,v,i)=>s+Math.abs(v-prior.turns[i][1]),0);return {j,pose,point,distance,score:distance+.08*continuity+.08*Math.abs(total-guess),total,taper}}
+  let best=null;function offer(total,taper){const r=make(clamp(total,lo,hi),clamp(taper,-20,20));if(r&&(!best||r.score<best.score))best=r}
+  for(let i=0;i<=8;i++)for(const t of tapers)offer(lo+(hi-lo)*i/8,t);
+  for(const scale of [.5,.18,.065])if(best){const a=best.total,b=best.taper;for(const x of [-1,0,1])for(const y of [-1,0,1])offer(a+x*scale,b+y*scale*4)}
+  return best
+ }
 // A loose middle grab is not a hinge at one endpoint. The finger is
 // the primary constraint; the two ends are soft inertial/rest targets.
 // Translation, orientation and every supported joint can cooperate,
