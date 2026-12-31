@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makePiece,piecesOverlap,pieceSupport,localAxes,emptyDocument,applyCommand,loadDocument,createEditor,snapPlacement,assistPlacement,MAGNETIC_RANGE,deriveJoinState,joinGeometry} from '../packages/model/index.js';
 
-const shapes=['block','slab','sphere','cylinder','wedge'];
+const shapes=['block','slab','panel','sphere','cylinder','wedge'];
 const piece=(shape,size=[1,1,1],position=[0,0,0],rotation=0,tilt=0)=>({...makePiece(shape),shape,size,position,rotation,tilt});
 const shifted=(p,axis,amount)=>({...p,position:p.position.map((v,i)=>v+(i===axis?amount:0))});
 const unit=(axis,sign)=>[0,1,2].map(i=>i===axis?sign:0);

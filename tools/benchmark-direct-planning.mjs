@@ -1,0 +1,8 @@
+import {createHash} from 'node:crypto';
+import {directHomeRooms,subdivideDirectRooms} from '../packages/model/direct-room-layout.js';
+import {buildDirectAssetDetails,loadDirectPlan,directTop} from '../packages/model/index.js';
+const house=(w,h)=>({id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',color:'sage',variant:2,cells:Array.from({length:w*h},(_,i)=>[i%w-Math.floor(w/2),Math.floor(i/w)-Math.floor(h/2)])});
+const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+for(const [w,h] of [[6,6],[8,16],[16,20],[20,20]]){const p=house(w,h),t=performance.now(),rooms=directHomeRooms(p),t1=performance.now(),partition=subdivideDirectRooms(rooms),t2=performance.now(),detail=buildDirectAssetDetails(p,{furnished:true});console.log(JSON.stringify({rooms:w*h,groundMs:t1-t,partitionMs:t2-t,furnishedMs:performance.now()-t2,pieces:detail.model.pieces.length,zones:detail.cells.reduce((n,c)=>n+(c.zones?.length??0),0),partitionHash:hash(partition),detailHash:hash(detail)}))}
+const p=house(8,8);p.upper=p.cells.flatMap(([x,z])=>Array.from({length:9},(_,i)=>[x,z,i+1]));const q=loadDirectPlan({type:'direct-town',version:3,seed:1,nextPlace:1,nextRoad:0,roads:[],places:[p]}).places[0],scalar=(p,c)=>Math.max(0,...p.upper.filter(v=>v[0]===c[0]&&v[1]===c[1]).map(v=>v[2]));
+const results=[];for(const fn of [scalar,directTop]){const t=performance.now();let sum=0;for(let i=0;i<1000;i++)for(const c of q.cells)sum+=fn(q,c);results.push({sum,ms:performance.now()-t})}if(results[0].sum!==results[1].sum)throw Error('floor lookup mismatch');console.log(JSON.stringify({queries:64000,floorLookup:results}))

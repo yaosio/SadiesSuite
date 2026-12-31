@@ -1,15 +1,15 @@
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.0';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
 import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
-import {createFloorSpaceReader} from './floor-space.js?v=0.16.0';
+import {createFloorSpaceReader} from './floor-space.js?v=0.16.1';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.0';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
-import {validatedAccents} from './toy-interior.js?v=0.10.4';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.10.4';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.10.4';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.1';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.16.1';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.16.1';
+import {validatedAccents} from './toy-interior.js?v=0.16.1';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.16.1';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.16.1';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -122,7 +122,7 @@ export function townRecipe(input){
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
   const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz)&&!c.joined?.[f.axis+':'+f.sign]);
   const chosen=entries.get(key(c.x,c.y,c.z)),entrance=chosen?exposed.find(f=>f.axis===chosen.axis&&f.sign===chosen.sign):null;
-  add(c,'floor','slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],roomFloor(c,c.y===0?trim:wall));
+  add(c,'floor',appearance?'panel':'slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],roomFloor(c,c.y===0?trim:wall));
   for(const face of exposed){
    const {axis:n,sign}=face,u=2-n,base=[X,Y,Z],h=TOWN_STORY-T;
    const choice=c.walls?.[n+':'+sign],wallColor=choice?.color??c.color,wallSeed=choice?.seed??c.seed;
@@ -135,7 +135,7 @@ export function townRecipe(input){
    const part=(part,ww,hh,dd,px,py,pz,finish,shape='block')=>{
     const sz=[0,hh,0],pos=[...base];sz[u]=ww;sz[n]=dd;
     pos[u]+=px;pos[1]+=py;pos[n]+=pz;
-    return add(c,part,shape,sz,pos,finish,{axis:n,sign});
+    return add(c,part,appearance&&shape==='block'&&['wall','lintel'].includes(part)?'panel':shape,sz,pos,finish,{axis:n,sign});
    };
    const wallN=sign*(R-T/2),isDoor=face===entrance;
    if(isDoor){
@@ -272,7 +272,7 @@ export function townRecipe(input){
   for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
   const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
   const appearance=houseAppearance(a.style,a.appearance);
-  add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],appearance?.accent??trim);
+  add(a,'roof',appearance?'panel':'slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],appearance?.accent??trim);
   const roofBase=roofs[(a.seed>>>1)%roofs.length],roof=[4,5].includes(a.kit)?{...roofBase,material:'tile'}:roofBase,rh=.55+.13*((a.seed>>>5)%5);
   const roofVariant=[2,4,5].includes(a.kit)?(a.seed>>>12)%4:-1;
   if(appearance){

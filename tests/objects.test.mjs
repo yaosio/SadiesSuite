@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDocument,loadDocument,createEditor,applyCommand,extractGroupDocument,objectAnchor,groupAnchor,snapObjectPlacement,snapGroupPlacement,snapPlacement,encodeProjectFile,decodeProjectFile} from '../packages/model/index.js';
+import {emptyDocument,loadDocument,createEditor,applyCommand,extractGroupDocument,objectAnchor,groupAnchor,snapObjectPlacement,snapGroupPlacement,snapPlacement,encodeProjectFile,decodeProjectFile,MODEL_LIMITS} from '../packages/model/index.js';
 
 const buildSource=()=>{
  let model=emptyDocument();
@@ -83,7 +83,7 @@ test('invalid source, containment, center bounds and capacity reject the entire 
   {type:'insert-object',model:source,position:[100,2,0]},
   {type:'insert-object',model:source,position:[NaN,2,0]},
  ]){assert.throws(()=>editor.dispatch(command));assert.equal(editor.snapshot(),before)}
- const full=loadDocument({version:1,nextId:3001,pieces:Array.from({length:3000},(_,i)=>({id:'p'+(i+1),shape:'block',color:'wood',size:[1,1,1],position:[0,0,0],rotation:0}))});
+ const full=loadDocument({version:1,nextId:MODEL_LIMITS.maxPieces+1,pieces:Array.from({length:MODEL_LIMITS.maxPieces},(_,i)=>({id:'p'+(i+1),shape:'block',color:'wood',size:[1,1,1],position:[0,0,0],rotation:0}))});
  assert.throws(()=>applyCommand(full,{type:'insert-object',model:source,position:[10,2,0]}),/Too many pieces/);
 });
 

@@ -25,7 +25,7 @@ for name, points in shapes.items():
             keys.add(key)
             planes.append([*normal, distance])
     triangles = []
-    if name in ("sphere", "wedge", "pyramid") or name.startswith("block"):
+    if name in ("sphere", "wedge", "pyramid", "panel") or name.startswith("block"):
         # Orient every hull triangle outward. These shapes have tiny inward
         # triangulation dents in the source recipe, so use convex hull faces
         # in the renderer itself, not only in the model.

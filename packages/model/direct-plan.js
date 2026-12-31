@@ -1,14 +1,14 @@
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.0';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.0';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.1';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.1';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.16.0';
+import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.16.1';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.0';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,solveJoints,fitClosure,smoothJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.0';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.0';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,solveJoints,fitClosure,smoothJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.1';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -29,7 +29,9 @@ const normalizeYaw=y=>clamp(round(((y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI
 const idNum=(id,prefix)=>typeof id==='string'&&new RegExp('^'+prefix+'(0|[1-9][0-9]*)$').test(id)?Number(id.slice(1)):-1;
 const validId=(id,prefix)=>{const n=idNum(id,prefix);return Number.isSafeInteger(n)&&n>=0&&n<1e9};
 const freezeRoad=r=>Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.autoFor?{autoFor:Object.freeze([...r.autoFor])}:{})});
-const freezePlace=p=>{const {upper,flexNodes,joints,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:Object.freeze(p.cells.map(c=>freezePoint(c.map(v=>v===0?0:v)))),...(joints?{joints:Object.freeze({...joints,turns:Object.freeze(joints.turns.map(v=>Object.freeze([...v])))})}:{}),...(flexNodes?.length?{flexNodes:Object.isFrozen(flexNodes)&&flexNodes.every(Object.isFrozen)?flexNodes:Object.freeze(flexNodes.map(n=>Object.freeze([...n])))}:{}),...(p.upper?.length?{upper:Object.freeze(p.upper.map(c=>freezePoint(c.map(v=>v===0?0:v))))}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
+const canonicalCells=new WeakSet(),canonicalUpper=new WeakSet(),roomSummaries=new WeakMap(),upperSummaries=new WeakMap();
+const freezeRooms=(a,cert)=>{if(cert.has(a))return a;const v=Object.freeze(a.map(c=>freezePoint(c.map(n=>n===0?0:n))));cert.add(v);return v};
+const freezePlace=p=>{const {upper,flexNodes,joints,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:freezeRooms(p.cells,canonicalCells),...(joints?{joints:Object.freeze({...joints,turns:Object.freeze(joints.turns.map(v=>Object.freeze([...v])))})}:{}),...(flexNodes?.length?{flexNodes:Object.isFrozen(flexNodes)&&flexNodes.every(Object.isFrozen)?flexNodes:Object.freeze(flexNodes.map(n=>Object.freeze([...n])))}:{}),...(p.upper?.length?{upper:freezeRooms(p.upper,canonicalUpper)}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
 function shapeSafe(p){
  if(!validFlex(p.flexNodes)||!validJoints(p)||!arcSafe(p.cells,bendOf(p))||p.joints&&bendOf(p))return false;
  if(p.joints){
@@ -59,22 +61,32 @@ function shapeSafe(p){
  if(!p.flexNodes)return true;const k=bendOf(p),xs=p.cells.map(c=>c[0]*CELL),zs=p.cells.map(c=>c[1]*CELL),[a,b,c,d]=flexBounds(p.flexNodes,Math.min(...xs)-1.5,Math.max(...xs)+1.5,Math.min(...zs)-1.72,Math.max(...zs)+1.72);
  return Math.abs(k)*(b-a)<=1.92+EPS&&Math.max(Math.abs(k*a),Math.abs(k*b))<Math.PI-.05&&Math.min(1+k*c,1+k*d)>=.36-EPS
 }
-const sortedCells=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+const sortedCells=cells=>canonicalCells.has(cells)?cells:[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
 export function emptyDirectPlan(seed=1){
  if(!validSeed(seed))throw Error('Invalid town seed.');
  return Object.freeze({type:'direct-town',version:3,seed,nextRoad:0,nextPlace:0,roads:Object.freeze([]),places:Object.freeze([])});
 }
 export function directRoomRect(p,c,clearance=false){const k=bendOf(p),[x,z]=mul(c,CELL),[hx,hz]=clearance?[1.5,1.72]:[CELL/2,CELL/2];return warpedRect(p,x-hx,x+hx,z-hz,z+hz,p.joints?normalizeYaw(directCellYaw(p,c)-p.yaw):k*x)}
-export const directTop=(p,c)=>Math.max(0,...(p.upper??[]).filter(v=>v[0]===c[0]&&v[1]===c[1]).map(v=>v[2]));
+function upperSummary(a){if(!a?.length)return null;if(upperSummaries.has(a))return upperSummaries.get(a);const top=new Map();let max=0;for(const [x,z,y] of a){const k=x+','+z;top.set(k,Math.max(top.get(k)??0,y));max=Math.max(max,y)}const s={top,max};if(canonicalUpper.has(a))upperSummaries.set(a,s);return s}
+export const directTop=(p,c)=>{const a=p.upper;if(!a?.length)return 0;if(canonicalUpper.has(a))return upperSummary(a).top.get(key(c))??0;let top=0;for(const [x,z,y] of a)if(x===c[0]&&z===c[1])top=Math.max(top,y);return top};
 export function directRoofCellAt(p,point,level){
  const cells=p.cells.filter(c=>directTop(p,c)===level),choices=cells.length?cells:p.cells;
  return choices.reduce((a,b)=>dist(mul(a,CELL),point)<=dist(mul(b,CELL),point)?a:b)
 }
-export const directLevels=p=>p.kind==='house'?1+Math.max(0,...(p.upper??[]).map(c=>c[2])):0;
+export const directLevels=p=>p.kind==='house'?1+(canonicalUpper.has(p.upper)?upperSummary(p.upper)?.max??0:(p.upper??[]).reduce((m,c)=>Math.max(m,c[2]),0)):0;
+// The editor and renderer use the same terminal-grip rule. Idle
+// preparation may supply null to prioritize the likely long-strip axis.
+export function directClayAxis(p,local=null){
+ if(p.kind!=='house')return null;if(p.joints)return p.joints.axis;
+ const x=jointExtents(p,0),z=jointExtents(p,1),axis=x.n>=z.n?0:1,ext=axis===0?x:z;
+ if(ext.n<4||ext.n<Math.min(x.n,z.n)*2||bendOf(p)&&axis!==0)return null;
+ if(!local)return axis;const u=axisCoords(axis,...local)[0],end=Math.min(Math.abs(u-(ext.lo-.5)*CELL),Math.abs(u-(ext.hi+.5)*CELL));
+ return end<CELL*.91?axis:null
+}
 export function directPlacement(p){
  const {right,front}=basis(p.yaw);
  if(p.kind==='garden')return {...rect(p.anchor,right,front,GROWTH_GARDEN_HALF[p.asset].map(x=>x*p.scale)),origin:p.anchor,yaw:p.yaw,height:2*p.scale,scale:p.scale};
- const xs=p.cells.map(c=>c[0]*CELL),zs=p.cells.map(c=>c[1]*CELL),lo=[Math.min(...xs)-1.5,Math.min(...zs)-1.72],hi=[Math.max(...xs)+1.5,Math.max(...zs)+1.72];
+ let bounds=roomSummaries.get(p.cells);if(!bounds){let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(const [x,z] of p.cells){x0=Math.min(x0,x*CELL);x1=Math.max(x1,x*CELL);z0=Math.min(z0,z*CELL);z1=Math.max(z1,z*CELL)}bounds={lo:[x0-1.5,z0-1.72],hi:[x1+1.5,z1+1.72]};if(canonicalCells.has(p.cells))roomSummaries.set(p.cells,bounds)}const {lo,hi}=bounds;
  return {...warpedRect(p,lo[0],hi[0],lo[1],hi[1]),origin:p.anchor,yaw:p.yaw,height:3.6+2*(directLevels(p)-1),levels:directLevels(p),scale:1};
 }
 export function directDoor(p){
@@ -123,7 +135,7 @@ function upperOK(p){
  for(const c of sorted){if(!Array.isArray(c)||c.length!==3||!cellOK(c.slice(0,2))||!Number.isInteger(c[2])||c[2]<1||c[2]>=DIRECT_LIMITS.maxFloors||cells.has(c.join(','))||!cells.has([c[0],c[1],c[2]-1].join(',')))return false;cells.add(c.join(','))}
  return true;
 }
-const sortedUpper=cells=>[...cells].sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[0]-b[0]);
+const sortedUpper=cells=>canonicalUpper.has(cells)?cells:[...cells].sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[0]-b[0]);
 function stateFrom(plan,validateHouse){
  let nextRoad=0,nextPlace=0,roadSnapshot=null,placeSnapshot=null;
  const roads=[],places=[],byId=new Map(),placePositions=new Map(),roadIds=new Map(),roomIndex=spatial(),gardenIndex=spatial(),pathIndex=spatial(),houseCells=new Map(),roomHandles=new Map(),stats={queries:0,candidates:0},budget={records:0};
@@ -498,7 +510,7 @@ export function createDirectEditorInternal(initial,validateHouse){
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
   if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
-  if(!upperOK(v)||!shapeSafe(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canHouse(v,excluded)||!validateHouse(v))return false;
+  if(!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canHouse(v,excluded)||!validateHouse(v))return false;
   if(v.link){const r=s.roadIds.get(v.link);if(!r||excluded?.has(v.link)||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
   const proposed={...base,places:Object.freeze(places)};
@@ -734,7 +746,7 @@ export function createDirectEditorInternal(initial,validateHouse){
  function moveClay(point){
   const sh=stroke.shape,p=sh.house,a=sh.clayLocal??(sh.clayLocal=directLocal(p,stroke.start));
   sh.visual=null;
-  if(!sh.clayKind){const x=jointExtents(p,0),z=jointExtents(p,1),axis=x.n>=z.n?0:1,ext=axis===0?x:z,u=axisCoords(axis,...a)[0],end=Math.min(Math.abs(u-(ext.lo-.5)*CELL),Math.abs(u-(ext.hi+.5)*CELL))<CELL*.91;sh.clayKind=p.joints||end&&ext.n>=4&&ext.n>=Math.min(x.n,z.n)*2&&(!bendOf(p)||axis===0)?'joints':'local'}
+  if(!sh.clayKind)sh.clayKind=directClayAxis(p,a)!==null?'joints':'local';
   if(sh.clayKind==='joints')return moveArticulated(point);
   const b=directLocal(p,point),radius=p.cells.length>8?6.8:p.cells.length>1?5.5:4.5,d=sub(b,a),length=norm(d);
   if(length<.045)return shapePreview(p);

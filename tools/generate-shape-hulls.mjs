@@ -24,7 +24,7 @@ function wedgeSeed(){
  geometry.computeBoundingBox();const center=geometry.boundingBox.getCenter(new THREE.Vector3()),size=geometry.boundingBox.getSize(new THREE.Vector3());
  geometry.translate(-center.x,-center.y,-center.z);geometry.scale(1/size.x,1/size.y,1/size.z);return geometry;
 }
-const shapes={block:blockSeed(),cylinder:latheSeed('cylinder'),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed(),cone:latheSeed('cone'),dome:latheSeed('dome')};
+const shapes={block:blockSeed(),panel:new THREE.BoxGeometry(1,1,1),cylinder:latheSeed('cylinder'),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed(),cone:latheSeed('cone'),dome:latheSeed('dome')};
 // A four-sided chamfered pyramid. Rings of identical octagonal shape
 // with concave half-width profile define a convex solid. No runtime
 // approximation: both rendering and collision use its canonical hull.

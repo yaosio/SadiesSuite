@@ -1,7 +1,7 @@
 // A room program, a real wall, and clear access are more important than
 // maximizing the number of individual items. Used only by direct town.
-import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.16.0';
-import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.12.4';
+import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.16.1';
+import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.16.1';
 const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
@@ -101,15 +101,15 @@ export function furnishDirectRooms(cells,seed,theme,build,{pieceBudget=Infinity}
  const roomKeys=new Set(),rooms=[],readFloor=createFloorSpaceReader(cells);
  for(const c of cells){if(roomKeys.has(key(c)))continue;const space=readFloor(c);for(const v of space.rooms)roomKeys.add(key(v));rooms.push({initial:c,space})}
  rooms.sort((a,b)=>a.initial.y-b.initial.y||Number(!a.space.rooms.some(c=>typeof c.entry==='string'))-Number(!b.space.rooms.some(c=>typeof c.entry==='string'))||a.initial.z-b.initial.z||a.initial.x-b.initial.x);
- let local=cells.map(c=>({...c,decorTheme:theme})),common=0,remaining=pieceBudget;const used=new Set(),contexts=[];
+ let local=cells.map(c=>({...c,decorTheme:theme})),common=0,remaining=pieceBudget;const used=new Set(),contexts=[],index=new Map(local.map((c,i)=>[key(c),i]));
  function choose(ctx,options){
   for(const kind of options){
    if(Number.isFinite(pieceBudget)&&ctx.common&&kind==='dining'&&used.has('dining'))continue;
    const cost=zoneBlueprint(kind,seed,CURRENT_ZONE_VERSION).pieces.length;if(cost>remaining)continue;
    for(const g of candidates(ctx.space,kind,seed,ctx.groups).slice(0,14)){
     if(!navigable(ctx.space,ctx.grid,[...ctx.groups,g]))continue;
-    const proposed=local.map(c=>key(c)===key(g.cell)?{...c,zones:[...(c.zones??[]),g.zone]}:c);
-    try{if(build)build(proposed);local=proposed;ctx.groups.push(g);remaining-=cost;if(!ctx.privateRoom&&!ctx.bath&&ctx.initial.y===0)used.add(kind==='kitchenette'?'kitchen':kind==='living-compact'?'living':kind);return true}
+    const at=index.get(key(g.cell)),prior=local[at],next={...prior,zones:[...(prior.zones??[]),g.zone]};
+    try{if(build){const proposed=local.slice();proposed[at]=next;build(proposed);local=proposed}else local[at]=next;ctx.groups.push(g);remaining-=cost;if(!ctx.privateRoom&&!ctx.bath&&ctx.initial.y===0)used.add(kind==='kitchenette'?'kitchen':kind==='living-compact'?'living':kind);return true}
     catch(e){if(!/overlap|enclose|supported floor|detailed|budget|bounds/i.test(e.message))throw e}
    }
   }return false

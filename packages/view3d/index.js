@@ -1,11 +1,11 @@
 import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.10.4';
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.10.4';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.16.1';
 import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.10.4';
-import {visibleToyIds} from './visible-set.js?v=0.10.4';
-import {createPieceLibrary} from './pieces.js?v=0.10.4';
-import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
+import {visibleToyIds} from './visible-set.js?v=0.16.1';
+import {createPieceLibrary} from './pieces.js?v=0.16.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.16.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false,toyGround=false,streamView=false,cacheOverview=true,partialOverview=true}={}){
@@ -339,7 +339,7 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs,lastBakeTiles,lastBakeCalls,meshReconcile:lastMeshReconcile}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }
 
-export {createGrowthView} from './growth-view.js?v=0.11.0';
-export {createDirectView} from './direct-view.js?v=0.16.0';
+export {createGrowthView} from './growth-view.js?v=0.16.1';
+export {createDirectView} from './direct-view.js?v=0.16.1';
 
-export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.16.0';
+export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.16.1';

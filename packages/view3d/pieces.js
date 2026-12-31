@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.10.4';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.16.1';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -121,7 +121,7 @@ export function configureContinuousMaterial(material,componentOrigin=null){
 
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const geometries={};
- const factories={block:roundedBlock,cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge,pyramid:()=>hullGeometry('pyramid',false)};
+ const factories={block:roundedBlock,panel:()=>hullGeometry('panel',false),cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge,pyramid:()=>hullGeometry('pyramid',false)};
  const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
   if(piece.joinHull){
