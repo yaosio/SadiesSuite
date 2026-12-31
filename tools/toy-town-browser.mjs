@@ -120,6 +120,10 @@ try{
  assert.ok(report.generation.workerBreakdown.modelBuildMs>0);
  for(const name of ['overview-static','overview-pan','close-pan','wide-to-close']){assert.ok(report.phases[name].frameIntervalMs.n>0);assert.ok(report.phases[name].drawCalls.max>0);assert.ok(report.phases[name].triangles.max>0)}
  assert.ok(report.phases['overview-pan'].visibleMeshes.max>report.phases['close-pan'].visibleMeshes.max);
+ for(const name of ['early','late'])for(const edit of ['remove','restore']){
+  const e=report.edits[name][edit];assert.ok(e.firstRenderedMs>0);assert.ok(e.workerBreakdown.total>0);assert.ok(e.workerBreakdown.replayed>=0&&e.workerBreakdown.replayed<=e.workerBreakdown.total);assert.ok(e.overviewBakes>=1);
+ }
+ assert.equal(await stress.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-test-v1')).length),188,'temporary edit benchmark restores the fixture');
  console.log('Local browser benchmark report:',JSON.stringify(report));
  const profileDownload=stress.waitForEvent('download');await stress.locator('#download-profile').click();assert.equal((await profileDownload).suggestedFilename(),'sadies-phone-performance.txt');
  assert.deepEqual(await save(),normalBefore);await stress.close();
