@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.16.7';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.7';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,directRoomRect,directClayAxis,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.7';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit} from './direct-warp.js?v=0.16.7';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.7';
-import {createSurfacePainter} from './surface-paint.js?v=0.16.7';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.16.8';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.8';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,directRoomRect,directClayAxis,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.8';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit} from './direct-warp.js?v=0.16.8';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.8';
+import {createSurfacePainter} from './surface-paint.js?v=0.16.8';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
 // A mutable brush needs chunk-local replacement, not a complete town
@@ -628,7 +628,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.7',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.8',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }

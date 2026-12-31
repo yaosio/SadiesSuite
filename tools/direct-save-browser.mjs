@@ -19,5 +19,11 @@ try{
  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(saved[0],'DT3-packed-1');assert.deepEqual(loadDirectPlan(unpackDirectSave(saved)),fixture);
  await page.reload({waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
  assert.deepEqual(loadDirectPlan(unpackDirectSave(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key))),fixture);assert.deepEqual(errors,[]);
- console.log('Actual production browser: legacy raw v3 opens, New/Undo saves packed data, exact original survives reload.');
+ await page.locator('#town-files-menu').tap();const downloading=page.waitForEvent('download');await page.locator('#town-save').tap();const download=await downloading;assert.match(download.suggestedFilename(),/^little-town-.*\.json$/);const bytes=await readFile(await download.path());assert.deepEqual(loadDirectPlan(JSON.parse(bytes)),fixture);
+ await page.locator('#new-town').tap();await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');
+ await page.locator('#town-open-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
+ assert.deepEqual(loadDirectPlan(unpackDirectSave(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key))),fixture);
+ await page.locator('#town-open-file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"type":"bad"}')});await page.waitForFunction(()=>document.querySelector('#growth-note').textContent.includes('unchanged'));assert.deepEqual(loadDirectPlan(unpackDirectSave(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key))),fixture);
+ await page.locator('#undo').tap();await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.deepEqual(errors,[]);
+ console.log('Actual production phone-sized browser: packed autosave, downloaded exact portable town, validated reopen, invalid file retained current town, exact Undo.');
 }finally{await browser.close();server.close()}

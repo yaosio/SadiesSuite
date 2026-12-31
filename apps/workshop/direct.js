@@ -1,8 +1,8 @@
-import {createDirectProfiler} from './direct-profile.js?v=0.16.7';
-import {touchAction} from './touch-action.js?v=0.16.7';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave} from '../../packages/model/index.js?v=0.16.7';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.7';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.16.7';
+import {createDirectProfiler} from './direct-profile.js?v=0.16.8';
+import {touchAction} from './touch-action.js?v=0.16.8';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave} from '../../packages/model/index.js?v=0.16.8';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.8';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.16.8';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),storage=diagnostic?'sadies-direct-test-v3':showcase?'sadies-direct-showcase-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 if(freeString)$('app-version').textContent+=' · String lab';
@@ -11,10 +11,10 @@ let shapePerf=null,shapeTrace=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPl
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const hints={building:'Tap ground or roof to build',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull out to grow · Pull sideways to bend'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.16.7')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString});notice('This town could not be opened.')}
+let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.16.8')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString});notice('This town could not be opened.')}
 const atlasEnabled=!(diagnostic&&params.has('no-atlas')),atlas=createDirectAtlas($('town-atlas'));
 const adapter=createDirectView(canvas,{diagnostic,profiling:profileMode,invalidate:schedule,cacheOverview:!(diagnostic&&params.has('no-overview')),coarseLive:!(diagnostic&&params.has('fine-batches')),pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
-const profiler=profileMode?createDirectProfiler(adapter.gpuProfile):null;
+const profiler=profileMode?createDirectProfiler(adapter.gpuProfile,{exportTown:()=>editor.snapshot()}):null;
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
  const profileStart=profiler?.recording()?performance.now():null;
@@ -203,7 +203,7 @@ function flushShape(sample=null,finishing=false){
   // A large skipped input step may have reached a valid intermediate
   // pose. Finish approaching that newest finger target in at most two
   // yielded frames, but never queue work behind a new native sample.
-  if(profiler?.recording()){const d=editor.shapeProfile()??{};profiler.event('shape sample',{ms:Math.round(shapeModelMs*10)/10,status:feedback?.status??'blocked',age:Math.round(age*10)/10,nativeAge:Math.round(Math.max(0,start-p.eventTs)*10)/10,retry:p.retry,mode:shapeGrip,attempts:d.attempts??0,rejected:d.rejected??0,selfChecks:d.selfChecks??0,selfRejects:d.selfRejects??0,selfMs:Math.round((d.selfMs??0)*10)/10,validation:Math.round((d.validationMs??0)*10)/10,spiralHints:d.spiralHints??0,smoothHints:d.smoothHints??0,closureFits:d.closureFits??0,guidePasses:d.guidePasses??0,contactGuides:d.contactGuides??0,obstacleGuides:d.obstacleGuides??0,contactSlides:d.contactSlides??0,pointerTravel:Math.round((d.pointerTravel??0)*1000)/1000,sectionTravel:Math.round((d.sectionTravel??0)*1000)/1000,curveChange:Math.round((d.curveChange??0)*1000)/1000,poseYawChange:Math.round((d.poseYawChange??0)*1000)/1000,worldQueries:d.worldQueries??0,worldCandidates:d.worldCandidates??0})}
+  if(profiler?.recording()){const d=editor.shapeProfile()??{};profiler.event('shape sample',{ms:Math.round(shapeModelMs*10)/10,status:feedback?.status??'blocked',age:Math.round(age*10)/10,nativeAge:Math.round(Math.max(0,start-p.eventTs)*10)/10,retry:p.retry,mode:shapeGrip,attempts:d.attempts??0,rejected:d.rejected??0,selfChecks:d.selfChecks??0,selfRejects:d.selfRejects??0,selfMs:Math.round((d.selfMs??0)*10)/10,validation:Math.round((d.validationMs??0)*10)/10,spiralHints:d.spiralHints??0,smoothHints:d.smoothHints??0,closureFits:d.closureFits??0,guidePasses:d.guidePasses??0,contactGuides:d.contactGuides??0,obstacleGuides:d.obstacleGuides??0,contactSlides:d.contactSlides??0,cachedRejects:d.cachedRejects??0,rejectionReasons:d.rejectionReasons??{},pointerTravel:Math.round((d.pointerTravel??0)*1000)/1000,sectionTravel:Math.round((d.sectionTravel??0)*1000)/1000,curveChange:Math.round((d.curveChange??0)*1000)/1000,poseYawChange:Math.round((d.poseYawChange??0)*1000)/1000,worldQueries:d.worldQueries??0,worldCandidates:d.worldCandidates??0})}
   if(!finishing&&p.clay&&p.retry<2&&pointers.size===1&&feedback?.status==='partial'&&feedback.progress>.08){shapePending={...p,retry:p.retry+1};schedule()}
  }
 }
@@ -263,6 +263,27 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();stopIdleInterior();adapte
 touchAction($('undo'),()=>{stopIdleInterior();if(history.length){editor.replace(history.pop());animateNext=false;persist();schedule()}});
  touchAction($('door-grab'),()=>{stopIdleInterior();if(pointers.size||!shapeSelected)return;const before=editor.snapshot(),next=editor.toggleAnchor(shapeSelected);if(next!==before){push(before);persist();animateNext=false}if(editor.outcome())notice(editor.outcome());schedule()},{maxTravel:6});
 $('new-town').onclick=()=>{stopIdleInterior();const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));animateNext=false;persist();schedule()}};
+// Local autosave is convenient, not the user's only copy. Files use
+// the same portable checked semantic format as the ordinary loader.
+const fileMenu=$('town-files-menu'),filePanel=$('town-files'),fileInput=$('town-open-file');
+const closeFiles=()=>{filePanel.hidden=true;fileMenu.setAttribute('aria-expanded','false')};
+fileMenu.hidden=false;
+touchAction(fileMenu,()=>{if(pointers.size)return;filePanel.hidden=!filePanel.hidden;fileMenu.setAttribute('aria-expanded',String(!filePanel.hidden))});
+document.addEventListener('pointerdown',e=>{if(!filePanel.hidden&&!filePanel.contains(e.target)&&e.target!==fileMenu)closeFiles()});
+touchAction($('town-save'),()=>{
+ if(pointers.size||gesture)return;
+ try{const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-'),url=URL.createObjectURL(new Blob([JSON.stringify(editor.snapshot())],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='little-town-'+stamp+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);closeFiles();notice('Town file saved.')
+ }catch{notice('Town file could not be saved.')}
+});
+touchAction($('town-open'),()=>{if(!pointers.size&&!gesture){fileInput.value='';fileInput.click()}});
+fileInput.addEventListener('change',async()=>{
+ const file=fileInput.files?.[0];if(!file)return;
+ try{if(file.size>16*1024*1024)throw Error('Town file too large');const data=unpackDirectSave(JSON.parse(await file.text()));
+  if(pointers.size||gesture){notice('Finish the current gesture before opening a town.');return}
+  const before=editor.snapshot();editor.replace(data);push(before);stopIdleInterior();shapeSelected=null;inspectionEnabled=false;settleVisual=null;animateNext=false;persist();closeFiles();$('home').onclick();notice('Town opened. Undo restores your previous town.')
+ }catch{notice('Could not open this town file. Your current town is unchanged.')}
+});
 if(document.fullscreenEnabled){$('fullscreen').hidden=false;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Fullscreen is not available here.')}};document.addEventListener('fullscreenchange',schedule)}
 $('turn').onclick=()=>{lastZoomPoint=null;zoomRoom=null;focusHint=null;if(!manualFloor){focusLevel=null;focusLevelOwner=null}view=viewCommand(view,{type:'turn',steps:1});schedule()};
 $('home').onclick=()=>{focusHint=null;zoomRoom=null;lastZoomPoint=null;focusLevel=null;focusLevelOwner=null;manualFloor=false;floorTween=null;const p=editor.snapshot();if(!p.roads.length&&!p.places.length){view=initial();schedule();return}
