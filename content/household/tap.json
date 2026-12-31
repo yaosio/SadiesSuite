@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "tap",
+  "foot": [
+    0.125,
+    0.125
+  ],
+  "height": 0.24,
+  "parts": [
+    {
+      "name": "tap",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.24,
+        0.125
+      ],
+      "position": [
+        0,
+        0.12,
+        0
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

@@ -1,16 +1,28 @@
-// Shared semantic object recipes: dimensions/parts are local to a support
-// plane. Neither room nor furniture-specific code recreates a cup.
-export const householdSpecs=Object.freeze({
- cup:Object.freeze({foot:Object.freeze([.16,.16]),height:.18}),
- book:Object.freeze({foot:Object.freeze([.22,.28]),height:.125}),
- lamp:Object.freeze({foot:Object.freeze([.32,.32]),height:.635}),
- desk:Object.freeze({foot:Object.freeze([1.20,.58]),height:.745}),
- chair:Object.freeze({foot:Object.freeze([.42,.46]),height:.84}),
- bookcase:Object.freeze({foot:Object.freeze([.66,.445]),height:1.16})
-});
-// A finite usable rectangle on a real horizontal supporting part.
-// Named slots are a planning convenience, not a collision exception.
+// Generic data-driven household object interpreter. Shapes are emitted as
+// ordinary checked Workshop commands; no asset can run arbitrary code.
+import {HOUSEHOLD_CATALOG} from './household-catalog.js?v=0.9.21';
 const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+const shapes=new Set(['block','slab','cylinder','sphere','wedge']),roles=new Set(['wood','light','hue','metal','blue','coral','sage']);
+const fail=id=>{throw Error('Invalid household asset: '+id)};
+const deepFreeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const child of Object.values(v))deepFreeze(child);Object.freeze(v)}return v};
+export function validateHouseholdCatalog(catalog){
+ if(!catalog||Array.isArray(catalog)||typeof catalog!=='object')fail('catalog');
+ for(const [id,a] of Object.entries(catalog)){
+  if(!/^[a-z][a-z0-9-]*$/.test(id)||a.version!==1||a.id!==id||!numbers(a.foot,2)||a.foot.some(n=>n<=0)||!Number.isFinite(a.height)||a.height<=0||!Array.isArray(a.parts)||!a.parts.length||!Array.isArray(a.strokes)||!a.spots||Array.isArray(a.spots)||typeof a.spots!=='object')fail(id);
+  for(const p of a.parts){
+   if(typeof p.name!=='string'||!/^[a-z][a-z0-9-]*$/.test(p.name)||!shapes.has(p.shape)||!roles.has(p.finish)||!numbers(p.size,3)||p.size.some(n=>n<.125||n>20)||!numbers(p.position,3)||p.position[1]-p.size[1]/2<-1e-7||p.position[1]+p.size[1]/2>a.height+1e-7||Math.abs(p.position[0])+p.size[0]/2>a.foot[0]/2+1e-7||Math.abs(p.position[2])+p.size[2]/2>a.foot[1]/2+1e-7)fail(id);
+  }
+  for(const s of a.strokes){
+   if(!Number.isInteger(s.part)||!a.parts[s.part]||!Number.isInteger(s.face)||s.face<0||s.face>5||!/^#[0-9a-f]{6}$/i.test(s.color)||!Number.isFinite(s.width)||s.width<=0||!Array.isArray(s.points)||s.points.length<2||s.points.some(p=>!numbers(p,2)||p.some(x=>x<0||x>1024)))fail(id);
+  }
+  for(const [name,s] of Object.entries(a.spots)){
+   if(!/^[a-z][a-z0-9-]*$/.test(name)||!Number.isInteger(s.part)||!a.parts[s.part]||!['block','slab'].includes(a.parts[s.part].shape)||!Array.isArray(s.allows)||!s.allows.length||s.allows.some(k=>!Object.hasOwn(catalog,k)))fail(id);
+  }
+ }
+ return deepFreeze(catalog);
+}
+const catalog=validateHouseholdCatalog(HOUSEHOLD_CATALOG);
+export const householdSpecs=Object.freeze(Object.fromEntries(Object.entries(catalog).map(([id,a])=>[id,Object.freeze({foot:a.foot,height:a.height})])));
 const validSurface=(center,foot,allows)=>numbers(center,3)&&numbers(foot,2)&&foot.every(v=>v>0)&&Array.isArray(allows)&&allows.every(k=>Object.hasOwn(householdSpecs,k));
 export function householdSurface(center,foot,allows){
  if(!validSurface(center,foot,allows))throw Error('Invalid object support surface.');
@@ -23,41 +35,19 @@ export function assetOnSurface(kind,surface,offset=[0,0]){
  return [surface.center[0]+offset[0],surface.center[1],surface.center[2]+offset[1]];
 }
 export function emitHousehold(kind,origin,p,paint,finishes,prefix=''){
- if(!Object.hasOwn(householdSpecs,kind)||!numbers(origin,3))throw Error('Invalid household object placement.');
- const [x,y,z]=origin,{wood,light,hue,metal}=finishes;
- const add=(name,shape,size,dx,dy,dz,finish)=>p(prefix+name,shape,size,x+dx,y+dy,z+dz,finish);
- const surfaces={};
- const surface=(name,dx,dy,dz,foot,allows)=>surfaces[name]=householdSurface([x+dx,y+dy,z+dz],foot,allows);
- switch(kind){
- case 'cup':{
-  const cup=add('cup','cylinder',[.16,.18,.16],0,.09,0,hue);
-  paint(cup,3,[[240,500],[280,320],[500,240],[720,320],[780,500],[720,700],[500,780],[280,700],[240,500]],'#f7eedb',68);break;
+ if(!Object.hasOwn(catalog,kind)||!numbers(origin,3))throw Error('Invalid household object placement.');
+ const asset=catalog[kind],ids=[],surfaces={};
+ // Preserve object-local coordinates and semantic part names. A caller may
+ // rotate/translate the resulting primitives, but cannot bypass model edits.
+ for(const part of asset.parts){
+  const pos=origin.map((n,i)=>n+part.position[i]),finish=finishes[part.finish];
+  if(finish===undefined)throw Error('Missing household material role: '+part.finish);
+  ids.push(p(prefix+part.name,part.shape,[...part.size],...pos,finish));
  }
- case 'book':{
-  const book=add('book','slab',[.22,.125,.28],0,.0625,0,hue);
-  paint(book,3,[[120,160],[900,160],[900,860],[120,860],[120,160]],'#efe3c8',32);
-  paint(book,3,[[270,410],[750,410]],'#efe3c8',45);break;
- }
- case 'lamp':
-  add('lamp-base','cylinder',[.22,.125,.22],0,.0625,0,wood);
-  add('lamp-stem','cylinder',[.125,.25,.125],0,.25,0,metal);
-  add('lamp-shade','sphere',[.32,.26,.32],0,.505,0,light);break;
- case 'desk':
-  for(const dx of [-.50,.50])add('desk-leg','block',[.14,.62,.49],dx,.31,0,wood);
-  add('desk-top','slab',[1.20,.125,.58],0,.6825,0,light);
-  surface('top',0,.745,0,[1.20,.58],['cup','book','lamp']);break;
- case 'chair':
-  add('chair-base','cylinder',[.28,.35,.28],0,.175,0,wood);
-  add('chair-seat','slab',[.42,.125,.40],0,.4125,0,hue);
-  add('chair-back','block',[.42,.365,.125],0,.6575,.1675,hue);break;
- case 'bookcase':
-  for(const dx of [-.2675,.2675])add('bookcase-side','block',[.125,1.16,.445],dx,.58,0,wood);
-  add('bookcase-back','block',[.41,1.16,.125],0,.58,-.16,wood);
-  for(const [i,h] of [.0625,.5625,1.0975].entries()){
-   add('bookcase-shelf','slab',[.41,.125,.32],0,h,.0625,light);
-   // Both books and cups fit this real shelf surface.
-   surface('shelf'+i,0,h+.0625,.0625,[.41,.32],['cup','book']);
-  }break;
+ for(const s of asset.strokes)paint(ids[s.part],s.face,s.points.map(p=>[...p]),s.color,s.width);
+ for(const [name,s] of Object.entries(asset.spots)){
+  const part=asset.parts[s.part],center=origin.map((n,i)=>n+part.position[i]+(i===1?part.size[1]/2:0));
+  surfaces[name]=householdSurface(center,[part.size[0],part.size[2]],s.allows);
  }
  return Object.freeze(surfaces);
 }

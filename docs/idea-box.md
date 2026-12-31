@@ -179,3 +179,8 @@ The world could also build itself on request: a child chooses a region or a gene
 - One cup recipe, many valid locations: table, desk, shelf, kitchen counter. Furniture exposes typed support surfaces with a physical footprint; the placement system validates fit and ordinary geometry checks still reject collisions. A study combines a desk, chair, bookcase, lamp, books and cups using the shared recipes.
 - Expand the reusable library over time: bathroom fixtures before generating private bathrooms, storage, armchairs, toys, kitchen appliances, household details. Shared primitives and object recipes help preserve style and reduce duplicated work.
 - The interior needs a real spatial plan, not matching colors on furniture islands. Future partitions, doors and room purposes should be decided before filling the space; preserve clear movement routes and provide storage/support surfaces for details.
+
+### Shared object data rather than a growing code file
+
+- Each object has its own versioned JSON file under content/household/. Parts, local transforms, material roles, paint strokes and typed support spots are data. A deterministic generated catalog keeps browser startup simple while CI rejects a stale bundle.
+- The shared model exposes a single validated asset instantiation API. Workshop can use the same object document as a future map editor or Clubhouse. No need to reimplement bed, sofa, cup or fridge per app. Current primitive shapes still use shared canonical geometry; adding a new convex primitive is a distinct geometry feature.

@@ -1,13 +1,13 @@
-import {householdSpecs} from './household-objects.js?v=0.9.20';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.20';
+import {householdSpecs} from './household-objects.js?v=0.9.21';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.21';
 // Room accents are small, reusable semantic assets. All coordinates are
 // continuous in the same entrance-relative frame as the furnished room.
 export const accentSpecs=Object.freeze({
- plant:Object.freeze({foot:[.34,.34],height:.50,surfaces:['floor','floor-space']}),
- stool:Object.freeze({foot:[.38,.38],height:.405,surfaces:['floor','floor-space']}),
+ plant:Object.freeze({...householdSpecs.plant,surfaces:['floor','floor-space']}),
+ stool:Object.freeze({...householdSpecs.stool,surfaces:['floor','floor-space']}),
  cup:Object.freeze({...householdSpecs.cup,surfaces:['table-top','counter','nightstand']}),
  book:Object.freeze({...householdSpecs.book,surfaces:['table-top','counter','nightstand']}),
- cushion:Object.freeze({foot:[.28,.25],height:.15,surfaces:['sofa-seat']})
+ cushion:Object.freeze({...householdSpecs.cushion,surfaces:['sofa-seat']})
 });
 export function roomFrame(entrance){
  const rotation=entrance?.axis===0?(entrance.sign===1?1:3):entrance?.sign===-1?2:0;

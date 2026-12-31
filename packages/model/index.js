@@ -1,11 +1,11 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.20';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.20';
-import {contactPlane,collar} from './curved-join.js?v=0.9.20';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.20';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.20';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.20';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.20';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.20';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.21';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.21';
+import {contactPlane,collar} from './curved-join.js?v=0.9.21';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.21';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.21';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.21';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.21';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.21';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -1158,13 +1158,34 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells} from './floor-space.js?v=0.9.20';
+export {floorRoomCells} from './floor-space.js?v=0.9.21';
 
 export function planInteriorZone(town,cell,hit,seed){return planZone(town,cell,hit,seed,halfExtents)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.20';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.21';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.20';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.21';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.20';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.21';
+
+// A future app or the advanced Workshop can instantiate the very same
+// independently authored object, with ordinary checked editable primitives.
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.21';
+const householdDefaults=Object.freeze({
+ wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
+ hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
+ blue:{color:'azure',material:'paint',tint:'#8abfca'},coral:{color:'coral',material:'paint',tint:'#d99b8e'},sage:{color:'sage',material:'paint',tint:'#a7bd92'}
+});
+export function buildHouseholdObject(kind,finishes={}){
+ let model=emptyDocument();
+ const surfaces=emitCatalogObject(kind,[0,0,0],(_part,shape,size,x,y,z,finish)=>{
+  const material=finishFor(finish?.color,finish?.material,finish?.tint);
+  model=applyCommand(model,{type:'add',shape,size,position:[x,y,z],...material});
+  return model.pieces.at(-1).id;
+ },(id,face,points,color,width)=>{
+  model=applyCommand(model,{type:'draw-stroke',segments:[{id,face,points,color,width}]});
+ },{...householdDefaults,...finishes});
+ if(model.pieces.length>1)model=applyCommand(model,{type:'create-group',ids:model.pieces.map(p=>p.id)});
+ return Object.freeze({model,surfaces});
+}

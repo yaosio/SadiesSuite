@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "lamp",
+  "foot": [
+    0.32,
+    0.32
+  ],
+  "height": 0.635,
+  "parts": [
+    {
+      "name": "lamp-base",
+      "shape": "cylinder",
+      "size": [
+        0.22,
+        0.125,
+        0.22
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "lamp-stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.25,
+        0.125
+      ],
+      "position": [
+        0,
+        0.25,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "lamp-shade",
+      "shape": "sphere",
+      "size": [
+        0.32,
+        0.26,
+        0.32
+      ],
+      "position": [
+        0,
+        0.505,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

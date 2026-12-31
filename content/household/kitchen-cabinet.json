@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "id": "kitchen-cabinet",
+  "foot": [
+    1.36,
+    0.48
+  ],
+  "height": 0.845,
+  "parts": [
+    {
+      "name": "cabinet",
+      "shape": "block",
+      "size": [
+        1.32,
+        0.72,
+        0.46
+      ],
+      "position": [
+        0,
+        0.36,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "counter",
+      "shape": "slab",
+      "size": [
+        1.36,
+        0.125,
+        0.48
+      ],
+      "position": [
+        0,
+        0.7825,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          60,
+          110
+        ],
+        [
+          964,
+          110
+        ],
+        [
+          964,
+          910
+        ],
+        [
+          60,
+          910
+        ],
+        [
+          60,
+          110
+        ]
+      ],
+      "color": "#e9d9bf",
+      "width": 35
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          512,
+          110
+        ],
+        [
+          512,
+          910
+        ]
+      ],
+      "color": "#e9d9bf",
+      "width": 30
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          350,
+          520
+        ],
+        [
+          430,
+          520
+        ]
+      ],
+      "color": "#463b33",
+      "width": 30
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          594,
+          520
+        ],
+        [
+          674,
+          520
+        ]
+      ],
+      "color": "#463b33",
+      "width": 30
+    }
+  ],
+  "spots": {
+    "top": {
+      "part": 1,
+      "allows": [
+        "cup",
+        "book",
+        "sink",
+        "tap"
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "cushion",
+  "foot": [
+    0.28,
+    0.25
+  ],
+  "height": 0.15,
+  "parts": [
+    {
+      "name": "cushion",
+      "shape": "block",
+      "size": [
+        0.28,
+        0.15,
+        0.25
+      ],
+      "position": [
+        0,
+        0.075,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}
