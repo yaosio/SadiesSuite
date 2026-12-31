@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.33';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.34';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -26,6 +26,7 @@ const SURFACES = Object.freeze({
  fabric:{roughness:.94,bump:.012},
  grass:{roughness:.94,bump:.016},
  paving:{roughness:.83,bump:.024},
+ tile:{roughness:.79,bump:.021},
 });
 
 // Canonical convex triangulation for rounded blocks and the wedge.
@@ -119,7 +120,7 @@ export function configureContinuousMaterial(material,componentOrigin=null){
 
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const geometries={};
- const factories={block:roundedBlock,cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge};
+ const factories={block:roundedBlock,cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge,pyramid:()=>hullGeometry('pyramid',false)};
  const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
   if(piece.joinHull){

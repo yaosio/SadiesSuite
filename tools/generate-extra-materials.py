@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic seamless ceramic, woven fabric, grass and paving texture maps."""
+"""Deterministic seamless ceramic, woven fabric, grass, paving and roof tile texture maps."""
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -25,6 +25,13 @@ dx=np.abs(px-.5);dy=np.abs(py-.5)
 edge=np.sqrt(np.maximum(dx-.35,0)**2+np.maximum(dy-.35,0)**2)
 mortar=np.clip((edge-.102)/.048,0,1)
 paving=241-27*mortar+2.5*np.sin(2*np.pi*(x*13+y*9))+grain
-for name,data in [('ceramic',ceramic),('fabric',fabric),('grass',grass),('paving',paving)]:
+# Tiny rounded rows of hand-laid clay tiles. Alternate staggered rows,
+# soft curved lower lip, shallow rib and some broad variation.
+row=np.floor(y*10); u=(x*5+(row%2)*.5)%1; v=(y*10)%1
+lip=.10+.14*(1-(2*u-1)**2)
+seam=np.exp(-((v-lip)/.04)**2)
+side=np.exp(-(np.minimum(u,1-u)/.035)**2)
+tile=244-20*seam-13*side+3*np.cos(2*np.pi*(u-.5))+1.7*np.cos(2*np.pi*(3*x+2*y))+grain
+for name,data in [('ceramic',ceramic),('fabric',fabric),('grass',grass),('paving',paving),('tile',tile)]:
  im=Image.fromarray(np.repeat(np.clip(data,0,255).astype('uint8')[...,None],3,axis=2),'RGB')
  im.save(out/(name+'.jpg'),quality=92,subsampling=0,optimize=True)

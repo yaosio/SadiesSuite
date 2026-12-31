@@ -6,7 +6,7 @@ import {makePiece,pieceHull,localAxes,buildToyTown} from '../packages/model/inde
 import {initialView,viewCommand,cameraFrame} from '../packages/camera/index.js';
 
 test('every actually onscreen convex vertex is selected across isometric turns and zooms',()=>{
- const shapes=['block','slab','cylinder','sphere','wedge','cone','dome'];
+ const shapes=['block','slab','cylinder','sphere','wedge','cone','dome','pyramid'];
  const pieces=Array.from({length:60},(_,i)=>({...makePiece(shapes[i%5]),id:'p'+(i+1),position:[(i%10)-5,.5+(i%4)*.8,Math.floor(i/10)-3],size:[1,.7,1.2],rotation:i%4,tilt:Math.floor(i/4)%4}));
  for(let turn=0;turn<4;turn++)for(const zoom of [.15,.5,1.65,8]){
   const state=viewCommand(viewCommand(initialView(),{type:'turn',steps:turn}),{type:'focus',x:1,z:-1,height:1.4,zoom,range:'toy'}),frame=cameraFrame(state,.5);

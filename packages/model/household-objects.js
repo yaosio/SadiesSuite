@@ -1,8 +1,8 @@
 // Generic data-driven household object interpreter. Shapes are emitted as
 // ordinary checked Workshop commands; no asset can run arbitrary code.
-import {HOUSEHOLD_CATALOG} from './household-catalog.js?v=0.9.33';
+import {HOUSEHOLD_CATALOG} from './household-catalog.js?v=0.9.34';
 const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
-const shapes=new Set(['block','slab','cylinder','sphere','wedge','cone','dome']),roles=new Set(['wood','light','hue','metal','blue','coral','sage','glaze','textile']);
+const shapes=new Set(['block','slab','cylinder','sphere','wedge','cone','dome','pyramid']),roles=new Set(['wood','light','hue','metal','blue','coral','sage','glaze','textile']);
 const fail=id=>{throw Error('Invalid household asset: '+id)};
 const deepFreeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){for(const child of Object.values(v))deepFreeze(child);Object.freeze(v)}return v};
 export function validateHouseholdCatalog(catalog){
