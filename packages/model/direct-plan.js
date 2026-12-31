@@ -1,10 +1,10 @@
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.6';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.6';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.7';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.7';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.15.6';
+import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.15.7';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:128,maxFloors:8,maxRecords:4000});
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
@@ -631,8 +631,27 @@ export function createDirectEditorInternal(initial,validateHouse){
   sh.visual=Object.freeze({id:p.id,axis:2,sign:1,end:(level+1)*story,residual:Math.round(residual*20)/20,xmin:cell[0]*CELL-CELL/2,xmax:cell[0]*CELL+CELL/2,zmin:cell[1]*CELL-CELL/2,zmax:cell[1]*CELL+CELL/2,xlo:exposed(0,-1),xhi:exposed(0,1),zlo:exposed(1,-1),zhi:exposed(1,1)});
   return true
  }
- function updateShape(point,heightDelta){
+ function moveClay(point){
+  const sh=stroke.shape,p=sh.house,a=directLocal(p,stroke.start),b=directLocal(p,point),radius=p.cells.length>8?6.8:p.cells.length>1?5.5:4.5,d=sub(b,a),length=norm(d);
+  sh.visual=null;
+  if(length<.045)return shapePreview(p);
+  const delta=length>radius*.7?mul(d,radius*.7/length):d;
+  // The certificate is a convex bound along the selected displacement
+  // direction. Find the safe limit continuously rather than dropping to
+  // zero when the player pulls farther than the clay can stretch.
+  let fraction=1;
+  const candidate=t=>pullFlex(p.flexNodes,a,delta,radius,t);
+  if(!validFlex(candidate(1))){let lo=0,hi=1;for(let i=0;i<10;i++){const mid=(lo+hi)/2;if(validFlex(candidate(mid)))lo=mid;else hi=mid}fraction=lo}
+  for(const t of [1,.85,.7,.55,.4,.25,.1,0]){
+   const flexNodes=candidate(t*fraction);
+   if(validFlex(flexNodes)&&shapePreview({...p,flexNodes})){lastOutcome=null;return true}
+  }
+  return false
+ }
+ function updateShape(point,heightDelta,clay=false){
   const sh=stroke.shape;if(!sh)return false;const p=sh.house,delta=sub(point,stroke.start);
+  if(clay&&sh.mode!=='door'&&!sh.motionStarted)sh.mode='clay';sh.motionStarted=true;
+  if(sh.mode==='clay')return moveClay(point);
   if(sh.mode==='roof')sh.mode=Number.isFinite(heightDelta)?'height':sh.edge?'edge':'move';
   if(sh.mode==='height')return heightShape(heightDelta);
   if(sh.mode==='door')return moveDoor(point);
@@ -641,14 +660,14 @@ export function createDirectEditorInternal(initial,validateHouse){
   if(!sh.intent&&norm(delta)>.15)sh.intent=edge.axis===0&&Math.abs(d[1])>Math.abs(d[0])*1.05?'bend':'stretch';
   if(sh.intent==='bend'){sh.visual=null;return bendFromGrip(p,edge,point)}
   const requested=d[edge.axis]*edge.sign;let n=clamp(Math.round(requested/CELL),-12,12);
-  if(sh.intent==='elastic'){n=sh.acceptedCount??0;const threshold=CELL*.68;while(n<12&&requested>=n*CELL+threshold-EPS)n++;while(n> -12&&requested<=n*CELL-threshold+EPS)n--}
+  if(sh.intent==='elastic'||sh.intent==='grow'){n=sh.acceptedCount??0;const threshold=CELL*.68;while(n<12&&requested>=n*CELL+threshold-EPS)n++;while(n> -12&&requested<=n*CELL-threshold+EPS)n--}
   const sg=Math.sign(n),run=pullStrip(p,edge);
   if(!run)return false;
   let accepted=null;
   for(let amount=n;;amount-=sg){if(sh.intent==='elastic'?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
   if(accepted===null){sh.visual=null;return false}
-  if(sh.intent==='elastic')sh.acceptedCount=accepted;
-  const limit=CELL*(sh.intent==='elastic'?.68:.49);let residual=clamp(requested-accepted*CELL-(sh.flexNormal??0),-limit,limit);
+  if(sh.intent==='elastic'||sh.intent==='grow')sh.acceptedCount=accepted;
+  const limit=CELL*(['elastic','grow'].includes(sh.intent)?.68:.49);let residual=clamp(requested-accepted*CELL-(sh.flexNormal??0),-limit,limit);
   // Positive elastic growth must lie within the next checked strip. Cache
   // this yes/no test for the current discrete extent; no unchecked saved
   // geometry, no stretching through another house or road.
@@ -692,10 +711,10 @@ export function createDirectEditorInternal(initial,validateHouse){
    const requested=s.byId.get(houseId),pathStart=brush==='path'&&requested?.kind==='house'?directDoor(requested):null;if(pathStart&&validPoint(pathStart.approach))point=pathStart.approach;const requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):brush==='shape'&&requested?.kind==='house'?houseId:null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
    if(brush==='shape'&&(!p||!['move','edge','door','roof'].includes(shapeMode)||shapeMode==='roof'&&(!cellOK(cell)||!p.cells.some(c=>key(c)===key(cell)))||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign)||edge.cell!==undefined&&(!cellOK(edge.cell)||!p.cells.some(c=>key(c)===key(edge.cell))))))return false;
-   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,intent:['bend','stretch','elastic'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
+   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
-  extend(point,{heightDelta}={}){if(!stroke||!validPoint(point))return plan;if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];updateShape(point,heightDelta);return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
+  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point))return plan;if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];updateShape(point,heightDelta,clay);return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
    while(length+EPS>=stroke.remaining&&length>EPS){const b=add(a,mul(delta,stroke.remaining/length));step(q(stroke.sample),q(b));stroke.sample=b;stroke.remaining=spacing();a=b;delta=sub(point,a);length=norm(delta)}
    stroke.remaining=Math.max(EPS,stroke.remaining-length);stroke.last=[...point];return sync()
   },

@@ -30,7 +30,9 @@
     "check:direct-door": "node tools/direct-door-browser.mjs",
     "check:direct-large-interior": "node tools/direct-large-interior-browser.mjs",
     "check:direct-roof": "node tools/direct-roof-browser.mjs",
-    "check:direct-flex": "node tools/direct-flex-browser.mjs"
+    "check:direct-flex": "node tools/direct-flex-browser.mjs",
+    "check:direct-large-pan": "node tools/direct-large-pan-browser.mjs",
+    "check:direct-mixed-cutaway": "node tools/direct-mixed-cutaway-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -25,11 +25,11 @@ async function open(p){
 try{
  const h=house(7),a=await open(h),original=directDoor(h),left=original.entry.cell[0]===1?2:1,right=original.entry.cell[0]===5?4:5;
  await a.page.locator('#brushes [data-brush=shape]').tap();
- let start=directWorld(h,left*2.5,1.24),end=directWorld(h,left*2.5+.7,2.45);
- await a.drag(a.point(start,1.1),a.point(end,1.1),'edge');await a.page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].flexNodes?.length>0);
+ let start=directWorld(h,left*2.5,1.24),end=directWorld(h,left*2.5+.7,4.4);
+ await a.touch('touchStart',[a.point(start,1.1)]);await a.page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='clay');assert.match(await a.page.locator('#hint').textContent(),/Clay grabbed/);for(let i=1;i<=12;i++){const f=i/12,from=a.point(start,1.1),to=a.point(end,1.1);await a.touch('touchMove',[[from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f]]);await a.page.waitForTimeout(30);assert.equal((await a.stats()).shapeGrip,'clay');assert.equal(Number((await a.stats()).rooms),7)}await a.touch('touchEnd',[]);await a.page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].flexNodes?.length>0);
  const first=loadDirectPlan(await a.read());assert.deepEqual(first.places[0].cells,h.cells);assert.deepEqual(first.places[0].anchor,h.anchor);
- start=directWorld(first.places[0],right*2.5,1.24);end=directWorld(first.places[0],right*2.5-.7,.1);
- await a.drag(a.point(start,1.1),a.point(end,1.1),'edge');await a.page.waitForFunction(old=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].flexNodes)!==old,JSON.stringify(first.places[0].flexNodes));
+ start=directWorld(first.places[0],right*2.5,1.24);end=directWorld(first.places[0],right*2.5-.7,-1.65);
+ await a.touch('touchStart',[a.point(start,1.1)]);await a.page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='clay');assert.match(await a.page.locator('#hint').textContent(),/Clay grabbed/);for(let i=1;i<=12;i++){const f=i/12,from=a.point(start,1.1),to=a.point(end,1.1);await a.touch('touchMove',[[from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f]]);await a.page.waitForTimeout(30);assert.equal((await a.stats()).shapeGrip,'clay');assert.equal(Number((await a.stats()).rooms),7)}await a.touch('touchEnd',[]);await a.page.waitForFunction(old=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].flexNodes)!==old,JSON.stringify(first.places[0].flexNodes));
  const both=loadDirectPlan(await a.read());assert.deepEqual(both.places[0].cells,h.cells);assert.ok(both.places[0].flexNodes.length>first.places[0].flexNodes.length);
  await a.page.waitForTimeout(400);await a.page.screenshot({path:resolve(root,'test-results/direct-clay-local-bends.png'),timeout:90000});
  await a.page.locator('#undo').tap();await a.page.waitForFunction(old=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].flexNodes)===old,JSON.stringify(first.places[0].flexNodes));assert.deepEqual(loadDirectPlan(await a.read()),first);

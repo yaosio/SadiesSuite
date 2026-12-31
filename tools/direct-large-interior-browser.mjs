@@ -21,10 +21,10 @@ try{
  const out=await stats(),v=JSON.parse(out.view),center=directWorld(p,-4*DIRECT_LIMITS.room,6*DIRECT_LIMITS.room),at=projectWorldPoint(v,rect,[center[0],2.3,center[1]]);
  await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.35/v.zoom)/.0015);
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.1,{},{timeout:60000});
- const partial=await stats();
+ const partial=await stats();await page.waitForFunction(()=>{const d=document.querySelector('#town').dataset;return Number(d.interiorProgress)>0&&Number(d.interiorProgress)<1},{},{timeout:90000});const wave=await stats();await page.screenshot({path:resolve(root,'test-results/direct-big-house-growing.png'),timeout:90000});assert.ok(Number(wave.interiorPieces)>0);
  await page.waitForFunction(()=>document.querySelector('#town').dataset.interiorReady==='true'&&Number(document.querySelector('#town').dataset.interiorFade)>.95,{},{timeout:90000});
  const inside=await stats(),target=JSON.parse(inside.view).target;assert.ok(Math.hypot(target[0]-center[0],target[1]-center[1])<4,JSON.stringify({target,center}));assert.equal(inside.interiorWorker,'true');assert.ok(Number(inside.interiorZones)>0);
  await page.screenshot({path:resolve(root,'test-results/direct-big-house-interior.png'),timeout:90000});
  assert.deepEqual(loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')))),plan);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({rooms:p.cells.length,towerFloors:DIRECT_LIMITS.maxFloors,exteriorDrawMs:out.drawMs,initialReveal:partial.interiorReady,workerBuildMs:inside.interiorBuildMs,interiorZones:inside.interiorZones,interiorDrawMs:inside.drawMs}));
+ console.log(JSON.stringify({rooms:p.cells.length,towerFloors:DIRECT_LIMITS.maxFloors,exteriorDrawMs:out.drawMs,initialReveal:partial.interiorReady,initialWaveProgress:wave.interiorProgress,initialWavePieces:wave.interiorPieces,workerBuildMs:inside.interiorBuildMs,interiorZones:inside.interiorZones,interiorDrawMs:inside.drawMs}));
 }finally{await browser.close();server.close()}
