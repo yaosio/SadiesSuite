@@ -1,7 +1,8 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.4';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.5';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.5';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=128;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -42,6 +43,7 @@ export function townRecipe(input){
  const cells=input.map(c=>{
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
   const kind=c.kind??'room',kit=c.kit??1;
+  if(c.furnishSeed!==undefined&&(kind!=='room'||!Number.isSafeInteger(c.furnishSeed)||c.furnishSeed<0||c.furnishSeed>4294967295))throw Error('Invalid room furnishings.');
   if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||![1,2].includes(kit))throw Error('Invalid town category or style.');
   const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');const walls={};
   if(c.walls!==undefined){
@@ -53,7 +55,7 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
@@ -121,6 +123,7 @@ export function townRecipe(input){
     }
    }
   }
+  if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.

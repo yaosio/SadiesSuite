@@ -1,9 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.4';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.4';
-import {contactPlane,collar} from './curved-join.js?v=0.9.4';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.4';
-import {townRecipe} from './toy-town.js?v=0.9.4';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.4';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.5';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.5';
+import {contactPlane,collar} from './curved-join.js?v=0.9.5';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.5';
+import {townRecipe} from './toy-town.js?v=0.9.5';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.5';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -1015,7 +1015,9 @@ function checkedTownRecipe(cells){
   if(cmd.type==='add')pieces++;
   if(cmd.type==='draw-stroke')for(const stroke of cmd.segments){segments++;samples+=stroke.points.length}
  }
- if(pieces>maxPieces||segments>MAX_ART_SEGMENTS||samples>MAX_ART_SAMPLES)throw Error('This town is very detailed. Remove a few toys or save and start a new town.');
+ if(pieces>maxPieces)throw Error('This town is very detailed: '+pieces+' pieces (limit '+maxPieces+').');
+ if(segments>MAX_ART_SEGMENTS)throw Error('This town is very detailed: '+segments+' paint strokes (limit '+MAX_ART_SEGMENTS+').');
+ if(samples>MAX_ART_SAMPLES)throw Error('This town is very detailed: '+samples+' paint points (limit '+MAX_ART_SAMPLES+').');
  return recipe;
 }
 function townResult(recipe,model){

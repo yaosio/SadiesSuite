@@ -55,3 +55,8 @@ header{z-index:3}.control,#home{z-index:3}
 .control nav{gap:3px;padding:5px}
 .control nav button{min-width:46px;padding:4px 4px}
 @media(max-width:350px){.control nav button{min-width:42px;font-size:10px;padding:3px}}
+.category-carousel button[data-category=inside]:not([aria-pressed=true]){background:#eadfec}
+.control nav #turn svg{background:#d9eaf4;color:#467da0}
+@media(max-width:620px){main:has(.category-row:not([hidden])):has(.mode-hint:not([hidden])) #home{bottom:max(188px,calc(env(safe-area-inset-bottom) + 178px))}}
+@media(max-width:420px){.header-actions button span{display:none}.header-actions button{padding:6px 10px}}
+@media(max-width:620px){main:has(.category-row:not([hidden])):has(.mode-hint:not([hidden])) #home{bottom:max(222px,calc(env(safe-area-inset-bottom) + 210px))}}
