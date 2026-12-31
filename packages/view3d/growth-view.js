@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.10.0';
-import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.0';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.0';
-import {createSurfacePainter} from './surface-paint.js?v=0.10.0';
+import {cameraFrame} from '../camera/index.js?v=0.10.1';
+import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.1';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.10.1';
 
 // One immutable validated asset template, many arbitrary rigid placements.
 // Spatially batched instancing appends only changed objects; an undo/load

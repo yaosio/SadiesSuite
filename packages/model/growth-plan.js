@@ -68,11 +68,21 @@ function roadFitsRoad(a,b){
 }
 const pad=(b,v)=>[b[0]-v,b[1]+v,b[2]-v,b[3]+v];
 function stateFrom(plan){
- const roads=[...plan.roads],places=[...plan.places],byRoad=new Map(),roadIndex=spatial(),placeIndex=spatial(),placements=new Map(),styleCount=new Map(),streetPlaces=new Map();
+ const roads=[...plan.roads],places=[...plan.places],byRoad=new Map(),roadIndex=spatial(),placeIndex=spatial(),placements=new Map(),styleCount=new Map(),streetPlaces=new Map(),opportunities=new Map(),opportunityIndex=spatial();
  const stats={roadCandidates:0,placeCandidates:0,queries:0,allPairCandidates:0};
  const getRoads=box=>{stats.queries++;stats.allPairCandidates+=roads.length;const a=roadIndex.query(box);stats.roadCandidates+=a.length;return a};
  const getPlaces=box=>{stats.queries++;stats.allPairCandidates+=places.length;const a=placeIndex.query(box);stats.placeCandidates+=a.length;return a};
- function indexRoad(r){byRoad.set(r.id,r);roadIndex.add(r,roadBox(r));streetPlaces.set(r.id,[])}
+ function indexRoad(r){
+  // Reserve occasional green openings while the street grows, rather than
+  // filling both sides solidly and making every later junction impossible.
+  // The choice depends on local accumulated street length, not world tiles.
+  const mid=mul(add(r.a,r.b),.5),box=radius=>[mid[0]-radius,mid[0]+radius,mid[1]-radius,mid[1]+radius];
+  if(dist(r.a,r.b)>=3&&roadIndex.query(box(19)).filter(v=>closest(mid,v.a,v.b).distance<=18).reduce((sum,v)=>sum+dist(v.a,v.b),0)>=17.9&&
+    !opportunityIndex.query(box(15)).some(v=>dist(mid,v.point)<15)){
+   const item={road:r.id,point:q(mid)};opportunities.set(r.id,item);opportunityIndex.add(item,[mid[0],mid[0],mid[1],mid[1]]);
+  }
+  byRoad.set(r.id,r);roadIndex.add(r,roadBox(r));streetPlaces.set(r.id,[])
+ }
  function indexPlace(p,t){placements.set(p.id,t);placeIndex.add(p,t.box);streetPlaces.get(p.road).push(p);if(p.kind==='house')styleCount.set(p.style,(styleCount.get(p.style)??0)+1)}
  for(const r of roads)indexRoad(r);
  for(const p of places)indexPlace(p,growthPlacement(p,byRoad.get(p.road)));
@@ -82,7 +92,7 @@ function stateFrom(plan){
  }
  function appendRoad(r){if(roads.length+places.length>=GROWTH_LIMITS.maxRecords||!roadOK(r))return null;const item=freezeRoad(r);roads.push(item);indexRoad(item);return item}
  function appendPlace(p){if(roads.length+places.length>=GROWTH_LIMITS.maxRecords)return null;const t=growthPlacement(p,byRoad.get(p.road));if(!placeOK(p,t))return null;const item=freezePlace(p);places.push(item);indexPlace(item,t);return item}
- return {roads,places,byRoad,placements,styleCount,streetPlaces,getRoads,getPlaces,roadOK,placeOK,appendRoad,appendPlace,stats,snapshot:()=>Object.freeze({version:1,seed:plan.seed,roads:Object.freeze([...roads]),places:Object.freeze([...places])})};
+ return {roads,places,byRoad,placements,styleCount,streetPlaces,opportunities,getOpportunities:box=>opportunityIndex.query(box),getRoads,getPlaces,roadOK,placeOK,appendRoad,appendPlace,stats,snapshot:()=>Object.freeze({version:1,seed:plan.seed,roads:Object.freeze([...roads]),places:Object.freeze([...places])})};
 }
 function validatePlace(p,i,s){
  if(!p||p.id!=='p'+i||!s.byRoad.has(p.road)||![-1,1].includes(p.side)||!Number.isFinite(p.t)||p.t<.05||p.t>.95||!Number.isFinite(p.scale)||p.scale<.75||p.scale>1.13)throw Error('Invalid place frontage.');
@@ -112,6 +122,7 @@ function nearest(s,p,radius=18){
 }
 function fillFrontage(s,road,seed){
  const id=Number(road.id.slice(1)),length=dist(road.a,road.b),base=h32(seed,id),sides=base%2?[1,-1]:[-1,1],added=[];
+ if(s.opportunities.has(road.id))return added;
  // A short spur is useful for connectivity, but too short for two house
  // frontages. Only try real available space and avoid repetitive path spam.
  for(const side of sides){
@@ -154,7 +165,9 @@ function growStep(s,from,target,seed){
  if(!validPoint(target))return;
  const n=nearest(s,target);
  if(n&&n.distance<2.05){const added=fillFrontage(s,n.road,seed);if(!added.length)fillStreetGaps(s,n.road,seed,target);return}
- const starts=n?[q(n.point),...s.getRoads([target[0]-16,target[0]+16,target[1]-16,target[1]+16]).flatMap(r=>[r.a,r.b]).sort((a,b)=>dist(a,target)-dist(b,target)).filter((p,i,a)=>i===0||!near(p,a[i-1])).slice(0,5)]:[q(from)];
+ const localBox=[target[0]-16,target[0]+16,target[1]-16,target[1]+16];
+ const openings=s.getOpportunities(localBox).map(v=>v.point).sort((a,b)=>dist(a,target)-dist(b,target)).slice(0,2);
+ const starts=n?[q(n.point),...openings,...s.getRoads(localBox).flatMap(r=>[r.a,r.b]).sort((a,b)=>dist(a,target)-dist(b,target)).filter((p,i,a)=>i===0||!near(p,a[i-1])).slice(0,5)]:[q(from)];
  let best=null,valid=0;
  for(const start of starts){
   if(!validPoint(start)||dist(start,target)<1.2)continue;
