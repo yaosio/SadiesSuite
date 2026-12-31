@@ -30,9 +30,9 @@ test('edge pulls stretch real cells, bend the continuous shape, then move a whol
  const moved=stroke(e,'shape',p.anchor,[p.anchor[0]+5,p.anchor[1]+4],{houseId:p.id,shapeMode:'move'});assert.equal(moved.places[0].bend,p.bend);assert.deepEqual(moved.places[0].cells,p.cells);assert.ok(near(moved.places[0].anchor,[p.anchor[0]+5,p.anchor[1]+4]));
  e.replace(curved);assert.deepEqual(e.snapshot(),curved);e.replace(first);assert.deepEqual(e.snapshot(),first);
 });
-test('move collision cannot move an existing house through another; cancel restores exact prior town',()=>{
+test('blocked move advances toward the finger only as far as checked space allows; cancel restores exact prior town',()=>{
  const p=house([[0,0],[1,0]],.1),other={...house([[0,0]]),id:'p1',anchor:[12,0]},initial=plan([p,other]),e=createDirectEditor(initial);
- const r=stroke(e,'shape',p.anchor,other.anchor,{houseId:'p0',shapeMode:'move'});assert.deepEqual(r,initial);
+ const r=stroke(e,'shape',p.anchor,other.anchor,{houseId:'p0',shapeMode:'move'});assert.notDeepEqual(r,initial);assert.ok(near(r.places[1].anchor,other.anchor));assert.ok(Math.hypot(r.places[0].anchor[0]-other.anchor[0],r.places[0].anchor[1]-other.anchor[1])<Math.hypot(p.anchor[0]-other.anchor[0],p.anchor[1]-other.anchor[1]));assert.deepEqual(loadDirectPlan(r),r);e.replace(initial);
  e.begin('shape',p.anchor,{houseId:p.id,shapeMode:'move'});e.extend([-8,-8]);assert.notDeepEqual(e.snapshot(),initial);assert.deepEqual(e.cancel(),initial);
 });
 test('bent ground splits retain the same mapped positions; v2 migration retains old geometry and counters',()=>{
@@ -144,4 +144,17 @@ test('a positive elastic pull exposes only its checked next room for render prep
  e.begin('shape',start,{houseId:h.id,shapeMode:'edge',shapeIntent:'grow',edge:{axis:0,sign:1,cell:[1,0]}});
  e.extend([start[0]+.8,start[1]]);const predicted=e.nextShapePreview();assert.ok(predicted);assert.equal(e.snapshot().places[0].cells.length,2);assert.equal(predicted.house.cells.length,3);assert.deepEqual(loadDirectPlan({...initial,places:[predicted.house]}).places[0],predicted.house);
  e.extend([start[0]+2.5,start[1]]);assert.deepEqual(e.snapshot().places[0].cells,predicted.house.cells);assert.equal(e.end().places[0].cells.length,3);assert.equal(e.nextShapePreview(),null)
+});
+
+test('a side extrusion from a curved strip keeps nearly constant actual width without disturbing its original seam',()=>{
+ for(const kind of ['arc','joint']){
+  const p={...house([[-2,0],[-1,0],[0,0],[1,0],[2,0]]),anchor:[0,0],yaw:0};
+  if(kind==='arc')p.bend=.1;else p.joints={axis:0,center:0,turns:p.cells.map(c=>[c[0],.25])};
+  const initial=plan([p]),e=createDirectEditor(initial),start=directWorld(p,0,1.25),width=(h,z)=>Math.hypot(...directWorld(h,-1.25,z).map((v,i)=>v-directWorld(h,1.25,z)[i]));
+  e.begin('shape',start,{houseId:p.id,shapeMode:'edge',shapeIntent:'grow',edge:{axis:1,sign:1,cell:[0,0]}});
+  for(let i=1;i<=28;i++){e.extend(directWorld(p,0,1.25+i*.25));assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot())}
+  const q=e.end().places[0];assert.ok(q.cells.some(c=>c[1]===3));assert.ok(q.flexNodes?.length);
+  const base=width(p,1.25);for(let row=1;row<=3;row++)assert.ok(width(q,1.25+row*2.5)<=base*1.1+.03);assert.ok(width(q,8.75)<width(p,8.75)*.75);
+  for(const x of [-1.25,0,1.25])assert.ok(near(directWorld(p,x,1.25),directWorld(q,x,1.25),.001))
+ }
 });

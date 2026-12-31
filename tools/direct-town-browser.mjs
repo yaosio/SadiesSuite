@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import {loadDirectPlan,directPlacement,directDoor} from '../packages/model/index.js';
+import {unpackDirectSave,loadDirectPlan,directPlacement,directDoor} from '../packages/model/index.js';
 import {cameraFrame} from '../packages/camera/index.js';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
@@ -15,7 +15,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.16.2');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.16.3');
  await page.evaluate(()=>{const c=document.querySelector('#town');window.peakAnimation=0;window.animationFrames=0;window.fadeFrames=[];new MutationObserver(()=>{const a=Number(c.dataset.animations);window.peakAnimation=Math.max(window.peakAnimation,a);if(a)window.animationFrames++;window.fadeFrames.push(Number(c.dataset.interiorFade))}).observe(c,{attributes:true,attributeFilter:['data-animations','data-interior-fade']})});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));
@@ -122,7 +122,7 @@ try{
  await stack.close();console.log('Actual v1 migration, two first-try roof taps, pinch floor 3, down twice, erase one supported upper piece and Undo.');
  const desktop=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});desktop.on('pageerror',e=>errors.push(e.message));await desktop.goto(base+'?example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.houses)>=6);
  await desktop.waitForTimeout(700);await desktop.screenshot({path:resolve(root,'test-results/direct-showcase.png')});
- const saved=await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v3')));assert.deepEqual(loadDirectPlan(saved),saved);assert.ok(saved.places.filter(p=>p.kind==='house').every(p=>p.link));
+ const saved=loadDirectPlan(unpackDirectSave(await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v3')))));assert.deepEqual(loadDirectPlan(saved),saved);assert.ok(saved.places.filter(p=>p.kind==='house').every(p=>p.link));
  console.log('All showcase buildings linked:',saved.roads.length,saved.places.length);await desktop.close();
  assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close()}

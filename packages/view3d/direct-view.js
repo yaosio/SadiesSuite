@@ -1,9 +1,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.2';
-import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,directClayAxis,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.2';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.16.2';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.2';
-import {createSurfacePainter} from './surface-paint.js?v=0.16.2';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.3';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,directRoomRect,directClayAxis,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.3';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.16.3';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.3';
+import {createSurfacePainter} from './surface-paint.js?v=0.16.3';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
 // A mutable brush needs chunk-local replacement, not a complete town
@@ -22,12 +22,43 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  const paving=library.meshFor({shape:'slab',position:[0,0,0],size:[1,1,1],color:'cream',material:'paving',tint:'#d2bd9f'}).material.clone();configureContinuousMaterial(paving,[0,0,0]);
  const edge=new THREE.MeshStandardMaterial({color:'#b49f80',roughness:1}),roadStrip=new THREE.BoxGeometry(1,.028,1),roadCap=new THREE.CylinderGeometry(.5,.5,.028,24);
  const staticRoot=new THREE.Group(),animationRoot=new THREE.Group(),broadRoot=new THREE.Group(),focusRoot=new THREE.Group(),shapeRoot=new THREE.Group();broadRoot.visible=false;scene.add(staticRoot,animationRoot,broadRoot,focusRoot,shapeRoot);
- const interiorCache=new Map(),retiredFocuses=[];let interiorRequests=0;
+ // During clay movement a cheap local, soft contact/cast silhouette
+ // follows the actual room centers every frame. The settled world
+ // shadow map is unchanged after the grabbed caster is removed once;
+ // it is restored exactly on release. No stale moving shadow trail.
+ const shadowProxyGeometry=new THREE.PlaneGeometry(1,1);shadowProxyGeometry.rotateX(-Math.PI/2);
+ const shadowPixels=new Uint8Array(32*32*4);for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,r=Math.hypot((x+ .5-16)/16,(y+.5-16)/16);shadowPixels[i]=shadowPixels[i+1]=shadowPixels[i+2]=255;shadowPixels[i+3]=Math.round(255*Math.max(0,1-r*r)**2)}
+ const proxyTexture=new THREE.DataTexture(shadowPixels,32,32);proxyTexture.needsUpdate=true;
+ const proxyMaterial=new THREE.MeshBasicMaterial({map:proxyTexture,color:0x45553a,transparent:true,opacity:.20,depthWrite:false});
+ let liveShadow=null,liveShadowOwner=null,liveShadowRecord=null,privateSettledOwner=null;
+ function updateLiveShadow(o){
+  const p=o?.record;if(!p||!o.shapeGroup||focuses.has(o.id)){
+   if(liveShadowOwner){liveShadowOwner=null;liveShadowRecord=null;if(liveShadow)liveShadow.visible=false;shadowDirty=true}return false
+  }
+  const changedOwner=liveShadowOwner!==o.id;
+  if(changedOwner){liveShadowOwner=o.id;liveShadowRecord=null;shadowDirty=true}
+  for(const m of o.shapeGroup.children)m.castShadow=false;
+  if(liveShadowRecord===p&&!changedOwner)return true;
+  const n=p.cells.length;if(!liveShadow||liveShadow.instanceMatrix.count<n){if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}liveShadow=new THREE.InstancedMesh(shadowProxyGeometry,proxyMaterial,n);liveShadow.frustumCulled=false;liveShadow.renderOrder=1;scene.add(liveShadow)}
+  liveShadow.visible=true;liveShadow.count=n;const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion(),size=new THREE.Vector3(),pos=new THREE.Vector3(),hdir=light.position.clone().sub(light.target.position),slopeX=-hdir.x/Math.max(hdir.y,.1),slopeZ=-hdir.z/Math.max(hdir.y,.1);
+  for(let i=0;i<n;i++){
+   const c=p.cells[i],r=directRoomRect(p,c,true),height=3.2+2*directTop(p,c),x=r.center[0]+slopeX*height*.38,z=r.center[1]+slopeZ*height*.38;
+   pos.set(x,.031,z);rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),directCellYaw(p,c));size.set(r.half[0]*2.9+Math.abs(slopeX)*height*.6,1,r.half[1]*2.9+Math.abs(slopeZ)*height*.6);matrix.compose(pos,rotation,size);liveShadow.setMatrixAt(i,matrix)
+  }liveShadow.instanceMatrix.needsUpdate=true;liveShadowRecord=p;return true
+ }
+ const interiorCache=createWeightedCache({maxWeight:10000,maxEntries:8,weight:v=>v.model.pieces.length+(v.cells?.length??0)}),retiredFocuses=[];let interiorRequests=0;
  const owners=new Map(),chunks=new Map(),dirty=new Set(),broadGroups=new Map(),broadDirty=new Set(),moving=new Map(),templates=new Map(),focuses=new Map(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
- let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0,worldHeight=0,shadowHeight=0;
+ let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,cachedFocusTimer=null,workerIdleTimer=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,previousShapeOwner=null,shapeIndex=-1,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0,worldHeight=0,shadowHeight=0;
  const chunk=p=>Math.floor(p[0]/16)+':'+Math.floor(p[1]/16);
  const compose=(p,yaw=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(p[0],0,p[1]),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(scale,scale,scale));
  const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
+ const viewFrustum=new THREE.Frustum(),frustumMatrix=new THREE.Matrix4(),testBox=new THREE.Box3();
+ function ownerBounds(p,t=null){if(p.id[0]==='r'){const r=DIRECT_LIMITS.roadHalf+.1;return [Math.min(p.a[0],p.b[0])-r,Math.min(p.a[1],p.b[1])-r,Math.max(p.a[0],p.b[0])+r,Math.max(p.a[1],p.b[1])+r,.1]}
+  const a=t??directPlacement(p),xs=a.corners.map(c=>c[0]),zs=a.corners.map(c=>c[1]);return [Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs),a.height]}
+ function includeBounds(a,b){if(!b)return a;return !a?b.slice():[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3]),Math.max(a[4],b[4])]}
+ function inView(bounds,margin){if(!bounds)return false;testBox.min.set(bounds[0]-margin,-margin,bounds[1]-margin);testBox.max.set(bounds[2]+margin,bounds[4]+margin,bounds[3]+margin);return viewFrustum.intersectsBox(testBox)}
+ function setViewFrustum(){viewFrustum.setFromProjectionMatrix(frustumMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}
+
  // Distant ornamental details retain shape and color, but spend far
  // fewer triangles on subpixel roundness. The exact checked source
  // meshes remain in use for picking and all near views.
@@ -58,6 +89,27 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(lodActive&&e.lowGeometry)m.geometry=e.lowGeometry;group.add(m);
   }return group;
  }
+ // Settled owners keep a shared local recipe and a single world transform.
+ // Build the instance buffer directly from these two sources. A per-piece
+ // permanent world matrix and wrapper duplicates both the scene and model.
+ function ownerBatches(records){
+  const bins=new Map(),group=new THREE.Group(),scratch=new THREE.Matrix4();
+  for(const o of records){
+   const world=compose(o.origin,o.yaw,o.scale);
+   for(const e of o.parts){
+    const key=[e.geometry.uuid,e.lowGeometry?.uuid??'',e.material.uuid,e.cast,e.order].join(':');
+    const list=bins.get(key)??[];list.push(e,world);bins.set(key,list)
+   }
+  }
+  for(const list of bins.values()){
+   const e=list[0],m=new THREE.InstancedMesh(e.geometry,e.material,list.length/2);
+   if(e.lowGeometry){m.userData.fullGeometry=e.geometry;m.userData.lowGeometry=e.lowGeometry}
+   m.castShadow=e.cast;m.receiveShadow=true;m.renderOrder=e.order;
+   for(let i=0;i<list.length;i+=2){scratch.multiplyMatrices(list[i+1],list[i].matrix);m.setMatrixAt(i/2,scratch)}
+   m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();if(lodActive&&e.lowGeometry)m.geometry=e.lowGeometry;group.add(m)
+  }
+  return group
+ }
  // Active topology edits reuse the existing instance groups. Keep
  // unchanged shared meshes/buffers, update only changed matrix slots,
  // and replace only groups whose geometry/material or capacity differs.
@@ -67,7 +119,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   let reused=0,updated=0,created=0;
   for(const [key,raw] of bins){
    const e=raw[0];let list=raw,m=old.get(key);old.delete(key);
-   if(!m||m.instanceMatrix.count<list.length){if(m){group.remove(m);m.dispose?.()}m=new THREE.InstancedMesh(e.geometry,e.material,Math.ceil(list.length*1.25));m.userData.shapeBatchKey=key;m.userData.shapeWarped=!!e.warped;if(e.lowGeometry){m.userData.fullGeometry=e.geometry;m.userData.lowGeometry=e.lowGeometry;if(lodActive)m.geometry=e.lowGeometry}m.castShadow=e.cast;m.receiveShadow=true;m.renderOrder=e.order;m.count=list.length;for(let i=0;i<list.length;i++)m.setMatrixAt(i,list[i].matrix);m.userData.shapeSlots=new Map(list.flatMap((v,i)=>v.source?[[v.source,i]]:[]));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);created++;updated+=list.length;continue}
+   if(!m||m.instanceMatrix.count<list.length){if(m){group.remove(m);m.dispose?.()}m=new THREE.InstancedMesh(e.geometry,e.material,Math.ceil(list.length*1.25));m.userData.shapeBatchKey=key;m.userData.shapeWarped=!!e.warped;m.userData.shapeBaseCast=e.cast;if(e.lowGeometry){m.userData.fullGeometry=e.geometry;m.userData.lowGeometry=e.lowGeometry;if(lodActive)m.geometry=e.lowGeometry}m.castShadow=e.cast;m.receiveShadow=true;m.renderOrder=e.order;m.count=list.length;for(let i=0;i<list.length;i++)m.setMatrixAt(i,list[i].matrix);m.userData.shapeSlots=new Map(list.flatMap((v,i)=>v.source?[[v.source,i]]:[]));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);created++;updated+=list.length;continue}
    reused++;const prior=m.count,array=m.instanceMatrix.array,previous=m.userData.shapeSlots,ordered=Array(list.length).fill(null),pending=[];
    // A room insertion changes ordinary recipe order but not the actual
    // retained instance. Keep its old slot when that slot still exists.
@@ -94,18 +146,19 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  const immutableKey=(cache,value)=>{if(!value)return '';if(!cache.has(value))cache.set(value,JSON.stringify(value));return cache.get(value)},flexKey=p=>immutableKey(flexKeys,p.flexNodes),jointKey=p=>immutableKey(jointKeys,p.joints);
  // Recipe meshes in one immutable owner/sample share the same shape
  // descriptor. Never serialize its control support separately per mesh.
- const warpVisual=(p,v)=>{if(!p.flexNodes&&!p.joints)return v;let c=warpVisuals.get(p);if(!c||c.v!==v){c={v,value:{...v,flexNodes:p.flexNodes,joints:p.joints}};warpVisuals.set(p,c)}return c.value};
- const visualTopo=v=>{if(!v)return '';if(!visualTopos.has(v))visualTopos.set(v,[v.id,v.axis,v.sign,v.end,v.crossMin,v.crossMax,v.openMin,v.openMax,v.xmin,v.xmax,v.zmin,v.zmax,v.xlo,v.xhi,v.zlo,v.zhi,v.flexNodes?.filter(n=>n[2]||n[3]).map(n=>n[0]+','+n[1]).join(';'),v.joints?.axis].join(':'));return visualTopos.get(v)};
- const visualKey=v=>{if(!v)return '';if(!visualKeys.has(v))visualKeys.set(v,visualTopo(v)+':'+v.residual+':'+immutableKey(flexKeys,v.flexNodes)+':'+immutableKey(jointKeys,v.joints));return visualKeys.get(v)};
+ const warpVisual=(p,v)=>{if(!p.flexNodes&&!p.joints&&!v?.previewFlexNodes)return v;let c=warpVisuals.get(p);if(!c||c.v!==v){c={v,value:{...v,flexNodes:v?.previewFlexNodes??p.flexNodes,joints:p.joints}};warpVisuals.set(p,c)}return c.value};
+ const visualTopo=v=>{if(!v)return '';if(!visualTopos.has(v))visualTopos.set(v,[v.id,v.axis,v.sign,v.end,v.crossMin,v.crossMax,v.openMin,v.openMax,v.xmin,v.xmax,v.zmin,v.zmax,v.xlo,v.xhi,v.zlo,v.zhi,(v.previewFlexNodes??v.flexNodes)?.filter(n=>n[2]||n[3]).map(n=>n[0]+','+n[1]).join(';'),v.joints?.axis].join(':'));return visualTopos.get(v)};
+ const visualKey=v=>{if(!v)return '';if(!visualKeys.has(v))visualKeys.set(v,visualTopo(v)+':'+v.residual+':'+immutableKey(flexKeys,v.previewFlexNodes??v.flexNodes)+':'+immutableKey(jointKeys,v.joints));return visualKeys.get(v)};
  // Cold subdivision is pure derived geometry. While Shape is selected
  // and no fingers are down, prepare just the nearest visible house in
  // short idle slices. Never warm the town, or compete with a gesture.
  function cancelShapeWarmup(){if(warmJob?.handle!==undefined){if(warmJob.timer)clearTimeout(warmJob.handle);else cancelIdleCallback(warmJob.handle)}warmJob=null}
  function warmShape(view,preferred=null,grip=null){
   if(!grip&&(typeof requestIdleCallback!=='function'||view.zoom<.13)){cancelShapeWarmup();return}
+  const toBounds=o=>{const [x,z]=grip??view.target,b=o.bounds;return Math.hypot(Math.max(0,b[0]-x,x-b[2]),Math.max(0,b[1]-z,z-b[3]))};
   let candidate=preferred&&owners.get(preferred);
-  if(!candidate||candidate.path||candidate.record.kind!=='house'||!grip&&Math.hypot(candidate.center[0]-view.target[0],candidate.center[1]-view.target[1])>10){
-   candidate=null;let best=10;for(const o of owners.values()){if(o.path||o.record.kind!=='house')continue;const d=Math.hypot(o.center[0]-view.target[0],o.center[1]-view.target[1]);if(d<best){candidate=o;best=d}}
+  if(!candidate||candidate.path||candidate.record.kind!=='house'||!grip&&toBounds(candidate)>10){
+   candidate=null;let best=10;for(const o of owners.values()){if(o.path||o.record.kind!=='house')continue;const d=toBounds(o);if(d<best){candidate=o;best=d}}
   }
   if(!candidate||candidate.visual||candidate.animation){cancelShapeWarmup();return}
   const f=focuses.get(candidate.id);if(f?.pending||interiorJob?.owner===candidate.id){cancelShapeWarmup();return}const at=directLocal(candidate.record,grip??view.target),cell=at.map(v=>Math.round(v/DIRECT_LIMITS.room)),jointAxis=directClayAxis(candidate.record,grip?at:null),articulated=jointAxis!==null,axes=articulated&&!candidate.record.flexNodes?[jointAxis*2]:[0,2],key=(candidate.template?.key??directAssetKey(candidate.record))+'|'+(f?'furnished':'shell')+'|'+(articulated?'joint:'+jointAxis:cell.join(','));
@@ -167,9 +220,8 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // full of stationary rooms merely because one wall is being pulled.
  function needsWarp(mesh,k,visual){
   if(k||visual?.joints)return true;if(!visual)return false;
-  const source=mesh.userData.warpSource;mesh.updateMatrix();const geometry=source?.geometry??mesh.geometry,matrix=source?.matrix??mesh.matrix;
-  if(!geometry.boundingBox)geometry.computeBoundingBox();
-  const box=mesh.userData.directLocalBox??(mesh.userData.directLocalBox=geometry.boundingBox.clone().applyMatrix4(matrix));if(flexAffects(visual.flexNodes,box.min.x,box.max.x,box.min.z,box.max.z))return true;if(visual.axis===undefined)return false;if(visual.axis===2)return box.max.y>visual.end-2&&box.max.x>visual.xmin-.65&&box.min.x<visual.xmax+.65&&box.max.z>visual.zmin-.65&&box.min.z<visual.zmax+.65;const axis=visual.axis===0?'x':'z',cross=visual.axis===0?'z':'x';
+  let box=mesh.userData.directLocalBox;if(!box){const source=mesh.userData.warpSource;mesh.updateMatrix();const geometry=source?.geometry??mesh.geometry,matrix=source?.matrix??mesh.matrix;if(!geometry.boundingBox)geometry.computeBoundingBox();box=mesh.userData.directLocalBox=geometry.boundingBox.clone().applyMatrix4(matrix)}
+  if(flexAffects(visual.flexNodes,box.min.x,box.max.x,box.min.z,box.max.z))return true;if(visual.axis===undefined)return false;if(visual.axis===2)return box.max.y>visual.end-2&&box.max.x>visual.xmin-.65&&box.min.x<visual.xmax+.65&&box.max.z>visual.zmin-.65&&box.min.z<visual.zmax+.65;const axis=visual.axis===0?'x':'z',cross=visual.axis===0?'z':'x';
   return !(visual.sign>0?box.max[axis]<=visual.end-2.5:box.min[axis]>=visual.end+2.5)&&
     (visual.openMin||box.max[cross]>visual.crossMin)&&(visual.openMax||box.min[cross]<visual.crossMax)
  }
@@ -269,9 +321,14 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // the exclusive active template directly instead of re-querying every
  // source key, deriving joins, and reconstructing the whole owner.
  function retargetTemplate(t,k,visual){
-  const owned=[],parts=[],oldOwned=t.warped;
+  const owned=[],parts=[],oldOwned=t.warped,rigid=new Map(t.parts.filter(e=>!e.warped).map(e=>[e.source,e]));
+  const topo=visualTopo(visual);
   for(const mesh of t.sources){
    const isWarped=!!mesh.userData.warpSource,wants=needsWarp(mesh,k,visual);
+   // Local control support often changes while thousands of other pieces
+   // remain rigid. Their canonical source, matrix and material are already
+   // known; retain the exact entry and its stable instance slot.
+   if(!isWarped&&!wants&&rigid.has(mesh)&&mesh.children.every(c=>rigid.has(c))){mesh.userData.noWarpTopo=topo;parts.push(rigid.get(mesh));for(const c of mesh.children)parts.push(rigid.get(c));continue}
    if(isWarped){
     if(!wants)unwarpMesh(mesh,visual);
     else if(!refreshMesh(mesh,k,visual)){unwarpMesh(mesh,visual);warpMesh(mesh,k,owned,visual,true)}
@@ -284,16 +341,15 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   const retained=new Set(owned);return oldOwned.filter(g=>!retained.has(g))
  }
  function release(t){if(!t)return;if(--t.refs>0)return;for(const mesh of t.sources)painter.remove(mesh);for(const g of t.warped)g.dispose();templates.delete(t.key);geometryDirty=true}
- function ownerFor(p,visual=null,reuse=null,deferExterior=false,active=false){
-  const path=p.id[0]==='r';let t,parts,origin,yaw=0,scale=1,center,pivot=[0,0];
-  if(path){center=origin=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];parts=pathEntries(p,center)}
-  else{const place=directPlacement(p);t=deferExterior?null:acquire(p,visual,reuse);parts=t?.parts??[];origin=place.origin;center=place.center;yaw=place.yaw;scale=place.scale;pivot=place.localCenter??[0,0]}
-  const world=compose(origin,yaw,scale),staticEntries=active?null:parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}));
-  worldRadius=Math.max(worldRadius,Math.abs(center[0]),Math.abs(center[1]));return {id:p.id,record:p,signature:JSON.stringify(p),visual,visualKey:visualKey(visual),path,center,pivot,origin,yaw,scale,parts,staticEntries,template:t,chunk:chunk(center),animation:null,static:false};
+ function ownerFor(p,visual=null,reuse=null,deferExterior=false){
+  const path=p.id[0]==='r';let t,parts,origin,yaw=0,scale=1,center,pivot=[0,0],bounds;
+  if(path){center=origin=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];parts=pathEntries(p,center);bounds=ownerBounds(p)}
+  else{const place=directPlacement(p);t=deferExterior?null:acquire(p,visual,reuse);parts=t?.parts??[];origin=place.origin;center=place.center;yaw=place.yaw;scale=place.scale;pivot=place.localCenter??[0,0];bounds=ownerBounds(p,place)}
+  worldRadius=Math.max(worldRadius,Math.abs(center[0]),Math.abs(center[1]));return {id:p.id,record:p,signature:JSON.stringify(p),visual,visualKey:visualKey(visual),path,center,pivot,origin,yaw,scale,parts,bounds,template:t,chunk:chunk(center),animation:null,static:false};
  }
  function ensureExterior(o){
   if(o.path||o.template)return;
-  const t=acquire(o.record,o.visual),world=compose(o.origin,o.yaw,o.scale);o.template=t;o.parts=t.parts;o.staticEntries=t.parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}));total+=o.parts.length
+  const t=acquire(o.record,o.visual);o.template=t;o.parts=t.parts;total+=o.parts.length
  }
  function releaseOwner(o){
   dropCachedFocus(o.id);if(!o.path)shadowDirty=true;dropShapeGroup(o);
@@ -303,14 +359,23 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   total-=o.parts.length;release(o.template);
  }
  function settle(o){
-  ensureExterior(o);if(!o.staticEntries){const world=compose(o.origin,o.yaw,o.scale);o.staticEntries=o.parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}))}if(!o.path)shadowDirty=true;
+  ensureExterior(o);if(!o.path)shadowDirty=true;
   if(o.animation){animationRoot.remove(o.animation.group);disposeGroup(o.animation.group);moving.delete(o.id);o.animation=null;settled++}
   let ch=chunks.get(o.chunk);if(!ch){ch={owners:new Set(),group:null};chunks.set(o.chunk,ch)}ch.owners.add(o.id);o.static=true;dirty.add(o.chunk);
  }
  // Keep the grabbed owner out of static chunks for the duration of a
  // Shape gesture. Neighbors' instance buffers remain unchanged. The
  // temporary group uses exactly the same geometry and owner transform.
- function dropShapeGroup(o){if(!o?.shapeGroup)return;shapeRoot.remove(o.shapeGroup);disposeGroup(o.shapeGroup);o.shapeGroup=null}
+ function dropShapeGroup(o){if(!o?.shapeGroup)return;shapeRoot.remove(o.shapeGroup);disposeGroup(o.shapeGroup);o.shapeGroup=null;o.privateSettled=false;if(privateSettledOwner===o.id)privateSettledOwner=null}
+ function promotePrivate(o){if(!o?.privateSettled)return;dropShapeGroup(o);if(o.static)dirty.add(o.chunk)}
+ function settlePrivate(o){
+  if(privateSettledOwner&&privateSettledOwner!==o.id)promotePrivate(owners.get(privateSettledOwner));
+  o.privateSettled=true;privateSettledOwner=o.id;for(const m of o.shapeGroup.children)m.castShadow=m.userData.shapeBaseCast??true;
+  // Keep the exact private instance buffer already uploaded during the
+  // gesture. A quiet release must not destroy and rebuild that entire
+  // curved owner just to change which collection owns the buffer.
+  settle(o)
+ }
  function updateShapeGroup(o,deform=false){
   const g=o.shapeGroup;if(!g)return;
   g.position.set(o.origin[0],0,o.origin[1]);g.rotation.y=o.yaw;g.scale.setScalar(o.scale);
@@ -324,8 +389,9 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function changeShapeOwner(id){
   if(activeShape===id)return;
   if(id)cancelInteriorJob();
-  const old=owners.get(activeShape);if(old?.shapeGroup){dropShapeGroup(old);settle(old)}
-  activeShape=id;
+  const old=owners.get(activeShape);if(old?.shapeGroup){if(!id&&!old.visual)settlePrivate(old);else{dropShapeGroup(old);settle(old)}}
+  if(id&&privateSettledOwner){const settled=owners.get(privateSettledOwner);if(settled?.id===id){settled.privateSettled=false;privateSettledOwner=null;if(settled.static){chunks.get(settled.chunk)?.owners.delete(id);dirty.add(settled.chunk);settled.static=false}}else promotePrivate(settled)}
+  activeShape=id;if(id)dropCachedFocus();
  }
  function animate(o,changed,now,old=null){
   // Use the actual local center as pivot. Individual pieces remain their
@@ -346,18 +412,18 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(deform&&t&&(t.refs!==1||(templates.has(key)&&templates.get(key)!==t)))return false;
   if(supportChanged&&(!t||f))return false;
   if(deform){
-   if(supportChanged){const start=performance.now(),previousCount=o.parts.length,dead=retargetTemplate(t,k,warp);total+=t.parts.length-previousCount;o.parts=t.parts;o.staticEntries=null;
-    if(o.shapeGroup)o.shapeGroup=shapeBatches(o.parts,o.shapeGroup);
-    if(o.static){const world=compose(o.origin,o.yaw,o.scale);o.staticEntries=o.parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}))}
-    for(const g of dead)g.dispose();profile.retargetMs=performance.now()-start
+   if(supportChanged){const start=performance.now();
+    const sameCoverage=t.sources.every(m=>!!m.userData.warpSource===needsWarp(m,k,warp));
+    if(sameCoverage)for(const m of t.sources)if(!m.userData.warpSource)m.userData.noWarpTopo=visualTopo(warp);
+    if(sameCoverage&&refreshTemplate(t,k,warp)){profile.retargetUnchanged=1}
+    else{const previousCount=o.parts.length,dead=retargetTemplate(t,k,warp);total+=t.parts.length-previousCount;o.parts=t.parts;if(o.shapeGroup)o.shapeGroup=shapeBatches(o.parts,o.shapeGroup);for(const g of dead)g.dispose()}
+    profile.retargetMs=performance.now()-start
    }else if(t&&!refreshTemplate(t,k,warp))throw Error('Shape template topology changed unexpectedly.');
    if(f&&!f.meshes.filter(v=>!v.removed).every(({mesh})=>refreshMesh(mesh,k,warp)))throw Error('Shape cutaway topology changed unexpectedly.');updateFocusBatchBounds(f);
    if(t&&key!==t.key){templates.delete(t.key);t.key=key;templates.set(key,t)}
   }
   const place=directPlacement(p),oldChunk=o.chunk;
-  Object.assign(o,{record:p,signature:JSON.stringify(p),visual:v,visualKey:visualKey(v),origin:place.origin,center:place.center,pivot:place.localCenter??[0,0],yaw:place.yaw,scale:place.scale,chunk:chunk(place.center)});
-  const world=compose(o.origin,o.yaw,o.scale);
-  if(o.staticEntries)for(let i=0;i<o.parts.length;i++)o.staticEntries[i].matrix.multiplyMatrices(world,o.parts[i].matrix);
+  Object.assign(o,{record:p,signature:JSON.stringify(p),visual:v,visualKey:visualKey(v),origin:place.origin,center:place.center,pivot:place.localCenter??[0,0],yaw:place.yaw,scale:place.scale,bounds:ownerBounds(p,place),chunk:chunk(place.center)});
   if(o.static){
    if(oldChunk!==o.chunk){chunks.get(oldChunk)?.owners.delete(o.id);dirty.add(oldChunk);let ch=chunks.get(o.chunk);if(!ch){ch={owners:new Set(),group:null};chunks.set(o.chunk,ch)}ch.owners.add(o.id)}
    dirty.add(o.chunk)
@@ -367,15 +433,19 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   shadowDirty=overviewDirty=true;return true
  }
  function reconcile(plan,animateEdits,now,visual=null,shapeOwner=null){
-  changedOwners=0;const vk=visualKey(visual);if(previous===plan&&previousVisual===vk)return;
-  // Exact immutable collection identity certifies that its owners did
-  // not change. Path strokes do not walk the entire house list, garden
-  // strokes do not walk the entire road network, and visual-only samples
-  // touch just the formerly/currently deformed owner.
+  changedOwners=0;const vk=visualKey(visual),continuing=!!shapeOwner&&shapeOwner===previousShapeOwner;
+  if(!continuing)shapeIndex=shapeOwner?plan.places.findIndex(p=>p.id===shapeOwner):-1;previousShapeOwner=shapeOwner;
+  const localPreview=continuing&&previous?.places.length===plan.places.length&&shapeIndex>=0&&previous.places[shapeIndex]?.id===shapeOwner&&plan.places[shapeIndex]?.id===shapeOwner;
+  if(previous===plan&&previousVisual===vk)return;
+  // A continuing checked Shape transaction has exactly one place owner.
+  // Even if its new immutable array is large, the other places have
+  // not changed. Release and exceptional collections still replay the
+  // ordinary full difference; changed road ownership is checked separately.
   const roadsChanged=previous?.roads!==plan.roads,placesChanged=previous?.places!==plan.places,
-   next=new Map([...(roadsChanged?plan.roads:[]),...(placesChanged?plan.places:[])].map(p=>[p.id,p]));
-  if(!placesChanged&&previousVisual!==vk)for(const id of new Set([previousVisualOwner,visual?.id]))if(id){const p=plan.places.find(v=>v.id===id);if(p)next.set(id,p)}
-  for(const p of [...(roadsChanged?previous?.roads??[]:[]),...(placesChanged?previous?.places??[]:[])])if(!next.has(p.id)){const o=owners.get(p.id);if(o){releaseOwner(o);owners.delete(p.id);changedOwners++}}
+   next=new Map((roadsChanged?plan.roads:[]).map(p=>[p.id,p]));
+  if(placesChanged){if(localPreview)next.set(shapeOwner,plan.places[shapeIndex]);else for(const p of plan.places)next.set(p.id,p)}
+  if(!placesChanged&&previousVisual!==vk)for(const id of new Set([previousVisualOwner,visual?.id]))if(id){const p=localPreview&&id===shapeOwner?plan.places[shapeIndex]:plan.places.find(v=>v.id===id);if(p)next.set(id,p)}
+  for(const p of [...(roadsChanged?previous?.roads??[]:[]),...(placesChanged&&!localPreview?previous?.places??[]:[])])if(!next.has(p.id)){const o=owners.get(p.id);if(o){releaseOwner(o);owners.delete(p.id);changedOwners++}}
   for(const [id,p] of next){
    const old=owners.get(id),v=visual?.id===id?visual:null,same=old&&(old.record===p||old.signature===JSON.stringify(p));
    if(same&&old.visualKey===visualKey(v)){old.record=p;continue}
@@ -386,7 +456,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    // Acquire new shared paint/template before releasing old resources.
    const priorFocus=focuses.get(id),localShape=!!old&&id===shapeOwner&&!animateEdits,
     keepFocus=!!priorFocus&&!animateEdits&&(localShape||!old?.template),deferExterior=keepFocus&&(priorFocus.alpha>.25||!old?.template),
-    o=ownerFor(p,v,localShape&&!deferExterior?old.template:null,deferExterior,localShape&&!deferExterior);
+    o=ownerFor(p,v,localShape&&!deferExterior?old.template:null,deferExterior);
    if(priorFocus)o.focusSeed={alpha:priorFocus.alpha,level:priorFocus.level};
    if(keepFocus)focuses.delete(id);
    if(localShape&&!deferExterior&&old?.shapeGroup){o.shapeGroup=shapeBatches(o.parts,old.shapeGroup);old.shapeGroup=null;updateShapeGroup(o,true)}
@@ -395,7 +465,9 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    if(keepFocus)openFocus(o,now,priorFocus.level,priorFocus);
 
   }
-  worldRadius=0;worldHeight=0;for(const o of owners.values()){worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));if(o.record.kind==='house')worldHeight=Math.max(worldHeight,3.6+2*(directLevels(o.record)-1))}
+  // During a local preview only expand this conservative world bound.
+  // Recompute it exactly for ordinary collections and committed edits.
+  if(!localPreview){worldRadius=0;worldHeight=0}for(const o of localPreview?[...next.keys()].map(id=>owners.get(id)).filter(Boolean):owners.values()){worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));if(o.record.kind==='house')worldHeight=Math.max(worldHeight,3.6+2*(directLevels(o.record)-1))}
   previous=plan;previousVisual=vk;previousVisualOwner=visual?.id??null;overviewDirty=true;
  }
  function tick(now){
@@ -416,29 +488,41 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function invalidateBroad(k){
   const parent=broadKey(k),old=broadGroups.get(parent);if(old){broadRoot.remove(old);disposeGroup(old);broadGroups.delete(parent)}broadDirty.add(parent)
  }
+ function dropFine(ch){if(ch.group){staticRoot.remove(ch.group);disposeGroup(ch.group);ch.group=null}}
  function flush(){
   rebuiltChunks=dirty.size;
   for(const k of dirty){
-   invalidateBroad(k);const ch=chunks.get(k);if(!ch)continue;
-   if(ch.group){staticRoot.remove(ch.group);disposeGroup(ch.group)}
+   invalidateBroad(k);const ch=chunks.get(k);if(!ch)continue;dropFine(ch);
    if(!ch.owners.size){chunks.delete(k);continue}
-   const entries=[];for(const id of ch.owners){const o=owners.get(id);if(o)entries.push(...o.staticEntries)}
-   ch.group=batches(entries);staticRoot.add(ch.group);
+   let bounds=null;for(const id of ch.owners){const o=owners.get(id);if(o)bounds=includeBounds(bounds,o.bounds)}ch.bounds=bounds;
   }dirty.clear();if(rebuiltChunks)overviewDirty=true
  }
- // A single exact 32-unit hierarchy serves middle-distance live views
- // AND overview captures. A changed fine chunk invalidates only its own
- // parent group. No second, stale whole-world 64-unit instance cache.
- function clearBroad(){for(const g of broadGroups.values()){broadRoot.remove(g);disposeGroup(g)}broadGroups.clear();broadDirty.clear()}
- function prepareBroad(){
-  broadRebuilt=broadDirty.size;if(!broadRebuilt)return;const start=performance.now();
-  for(const k of broadDirty){
-   const [x,z]=k.split(':').map(Number),entries=[];
+ // Chunk membership and checked local source templates are the durable
+ // representation. Instanced render buffers are a camera-local cache,
+ // including a conservative shadow/anticipation margin. Near views do
+ // not keep thousands of invisible InstancedMesh objects resident.
+ function syncFine(margin){
+  let made=0;for(const ch of chunks.values()){
+   if(inView(ch.bounds,margin)){
+    if(!ch.group){const records=[];for(const id of ch.owners){const o=owners.get(id);if(o&&!o.privateSettled)records.push(o)}ch.group=ownerBatches(records);staticRoot.add(ch.group);made++}
+   }else if(!inView(ch.bounds,margin*1.6))dropFine(ch)
+  }return made
+ }
+ function clearBroad(){for(const g of broadGroups.values()){broadRoot.remove(g);disposeGroup(g)}broadGroups.clear();broadDirty.clear();for(const k of chunks.keys())broadDirty.add(broadKey(k))}
+ function prepareBroad(margin=Infinity){
+  const start=performance.now(),all=!Number.isFinite(margin);broadRebuilt=0;
+  for(const k of [...broadDirty]){
+   const [x,z]=k.split(':').map(Number),records=[];let bounds=null;
    for(let dx=0;dx<2;dx++)for(let dz=0;dz<2;dz++){
-    const ch=chunks.get((2*x+dx)+':'+(2*z+dz));if(ch)for(const id of ch.owners){const o=owners.get(id);if(o)entries.push(...o.staticEntries)}
+    const ch=chunks.get((2*x+dx)+':'+(2*z+dz));if(ch){bounds=includeBounds(bounds,ch.bounds);for(const id of ch.owners){const o=owners.get(id);if(o&&!o.privateSettled)records.push(o)}}
    }
-   if(entries.length){const group=batches(entries);broadGroups.set(k,group);broadRoot.add(group)}
-  }broadDirty.clear();lastCoarseBuildMs=performance.now()-start
+   if(!bounds){broadDirty.delete(k);continue}
+   if(!all&&!inView(bounds,margin))continue;
+   if(records.length){const group=ownerBatches(records);group.userData.bounds=bounds;broadGroups.set(k,group);broadRoot.add(group);broadRebuilt++}
+   broadDirty.delete(k)
+  }
+  if(!all)for(const [k,g] of broadGroups)if(!inView(g.userData.bounds,margin*1.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}
+  lastCoarseBuildMs=performance.now()-start
  }
  // The measured cold capture benefits from wider 64-unit buckets,
  // but keeping a second whole-world cache is unnecessary. Build one
@@ -446,8 +530,8 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // dispose immediately. A warm 32-unit hierarchy is reused directly.
  function coldCapture(){
   const start=performance.now(),cells=new Map(),root=new THREE.Group();
-  for(const o of owners.values())if(o.static){const k=Math.floor(o.center[0]/64)+':'+Math.floor(o.center[1]/64),list=cells.get(k)??[];list.push(...o.staticEntries);cells.set(k,list)}
-  for(const list of cells.values())root.add(batches(list));lastCaptureBuildMs=performance.now()-start;captureBucket='transient64';captureGroups=cells.size;return root
+  for(const o of owners.values())if(o.static&&!o.privateSettled){const k=Math.floor(o.center[0]/64)+':'+Math.floor(o.center[1]/64),list=cells.get(k)??[];list.push(o);cells.set(k,list)}
+  for(const list of cells.values())root.add(ownerBatches(list));lastCaptureBuildMs=performance.now()-start;captureBucket='transient64';captureGroups=cells.size;return root
  }
  function releaseCapture(root){scene.remove(root);for(const g of [...root.children]){root.remove(g);disposeGroup(g)}}
  // Continuous interior reveal: replace just the selected static owner
@@ -495,16 +579,16 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // Worker results cannot commit or change a town; they are keyed by the
  // exact immutable source recipe and discarded when no longer relevant.
  function cancelInteriorJob(){
-  if(!interiorJob)return;if(interiorJob.timer!==undefined)clearTimeout(interiorJob.timer);
+  if(!interiorJob)return;clearTimeout(workerIdleTimer);workerIdleTimer=null;if(interiorJob.timer!==undefined)clearTimeout(interiorJob.timer);
   interiorJob=null;interiorWorker?.terminate();interiorWorker=null
  }
  function rememberInterior(key,town){
-  interiorCache.delete(key);interiorCache.set(key,town);
-  if(interiorCache.size>8)interiorCache.delete(interiorCache.keys().next().value)
+  interiorCache.set(key,town)
  }
  function finishInterior(job,town,ms=0,worker=false){
   if(interiorJob!==job)return;interiorJob=null;lastInteriorBuildMs=ms;lastInteriorWorker=worker;rememberInterior(job.key,town);
-  const f=focuses.get(job.owner);if(f?.assetKey===job.key&&f.deferred)f.ready=town;invalidate()
+  const f=focuses.get(job.owner);if(f?.assetKey===job.key&&f.deferred)f.ready=town;
+  clearTimeout(workerIdleTimer);workerIdleTimer=setTimeout(()=>{if(!interiorJob){interiorWorker?.terminate();interiorWorker=null}},12000);invalidate()
  }
  function localInterior(job){
   job.timer=setTimeout(()=>{if(interiorJob!==job)return;const start=performance.now();let town;
@@ -516,10 +600,10 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(interiorCache.has(key))return;
   if(interiorJob?.key===key&&interiorJob.owner===house.id){if(!background)interiorJob.background=false;return}
   if(background&&interiorJob)return;
-  cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
+  clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.2',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.3',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -570,7 +654,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   f.group.clear();for(const g of f.warped)g.dispose();for(const v of f.materials.values())v.material.dispose();geometryDirty=true
  }
  function retireOrDestroyFocus(f){if(activeShape){focusRoot.remove(f.group);retiredFocuses.push(f)}else destroyFocus(f)}
- function dropCachedFocus(id){if(cachedFocus&&(!id||cachedFocus.o.id===id)){const f=cachedFocus;cachedFocus=null;retireOrDestroyFocus(f)}}
+ function dropCachedFocus(id){if(cachedFocus&&(!id||cachedFocus.o.id===id)){clearTimeout(cachedFocusTimer);cachedFocusTimer=null;const f=cachedFocus;cachedFocus=null;retireOrDestroyFocus(f)}}
  function focusMask(p,owner,phase=''){
   const part=owner.part==='roof'||owner.part==='divider-upper'?'roof':owner.face&&owner.part!=='step'?owner.face.axis+':'+owner.face.sign:'solid';
   const turn=part==='solid'||part==='roof'?0:p.flexNodes||p.joints?owner.x+','+owner.z:bendOf(p)?owner.x*DIRECT_LIMITS.room:0;return owner.y+'|'+part+'|'+turn+'|'+phase+'|'+directTop(p,[owner.x,owner.z])
@@ -603,7 +687,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function openFocus(o,now,level,reuse=null,ready=null){
   if(o.animation)return null;
   if(!reuse&&!ready&&cachedFocus?.o===o&&cachedFocus.recordSignature===o.signature&&!o.visual){
-   const f=cachedFocus;cachedFocus=null;dropShapeGroup(o);if(o.static){chunks.get(o.chunk)?.owners.delete(o.id);dirty.add(o.chunk);o.static=false}
+   const f=cachedFocus;cachedFocus=null;clearTimeout(cachedFocusTimer);cachedFocusTimer=null;dropShapeGroup(o);if(o.static){chunks.get(o.chunk)?.owners.delete(o.id);dirty.add(o.chunk);o.static=false}
    f.alpha=0;f.level=level;f.last=now;f.renderAlpha=-1;focusRoot.add(f.group);focuses.set(o.id,f);shadowDirty=overviewDirty=true;return f
   }
   if(cachedFocus?.o.id===o.id)dropCachedFocus(o.id);
@@ -702,7 +786,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   // Keep one most recently inspected large interior warm, off scene.
   // No furniture or GPU draw work occurs while it is closed. Changing
   // the owner invalidates the retained checked geometry.
-  if(restore&&f.large&&!f.o.visual&&!activeShape){dropCachedFocus();focusRoot.remove(f.group);f.recordSignature=f.o.signature;cachedFocus=f}
+  if(restore&&f.large&&!f.o.visual&&!activeShape){dropCachedFocus();focusRoot.remove(f.group);f.recordSignature=f.o.signature;cachedFocus=f;cachedFocusTimer=setTimeout(()=>{dropCachedFocus();invalidate()},12000)}
   else retireOrDestroyFocus(f);
   if(restore&&owners.get(f.o.id)===f.o){if(activeShape===f.o.id)attachShapeGroup(f.o);else settle(f.o)}shadowDirty=overviewDirty=true;
  }
@@ -757,29 +841,34 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function setupCamera(view){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);if(lastCameraView===view&&width===w&&height===h)return lastCameraFrame;const fr=cameraFrame(view,w/h);
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}
   camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.4+100);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();lastCameraView=view;lastCameraFrame=fr;return fr}
+ function pruneUnusedGeometry(){if(geometryDirty){const used=new Set();for(const t of templates.values())for(const k of t.geometryKeys)used.add(k);for(const f of focuses.values())for(const k of f.geometryKeys)used.add(k);if(cachedFocus)for(const k of cachedFocus.geometryKeys)used.add(k);for(const f of retiredFocuses)for(const k of f.geometryKeys)used.add(k);if(nextWarm)for(const k of nextWarm.geometryKeys)used.add(k);library.pruneGeometry(used);geometryDirty=false}}
  function draw(view,plan,{animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,focusLevelOwner=null,focusScreen=null,allowInterior=true,focusOwner=null,shapeOwner=null,shapePulse=0,shapeMotion=null,visual=null,skipRender=false}={}){
   const now=performance.now(),wasSkipped=renderSkipped;profile={reusedSources:0,reusedFocusSources:0};broadRebuilt=0;
   renderSkipped=!!skipRender;
   if(renderSkipped){
-   if(!wasSkipped){changeShapeOwner(null);for(const f of [...focuses.values()])closeFocus(f);for(const o of [...moving.values()])settle(o)}
+   if(!wasSkipped){updateLiveShadow(null);changeShapeOwner(null);if(privateSettledOwner)promotePrivate(owners.get(privateSettledOwner));for(const f of [...focuses.values()])closeFocus(f);for(const o of [...moving.values()])settle(o);for(const ch of chunks.values())dropFine(ch);clearBroad()}
    // A changed authored map cannot reuse the old captured texture.
    // Keep a valid unchanged capture for zooming back; otherwise free it.
    if(overview&&previous!==plan){overview.dispose();overview=null;overviewDirty=true}
+   if(allowCapture&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());if(retiredFocuses.length)invalidate()}pruneUnusedGeometry();
    changedOwners=rebuiltChunks=0;overviewActive=coarseActive=false;Object.assign(profile,{reconcile:0,focus:0,flush:0});return
   }
-  const fr=setupCamera(view);changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(total>=400&&view.zoom<.56&&!focuses.size);flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
-  if(geometryDirty){const used=new Set();for(const t of templates.values())for(const k of t.geometryKeys)used.add(k);for(const f of focuses.values())for(const k of f.geometryKeys)used.add(k);if(cachedFocus)for(const k of cachedFocus.geometryKeys)used.add(k);for(const f of retiredFocuses)for(const k of f.geometryKeys)used.add(k);if(nextWarm)for(const k of nextWarm.geometryKeys)used.add(k);library.pruneGeometry(used);geometryDirty=false}
+  const cameraChanged=lastCameraView!==view,fr=setupCamera(view);setViewFrustum();changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(total>=400&&view.zoom<.56&&!focuses.size);flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
+  pruneUnusedGeometry()
   const span=worldRadius>125?2000:width<height?480:320,distant=total>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);
+  const margin=8+worldHeight*.8+fr.verticalSpan*.12;
   const shadowY=distant?worldHeight/2:Math.max(0,Math.min(worldHeight/2,view.targetHeight??0));
   if(distant!==wideShadow||Math.abs(shadowY-shadowHeight)>8||!distant&&Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>12){
    wideShadow=distant;shadowHeight=shadowY;lightTarget=distant?[0,0]:[...view.target];const size=distant?Math.max(104,worldRadius*1.5):Math.max(32,Math.min(80,worldHeight*.7)),scale=distant?Math.max(6,size/20):Math.max(1,size/32);light.position.set(lightTarget[0]-12*scale,shadowHeight+23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],shadowHeight,lightTarget[1]);
    Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?scale*90:Math.max(100,worldHeight+80)});light.shadow.camera.updateProjectionMatrix();overviewDirty=shadowDirty=true;
   }
-  const deferClayShadow=shapeMotion==='clay'&&activeShape&&(focuses.has(activeShape)||now-lastShadowAt<90);if(shadowDirty&&!deferClayShadow){renderer.shadowMap.needsUpdate=true;shadowDirty=false;lastShadowAt=now;shadowUpdates++}
+  const oldLiveShadow=liveShadowOwner,liveClayShadow=updateLiveShadow(shapeMotion==='clay'&&activeShape?owners.get(activeShape):null),proxyChanged=oldLiveShadow!==liveShadowOwner;
+  const refreshResidentShadow=made=>{if(!liveClayShadow&&cameraChanged&&made&&!renderer.shadowMap.needsUpdate){renderer.shadowMap.needsUpdate=true;lastShadowAt=now;shadowUpdates++}};
+  if(shadowDirty&&(!liveClayShadow||proxyChanged)){renderer.shadowMap.needsUpdate=true;shadowDirty=false;lastShadowAt=now;shadowUpdates++}
   const ready=overview&&overviewSpan===span&&!overviewDirty&&overview.matches(view,plan);
   overviewActive=!!(cacheOverview&&allowOverview&&!moving.size&&!focuses.size&&distant&&(ready||allowCapture));
   if(overviewActive){
-   coarseActive=false;
+   coarseActive=false;for(const ch of chunks.values())dropFine(ch);
    if(!overview||overviewSpan!==span){overview?.dispose();overview=createOverviewCache(renderer,{partial:false,span});overviewSpan=span;overviewDirty=true}
    if(overviewDirty||!overview.matches(view,plan)){
     let temporary=null;
@@ -794,8 +883,8 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    // The shared hierarchy works during path/garden/build animations too:
    // moving and grabbed owners have independent exact render groups.
    coarseActive=!!(coarseLive&&!focuses.size&&total>=600&&Math.min(fr.verticalSpan,fr.verticalSpan*fr.aspect)>=46);
-   if(coarseActive){prepareBroad();staticRoot.visible=false;broadRoot.visible=true;try{renderer.render(scene,camera)}finally{broadRoot.visible=false;staticRoot.visible=true}}
-   else renderer.render(scene,camera);
+   if(coarseActive){for(const ch of chunks.values())dropFine(ch);prepareBroad(margin);refreshResidentShadow(broadRebuilt);staticRoot.visible=false;broadRoot.visible=true;try{renderer.render(scene,camera)}finally{broadRoot.visible=false;staticRoot.visible=true}}
+   else{refreshResidentShadow(syncFine(margin));for(const [k,g] of broadGroups)if(!inView(g.userData.bounds,margin*1.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}renderer.render(scene,camera)}
   }
  }
  function screenRay(x,y){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.x)/r.width*2-1,1-(y-r.y)/r.height*2),camera)}
@@ -823,5 +912,5 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  const pickHouseHit=(x,y,p,v=null)=>pickPlaceHit(x,y,p,false,false,v);
  const pickShapeHit=(x,y,p,v=null)=>pickPlaceHit(x,y,p,false,true,v);
  const pickHouse=(x,y,p)=>pickHouseHit(x,y,p)?.place??null;
- return Object.freeze({draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({profile,warmPrepared,warmTotal,lodActive,...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped?0:renderer.info.render.calls,triangles:renderSkipped?0:renderer.info.render.triangles,renderSkipped,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
+ return Object.freeze({draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({profile,warmPrepared,warmTotal,lodActive,...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,privateSettled:!!privateSettledOwner,residentBroad:broadGroups.size,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped?0:renderer.info.render.calls,triangles:renderSkipped?0:renderer.info.render.triangles,renderSkipped,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}shadowProxyGeometry.dispose();proxyMaterial.dispose();proxyTexture.dispose();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
 }

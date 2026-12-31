@@ -4,7 +4,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import {loadDirectPlan,createDirectEditor,emptyDirectPlan,directPlacement,directDoor,directWorld,directLocal} from '../packages/model/index.js';
+import {unpackDirectSave,loadDirectPlan,createDirectEditor,emptyDirectPlan,directPlacement,directDoor,directWorld,directLocal} from '../packages/model/index.js';
 import {cameraFrame} from '../packages/camera/index.js';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
@@ -16,7 +16,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  const old={type:'direct-town',version:2,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]}]};
  await page.addInitScript(p=>{if(!localStorage.getItem('sadies-direct-test-v3'))localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p))},old);
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.16.2');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.16.3');
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))),canvas=page.locator('#town'),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const initialGeometry=Number(await canvas.getAttribute('data-geometry-cache'));assert.ok(Number.isInteger(initialGeometry)&&initialGeometry>=0);const migrated=await read();assert.deepEqual(migrated.places,old.places);assert.equal(migrated.version,3);
  async function tap(p){await touch('touchStart',[p]);await touch('touchEnd',[])}
@@ -79,5 +79,5 @@ try{
  await rc.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rspot[0],y:rspot[1],id:1}]});await rc.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await roofPage.waitForFunction(()=>document.querySelector('#town').dataset.rooms==='4');
  const roofSaved=await roofPage.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));assert.deepEqual(roofSaved.places[0].upper,[[2,0,1]]);await roofPage.close();console.log('Actual right-roof touch on a shared three-room roof added the right column only.');
  const example=await browser.newPage({viewport:{width:1100,height:850},deviceScaleFactor:1});example.on('pageerror',e=>errors.push(e.message));await example.goto(base+'?example=little-town',{waitUntil:'load'});await example.waitForFunction(()=>Number(document.querySelector('#town').dataset.houses)>=10);await example.waitForTimeout(300);
- const saved=await example.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v3')));assert.ok(saved.places.some(p=>p.bend&&p.cells.length>1&&p.link));await example.screenshot({path:resolve(root,'test-results/direct-shape-showcase.png'),timeout:90000});await example.close();assert.deepEqual(errors,[]);
+ const saved=loadDirectPlan(unpackDirectSave(await example.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v3')))));assert.ok(saved.places.some(p=>p.bend&&p.cells.length>1&&p.link));await example.screenshot({path:resolve(root,'test-results/direct-shape-showcase.png'),timeout:90000});await example.close();assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close()}

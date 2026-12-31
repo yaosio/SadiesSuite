@@ -19,3 +19,24 @@ test('an end anchor is a pin rather than a fixed angle',()=>{
  const doc=fixture(house(),0),p=doc.places[0],anchor=directDoor(p).approach,grip=[18.75,0],a=[grip[0]-anchor[0],grip[1]-anchor[1]],turn=-.28,target=[anchor[0]+a[0]*Math.cos(turn)+a[1]*Math.sin(turn),anchor[1]-a[0]*Math.sin(turn)+a[1]*Math.cos(turn)],q=pull(doc,grip,target).places[0];
  assert.equal(q.link,'r0');assert.ok(distance(directDoor(q).approach,anchor)<.0001);assert.ok(Math.abs(q.yaw)>.15);assert.ok(distance(directWorld(q,...grip),target)<.5);
 });
+
+test('a linked middle anchor fixes the entire far branch for every sample, including after held tip growth',()=>{
+ const doc=fixture(house(),7),p=doc.places[0],e=createDirectEditor(doc),tip=[38.75,0],start=directWorld(p,...tip);
+ e.begin('shape',start,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[15,0]}});
+ function check(q){assert.equal(q.link,'r0');assert.ok(distance(directDoor(p).approach,directDoor(q).approach)<.001);for(let j=0;j<=7;j++)for(const x of [-.6,0,.7])for(const z of [-1,0,1])assert.ok(distance(directWorld(p,j*2.5+x,z),directWorld(q,j*2.5+x,z))<.001);assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot())}
+ for(let i=1;i<=16;i++){e.extend([start[0]-i*.07,start[1]+i*.24],{clay:true});check(e.snapshot().places[0])}
+ const curved=e.snapshot().places[0],at=directWorld(curved,...tip),ahead=directWorld(curved,39.1,0),d=[ahead[0]-at[0],ahead[1]-at[1]],n=Math.hypot(...d);
+ let q=curved;for(let i=1;i<=24;i++){e.extend([at[0]+d[0]/n*i*.28,at[1]+d[1]/n*i*.28],{clay:true});q=e.snapshot().places[0];check(q)}
+ assert.ok(q.cells.length>16,'held tip grew');
+ for(let i=1;i<=10;i++){e.extend([at[0]+d[0]/n*24*.28-d[1]/n*i*.22,at[1]+d[1]/n*24*.28+d[0]/n*i*.22],{clay:true});check(e.snapshot().places[0])}
+ assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
+});
+
+test('an overreaching linked middle grip follows the nearest checked hinge motion instead of stalling repeatedly',()=>{
+ const d=fixture({...house(),anchor:[-18.75,0]},7),p=d.places[0],e=createDirectEditor(d),grip=[27.5,1.24],start=directWorld(p,...grip);e.begin('shape',start,{houseId:p.id,shapeMode:'edge',edge:{axis:1,sign:1,cell:[11,0]}});
+ let blocked=0,guided=0,previous=start;
+ for(let i=1;i<=20;i++){const target=[start[0],start[1]+5.5*i/20],q=e.extend(target,{clay:true}).places[0],actual=directWorld(q,...grip),f=e.shapeFeedback();if(f.status==='blocked')blocked++;if(f.status==='guided')guided++;
+  assert.ok(distance(actual,target)<=distance(previous,target)+.03);assert.ok(distance(directDoor(q).approach,directDoor(p).approach)<.001);assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot());previous=actual
+ }
+ assert.ok(guided>=5&&blocked<=3,JSON.stringify({guided,blocked}));assert.ok(previous[1]>start[1]+3.5);assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
+});
