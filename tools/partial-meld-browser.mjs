@@ -31,7 +31,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|WebGL|THREE/i.test(m.text()))errors.push(m.text())});
   await page.addInitScript(doc=>localStorage.setItem('sadies-suite-workshop-document-v3',JSON.stringify(doc)),fixture);
   if(raw)await page.route('**/packages/model/index.js*',async route=>{
-   const response=await route.fetch(),source=await response.text();await route.fulfill({response,body:source.replace('function partialFaceAllowed(a,b,tangents){','function partialFaceAllowed(a,b,tangents){return false;')});
+   const response=await route.fetch(),source=await response.text();await route.fulfill({response,body:source.replace('function normalizedPairPatch(a,b,axis,plane){','function normalizedPairPatch(a,b,axis,plane){return null;')});
   });
   await page.goto(url+'/',{waitUntil:'load'});await page.waitForURL('**/apps/workshop/');
   await page.locator('#camera-tools-toggle').click();for(let i=0;i<3;i++)await page.locator('#zoom-in').click();await page.locator('#camera-tools-toggle').click();
