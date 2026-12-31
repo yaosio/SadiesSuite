@@ -2,7 +2,7 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.10.1
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.10.2
 Drag a finger or mouse across the grass to grow a town. The builder decides where streets, street-facing homes and gardens fit, using continuous coordinates rather than world tiles. Two fingers pan/pinch; on a mouse use right-drag or Shift-drag and the wheel. Turn changes the isometric viewing angle; Home fits the town; Undo reverses one complete swipe. The browser saves this experiment locally. The first slice is outdoor growth only, not a complete city simulator. Try the [editable Little Town showcase](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town), produced by six recorded growth swipes in an independent save.
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
@@ -22,7 +22,7 @@ Drag a finger or mouse across the grass to grow a town. The builder decides wher
 - [Benchmarks](docs/benchmarks/) (historical and local measurements distinguished). [Cloud saving](docs/decisions/firebase-cloud-save.md) applies to Advanced Workshop.
 - `npm ci && npm run check`: fast checked model, asset catalog and architecture.
 - `npm run serve`: local static server at port 8000. Three.js is bundled locally.
-- `npm run check:growth`: actual desktop and touch interaction test. `npm run check:browser`: legacy and advanced browser checks. Set CHROMIUM_PATH to an installed Chromium or use `npx playwright-core install chromium`.
+- `npm run check:growth`: actual desktop and touch interaction test; `npm run check:growth-scale`: isolated large-town portrait fit and render diagnostics. `npm run check:browser`: legacy and advanced browser checks. Set CHROMIUM_PATH to an installed Chromium or use `npx playwright-core install chromium`.
 - `npm run assets:build` after editing independent catalog JSON. CI rejects stale generated data.
 
 No Map Editor, Activity Editor or Clubhouse game has been started in this repository. The original Sadie's Clubhouse repository is untouched.

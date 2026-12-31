@@ -36,3 +36,21 @@ test('toy overview and room focus keep an isometric camera at the requested heig
  assert.equal(viewCommand(base,{type:'zoom',factor:.001}).zoom,.5,'advanced default remains');
  assert.deepEqual(cameraFrame(viewCommand(close,{type:'turn',steps:1}),.5).target,f.target);
 });
+
+test('continuous growth home fit contains every conservative city corner in all four directions on portrait and desktop',async()=>{
+ const {fitGrowthPoints,GROWTH_ZOOM}=await import('../packages/camera/index.js');
+ const {createGrowthEditor,emptyGrowthPlan,growthPlacement,growthAssetHeight}=await import('../packages/model/index.js');
+ const e=createGrowthEditor(emptyGrowthPlan(42));
+ for(let j=0;j<17;j++){const pts=Array.from({length:121},(_,i)=>[-49+i*98/120,-48+j*6+2*Math.sin(.09*i)]);e.begin(pts[0]);for(const p of pts.slice(1))e.extend(p);e.end()}
+ const p=e.snapshot(),roads=new Map(p.roads.map(r=>[r.id,r])),points=[];
+ for(const road of p.roads)for(const [x,z] of [road.a,road.b])for(const dx of [-.7,.7])for(const dz of [-.7,.7])points.push([x+dx,0,z+dz]);
+ for(const place of p.places)for(const [x,z] of growthPlacement(place,roads.get(place.road)).corners)points.push([x,0,z],[x,growthAssetHeight(place)*place.scale,z]);
+ const worldCorners=[];for(const x of [-58,58])for(const z of [-58,58])for(const y of [0,4.9])worldCorners.push([x,y,z]);
+ for(const aspect of [.35,390/844,.7,1.45,2.2])for(let turn=0;turn<4;turn++)for(const pts of [points,worldCorners,worldCorners.filter(q=>q[0]>0)]){
+  const v=fitGrowthPoints(viewCommand(initialView(),{type:'turn',steps:turn}),pts,aspect),f=cameraFrame(v,aspect),c=Math.cos(v.yaw),s=Math.sin(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch);
+  assert.equal(v.range,'growth');assert.ok(v.zoom>=GROWTH_ZOOM.min);
+  for(const [x,y,z] of pts){const [tx,ty,tz]=f.target,rx=(x-tx)*c-(z-tz)*s,uy=(y-ty)*cp-((x-tx)*s+(z-tz)*c)*sp;assert.ok(Math.abs(rx)<=f.verticalSpan*aspect*.43+1e-9,'horizontal fit');assert.ok(Math.abs(uy)<=f.verticalSpan*.385+1e-9,'vertical fit')}
+ }
+ const old=viewCommand(initialView(),{type:'zoom',factor:.0001,range:'toy'});assert.equal(old.zoom,.15,'legacy untouched');
+ assert.equal(viewCommand(initialView(),{type:'zoom',factor:.0001}).zoom,.5,'advanced untouched');
+});

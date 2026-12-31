@@ -1,0 +1,7 @@
+# Little Town scale baseline and full-fit correction (0.10.2)
+
+Run `npm run check:growth-scale` with an installed Chromium. Two deterministic, independently replayable stroke sequences from seed 42 yield a 137-road/223-place town (138 houses), and a 446-road/754-place town at the current 1,200-record limit (420 houses). Both are validated model records, not handcrafted photos. The test uses a fresh 390×844 touch viewport and the separate growth-test save, drives Home, checks every conservative projected corner and captures the view. Normal saves are unaffected.
+
+Before the fit correction, the maximum town was visibly cropped horizontally in portrait, with visible finite lawn edges. After the growth-only zoom range / conservative fit / camera frustum change, the entire town fits inside 86% viewport width, with continuous lawn. Exact camera tests cover four angles and five aspect ratios.
+
+Local software-rendered scene counts: moderate 7,290 instances, 443 close / 1,364 overview draw calls; maximum 22,783 instances, 486 close / 3,583 full overview draw calls (old cropped overview 3,048, not an apples-to-apples improvement). The larger view now draws all houses, exposing the distant-render bottleneck. These counts are not phone FPS. Cold startup timings varied with Chromium shader and filesystem cache, so do not infer a speedup from them. The next optimization should keep detailed close rendering but reuse an exact distant scene image during view navigation, rather than rerendering thousands of instanced batches every frame.
