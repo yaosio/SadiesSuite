@@ -1,7 +1,7 @@
 import {touchAction} from './touch-action.js?v=0.12.2';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.12.2';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.12.3';
 import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.12.2';
-import {createDirectView} from '../../packages/view3d/index.js?v=0.12.2';
+import {createDirectView} from '../../packages/view3d/index.js?v=0.12.3';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v2':showcase?'sadies-direct-showcase-v2':'sadies-direct-town-v2',oldStorage=storage.replace(/v2$/,'v1'),history=[],pointers=new Map();
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});

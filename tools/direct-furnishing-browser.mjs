@@ -1,0 +1,35 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve,extname} from 'node:path';
+import {loadDirectPlan,buildDirectAssetDetails,directPlacement,directDoor} from '../packages/model/index.js';
+import {cameraFrame} from '../packages/camera/index.js';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'};
+const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
+const base='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html',url=base+'?direct-test',errors=[];
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});
+ page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ const house={id:'p0',kind:'house',anchor:[-3.75,-2.5],yaw:0,style:'cottage',color:'cream',variant:0,cells:Array.from({length:6},(_,i)=>[i%3,Math.floor(i/3)])},plan=loadDirectPlan({type:'direct-town',version:2,seed:42,nextRoad:0,nextPlace:1,roads:[],places:[house]});
+ const expected=buildDirectAssetDetails(plan.places[0],{furnished:true});assert.ok(expected.cells.flatMap(c=>c.zones??[]).length>=4);
+ await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p)),plan);
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
+ assert.equal(await page.locator('#app-version').textContent(),'v0.12.3');
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v2')));
+ await page.locator('#home').click();
+ await page.waitForTimeout(300);
+ const view=JSON.parse(await page.locator('#town').getAttribute('data-view')),fr=cameraFrame(view,1280/900);
+ const target=expected.cells.find(c=>c.roomUse==='common'&&typeof c.entry==='string')??expected.cells.find(c=>c.roomUse==='common');
+ const p=[house.anchor[0]+target.x*2.5,house.anchor[1]+target.z*2.5],c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
+ const x=640+((p[0]-view.target[0])*c-(p[1]-view.target[1])*s)*900/fr.verticalSpan,y=450-((.8-(view.targetHeight??0))*cp-((p[0]-view.target[0])*s+(p[1]-view.target[1])*c)*sp)*900/fr.verticalSpan;
+ await page.mouse.move(x,y);await page.mouse.wheel(0,-Math.log(3.3/view.zoom)/.0015);
+ await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95);
+ await page.screenshot({path:resolve(root,'test-results/direct-furnishing-house.png'),timeout:90000});
+ assert.deepEqual(await saved(),plan);assert.deepEqual(errors,[]);
+ console.log('Actual 6-room home: in-place checked furnished interior, unchanged town save,',expected.cells.flatMap(c=>(c.zones??[]).map(z=>z.kind)).join(', '));
+ await page.close();
+}finally{await browser.close();server.close()}

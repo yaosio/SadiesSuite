@@ -17,7 +17,8 @@
     "example:story-growth": "node tools/build-storybook-growth.mjs",
     "check:direct-town": "node tools/direct-town-browser.mjs",
     "check:direct-scale": "node tools/direct-scale-browser.mjs",
-    "example:direct-town": "node tools/build-direct-town.mjs"
+    "example:direct-town": "node tools/build-direct-town.mjs",
+    "check:direct-furnishing": "node tools/direct-furnishing-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

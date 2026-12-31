@@ -41,7 +41,54 @@ export function entryExposed(p){
  if(![0,2].includes(axis)||![-1,1].includes(sign)||!p.cells.some(c=>c[0]===x&&c[1]===z))return false;
  return !p.cells.some(c=>c[0]===x+(axis===0?sign:0)&&c[1]===z+(axis===2?sign:0));
 }
+// Ground-floor circulation starts at the real exterior door. Peel off
+// private rooms only while the common space stays connected and every
+// previously assigned private room still opens directly onto it. A narrow
+// chain may need a longer common hall rather than a bathroom as a corridor.
+function groundProgram(group,entry){
+ const n=group.length,root=group.find(c=>c.x===entry.cell[0]&&c.z===entry.cell[1]),remaining=[...group],privateRooms=[];
+ const adjacency=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z)===1;
+ const touches=(room,core)=>room.some(a=>core.some(b=>adjacency(a,b)));
+ const distance=c=>Math.abs(c.x-root.x)+Math.abs(c.z-root.z),minCommon=Math.max(1,Math.ceil(n*.43));
+ function take(use){
+  if(remaining.length<=minCommon)return false;
+  const options=remaining.filter(c=>c!==root).map(c=>({c,core:remaining.filter(v=>v!==c)})).filter(({c,core})=>connected(core)&&touches([c],core)&&privateRooms.every(r=>touches(r.cells,core)));
+  // Bedrooms prefer quiet back rooms; bathroom prefers an exterior leaf
+  // near the rest of the home but cannot become the only route to a bed.
+  options.sort((a,b)=>use==='bathroom'?distance(a.c)-distance(b.c)||a.c.z-b.c.z||a.c.x-b.c.x:distance(b.c)-distance(a.c)||a.c.z-b.c.z||a.c.x-b.c.x);
+  if(!options.length)return false;
+  const {c,core}=options[0];remaining.splice(0,remaining.length,...core);privateRooms.push({use,cells:[c]});return true;
+ }
+ if(n>=2)take('bedroom');
+ if(n>=4)take('bathroom');
+ if(n>=6)take('bedroom');
+ if(n>=10)take('bedroom');
+ const groups=[{use:'common',cells:remaining},...privateRooms],membership=new Map();
+ for(const [i,r] of groups.entries())for(const c of r.cells)membership.set(key(c),i);
+ const by=new Map(group.map(c=>[key(c),{...c,roomUse:groups[membership.get(key(c))].use,entry:c===root?entry.face:null,dividers:{}}]));
+ const edges=new Map();
+ for(const c of by.values())for(const axis of ['x','z']){
+  const other=by.get((c.x+(axis==='x'?1:0))+','+c.y+','+(c.z+(axis==='z'?1:0)));
+  if(!other)continue;const a=membership.get(key(c)),b=membership.get(key(other));if(a===b)continue;c.dividers[axis]='wall';
+  if(a===0||b===0){const id=Math.max(a,b),list=edges.get(id)??[];list.push({c,axis});edges.set(id,list)}
+ }
+ for(const list of edges.values()){const door=list.sort((a,b)=>a.c.z-b.c.z||a.c.x-b.c.x)[Math.floor(list.length/2)];door.c.dividers[door.axis]='door'}
+ return [...by.values()];
+}
 export function directHomeRooms(p){
+ const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
+ const unvisited=new Set(raw.map(key)),by=new Map(raw.map(c=>[key(c),c])),cells=[];
+ if(p.entry&&!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
+ for(const initial of raw){if(!unvisited.has(key(initial)))continue;const group=[initial];unvisited.delete(key(initial));for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+c.y+','+(c.z+dz);if(unvisited.has(k)){unvisited.delete(k);group.push(by.get(k))}}
+  const planned=planNewHome(group);
+  if(initial.y===0){const preferred=planned.find(c=>typeof c.entry==='string'),entry=p.entry??(preferred?{cell:[preferred.x,preferred.z],face:preferred.entry}:null);cells.push(...(entry?groundProgram(group,entry):planned))}
+  else cells.push(...planned)
+ }
+ return cells;
+}
+// A valid earlier footprint must never become unreadable merely because
+// a new interior partition cannot pass the exact solid checks.
+export function legacyDirectHomeRooms(p){
  const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
  const unvisited=new Set(raw.map(key)),by=new Map(raw.map(c=>[key(c),c])),cells=[];
  // Disconnected upper footprints remain separate usable room groups on
