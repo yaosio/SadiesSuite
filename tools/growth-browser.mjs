@@ -54,4 +54,15 @@ try{
  await desktop.screenshot({path:resolve(root,'test-results/growth-showcase.png')});
  console.log('Showcase:',isolated.showcase.roads.length,'roads',isolated.showcase.places.length,'places',await desktop.locator('#town').evaluate(e=>({...e.dataset})));assert.deepEqual(errors,[]);
 
+ const crossing=await browser.newPage({viewport:{width:1100,height:760},deviceScaleFactor:1});crossing.on('pageerror',e=>errors.push(e.message));crossing.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await crossing.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=1,a)});
+ await crossing.goto(url,{waitUntil:'load'});await crossing.waitForFunction(()=>document.querySelector('#town').dataset.roads==='0');
+ await crossing.mouse.move(550,380);await crossing.mouse.wheel(0,500);await crossing.waitForTimeout(300);
+ async function crossSwipe(a,b){const pts=Array.from({length:23},(_,i)=>screen(a.map((x,k)=>x+(b[k]-x)*i/22)));await crossing.mouse.move(...pts[0]);await crossing.mouse.down();for(const pt of pts.slice(1))await crossing.mouse.move(...pt,{steps:2});await crossing.mouse.up();}
+ const crossRead=()=>crossing.evaluate(()=>JSON.parse(localStorage.getItem('sadies-growth-town-v1')));
+ await crossSwipe([-20,0],[20,0]);const original=await crossRead();assert.ok(original.roads.length>=9);
+ await crossSwipe([0,-18],[0,18]);const crossed=await crossRead();assert.deepEqual(loadGrowthPlan(crossed),crossed);assert.deepEqual(crossed.places.slice(0,original.places.length),original.places);
+ const newRoads=crossed.roads.slice(original.roads.length),up=newRoads.find(r=>Math.abs(r.a[1])<.08&&r.b[1]>1),down=newRoads.find(r=>Math.abs(r.a[1])<.08&&r.b[1]<-1);
+ assert.ok(up&&down,'two actual crossing branches');assert.ok(Math.hypot(up.a[0]-down.a[0],up.a[1]-down.a[1])<.1,'single actual junction');
+ await crossing.locator('#home').click();await crossing.waitForTimeout(800);await crossing.screenshot({path:resolve(root,'test-results/growth-crossing.png')});assert.deepEqual(errors,[]);console.log('Actual mouse crossing joins opposite branches while retaining earlier houses',crossed.roads.length,crossed.places.length);
+
 }finally{await browser.close();server.close()}

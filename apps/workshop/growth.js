@@ -1,6 +1,6 @@
-import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight} from '../../packages/model/index.js?v=0.10.0';
-import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js?v=0.10.0';
-import {createGrowthView} from '../../packages/view3d/index.js?v=0.10.0';
+import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight} from '../../packages/model/index.js?v=0.10.1';
+import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js?v=0.10.1';
+import {createGrowthView} from '../../packages/view3d/index.js?v=0.10.1';
 // Historical fixtures remain accessible through their established URLs,
 // but normal play has exactly one creative gesture.
 const params=new URLSearchParams(location.search);
@@ -10,7 +10,7 @@ async function start(){
  const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',storage=showcase?'sadies-growth-showcase-v1':'sadies-growth-town-v1',history=[],pointers=new Map();
  let editor,view=viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.72:1.05,range:'toy'}),queued=false,noteTimer,gesture=null,prior=null;
  const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
- try{const saved=localStorage.getItem(storage),example=showcase&&!saved?await (await fetch('../../content/examples/little-town-growth.json?v=0.10.0')).json():null;editor=createGrowthEditor(saved?JSON.parse(saved):example??emptyGrowthPlan(seed()))}catch{editor=createGrowthEditor(emptyGrowthPlan(seed()));notice('This town could not be opened.')}
+ try{const saved=localStorage.getItem(storage),example=showcase&&!saved?await (await fetch('../../content/examples/little-town-growth.json?v=0.10.1')).json():null;editor=createGrowthEditor(saved?JSON.parse(saved):example??emptyGrowthPlan(seed()))}catch{editor=createGrowthEditor(emptyGrowthPlan(seed()));notice('This town could not be opened.')}
  const adapter=createGrowthView(canvas,{invalidate:schedule,pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5});
  function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
  function draw(){const p=editor.snapshot();adapter.draw(view,p);const s=adapter.stats(),g=editor.statistics();canvas.dataset.roads=p.roads.length;canvas.dataset.places=p.places.length;canvas.dataset.houses=p.places.filter(v=>v.kind==='house').length;canvas.dataset.instances=s.instances;canvas.dataset.drawCalls=s.drawCalls;canvas.dataset.newInstances=s.newInstances;canvas.dataset.queries=g.queries;canvas.dataset.candidateChecks=g.roadCandidates+g.placeCandidates;$('welcome').hidden=p.roads.length>0;$('undo').disabled=!history.length;$('new-town').disabled=!p.roads.length;canvas.setAttribute('aria-label','Little Town, '+p.places.length+' places. Drag to grow.')}

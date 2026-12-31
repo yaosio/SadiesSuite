@@ -54,3 +54,17 @@ test('showcase is a valid, intentionally varied town using every house family',a
  assert.ok(homes.some(p=>p.style==='townhouse'&&p.variant>=4));
  assert.ok(p.places.some(p=>p.asset==='flower-pot'));
 });
+
+test('reserved local green openings permit the second stroke to join both sides at one continuous junction',()=>{
+ for(const angle of [0,.37,.92,1.37])for(let seed=1;seed<=12;seed++){
+  const c=Math.cos(angle),s=Math.sin(angle),map=([x,z])=>[4+x*c-z*s,-3+x*s+z*c],inverse=([x,z])=>[(x-4)*c+(z+3)*s,-(x-4)*s+(z+3)*c];
+  const e=createGrowthEditor(emptyGrowthPlan(seed)),first=swipe(e,line([-20,0],[20,0],60).map(map));
+  // Reloading before the cross stroke must preserve all latent planning opportunities.
+  const replay=createGrowthEditor(first),stroke=line([0,-18],[0,18],60).map(map);
+  const p=swipe(e,stroke);assert.deepEqual(swipe(replay,stroke),p);assert.deepEqual(loadGrowthPlan(p),p);
+  assert.deepEqual(p.roads.slice(0,first.roads.length),first.roads);assert.deepEqual(p.places.slice(0,first.places.length),first.places);
+  const branches=p.roads.slice(first.roads.length).map(r=>({r,a:inverse(r.a),b:inverse(r.b)}));
+  const up=branches.find(({a,b})=>Math.abs(a[1])<.02&&b[1]>.8),down=branches.find(({a,b})=>Math.abs(a[1])<.02&&b[1]<-.8);
+  assert.ok(up&&down,`missing crossing at ${angle}, seed ${seed}`);assert.deepEqual(up.r.a,down.r.a,'both branches meet at the same actual point');
+ }
+});
