@@ -1,21 +1,21 @@
-import {buildToyTown,deriveJoinState,loadDocument,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.3';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.4';
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.3';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.3';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.4';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.4';
 const $=id=>document.getElementById(id),canvas=$('town'),storage='sadies-toy-town-v1',backupKey='sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
-const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',look:'Drag to look around. Pinch to zoom.'};
-let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom()}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null;
+const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.',look:'Drag to look around. Pinch to zoom.'};
+let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom()}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null;
 const mobile=matchMedia('(pointer:coarse)').matches;
 function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
 function draw(){
-  getAdapter().draw(view,town.model,null,null,null,town.joins);lastDrawn=town.model;
+  const a=getAdapter();a.previewTranslation(dragPreview?.ids??[],dragPreview?.delta??[0,0,0]);a.draw(view,town.model,null,null,null,town.joins);lastDrawn=town.model;
   if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
 }
 function refresh(){
- for(const m of ['build','reroll','erase','look'])$(m).setAttribute('aria-pressed',String(mode===m));
+ for(const m of ['build','reroll','erase','move','look'])$(m).setAttribute('aria-pressed',String(mode===m));
  $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;
  const rooms=town.cells.filter(c=>!c.kind).length,decor=town.cells.length-rooms;
  $('room-count').textContent=town.cells.length?town.cells.length+'/'+MAX_TOWN_CELLS:'';$('room-count').title=rooms+' rooms, '+decor+' outside';
@@ -31,7 +31,7 @@ function refresh(){
  schedule();
 }
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(paintTimer);paintTimer=setTimeout(()=>$('notice').hidden=true,2600)}
-function setMode(m){if(m==='look')view=viewCommand(view,{type:'mode',mode:'free'});mode=m;refresh()}
+function setMode(m){dragPreview=null;if(m==='look')view=viewCommand(view,{type:'mode',mode:'free'});mode=m;refresh()}
 function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(town.cells))}catch{notice('Save a copy to keep your toy.')}}
 let worker=null,requestId=0,pending=null;
 function workerUnavailable(){
@@ -39,7 +39,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(()=>{try{const built=buildToyTown(p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.3',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.4',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -50,19 +50,19 @@ function backgroundBuild(cells){
   if(worker){try{worker.postMessage({id,cells})}catch{workerUnavailable()}}else workerUnavailable();
  });
 }
-async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!'}={}){
+async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false}={}){
  if(busy)return false;
- const before=town.cells;busy=true;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
+ const before=town.cells;busy=true;if(!moving)dragPreview=null;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
  $('building-status').textContent=label;$('building').style.left='50%';$('building').style.top='50%';refresh();
  try{
   const result=await backgroundBuild(cells);
-  town={...result,model:loadDocument(result.model)};
+  town={...result,model:loadDocument(result.model)};dragPreview=null;
   if(remember){history.push(before);if(history.length>40)history.shift()}
   if(persist)saveLocal();
   // Keep the animated dust visible until the new model has rendered.
   refresh();await new Promise(resolve=>afterPaint(resolve));return true;
  }catch(error){notice(error.message||'Could not build here.');return false}
- finally{busy=false;workAnchor=null;refresh()}
+ finally{busy=false;workAnchor=null;dragPreview=null;refresh()}
 }
 const by=(x,y,z)=>town.cells.find(c=>c.x===x&&c.y===y&&c.z===z);
 const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
@@ -82,7 +82,7 @@ function ownerCell(hit){
 }
 const site=c=>[c.x*TOWN_CELL,c.y*TOWN_STORY+.25,c.z*TOWN_CELL];
 function actAt(x,y){
- if(busy||mode==='look')return;
+ if(busy||mode==='look'||mode==='move')return;
  $('notice').hidden=true;
  if(!adapter||lastDrawn!==town.model)draw();
  const hit=adapter.hitTest(x,y);if(!hit)return;
@@ -137,11 +137,20 @@ function actAt(x,y){
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function pan(dx,dy){const {w,h}=dimensions(),u=cameraFrame(view,w/h).verticalSpan/h;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
 const center=()=>{const [a,b]=pointers.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}};
+function grabAt(x,y){
+ if(!adapter||lastDrawn!==town.model)draw();
+ const hit=adapter.hitTest(x,y),located=hit&&ownerCell(hit);if(!located)return null;
+ const target=located.t,point=adapter.planePoint(x,y,0);if(!point)return null;
+ const members=toyAssembly(town.cells,target),keys=new Set(members.map(c=>[c.x,c.y,c.z].join(',')));
+ const ids=Object.entries(town.owners).filter(([,o])=>keys.has([o.x,o.y,o.z].join(','))).map(([id])=>id);
+ if(!ids.length)return null;return {target,point,ids,plan:null};
+}
 canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);
- pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false});
+ const grab=mode==='move'&&!busy&&!pointers.size?grabAt(e.clientX,e.clientY):null;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false,grab});
  if(pointers.size===1)multi=false;
- else if(pointers.size===2){multi=true;refresh()}
+ else if(pointers.size===2){multi=true;dragPreview=null;refresh()}
 });
 canvas.addEventListener('pointermove',e=>{
  const old=pointers.get(e.pointerId);if(!old)return;
@@ -149,17 +158,30 @@ canvas.addEventListener('pointermove',e=>{
  const moved=old.moved||Math.hypot(e.clientX-old.startX,e.clientY-old.startY)>9;
  pointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY,moved});
  if(pointers.size!==1||multi||!moved)return;
+ if(mode==='move'&&old.grab&&!busy){
+  const point=adapter.planePoint(e.clientX,e.clientY,0);if(!point)return;
+  const plan=toyDrop(town.cells,old.grab.target,(point[0]-old.grab.point[0])/TOWN_CELL,(point[2]-old.grab.point[2])/TOWN_CELL);
+  if(plan){old.grab.plan=plan;dragPreview={ids:old.grab.ids,delta:[plan.offset[0]*TOWN_CELL,.10,plan.offset[1]*TOWN_CELL]};schedule()}
+  return;
+ }
  if(mode==='look'){view=viewCommand(view,{type:'orbit',yaw:-(e.clientX-old.x)*.008,pitch:(e.clientY-old.y)*.006});schedule()}
- else pan(e.clientX-old.x,e.clientY-old.y)
+ else pan(e.clientX-old.x,e.clientY-old.y);
 });
 function end(e,cancelled){
  const p=pointers.get(e.pointerId);if(!p)return;
- if(!cancelled&&!multi&&!p.moved&&pointers.size===1)actAt(e.clientX,e.clientY);
+ let committed=false;
+ if(!cancelled&&!multi&&pointers.size===1){
+  if(mode==='move'&&p.grab?.plan&&p.moved&&!busy&&p.grab.plan.offset.some(Boolean)){
+   const {target,plan}=p.grab;
+   committed=true;replace(plan.cells,{moving:true,anchor:site({...target,x:target.x+plan.offset[0],z:target.z+plan.offset[1]}),label:'Sadie is moving a toy'});
+  }else if(!p.moved)actAt(e.clientX,e.clientY);
+ }
+ if(!committed&&dragPreview){dragPreview=null;schedule()}
  pointers.delete(e.pointerId);if(!pointers.size)multi=false;
 }
 canvas.addEventListener('pointerup',e=>end(e,false));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));
 canvas.addEventListener('wheel',e=>{e.preventDefault();view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015)});schedule()},{passive:false});
-for(const m of ['build','reroll','erase','look'])$(m).onclick=()=>setMode(m);
+for(const m of ['build','reroll','erase','move','look'])$(m).onclick=()=>setMode(m);
 for(const b of document.querySelectorAll('[data-category]'))b.onclick=()=>{
  category=b.dataset.category;setMode('build');
  const list=$('category-carousel');list.scrollTo({left:b.offsetLeft-list.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});

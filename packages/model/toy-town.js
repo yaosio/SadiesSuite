@@ -1,8 +1,41 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.3';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.4';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=32;
+const keyOf=(x,y,z)=>x+','+y+','+z;
+const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
+// Same connected-room definition as export grouping. Outdoor objects stay
+// independent toys, even when their paths or fence rails touch neighbors.
+export function toyAssembly(cells,target){
+ if(!Array.isArray(cells)||!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid toy.');
+ const by=new Map(cells.map(c=>[keyOf(c.x,c.y,c.z),c])),first=by.get(keyOf(target.x,target.y,target.z));
+ if(!first)return [];
+ if(first.kind)return [first];
+ const result=[],stack=[first],visited=new Set([keyOf(first.x,first.y,first.z)]);
+ while(stack.length){
+  const c=stack.pop();result.push(c);
+  for(const [dx,dy,dz] of adjacent){const k=keyOf(c.x+dx,c.y+dy,c.z+dz),next=by.get(k);if(next&&!next.kind&&!visited.has(k)){visited.add(k);stack.push(next)}}
+ }
+ return result;
+}
+// Drop roughly where pointed: exact nearest lattice position first, then
+// at most one adjacent grid step to a free footprint. The final recipe still
+// goes through all ordinary shape, budget and collision checks.
+export function toyDrop(cells,target,dx,dz){
+ if(!Number.isFinite(dx)||!Number.isFinite(dz))throw Error('Invalid toy move.');
+ if(Math.abs(dx)>26||Math.abs(dz)>26)return null;
+ const members=toyAssembly(cells,target);if(!members.length)return null;
+ const moving=new Set(members.map(c=>keyOf(c.x,c.y,c.z))),outside=new Set(cells.filter(c=>!moving.has(keyOf(c.x,c.y,c.z))).map(c=>keyOf(c.x,c.y,c.z)));
+ const cx=Math.round(dx),cz=Math.round(dz),options=[];
+ for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)options.push([x,z]);
+ options.sort((a,b)=>((a[0]-dx)**2+(a[1]-dz)**2)-((b[0]-dx)**2+(b[1]-dz)**2)||Math.abs(a[0]-cx)+Math.abs(a[1]-cz)-Math.abs(b[0]-cx)-Math.abs(b[1]-cz)||a[0]-b[0]||a[1]-b[1]);
+ for(const [x,z] of options){
+  if(members.some(c=>Math.abs(c.x+x)>12||Math.abs(c.z+z)>12||outside.has(keyOf(c.x+x,c.y,c.z+z))))continue;
+  return {offset:[x,z],cells:cells.map(c=>moving.has(keyOf(c.x,c.y,c.z))?{...c,x:c.x+x,z:c.z+z}:c)};
+ }
+ return null;
+}
 const T=.16,COLORS=['cream','coral','sage','azure','plum','ochre'];
 export function townRecipe(input){
  if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
@@ -114,12 +147,8 @@ export function townRecipe(input){
  const visited=new Set(),ownerByCell=new Map();
  for(const [id,c] of Object.entries(owners)){const k=key(c.x,c.y,c.z),ids=ownerByCell.get(k)??[];ids.push(id);ownerByCell.set(k,ids)}
  for(const first of cells){const k=key(first.x,first.y,first.z);if(visited.has(k))continue;
-  const stack=[first],ids=[];visited.add(k);
-  while(stack.length){const c=stack.pop(),ck=key(c.x,c.y,c.z);ids.push(...(ownerByCell.get(ck)??[]));
-   for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]]){
-    const k=key(c.x+dx,c.y+dy,c.z+dz);if(!c.kind&&has(c.x+dx,c.y+dy,c.z+dz)&&!visited.has(k)){visited.add(k);stack.push(by.get(k))}
-   }
-  }
+  const ids=[];
+  for(const c of toyAssembly(cells,first)){const ck=key(c.x,c.y,c.z);visited.add(ck);ids.push(...(ownerByCell.get(ck)??[]))}
   if(ids.length>1)commands.push({type:'create-group',ids});
  }
  return {cells,commands,owners};

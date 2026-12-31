@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {surfaceProjection} from '../model/index.js?v=0.9.3';
+import {surfaceProjection} from '../model/index.js?v=0.9.4';
 
 // Separate paint atlas: six non-overlapping directional islands. The base
 // mesh keeps its original repeated wood/stone/plaster UVs and material.
@@ -34,8 +34,8 @@ function paintAtlas(canvas,art){
   ctx.restore();
  }
 }
-// Shared atlas geometry per primitive; unique small transparent texture only
-// for a painted instance. No new renderer resources for unpainted pieces.
+// Share painted atlas content and overlay geometry across live instances.
+// No additional painting resources are allocated for unpainted pieces.
 export function createSurfacePainter(){
  const geometries=new Map(),layers=new Map(),atlases=new Map();
  // The art content, not the mesh ID, defines a texture. Identical window
@@ -54,25 +54,36 @@ export function createSurfacePainter(){
  function release(entry){
   if(--entry.refs===0){entry.texture.dispose();entry.material.dispose();atlases.delete(entry.key)}
  }
+ // Joined render hulls can be replaced frequently while a town grows.
+ // Do not retain a paint overlay geometry for a base mesh nobody uses.
+ function acquireGeometry(base){
+  let entry=geometries.get(base);
+  if(!entry){entry={base,geometry:paintGeometryFrom(base),refs:0};geometries.set(base,entry)}
+  entry.refs++;return entry;
+ }
+ function releaseGeometry(entry){
+  if(--entry.refs===0){entry.geometry.dispose();geometries.delete(entry.base)}
+ }
  function remove(mesh){
   const layer=layers.get(mesh);if(!layer)return;
-  mesh.remove(layer.overlay);release(layer.entry);layers.delete(mesh)
+  mesh.remove(layer.overlay);release(layer.entry);releaseGeometry(layer.geometryEntry);layers.delete(mesh)
  }
  function update(mesh,art=[]){
   if(!art.length){remove(mesh);return}
   if(typeof document==='undefined')return;
-  const key=JSON.stringify(art);let layer=layers.get(mesh);
-  if(layer?.entry.key===key)return;
+  let layer=layers.get(mesh);
+  if(layer&&layer.art===art&&Object.isFrozen(art))return;
+  const key=JSON.stringify(art);
+  if(layer?.entry.key===key){layer.art=art;return;}
   const entry=acquire(key,art);
   if(layer){
-   layer.overlay.material=entry.material;release(layer.entry);layer.entry=entry;
+   layer.overlay.material=entry.material;release(layer.entry);layer.entry=entry;layer.art=art;
   }else{
-   let geometry=geometries.get(mesh.geometry);
-   if(!geometry){geometry=paintGeometryFrom(mesh.geometry);geometries.set(mesh.geometry,geometry)}
-   const overlay=new THREE.Mesh(geometry,entry.material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
-   layers.set(mesh,{overlay,entry});
+   const geometryEntry=acquireGeometry(mesh.geometry);
+   const overlay=new THREE.Mesh(geometryEntry.geometry,entry.material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
+   layers.set(mesh,{overlay,entry,geometryEntry,art});
   }
  }
- function dispose(){for(const mesh of [...layers.keys()])remove(mesh);for(const geo of geometries.values())geo.dispose();geometries.clear()}
+ function dispose(){for(const mesh of [...layers.keys()])remove(mesh)}
  return Object.freeze({update,remove,dispose});
 }

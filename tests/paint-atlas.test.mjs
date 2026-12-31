@@ -41,9 +41,10 @@ test('identical painting shares an immutable atlas, editing one copy isolates it
  try{
   painter.update(a,art);painter.update(b,structuredClone(art));painter.update(c,art);
   assert.equal(calls.length,1);assert.equal(a.children[0].material,b.children[0].material);
-  const shared=a.children[0].material,texture=shared.map;let disposed=0;texture.addEventListener('dispose',()=>disposed++);
+  const shared=a.children[0].material,texture=shared.map,atlasGeometry=a.children[0].geometry;let disposed=0,geoDisposed=0;texture.addEventListener('dispose',()=>disposed++);atlasGeometry.addEventListener('dispose',()=>geoDisposed++);
+  assert.equal(b.children[0].geometry,atlasGeometry);assert.equal(c.children[0].geometry,atlasGeometry);
   painter.update(a,[{...art[0],color:'#123456'}]);assert.equal(calls.length,2);assert.notEqual(a.children[0].material,shared);assert.equal(b.children[0].material,shared);assert.equal(disposed,0);
-  painter.remove(b);assert.equal(disposed,0);painter.remove(c);assert.equal(disposed,1);
-  painter.update(a,art);assert.equal(calls.length,3);assert.notEqual(a.children[0].material,shared);
+  painter.remove(b);assert.equal(disposed,0);assert.equal(geoDisposed,0);painter.remove(c);assert.equal(disposed,1);assert.equal(geoDisposed,0);
+  painter.update(a,art);assert.equal(calls.length,3);assert.notEqual(a.children[0].material,shared);painter.remove(a);assert.equal(geoDisposed,1);
  }finally{painter.dispose();geometry.dispose();base.dispose();if(old===undefined)delete globalThis.document;else globalThis.document=old}
 });
