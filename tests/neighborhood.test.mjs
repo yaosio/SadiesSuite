@@ -16,9 +16,28 @@ test('seeded street composes entrances, path, complementary houses and gardens w
   }
   const t=buildToyTown([...existing,...plan]);
   assert.deepEqual(t.cells.find(c=>c.house==='unrelated'),unrelated);
-  assert.ok(t.model.pieces.some(p=>p.shape==='cone'&&t.owners[p.id].kind==='garden'),'reused pine tree object');
-  assert.equal(t.cells.filter(c=>c.kind==='path'&&c.kit===3).length,3);
+  assert.ok(t.model.pieces.some(p=>['cone','sphere'].includes(p.shape)&&t.owners[p.id].kind==='garden'),'reused garden tree object');
+  assert.equal(t.cells.filter(c=>c.kind==='path'&&c.kit===4).length,3);
  }
  assert.equal(planToyNeighborhood([unrelated],{x:9,z:9},1,'sage'),null);
  assert.equal(planToyNeighborhood([],{x:12,z:12},1,'sage'),null);
+});
+
+test('new landscape uses reusable assets and lawn patches leave space for actual house entrances',()=>{
+ const near={x:0,y:0,z:0,color:'cream',style:'villa',kit:2,seed:12,house:'home',entry:'0:1'};
+ for(const seed of [0,1,2,3,65]){
+  const garden={x:1,y:0,z:0,color:'sage',seed,house:'garden',kind:'garden',kit:4};
+  const other={...garden,x:2,house:'other',seed:3};
+  const t=buildToyTown([near,garden,other]);
+  const lawn=t.model.pieces.find(p=>t.owners[p.id].house==='garden'&&t.owners[p.id].part==='garden');
+  const next=t.model.pieces.find(p=>t.owners[p.id].house==='other'&&t.owners[p.id].part==='garden');
+  assert.equal(lawn.material,'grass');assert.equal(next.material,'grass');
+  assert.ok(Math.abs(lawn.position[0]+lawn.size[0]/2-next.position[0]+next.size[0]/2)<1e-7);
+  assert.ok(lawn.position[0]-lawn.size[0]/2>=1.25+.40-1e-8);
+  const legacy=buildToyTown([{...garden,kit:3}]);
+  assert.ok(legacy.model.pieces.every(p=>p.material!=='grass'));
+ }
+ const path={x:1,y:0,z:0,color:'cream',seed:0,house:'path',kind:'path',kit:4};
+ const paving=buildToyTown([near,path]);
+ assert.ok(paving.model.pieces.filter(p=>paving.owners[p.id].kind==='path').every(p=>p.material==='paving'));
 });

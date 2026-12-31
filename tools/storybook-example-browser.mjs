@@ -17,7 +17,7 @@ try{
  const normal=[{x:0,y:0,z:0,color:'cream',house:'personal',seed:1}];
  await page.addInitScript(cells=>{if(!localStorage.getItem('sadies-toy-town-v1'))localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells))},normal);
  await page.goto(url+'toy.html?example=storybook',{waitUntil:'load'});
- await page.waitForFunction(()=>document.querySelector('#town').dataset.totalPieces==='1153'&&document.querySelector('#town').getAttribute('aria-busy')==='false',null,{timeout:90000});
+ await page.waitForFunction(()=>document.querySelector('#town').dataset.totalPieces==='1157'&&document.querySelector('#town').getAttribute('aria-busy')==='false',null,{timeout:90000});
  assert.equal(await page.locator('#brand-name').textContent(),'Storybook');
  const saved=await page.evaluate(()=>({normal:JSON.parse(localStorage.getItem('sadies-toy-town-v1')),example:JSON.parse(localStorage.getItem('sadies-toy-town-storybook-v1'))}));
  assert.deepEqual(saved.normal,normal);assert.equal(saved.example.length,71);

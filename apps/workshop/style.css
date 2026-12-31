@@ -298,3 +298,5 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 .toy-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--accent);text-decoration:none;font-weight:650;font-size:13px;background:#edf5fb}
 
 .texture.ceramic{background-image:url('../../content/materials/ceramic.jpg');background-color:#e0e3df}.texture.fabric{background-image:url('../../content/materials/fabric.jpg');background-color:#9aaba8}
+
+.texture.grass{background-image:url('../../content/materials/grass.jpg');background-color:#93b87d}.texture.paving{background-image:url('../../content/materials/paving.jpg');background-color:#b7aaa0}

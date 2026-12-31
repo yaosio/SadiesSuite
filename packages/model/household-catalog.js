@@ -1330,6 +1330,64 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "flower-pot": {
+    "version": 1,
+    "id": "flower-pot",
+    "foot": [
+      0.34,
+      0.34
+    ],
+    "height": 0.68,
+    "parts": [
+      {
+        "name": "pot",
+        "shape": "cylinder",
+        "size": [
+          0.34,
+          0.26,
+          0.34
+        ],
+        "position": [
+          0,
+          0.13,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "leaves",
+        "shape": "sphere",
+        "size": [
+          0.3,
+          0.23,
+          0.3
+        ],
+        "position": [
+          0,
+          0.375,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower",
+        "shape": "dome",
+        "size": [
+          0.24,
+          0.19,
+          0.24
+        ],
+        "position": [
+          0,
+          0.585,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "fridge": {
     "version": 1,
     "id": "fridge",
@@ -1389,6 +1447,167 @@ export const HOUSEHOLD_CATALOG={
         "width": 65
       }
     ],
+    "spots": {}
+  },
+  "garden-bench": {
+    "version": 1,
+    "id": "garden-bench",
+    "foot": [
+      1.16,
+      0.53
+    ],
+    "height": 0.952,
+    "parts": [
+      {
+        "name": "leg",
+        "shape": "block",
+        "size": [
+          0.15,
+          0.36,
+          0.35
+        ],
+        "position": [
+          -0.43,
+          0.18,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "leg",
+        "shape": "block",
+        "size": [
+          0.15,
+          0.36,
+          0.35
+        ],
+        "position": [
+          0.43,
+          0.18,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "seat",
+        "shape": "slab",
+        "size": [
+          1.16,
+          0.125,
+          0.48
+        ],
+        "position": [
+          0,
+          0.4225,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "back",
+        "shape": "block",
+        "size": [
+          1.16,
+          0.465,
+          0.125
+        ],
+        "position": [
+          0,
+          0.7195,
+          -0.1775
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "cushion",
+        "shape": "slab",
+        "size": [
+          0.98,
+          0.125,
+          0.26
+        ],
+        "position": [
+          0,
+          0.5475,
+          0.06
+        ],
+        "finish": "textile"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
+  "garden-fountain": {
+    "version": 1,
+    "id": "garden-fountain",
+    "foot": [
+      1.12,
+      1.12
+    ],
+    "height": 1.05,
+    "parts": [
+      {
+        "name": "basin",
+        "shape": "cylinder",
+        "size": [
+          1.12,
+          0.18,
+          1.12
+        ],
+        "position": [
+          0,
+          0.09,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "pool",
+        "shape": "cylinder",
+        "size": [
+          0.97,
+          0.125,
+          0.97
+        ],
+        "position": [
+          0,
+          0.2425,
+          0
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "column",
+        "shape": "cylinder",
+        "size": [
+          0.22,
+          0.48,
+          0.22
+        ],
+        "position": [
+          0,
+          0.545,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "finial",
+        "shape": "sphere",
+        "size": [
+          0.28,
+          0.265,
+          0.28
+        ],
+        "position": [
+          0,
+          0.9175,
+          0
+        ],
+        "finish": "blue"
+      }
+    ],
+    "strokes": [],
     "spots": {}
   },
   "kitchen-cabinet": {
@@ -1716,6 +1935,49 @@ export const HOUSEHOLD_CATALOG={
         ]
       }
     }
+  },
+  "oak-tree": {
+    "version": 1,
+    "id": "oak-tree",
+    "foot": [
+      1.1,
+      1.1
+    ],
+    "height": 1.63,
+    "parts": [
+      {
+        "name": "trunk",
+        "shape": "cylinder",
+        "size": [
+          0.24,
+          0.83,
+          0.24
+        ],
+        "position": [
+          0,
+          0.415,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "crown",
+        "shape": "sphere",
+        "size": [
+          1.1,
+          0.8,
+          1.1
+        ],
+        "position": [
+          0,
+          1.23,
+          0
+        ],
+        "finish": "sage"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
   },
   "pine-tree": {
     "version": 1,
