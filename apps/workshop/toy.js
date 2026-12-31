@@ -1,9 +1,9 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorAccent,floorRoomCells,removeUnsupportedFloorAccents} from '../../packages/model/index.js?v=0.9.16';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.16';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.16';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.16';
-import {loadStressPlan} from './stress-plan.js?v=0.9.16';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.16';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents} from '../../packages/model/index.js?v=0.9.17';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.17';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.17';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.17';
+import {loadStressPlan} from './stress-plan.js?v=0.9.17';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.17';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
@@ -85,7 +85,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.16',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.17',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -136,11 +136,11 @@ function actAt(x,y){
  const located=ownerCell(hit),cell=located?.t,owner=located?.owner,inside=activeRoom();
  if(mode==='erase'){
   if(!cell)return;
-  replace(removeUnsupportedFloorAccents(town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y))),{anchor:site(cell),label:'Sadie is removing a room'});return;
+  replace(pruneUnsupportedZones(removeUnsupportedFloorAccents(town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y)))),{anchor:site(cell),label:'Sadie is removing a room'});return;
  }
  if(mode==='reroll'){
   if(!cell)return;
-  if(inside&&!owner.kind){if(!same(inside,cell))openRoom(cell);furnishRoom(cell,true);return}
+  if(inside&&!owner.kind){if(!floorRoomCells(town.cells,inside).some(c=>same(c,cell)))openRoom(cell);furnishRoom(cell,true,hit);return}
 
   if(owner.kind){replace(town.cells.map(c=>same(c,cell)?{...c,color,seed:freshSeed()}:c),{anchor:site(cell),label:'Sadie is making a surprise '+owner.kind});return;}
   if(owner.face){
@@ -150,7 +150,7 @@ function actAt(x,y){
   }
   const selected=by(cell.x,cell.y,cell.z),seed=freshSeed(),members=town.cells.filter(c=>c.house===selected.house),rest=town.cells.filter(c=>c.house!==selected.house);
   const anchor=members.slice().sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x)[0];
-  const plan=anchor.y===0&&!members.some(c=>c.furnishSeed!==undefined)?[...rest,...housePlan(anchor,seed,selected.house,selected.color,rest)]:null;
+  const plan=anchor.y===0&&!members.some(c=>c.furnishSeed!==undefined||c.zones?.length||c.accents?.length)?[...rest,...housePlan(anchor,seed,selected.house,selected.color,rest)]:null;
   const supported=plan&&plan.every(c=>c.y===0||plan.some(p=>p.x===c.x&&p.z===c.z&&p.y===c.y-1));
   replace(supported?plan:[...rest,...members.map(c=>({...c,seed,kit:2}))],{anchor:site(cell),label:'Sadie is making a surprise house'});return;
  }
@@ -194,14 +194,25 @@ function actAt(x,y){
 }
 function furnishRoom(cell,again,hit=null){
  const selected=by(cell.x,cell.y,cell.z),floor=floorRoomCells(town.cells,selected),theme=floor.filter(c=>c.furnishSeed!==undefined).sort((a,b)=>((a.x-cell.x)**2+(a.z-cell.z)**2)-((b.x-cell.x)**2+(b.z-cell.z)**2))[0];
- if(theme&&!again){
-  if(!hit){refresh();return}
-  const accent=planInteriorAccent(town,selected,hit,freshSeed(),selected.furnishSeed??theme.furnishSeed);
-  if(!accent){notice('That spot is full. Try a clear surface or corner.');return}
-  replace(town.cells.map(c=>same(c,cell)?{...c,accents:[...(c.accents??[]),accent]}:c),{anchor:hit.point,label:'Sadie is adding a '+accent.kind});return;
+ const hasZones=floor.some(c=>c.zones?.length),point=hit?.point??site(selected),occupied=zoneAtPoint(town.cells,selected,point);
+ if(again&&occupied){
+  replace(town.cells.map(c=>same(c,occupied.cell)?{...c,zones:c.zones.map((v,i)=>i===occupied.index?{...v,seed:freshSeed()}:v)}:c),{anchor:point,label:'Sadie is restyling this furniture group'});return;
  }
- const target=theme??selected;
- replace(town.cells.map(c=>{if(!same(c,target))return c;const {accents,...room}=c;return {...room,furnishSeed:freshSeed()}}),{anchor:site(target),label:'Sadie is furnishing this floor'});
+ if(again&&selected.furnishSeed!==undefined){
+  replace(town.cells.map(c=>{if(!same(c,selected))return c;const {accents,...room}=c;return {...room,furnishSeed:freshSeed()}}),{anchor:site(selected),label:'Sadie is restyling this room'});return;
+ }
+ if(!hit&&(theme||hasZones)){refresh();return}
+ // A tap in an occupied seating/sleeping/kitchen zone does not scatter
+ // another object. Surprise is the deliberate way to change that group.
+ if(occupied||selected.furnishSeed!==undefined||town.owners[hit?.id]?.part?.startsWith('furniture-')){if(hit)notice('Already furnished. Surprise changes the look.');refresh();return}
+ // Both Furnish and Surprise on clear floor choose a complementary
+ // functional group near the tap. Never redirect to the first cell.
+ const zone=planInteriorZone(town,selected,{point},freshSeed());
+ if(zone){replace(town.cells.map(c=>same(c,cell)?{...c,zones:[...(c.zones??[]),zone]}:c),{anchor:point,label:'Sadie is making a '+zone.kind+' area'});return}
+ if(theme||hasZones){if(hit)notice('That area is furnished. Try a larger clear spot.');refresh();return}
+ // Some unusual compact shapes have no free group footprint. The
+ // established door-relative preset remains a safe fallback.
+ replace(town.cells.map(c=>same(c,selected)?{...c,furnishSeed:freshSeed()}:c),{anchor:site(selected),label:'Sadie is furnishing this room'});
 }
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function pan(dx,dy){const {w,h}=dimensions(),u=cameraFrame(view,w/h).verticalSpan/h;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
@@ -293,7 +304,7 @@ $('profile-test').onclick=async()=>{
    if(!await replace(original,{profile:restore,coldProfile:false,persist:false,remember:false,label:'Sadie is testing an addition'}))throw Error('Benchmark restore failed; reload to return to the saved fixture.');
    edits[name]={plot:target.kind,remove,restore};
   }
-  const report={version:'0.9.16',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases,edits};
+  const report={version:'0.9.17',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases,edits};
   output.value=JSON.stringify(report,null,2);output.hidden=false;actions.hidden=false;status.textContent='Performance test complete. Copy or download the report.';
  }catch(error){status.textContent=error.message;actions.hidden=false;$('copy-profile').hidden=true;$('download-profile').hidden=true}
  finally{profiling=false;view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh()}

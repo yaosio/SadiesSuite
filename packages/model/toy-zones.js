@@ -1,0 +1,115 @@
+// A functional interior is a collection of coherent, reusable groups, not
+// an arbitrary sequence of little objects. Existing detailed room recipes
+// are also valid freestanding blueprints inside a continuous floor.
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.17';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.17';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.17';
+export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining']);
+const cache=new Map(),round=n=>Math.round(n*1000)/1000;
+const colors=['sage','azure','coral','plum','ochre'];
+export function zoneBlueprint(kind,seed){
+ const key=kind+':'+seed;if(cache.has(key))return cache.get(key);
+ const pieces=[],art=new Map();
+ const add=(_room,part,shape,size,position,finish,face,rotation=0)=>{const id='z'+pieces.length;pieces.push({id,part,shape,size,position,finish,rotation});art.set(id,[]);return id};
+ const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
+ const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
+ if(!ZONE_KINDS.includes(kind))throw Error('Unknown furniture group.');
+ if(kind!=='dining'){
+  furnitureRecipe(room,null,add,paint,2.5,2,0);
+  if(kind==='living'){
+   // An intentional place setting on the existing coffee table. The
+   // cup is part of the whole group, not a precise interaction target.
+   const cup=add(room,'cup','cylinder',[.16,.18,.16],[.475,.66,.33],{color:colors[seed%5],material:'paint'},null,0);
+   paint(cup,3,[[240,500],[280,320],[500,240],[720,320],[780,500],[720,700],[500,780],[280,700],[240,500]],'#f7eedb',68);
+  }
+ }
+ else{
+  const wood={color:'wood',material:'timber',tint:'#b79067'},cream={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'};
+  const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
+  const rug=p('rug','slab',[1.56,.125,1.42],0,.0625,0,hue);
+  paint(rug,3,[[80,80],[944,80],[944,944],[80,944],[80,80]],'#f6e6d4',44);
+  p('table-leg','cylinder',[.32,.5,.32],0,.375,0,wood);
+  const table=p('table-top','slab',[1.02,.125,.56],0,.6875,0,cream);
+  for(const side of [-1,1]){
+   const z=side*.51;
+   p('stool-leg','cylinder',[.24,.28,.24],0,.265,z,wood);
+   p('stool-seat','slab',[.32,.125,.32],0,.4675,z,hue);
+   paint(table,3,[[side===1?600:130,200],[side===1?890:420,200],[side===1?890:420,824],[side===1?600:130,824],[side===1?600:130,200]],'#c3a986',24);
+   p('dish','cylinder',[.16,.125,.16],side*.30,.8125,0,cream);
+  }
+  p('bowl','cylinder',[.23,.16,.23],0,.83,0,hue);
+ }
+ const halves=p=>p.rotation%2?[p.size[2]/2,p.size[1]/2,p.size[0]/2]:p.size.map(s=>s/2);
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(const p of pieces){const h=halves(p);for(let i=0;i<3;i++){min[i]=Math.min(min[i],p.position[i]-h[i]);max[i]=Math.max(max[i],p.position[i]+h[i])}}
+ const center=[(min[0]+max[0])/2,0,(min[2]+max[2])/2];
+ const result=Object.freeze({pieces:Object.freeze(pieces.map(p=>Object.freeze({...p,size:Object.freeze([...p.size]),position:Object.freeze(p.position.map((n,i)=>n-center[i])),finish:Object.freeze({...p.finish}),art:Object.freeze(art.get(p.id).map(a=>Object.freeze({...a,points:Object.freeze(a.points.map(pt=>Object.freeze([...pt])))})))}))),half:Object.freeze([(max[0]-min[0])/2,(max[1]-min[1])/2,(max[2]-min[2])/2]),height:max[1]});
+ cache.set(key,result);if(cache.size>128)cache.delete(cache.keys().next().value);return result;
+}
+export function validatedZones(room){
+ if(room.zones===undefined)return [];
+ if(room.kind&&room.kind!=='room'||!Array.isArray(room.zones)||room.zones.length>3000)throw Error('Invalid interior groups.');
+ return room.zones.map(v=>{if(!v||!ZONE_KINDS.includes(v.kind)||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295)throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed}});
+}
+const halfZone=(b,turn)=>turn%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
+function placedParts(blueprint,turn){
+ const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
+ return blueprint.pieces.map(p=>{const [x,y,z]=p.position,rot=(p.rotation+turn)%4,h=p.size.map(n=>n/2);
+  return {x:x*cos+z*sin,y,z:-x*sin+z*cos,hx:rot%2?h[2]:h[0],hy:h[1],hz:rot%2?h[0]:h[2]}
+ });
+}
+function zoneDoorClear(doors,blueprint,turn,x,z){
+ return placedParts(blueprint,turn).filter(p=>p.y+p.hy>.20&&p.y-p.hy<1.28).every(p=>!footprintBlocksDoor(doors,x+p.x,z+p.z,p.hx,p.hz));
+}
+export function zoneSupported(cells,cell,v){
+ const b=zoneBlueprint(v.kind,v.seed),[hx,hz]=halfZone(b,v.turn),space=floorSpace(cells,cell),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;
+ return footprintOnFloor(space.rects,x,z,hx,hz)&&zoneDoorClear(space.doors,b,v.turn,x,z);
+}
+export function pruneUnsupportedZones(cells){
+ return cells.map(c=>c.zones?{...c,zones:c.zones.filter(v=>zoneSupported(cells,c,v))}:c);
+}
+export function zoneRecipe(cell,cells,add,paint){
+ for(const [index,v] of (cell.zones??[]).entries()){
+  if(!zoneSupported(cells,cell,v))throw Error('This furniture group needs a clear supported floor.');
+  const b=zoneBlueprint(v.kind,v.seed),cos=[1,0,-1,0][v.turn],sin=[0,1,0,-1][v.turn];
+  for(const p of b.pieces){const [x,y,z]=p.position,id=add(cell,'furniture-zone-'+index+'-'+p.part,p.shape,p.size,[cell.x*2.5+v.x+x*cos+z*sin,cell.y*2+.16+y,cell.z*2.5+v.z-x*sin+z*cos],p.finish,null,(p.rotation+v.turn)%4);
+   for(const a of p.art)paint(id,a.face,a.points,a.color,a.width)
+  }
+ }
+}
+export function planZone(town,cell,hit,seed,halfExtents){
+ if(!cell||cell.kind||!hit?.point)return null;
+ const space=floorSpace(town.cells,cell);if(!space.rects.length)return null;
+ const existing=space.rooms.flatMap(c=>[...(c.zones??[]).map(z=>z.kind),...(c.furnishSeed===undefined?[]:[ZONE_KINDS[c.furnishSeed%3]])]);
+ const order=existing.includes('kitchen')&&!existing.includes('dining')?['dining','living','bedroom','kitchen']:existing.includes('dining')&&!existing.includes('kitchen')?['kitchen','living','bedroom','dining']:existing.includes('living')?['dining','kitchen','bedroom','living']:existing.includes('bedroom')?['living','dining','kitchen','bedroom']:cell.y>0?['bedroom','living','dining','kitchen']:['living','kitchen','dining','bedroom'];
+ if(!existing.length&&seed%3){const first=cell.y>0?['bedroom','living','dining'][seed%3]:['living','kitchen','bedroom'][seed%3];const i=order.indexOf(first);if(i>=0)order.unshift(...order.splice(i,1))}
+ order.sort((a,b)=>Number(existing.includes(a))-Number(existing.includes(b)));
+ const touch=[hit.point[0],hit.point[2]],base=cell.y*2+.16,margin=.08,rects=space.rects;
+ const xmin=Math.min(...rects.map(r=>r[0])),xmax=Math.max(...rects.map(r=>r[1])),zmin=Math.min(...rects.map(r=>r[2])),zmax=Math.max(...rects.map(r=>r[3]));
+ const preferred=[[touch[1]-zmin,0],[touch[0]-xmin,1],[zmax-touch[1],2],[xmax-touch[0],3]].sort((a,b)=>a[0]-b[0])[0][1],candidates=[];
+ for(const kind of order){
+  const blueprint=zoneBlueprint(kind,seed);
+  for(let turn=0;turn<4;turn++){
+   const [hx0,hz0]=halfZone(blueprint,turn),hx=hx0+margin,hz=hz0+margin,edgesX=[],edgesZ=[],obstacles=[],parts=placedParts(blueprint,turn);
+   for(const [a,b,c,d] of rects){edgesX.push(a-hx,a+hx,b-hx,b+hx);edgesZ.push(c-hz,c+hz,d-hz,d+hz)}
+   for(const p of town.model.pieces){const q=p.position,h=halfExtents(p);
+    if(q[1]+h[1]<=base+1e-6||q[1]-h[1]>=base+blueprint.height-1e-6||Math.abs(q[0]-touch[0])>h[0]+hx+2.1||Math.abs(q[2]-touch[1])>h[2]+hz+2.1)continue;
+    if(town.owners[p.id]?.part==='door'){
+     for(const part of parts)if(base+part.y+part.hy>q[1]-h[1]+1e-6&&base+part.y-part.hy<q[1]+h[1]-1e-6)obstacles.push([q[0]-h[0]-part.hx-.02-part.x,q[0]+h[0]+part.hx+.02-part.x,q[2]-h[2]-part.hz-.02-part.z,q[2]+h[2]+part.hz+.02-part.z]);
+    }else obstacles.push([q[0]-h[0]-hx,q[0]+h[0]+hx,q[2]-h[2]-hz,q[2]+h[2]+hz]);
+   }
+   for(const [a,b,c,d] of space.doors)for(const part of parts)if(part.y+part.hy>.20&&part.y-part.hy<1.28)obstacles.push([a-part.hx-.015-part.x,b+part.hx+.015-part.x,c-part.hz-.015-part.z,d+part.hz+.015-part.z]);
+   const near=nearestClearPoint(touch,[xmin+hx,xmax-hx,zmin+hz,zmax-hz],obstacles,1.75,{edgesX,edgesZ,support:(x,z)=>footprintOnFloor(rects,x,z,hx-.002,hz-.002)&&zoneDoorClear(space.doors,blueprint,turn,x,z)});
+   if(near)candidates.push({kind,x:round(near[0]-cell.x*2.5),z:round(near[1]-cell.z*2.5),turn,seed,score:(near[0]-touch[0])**2+(near[1]-touch[1])**2+order.indexOf(kind)*.5+(turn===preferred?0:.10)});
+  }
+ }
+ const best=candidates.sort((a,b)=>Number(existing.includes(a.kind))-Number(existing.includes(b.kind))||a.score-b.score)[0];if(!best)return null;const {score,...zone}=best;return zone;
+}
+export function zoneAtPoint(cells,cell,point){
+ const {rooms}=floorSpace(cells,cell),matches=[];
+ for(const c of rooms)for(const [index,v] of (c.zones??[]).entries()){
+  const [hx,hz]=halfZone(zoneBlueprint(v.kind,v.seed),v.turn),x=c.x*2.5+v.x,z=c.z*2.5+v.z;
+  if(Math.abs(point[0]-x)<=hx+.10&&Math.abs(point[2]-z)<=hz+.10)matches.push({cell:c,index,zone:v,d:(point[0]-x)**2+(point[2]-z)**2});
+ }
+ return matches.sort((a,b)=>a.d-b.d)[0]??null;
+}
