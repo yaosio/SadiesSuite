@@ -1,8 +1,8 @@
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.12.1';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.1';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.2';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.2';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:36,maxFloors:5,maxRecords:4000});
@@ -93,8 +93,8 @@ function upperOK(p){
 }
 const sortedUpper=cells=>[...cells].sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[0]-b[0]);
 function stateFrom(plan,validateHouse){
- let nextRoad=0,nextPlace=0;
- const roads=[],places=[],byId=new Map(),placePositions=new Map(),roadIds=new Map(),roomIndex=spatial(),gardenIndex=spatial(),pathIndex=spatial(),houseCells=new Map(),stats={queries:0,candidates:0},budget={records:0};
+ let nextRoad=0,nextPlace=0,roadSnapshot=null,placeSnapshot=null;
+ const roads=[],places=[],byId=new Map(),placePositions=new Map(),roadIds=new Map(),roomIndex=spatial(),gardenIndex=spatial(),pathIndex=spatial(),houseCells=new Map(),roomHandles=new Map(),stats={queries:0,candidates:0},budget={records:0};
  function query(index,box){stats.queries++;const a=index.query(box);stats.candidates+=a.length;return a}
  function roomFits(p,c,excludedRoads=null){
   const edge=directRoomRect(p,c,true),physical=directRoomRect(p,c,false);
@@ -103,49 +103,76 @@ function stateFrom(plan,validateHouse){
    query(gardenIndex,pad(edge.box,MARGIN)).every(v=>!rectOverlap(edge,v.rect,MARGIN))&&
    query(pathIndex,pad(physical.box,W+MARGIN)).every(r=>excludedRoads?.has(r.id)||roadRectDistance(r,physical)>=W+.015-EPS);
  }
- function indexRoom(p,c){const edge=directRoomRect(p,c,true),physical=directRoomRect(p,c,false);roomIndex.add({owner:p.id,cell:c,edge,physical},edge.box);houseCells.get(p.id).add(key(c))}
- function gardenFits(p){const t=directPlacement(p);return t.corners.every(validPoint)&&query(roomIndex,pad(t.box,MARGIN)).every(v=>!rectOverlap(t,v.edge,MARGIN))&&
+ function indexRoom(p,c){const edge=directRoomRect(p,c,true),physical=directRoomRect(p,c,false);roomHandles.get(p.id).push(roomIndex.add({owner:p.id,cell:c,edge,physical},edge.box));houseCells.get(p.id).add(key(c))}
+ function gardenFits(p,t=directPlacement(p)){return t.corners.every(validPoint)&&query(roomIndex,pad(t.box,MARGIN)).every(v=>!rectOverlap(t,v.edge,MARGIN))&&
   query(gardenIndex,pad(t.box,MARGIN)).every(v=>!rectOverlap(t,v.rect,MARGIN))&&query(pathIndex,pad(t.box,W+MARGIN)).every(r=>roadRectDistance(r,t)>=W+MARGIN-EPS)}
- function roadFits(r){
+ function roadFits(r,excludedOwner=null,replacement=[]){
   if(!validPoint(r.a)||!validPoint(r.b))return false;const length=dist(r.a,r.b);if(length<.32||length>3.2)return false;
-  const box=roadBox(r,W);return query(roomIndex,pad(box,.1)).every(v=>roadRectDistance(r,v.physical)>=W+.015-EPS)&&query(gardenIndex,pad(box,MARGIN)).every(v=>roadRectDistance(r,v.rect)>=W+MARGIN-EPS);
+  const box=roadBox(r,W);return query(roomIndex,pad(box,.1)).every(v=>v.owner===excludedOwner||roadRectDistance(r,v.physical)>=W+.015-EPS)&&replacement.every(v=>roadRectDistance(r,v)>=W+.015-EPS)&&query(gardenIndex,pad(box,MARGIN)).every(v=>roadRectDistance(r,v.rect)>=W+MARGIN-EPS);
  }
+ const retraced=(r,v)=>closest(r.a,v.a,v.b).distance<.16&&closest(r.b,v.a,v.b).distance<.16;
+ function storeRoad(r){const v=freezeRoad(r);roads.push(v);roadSnapshot=null;roadIds.set(v.id,v);nextRoad=Math.max(nextRoad,idNum(v.id,'r')+1);pathIndex.add(v,roadBox(v,W));budget.records++;return v}
  function appendRoad(r){if(!validId(r.id,'r')||roadIds.has(r.id)||budget.records>=DIRECT_LIMITS.maxRecords||!roadFits(r)||r.autoFor!==undefined&&(!Array.isArray(r.autoFor)||!r.autoFor.length||r.autoFor.length>2||r.autoFor.some(id=>!validId(id,'p'))||new Set(r.autoFor).size!==r.autoFor.length))return null;
   // Crossing paths are a union of paving; identical or nearly retraced
   // segments add no records. They do not require an arbitrary world grid.
-  if(query(pathIndex,roadBox(r,W)).some(v=>closest(r.a,v.a,v.b).distance<.16&&closest(r.b,v.a,v.b).distance<.16))return null;
-  const v=freezeRoad(r);roads.push(v);roadIds.set(v.id,v);nextRoad=Math.max(nextRoad,idNum(v.id,'r')+1);pathIndex.add(v,roadBox(v,W));budget.records++;return v
+  if(query(pathIndex,roadBox(r,W)).some(v=>retraced(r,v)))return null;
+  return storeRoad(r)
  }
  function canHouse(p,excludedRoads=null){return p.cells.every(c=>roomFits(p,c,excludedRoads))}
  function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||!upperOK(p)||!connected(p.cells)||!arcSafe(p.cells,bendOf(p))||!p.cells.every(c=>roomFits(p,c)))return null;
   const v=freezePlace({...p,cells:sortedCells(p.cells),...(p.upper?.length?{upper:sortedUpper(p.upper)}:{})});if(!linkedEntryOK(v)||!validateHouse(v))return null;
-  placePositions.set(v.id,places.length);places.push(v);byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);houseCells.set(v.id,new Set());for(const c of v.cells)indexRoom(v,c);budget.records+=count;return v
+  placePositions.set(v.id,places.length);places.push(v);placeSnapshot=null;byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);houseCells.set(v.id,new Set());roomHandles.set(v.id,[]);for(const c of v.cells)indexRoom(v,c);budget.records+=count;return v
  }
  function linkedEntryOK(p){if(!p.link)return !p.entry;const r=roadIds.get(p.link);return !!r&&r.id===p.link&&entryExposed(p)&&closest(directDoor(p).approach,r.a,r.b).distance<=.65+EPS}
  function extendHouse(id,c){const p=byId.get(id),keys=houseCells.get(id);
   if(!p||!cellOK(c)||keys.has(key(c))||p.cells.length+(p.upper?.length??0)>=DIRECT_LIMITS.maxRooms||budget.records>=DIRECT_LIMITS.maxRecords||!delta4.some(d=>keys.has(key(add(c,d))))||!roomFits(p,c))return null;
   const v=freezePlace({...p,cells:sortedCells([...p.cells,c])});if(!arcSafe(v.cells,bendOf(v))||!linkedEntryOK(v)||!validateHouse(v))return null;
-  places[placePositions.get(id)]=v;byId.set(id,v);indexRoom(v,c);budget.records++;return v
+  places[placePositions.get(id)]=v;placeSnapshot=null;byId.set(id,v);indexRoom(v,c);budget.records++;return v
  }
  function addFloor(id,c){
   const p=byId.get(id);if(!p||p.kind!=='house'||!cellOK(c)||!houseCells.get(id).has(key(c))||p.cells.length+(p.upper?.length??0)>=DIRECT_LIMITS.maxRooms||budget.records>=DIRECT_LIMITS.maxRecords)return null;
   const y=directTop(p,c)+1;if(y>=DIRECT_LIMITS.maxFloors)return null;
   const v=freezePlace({...p,upper:sortedUpper([...(p.upper??[]),[c[0],c[1],y]])});if(!validateHouse(v))return null;
-  places[placePositions.get(id)]=v;byId.set(id,v);budget.records++;return v
+  places[placePositions.get(id)]=v;placeSnapshot=null;byId.set(id,v);budget.records++;return v
  }
- function appendGarden(p){if(!validId(p.id,'p')||byId.has(p.id)||budget.records>=DIRECT_LIMITS.maxRecords||!gardenFits(p))return null;
-  const v=freezePlace(p);placePositions.set(v.id,places.length);places.push(v);byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);gardenIndex.add({rect:directPlacement(v),owner:v.id},directPlacement(v).box);budget.records++;return v
+ function appendGarden(p){const t=directPlacement(p);if(!validId(p.id,'p')||byId.has(p.id)||budget.records>=DIRECT_LIMITS.maxRecords||!gardenFits(p,t))return null;
+  const v=freezePlace(p);placePositions.set(v.id,places.length);places.push(v);placeSnapshot=null;byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);gardenIndex.add({rect:t,owner:v.id},t.box);budget.records++;return v
+ }
+ // A street may reach dozens of existing homes. Each attachment can
+ // change only that home's frame/doorway and append owned approach
+ // segments. Check the exact same road/room/garden predicates on the
+ // changed owner and every new segment, using the live spatial index
+ // for all unchanged owners, then atomically replace that one index.
+ // The caller still performs a complete ordinary replay of the whole
+ // gesture once, before the resulting network is saved.
+ function attachExisting(next,additions){
+  const old=byId.get(next.id);
+  if(!old||old.kind!=='house'||old.link||next.kind!=='house'||old.style!==next.style||old.color!==next.color||old.variant!==next.variant||bendOf(old)!==bendOf(next)||JSON.stringify(old.cells)!==JSON.stringify(next.cells)||JSON.stringify(old.upper??[])!==JSON.stringify(next.upper??[]))return false;
+  const v=freezePlace({...next,anchor:q(next.anchor),yaw:normalizeYaw(next.yaw)});
+  if(!validPoint(v.anchor)||!arcSafe(v.cells,bendOf(v))||!upperOK(v)||!connected(v.cells)||!entryExposed(v)||!canHouse(v)||!validateHouse(v))return false;
+  if(budget.records+additions.length>DIRECT_LIMITS.maxRecords||nextRoad+additions.length>=1e9)return false;
+  const physical=v.cells.map(c=>directRoomRect(v,c,false)),newRoads=[];
+  for(let i=0;i<additions.length;i++){
+   const r=additions[i];if(r.id!=='r'+(nextRoad+i)||roadIds.has(r.id)||r.autoFor?.length!==1||r.autoFor[0]!==v.id||!roadFits(r,v.id,physical)||query(pathIndex,roadBox(r,W)).some(a=>retraced(r,a))||newRoads.some(a=>retraced(r,a)))return false;
+   newRoads.push(r)
+  }
+  const link=roadIds.get(v.link)??newRoads.find(r=>r.id===v.link);
+  if(!link||closest(directDoor(v).approach,link.a,link.b).distance>.65+EPS)return false;
+  for(const handle of roomHandles.get(v.id))roomIndex.remove(handle);
+  places[placePositions.get(v.id)]=v;placeSnapshot=null;byId.set(v.id,v);houseCells.set(v.id,new Set());roomHandles.set(v.id,[]);
+  for(const c of v.cells)indexRoom(v,c);for(const r of newRoads)storeRoad(r);
+  return true
  }
  function nearestPath(point,r=5,street=false){let best=null,main=null;for(const v of query(pathIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r])){const n=closest(point,v.a,v.b);if(n.distance<=r){if(!best||n.distance<best.distance-EPS)best={...n,road:v};if(!v.autoFor&&(!main||n.distance<main.distance-EPS))main={...n,road:v}}}return street&&main?main:best}
  function nearHouses(point,r=4){return [...new Set(query(roomIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r]).filter(v=>dist(point,v.physical.center)<r+1.5).map(v=>v.owner))].map(id=>byId.get(id))}
- function nearbyHouse(point,r=4){return nearHouses(point,r).some(p=>p.cells.some(c=>dist(point,directRoomRect(p,c).center)<r))}
+ function nearbyHouse(point,r=4){return query(roomIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r]).some(v=>dist(point,v.physical.center)<r)}
  function housesNearRoads(list){return [...new Set(list.flatMap(r=>query(roomIndex,pad(roadBox(r,0),NEAR_PATH+1.5)).map(v=>v.owner)))].map(id=>byId.get(id))}
  function roomAt(point){return query(roomIndex,[point[0],point[0],point[1],point[1]]).find(v=>{const p=byId.get(v.owner),local=directLocal(p,point);return Math.abs(local[0]-v.cell[0]*CELL)<=CELL/2+EPS&&Math.abs(local[1]-v.cell[1]*CELL)<=CELL/2+EPS})??null}
  const houseAt=point=>roomAt(point)?.owner??null;
  function gardenAt(point){return query(gardenIndex,[point[0],point[0],point[1],point[1]]).find(v=>{const d=sub(point,v.rect.center);return Math.abs(dot(d,v.rect.right))<=v.rect.half[0]+EPS&&Math.abs(dot(d,v.rect.front))<=v.rect.half[1]+EPS})?.owner??null}
  function setCounters(road,place){if(!Number.isSafeInteger(road)||!Number.isSafeInteger(place)||road<nextRoad||place<nextPlace||road>=1e9||place>=1e9)throw Error('Invalid direct town identity counters.');nextRoad=road;nextPlace=place}
- return {roads,places,byId,houseCells,stats,budget,appendRoad,appendHouse,appendGarden,extendHouse,addFloor,canHouse,nearestPath,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
-   snapshot:()=>Object.freeze({type:'direct-town',version:3,seed:plan.seed,nextRoad,nextPlace,roads:Object.freeze([...roads]),places:Object.freeze([...places])})};
+ return {roads,places,byId,houseCells,stats,budget,appendRoad,appendHouse,appendGarden,extendHouse,addFloor,attachExisting,canHouse,nearestPath,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
+   snapshot:()=>Object.freeze({type:'direct-town',version:3,seed:plan.seed,nextRoad,nextPlace,roads:roadSnapshot??=Object.freeze([...roads]),places:placeSnapshot??=Object.freeze([...places])})};
 }
 function checkedDirectState(input,validateHouse){
  if(!input||input.type!=='direct-town'||![1,2,3].includes(input.version)||!validSeed(input.seed)||!Array.isArray(input.roads)||!Array.isArray(input.places)||input.roads.length+input.places.length>DIRECT_LIMITS.maxRecords)throw Error('Invalid direct town.');
@@ -188,7 +215,7 @@ export function createDirectEditorInternal(initial,validateHouse){
   catch(e){if(/Invalid town path|Invalid or overlapping town house|Invalid or overlapping garden|Linked house entrance/.test(e.message))return false;throw e}
  }
  function withPlace(base,p){const index=base.places.findIndex(v=>v.id===p.id),places=[...base.places];if(index<0)places.push(p);else places[index]=p;return {...base,places,nextPlace:Math.max(base.nextPlace,idNum(p.id,'p')+1)}}
- function attachPath(base,p,n,{fresh=false,turn=true}={}){
+ function attachPath(base,p,n,{fresh=false,turn=true,local=false}={}){
   if(!n)return false;
   let candidate={...p};
   if(turn){
@@ -202,7 +229,9 @@ export function createDirectEditorInternal(initial,validateHouse){
   const door=directDoor(candidate),target=closest(door.approach,n.road.a,n.road.b).point,delta=sub(target,door.approach),length=norm(delta);
   if(length>NEAR_PATH||length>.4&&dot(unit(delta),door.front)<.25)return false;
   const additions=connector(door.approach,target,base.nextRoad,[p.id]),link=additions[0]?.id??n.road.id;
-  return commitCandidate({...withPlace(base,{...candidate,entry:door.entry,link}),roads:[...base.roads,...additions],nextRoad:base.nextRoad+additions.length});
+  const connected={...candidate,entry:door.entry,link};
+  if(local){if(!s.attachExisting(connected,additions))return false;plan=s.snapshot();syncedRecords=s.budget.records;return true}
+  return commitCandidate({...withPlace(base,connected),roads:[...base.roads,...additions],nextRoad:base.nextRoad+additions.length});
  }
  function attachHomes(base,p,other){
   if(!other||alreadyConnected(other,base.roads)||dist(p.anchor,other.anchor)>NEAR_HOME)return false;
@@ -293,17 +322,22 @@ export function createDirectEditorInternal(initial,validateHouse){
  }
  function connectNearbyHouses(newRoads){
   if(!newRoads.length)return;
-  const eligible=s.housesNearRoads(newRoads).map(p=>p.id),messages=[];
+  const beforeLinks=s.snapshot(),eligible=s.housesNearRoads(newRoads).map(p=>p.id),messages=[];let attached=0;
   for(const id of eligible){const p=s.byId.get(id);if(!p)continue;
    const centers=p.cells.map(c=>world(p,c[0]*CELL,c[1]*CELL)),nearby=centers.map(c=>pathNear(c,newRoads)).filter(Boolean).sort((a,b)=>a.distance-b.distance),n=nearby[0];if(!n)continue;
    const close=centers.some(c=>dist(stroke.last,c)<4.5);
    if(p.link){if(close&&stroke.pathHouse!==id)messages.push('That house already has a path.');continue}
    const previous=alignedPath(p,stroke.prior.roads),base=s.snapshot();
-   if(previous){if(attachPath(base,p,previous,{turn:false})){if(close)messages.push('Connected at its existing entrance.');continue}}
-   const atDoor=alignedPath(p,newRoads);if(atDoor&&atDoor.distance<=.65&&attachPath(base,p,atDoor,{turn:false}))continue;
-   if(attachPath(base,p,n))continue;
-   if(attachPath(base,p,n,{turn:false})){if(close)messages.push('Connected at its existing angle.');continue}
+   if(previous){if(attachPath(base,p,previous,{turn:false,local:true})){attached++;if(close)messages.push('Connected at its existing entrance.');continue}}
+   const atDoor=alignedPath(p,newRoads);if(atDoor&&atDoor.distance<=.65&&attachPath(base,p,atDoor,{turn:false,local:true})){attached++;continue}
+   if(attachPath(base,p,n,{local:true})){attached++;continue}
+   if(attachPath(base,p,n,{turn:false,local:true})){attached++;if(close)messages.push('Connected at its existing angle.');continue}
    if(close)messages.push('Not enough clear space to turn and connect.');
+  }
+  if(attached&&!commitCandidate(s.snapshot())){
+   // A failed full replay cannot publish a partial connection batch.
+   if(!commitCandidate(beforeLinks))throw Error('Previously checked street could not be restored.');
+   lastOutcome='Could not safely connect the nearby houses.';return
   }
   if(messages.length)lastOutcome=messages.at(-1);
  }
@@ -465,6 +499,7 @@ export function createDirectEditorInternal(initial,validateHouse){
  // transverse component seeks the actual held endpoint by changing the
  // curvature, with the opposite end remaining fixed. No direction lock.
  function elasticStretch(p,edge,n,requested,delta){
+  if(edge.axis!==0)return guidedStretch(p,edge,n);
   const sh=stroke.shape;
   if(!sh.elasticControl){
    const xs=p.cells.map(c=>c[0]*CELL),run=pullStrip(p,edge),zs=run?.strip.map(c=>c[1]*CELL)??[];

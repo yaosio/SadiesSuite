@@ -1,3 +1,4 @@
+import {spatial} from '../packages/model/continuous-space.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directPlacement,directDoor,DIRECT_LIMITS,directLevels,directTop,buildDirectAssetDetails} from '../packages/model/index.js';
 import {initialView,viewCommand,fitGrowthPoints,cameraFrame} from '../packages/camera/index.js';
@@ -95,3 +96,21 @@ test('an actual side wall tap and a touch near an occupied cell edge add one con
  const a=stroke(e,'building',[1.24,0],null,{houseId:p.id,cell:[0,0],face:{axis:0,sign:1}});assert.equal(a.places[0].cells.length,2);assert.equal(a.places.length,1);
  e.replace(first);const b=tap(e,'building',[1.20,0]);assert.equal(b.places[0].cells.length,2);assert.equal(b.places.length,1);
 });
+
+test('road-only and garden-only snapshots reuse the untouched immutable collection',()=>{
+ const e=createDirectEditor(emptyDirectPlan(5));e.begin('building',[0,0]);const home=e.end({tap:true});
+ assert.ok(e.begin('path',[30,30]));const road=e.extend([45,30]);assert.equal(road.places,home.places);assert.notEqual(road.roads,home.roads);const path=e.end();
+ assert.ok(e.begin('garden',[-30,-30]));const garden=e.extend([-35,-30]);assert.equal(garden.roads,path.roads);assert.notEqual(garden.places,path.places);assert.deepEqual(loadDirectPlan(e.end()),e.snapshot());
+});
+
+test('one street connects many nearby houses atomically while preserving unrelated houses and prior roads',()=>{
+ const ps=[],styles=['cottage','townhouse','villa'],colors=['cream','sage','coral'];
+ for(const z of [-5,5])for(let i=0;i<12;i++)ps.push({id:'p'+ps.length,kind:'house',anchor:[-35.75+i*6.5,z],yaw:0,style:styles[i%3],color:colors[i%3],variant:i%6,cells:[[0,0]]});
+ ps.push({id:'p'+ps.length,kind:'house',anchor:[100,100],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]});
+ const previousRoad={id:'r0',a:[95,70],b:[97,70]},initial=loadDirectPlan({type:'direct-town',version:3,seed:1,nextPlace:ps.length,nextRoad:1,places:ps,roads:[previousRoad]}),e=createDirectEditor(initial);
+ assert.ok(e.begin('path',[-40,0]));e.extend([40,0]);const final=e.end();
+ assert.equal(final.places.filter(p=>p.link).length,24);assert.deepEqual(final.places.at(-1),initial.places.at(-1));assert.deepEqual(final.roads[0],previousRoad);
+ assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(e.replace(initial),initial);
+});
+
+test('spatial removal removes only that exact multi-bin item',()=>{const index=spatial(),a={id:'a'},b={id:'b'},handle=index.add(a,[-7,7,-7,7]);index.add(b,[0,9,0,9]);assert.deepEqual(index.query([-1,1,-1,1]),[a,b]);index.remove(handle);assert.deepEqual(index.query([-1,1,-1,1]),[b]);assert.deepEqual(index.query([-7,-6,-7,-6]),[]);index.remove(handle);assert.deepEqual(index.query([0,1,0,1]),[b])});

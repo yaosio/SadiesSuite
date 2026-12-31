@@ -28,7 +28,8 @@ try{
   const far=await panSamples(6);console.log("far",fine,far);assert.equal(far.calls,1);assert.equal(far.bakes,0);
   const v=JSON.parse((await stats()).view);await page.mouse.move(195,422);await page.mouse.wheel(0,-Math.log(.24/v.zoom)/.0015);await page.waitForFunction(()=>{const c=document.querySelector('#town');return JSON.parse(c.dataset.view).zoom>.22&&c.dataset.cachedOverview==='false'});await page.waitForTimeout(300);
   const mid=await stats();assert.equal(mid.coarseActive,String(!fine));const live=await panSamples(8);console.log("mid",fine,live);assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v3'))),fixture);assert.deepEqual(errors,[]);
-  results.push({fine,cacheBuildCalls:Number(cached.lastBakeCalls),cacheBakeMs:Number(cached.lastBakeMs),coarseBuildMs:Number(cached.coarseBuildMs),far,mid:live});await page.close()
+  if(!fine){const oldBakes=Number((await stats()).overviewBakes);await page.locator('#turn').tap();const midView=JSON.parse((await stats()).view);await page.mouse.move(195,422);await page.mouse.wheel(0,-Math.log(.075/midView.zoom)/.0015);await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.overviewBakes)>n,oldBakes);const warm=await stats();assert.equal(warm.captureBucket,'shared32');console.log('Warm capture reuses live hierarchy:',warm.captureBucket,warm.captureGroups,warm.captureBuildMs,warm.lastBakeMs)}
+  results.push({fine,cacheBuildCalls:Number(cached.lastBakeCalls),cacheBakeMs:Number(cached.lastBakeMs),captureBuildMs:Number(cached.captureBuildMs),captureBucket:cached.captureBucket,captureGroups:Number(cached.captureGroups),coarseBuildMs:Number(cached.coarseBuildMs),far,mid:live});await page.close()
  }
  console.log(JSON.stringify(results,null,2));assert.ok(results[1].mid.calls<results[0].mid.calls,'broad live batching should reduce actual middle-distance calls');
 }finally{await browser.close();server.close()}

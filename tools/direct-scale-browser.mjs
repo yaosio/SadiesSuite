@@ -24,13 +24,13 @@ try{
   const right=(x-view.target[0])*c-(z-view.target[1])*s,up=(y-(view.targetHeight??0))*cp-((x-view.target[0])*s+(z-view.target[1])*c)*sp;
   assert.ok(Math.abs(right)<=fr.verticalSpan*fr.aspect/2);assert.ok(Math.abs(up)<=fr.verticalSpan/2);
  }}
- assert.equal(Number(stats.drawCalls),1);assert.ok(Number(stats.lastBakeCalls)>0);assert.ok(Number(stats.coarseChunks)<Number(stats.chunks));
+ assert.equal(Number(stats.drawCalls),1);assert.ok(Number(stats.lastBakeCalls)>0);assert.ok(Number(stats.captureGroups)>0&&Number(stats.captureGroups)<Number(stats.chunks));
  await page.screenshot({path:resolve(root,'test-results/direct-scale-portrait.png')});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  await touch('touchStart',[[90,400,1],[270,400,2]]);await touch('touchMove',[[100,409,1],[280,409,2]]);await touch('touchEnd',[]);
  await page.waitForTimeout(450);const pan=await page.locator('#town').evaluate(e=>({...e.dataset}));
  assert.equal(Number(pan.drawCalls),1);assert.equal(pan.overviewBakes,stats.overviewBakes);assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v3'))),plan);
- console.log('Actual 200-house world spanning 437×432 units, portrait Home fit, cached pan', {instances:stats.instances,sceneChunks:stats.chunks,coarseChunks:stats.coarseChunks,lastBakeCalls:stats.lastBakeCalls,stablePanCalls:pan.drawCalls,zoom:view.zoom});
+ console.log('Actual 200-house world spanning 437×432 units, portrait Home fit, cached pan', {instances:stats.instances,sceneChunks:stats.chunks,captureGroups:stats.captureGroups,captureBucket:stats.captureBucket,coarseChunks:stats.coarseChunks,lastBakeCalls:stats.lastBakeCalls,stablePanCalls:pan.drawCalls,zoom:view.zoom});
  // At full scale, zoom into one region and add one garden object. The
  // animation and static update must not rebuild distant chunks.
  await page.mouse.move(195,422);await page.mouse.wheel(0,-2600);
