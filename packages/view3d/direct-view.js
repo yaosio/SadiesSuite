@@ -1,0 +1,166 @@
+import * as THREE from '../../vendor/three.module.min.js';
+import {cameraFrame} from '../camera/index.js?v=0.12.0';
+import {buildDirectAsset,buildDirectAssetDetails,directAssetKey,directPlacement,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.12.0';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.4';
+import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
+
+// A mutable brush needs chunk-local replacement, not a complete town
+// rebuild for every added room. Settled objects use pooled geometry and
+// chunk-local instancing. Just the changed object lives in an animated
+// rigid assembly until its brief spring settles.
+export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,animations=true,cacheOverview=true}={}){
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));renderer.setClearColor(0xbfcfbb);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+ let overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,overviewBakes=0,lastBakeCalls=0,shadowDirty=true,wideShadow=false,coarseDirty=true;
+ const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
+ const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.015;ground.receiveShadow=true;scene.add(ground,new THREE.HemisphereLight(0xffffff,0xa6b7ba,1.9));
+ const light=new THREE.DirectionalLight(0xfff0de,2.7);light.position.set(-12,23,12);light.castShadow=true;light.shadow.mapSize.set(pixelRatioCap<=1?512:1024,pixelRatioCap<=1?512:1024);Object.assign(light.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:.1,far:100});light.shadow.normalBias=.018;scene.add(light,light.target);
+ const paving=library.meshFor({shape:'slab',position:[0,0,0],size:[1,1,1],color:'cream',material:'paving',tint:'#d2bd9f'}).material.clone();configureContinuousMaterial(paving,[0,0,0]);
+ const edge=new THREE.MeshStandardMaterial({color:'#b49f80',roughness:1}),roadStrip=new THREE.BoxGeometry(1,.028,1),roadCap=new THREE.CylinderGeometry(.5,.5,.028,24);
+ const staticRoot=new THREE.Group(),animationRoot=new THREE.Group(),coarseRoot=new THREE.Group();coarseRoot.visible=false;scene.add(staticRoot,animationRoot,coarseRoot);
+ const owners=new Map(),chunks=new Map(),dirty=new Set(),moving=new Map(),templates=new Map(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+ let previous=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,settled=0,worldRadius=0;
+ const chunk=p=>Math.floor(p[0]/16)+':'+Math.floor(p[1]/16);
+ const compose=(p,yaw=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(p[0],0,p[1]),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(scale,scale,scale));
+ const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
+ function disposeGroup(g){for(const m of g.children)m.dispose?.();g.clear()}
+ function batches(entries){
+  const by=new Map(),group=new THREE.Group();
+  for(const e of entries){const key=[e.geometry.uuid,e.material.uuid,e.cast,e.order].join(':');const list=by.get(key)??[];list.push(e);by.set(key,list)}
+  for(const list of by.values()){
+   const e=list[0],m=new THREE.InstancedMesh(e.geometry,e.material,list.length);m.castShadow=e.cast;m.receiveShadow=true;m.renderOrder=e.order;
+   for(let i=0;i<list.length;i++)m.setMatrixAt(i,list[i].matrix);
+   m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);
+  }return group;
+ }
+ function pathEntries(r,mid){
+  const a=[r.a[0]-mid[0],r.a[1]-mid[1]],b=[r.b[0]-mid[0],r.b[1]-mid[1]],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),w=DIRECT_LIMITS.roadHalf*2,rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(-dz,dx));
+  const strip=(width,y)=>new THREE.Matrix4().compose(new THREE.Vector3(0,y,0),rotation,new THREE.Vector3(len,1,width));
+  const cap=(p,width,y)=>new THREE.Matrix4().makeScale(width,1,width).setPosition(p[0],y,p[1]);
+  const out=[];for(const [material,width,y] of [[edge,w+.1,.003],[paving,w,.018]]){out.push(entry(roadStrip,material,strip(width,y),false));for(const p of [a,b])out.push(entry(roadCap,material,cap(p,width,y),false))}
+  return out;
+ }
+ function acquire(p){
+  const key=directAssetKey(p);let t=templates.get(key);
+  if(!t){const model=buildDirectAsset(p),joins=deriveJoinState(model),parts=[],sources=[];
+   for(const piece of model.pieces){const mesh=library.meshFor(joinGeometry(piece,joins));mesh.updateMatrix();painter.update(mesh,piece.art);sources.push(mesh);parts.push(entry(mesh.geometry,mesh.material,mesh.matrix.clone()));
+    if(mesh.children.length){const overlay=mesh.children[0];parts.push(entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1))}}
+   t={key,parts,sources,refs:0};templates.set(key,t);
+  }t.refs++;return t;
+ }
+ function release(t){if(!t)return;if(--t.refs>0)return;for(const mesh of t.sources)painter.remove(mesh);templates.delete(t.key)}
+ function ownerFor(p){
+  const path=p.id[0]==='r';let t,parts,origin,yaw=0,scale=1,center,pivot=[0,0];
+  if(path){center=origin=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];parts=pathEntries(p,center)}
+  else{const place=directPlacement(p);t=acquire(p);parts=t.parts;origin=place.origin;center=place.center;yaw=place.yaw;scale=place.scale;pivot=place.localCenter??[0,0]}
+  const world=compose(origin,yaw,scale),staticEntries=parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}));
+  worldRadius=Math.max(worldRadius,Math.abs(center[0]),Math.abs(center[1]));return {id:p.id,record:p,signature:JSON.stringify(p),path,center,pivot,origin,yaw,scale,parts,staticEntries,template:t,chunk:chunk(center),animation:null,static:false};
+ }
+ function releaseOwner(o){
+  if(o.animation){animationRoot.remove(o.animation.group);disposeGroup(o.animation.group);moving.delete(o.id);o.animation=null}
+  if(o.static){chunks.get(o.chunk)?.owners.delete(o.id);dirty.add(o.chunk);o.static=false}
+  total-=o.parts.length;release(o.template);
+ }
+ function settle(o){
+  if(o.animation){animationRoot.remove(o.animation.group);disposeGroup(o.animation.group);moving.delete(o.id);o.animation=null;settled++}
+  let ch=chunks.get(o.chunk);if(!ch){ch={owners:new Set(),group:null};chunks.set(o.chunk,ch)}ch.owners.add(o.id);o.static=true;dirty.add(o.chunk);
+ }
+ function animate(o,changed,now){
+  // Use the actual local center as pivot. Individual pieces remain their
+  // canonical checked geometry; only this ephemeral display transform
+  // deforms the assembly, leaving saved collision shapes untouched.
+  const shift=new THREE.Matrix4().makeTranslation(-o.pivot[0],0,-o.pivot[1]);
+  const local=o.parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(shift,v.matrix)})),group=batches(local);
+  group.position.set(o.center[0],0,o.center[1]);group.rotation.y=o.yaw;animationRoot.add(group);
+  o.animation={group,start:now,duration:o.path?220:330,changed};moving.set(o.id,o);
+ }
+ function reconcile(plan,animateEdits,now){
+  changedOwners=0;if(previous===plan)return;
+  const next=new Map([...plan.roads,...plan.places].map(p=>[p.id,p]));
+  for(const [id,o] of owners){if(!next.has(id)){releaseOwner(o);owners.delete(id);changedOwners++}}
+  for(const [id,p] of next){
+   const old=owners.get(id);if(old&&(old.record===p||old.signature===JSON.stringify(p))){old.record=p;continue}
+   // Acquire new shared paint/template before releasing old resources.
+   const o=ownerFor(p);if(old)releaseOwner(old);owners.set(id,o);total+=o.parts.length;changedOwners++;
+   if(animations&&animateEdits)animate(o,!!old,now);else settle(o);
+  }
+  worldRadius=0;for(const o of owners.values())worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));
+  previous=plan;overviewDirty=shadowDirty=true;
+ }
+ function tick(now){
+  for(const o of [...moving.values()]){
+   const a=o.animation,t=Math.min(1,(now-a.start)/a.duration);
+   if(t>=1){settle(o);continue}
+   // Critically damped, lightly overshooting clay-like spring. A changed
+   // house wobbles gently rather than disappearing and popping back up.
+   const spring=1-Math.exp(-6.5*t)*Math.cos(11*t),v=a.changed?.84+.16*spring:.08+.92*spring;
+   const horizontal=o.path?.55+.45*spring:.96+.04*spring+.07*(1-v);
+   a.group.scale.set(o.scale*horizontal,o.scale*(o.path?Math.max(.35,v):v),o.scale*horizontal);
+   const wobble=Math.sin(t*15)*Math.exp(-4*t)*(a.changed?.035:.06);
+   a.group.rotation.set(o.path?0:wobble,o.yaw,o.path?0:-wobble*.7);shadowDirty=true;
+  }
+  if(moving.size)invalidate();
+ }
+ function flush(){
+  rebuiltChunks=dirty.size;
+  for(const k of dirty){
+   const ch=chunks.get(k);if(!ch)continue;
+   if(ch.group){staticRoot.remove(ch.group);disposeGroup(ch.group)}
+   if(!ch.owners.size){chunks.delete(k);continue}
+   const entries=[];for(const id of ch.owners){const o=owners.get(id);if(o)entries.push(...o.staticEntries)}
+   ch.group=batches(entries);staticRoot.add(ch.group);
+  }dirty.clear();if(rebuiltChunks){overviewDirty=shadowDirty=coarseDirty=true}
+ }
+ function clearCoarse(){for(const g of [...coarseRoot.children]){coarseRoot.remove(g);disposeGroup(g)}}
+ function prepareCoarse(){if(!coarseDirty)return;clearCoarse();const cells=new Map();
+  for(const o of owners.values())if(o.static){const k=Math.floor(o.center[0]/64)+':'+Math.floor(o.center[1]/64),entries=cells.get(k)??[];entries.push(...o.staticEntries);cells.set(k,entries)}
+  for(const list of cells.values())coarseRoot.add(batches(list));coarseDirty=false;
+ }
+ // Reuse the exact furnished models in a cutaway. No town is rebuilt or
+ // edited when a house is inspected.
+ const inspectScene=new THREE.Scene(),inspectGroup=new THREE.Group();inspectScene.add(inspectGroup,ground.clone(),new THREE.HemisphereLight(0xffffff,0xa6b7ba,2));
+ const inspectLight=new THREE.DirectionalLight(0xfff0de,2.6);inspectLight.position.set(-8,12,7);inspectScene.add(inspectLight);
+ let inspection=null,inspectMeshes=[];
+ function clearInspection(){for(const v of inspectMeshes)painter.remove(v.mesh);inspectGroup.clear();inspectMeshes=[];inspection=null;shadowDirty=true}
+ function openInspection(p){
+  clearInspection();const d=buildDirectAssetDetails(p,{furnished:true}),joins=deriveJoinState(d.model),t=directPlacement(p);inspectGroup.position.set(-t.localCenter[0],0,-t.localCenter[1]);
+  for(const piece of d.model.pieces){const o=d.owners[piece.id];if(!o||o.y!==0||o.part==='roof'||o.part==='divider-upper')continue;const mesh=library.meshFor(joinGeometry(piece,joins));painter.update(mesh,piece.art);mesh.castShadow=mesh.receiveShadow=false;inspectGroup.add(mesh);inspectMeshes.push({mesh,owner:o})}
+  inspection=p;return d.cells.map(c=>c.roomUse);
+ }
+ function setupCamera(view){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),fr=cameraFrame(view,w/h);
+  if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}
+  camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.4+100);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();return fr}
+ function draw(view,plan,{animateEdits=false,allowOverview=true}={}){
+  const fr=setupCamera(view);
+  if(inspection){for(const {mesh,owner:o} of inspectMeshes)mesh.visible=!o.face||o.face.sign*(o.face.axis===0?Math.sin(view.yaw):Math.cos(view.yaw))<0||o.part==='step';renderer.render(inspectScene,camera);return}
+  const now=performance.now();reconcile(plan,animateEdits,now);tick(now);flush();
+  const span=worldRadius>125?2000:width<height?480:320,distant=total>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);
+  if(distant!==wideShadow||!distant&&Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>12){
+   wideShadow=distant;lightTarget=distant?[0,0]:[...view.target];const size=distant?Math.max(104,worldRadius*1.5):32,scale=distant?Math.max(6,size/20):1;light.position.set(lightTarget[0]-12*scale,23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],0,lightTarget[1]+0);
+   Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?scale*90:100});light.shadow.camera.updateProjectionMatrix();overviewDirty=shadowDirty=true;
+  }
+  if(shadowDirty){renderer.shadowMap.needsUpdate=true;shadowDirty=false}
+  overviewActive=!!(cacheOverview&&allowOverview&&!moving.size&&distant);
+  if(overviewActive){
+   if(!overview||overviewSpan!==span){overview?.dispose();overview=createOverviewCache(renderer,{partial:false,span});overviewSpan=span;overviewDirty=true}
+   if(overviewDirty||!overview.matches(view,plan)){
+    prepareCoarse();staticRoot.visible=false;coarseRoot.visible=true;
+    try{lastBakeCalls=overview.capture(scene,view,plan,[],true).calls}finally{coarseRoot.visible=false;staticRoot.visible=true}
+    overviewBakes++;overviewDirty=false
+   }overview.render(view,fr)
+  }else renderer.render(scene,camera);
+ }
+ function screenRay(x,y){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.x)/r.width*2-1,1-(y-r.y)/r.height*2),camera)}
+ function planePoint(x,y){screenRay(x,y);const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());return hit?[hit.x,hit.z]:null}
+ function pickHouseHit(x,y,plan){screenRay(x,y);let best=null,nearest=Infinity;
+  for(const p of plan.places){if(p.kind!=='house')continue;const local=ray.ray.clone().applyMatrix4(compose(p.anchor,p.yaw).invert());for(const [cx,cz] of p.cells){
+   const room=DIRECT_LIMITS.room,box=new THREE.Box3(new THREE.Vector3(cx*room-1.5,0,cz*room-1.72),new THREE.Vector3(cx*room+1.5,3.6,cz*room+1.72)),hit=local.intersectBox(box,new THREE.Vector3());
+   if(hit){const d=hit.distanceTo(local.origin);if(d<nearest){nearest=d;const real=hit.clone().applyMatrix4(compose(p.anchor,p.yaw));best={place:p,point:[real.x,real.z]}}}
+  }}return best
+ }
+ const pickHouse=(x,y,p)=>pickHouseHit(x,y,p)?.place??null;
+ return Object.freeze({draw,planePoint,pickHouse,pickHouseHit,openInspection,clearInspection,stats:()=>({instances:total,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,lastBakeCalls,coarseChunks:coarseRoot.children.length}),dispose(){clearInspection();overview?.dispose();clearCoarse();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
+}

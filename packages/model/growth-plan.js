@@ -1,6 +1,7 @@
 // Continuous storybook growth plan. The index is only a broad-phase lookup;
 // object placement, frontage, and street geometry use real coordinates.
-const EPS=1e-6,BOUND=58,STEP=3.6,ROAD_HALF=.58,HOUSE_HALF=[1.50,1.72],CLEAR=.09;
+import {EPS,clamp,add,sub,mul,dot,cross,norm,dist,unit,near,round,q,freezePoint,closest,segmentDistance,roadBox,pad,spatial,rectOverlap,roadRectDistance} from "./continuous-space.js?v=0.12.0";
+const BOUND=58,STEP=3.6,ROAD_HALF=.58,HOUSE_HALF=[1.50,1.72],CLEAR=.09;
 export const GROWTH_STYLES=Object.freeze(['cottage','townhouse','villa']);
 export const GROWTH_COLORS=Object.freeze(['cream','sage','coral','azure','plum','ochre']);
 export const GROWTH_ASSETS=Object.freeze(['oak-tree','pine-tree','garden-bench','garden-fountain','flower-pot']);
@@ -16,8 +17,7 @@ const LAYOUTS=Object.freeze({
 export function growthLayout(p){return LAYOUTS[p.layout]??{half:HOUSE_HALF,center:[0,0],door:0,cells:[[0,0]]}}
 export function growthHalf(p){return p.kind==='house'?growthLayout(p).half:(GROWTH_GARDEN_HALF[p.asset]??SITE_HALF[p.asset])}
 export const GROWTH_LIMITS=Object.freeze({bound:BOUND,roadHalf:ROAD_HALF,houseHalf:Object.freeze(HOUSE_HALF),strokeStep:STEP,maxRecords:1200});
-const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)),add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,s)=>[a[0]*s,a[1]*s],dot=(a,b)=>a[0]*b[0]+a[1]*b[1],cross=(a,b)=>a[0]*b[1]-a[1]*b[0],norm=a=>Math.hypot(...a),dist=(a,b)=>norm(sub(a,b)),unit=a=>mul(a,1/norm(a)),near=(a,b)=>dist(a,b)<EPS;
-const round=n=>Math.round(n*1e6)/1e6,q=p=>p.map(round),validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=BOUND),freezePoint=p=>Object.freeze([...p]);
+const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=BOUND);
 const h32=(seed,i)=>{let x=(seed^Math.imul(i+1,0x9e3779b1))>>>0;x=Math.imul(x^(x>>>16),0x21f0aaad);x=Math.imul(x^(x>>>15),0x735a2d97);return (x^(x>>>15))>>>0};
 const freezeRoad=r=>Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.source!==undefined?{source:r.source,role:r.role}:{})});
 const freezePlace=p=>Object.freeze({...p});
@@ -25,19 +25,6 @@ export const growthAssetHeight=p=>p.kind==='house'?(p.style==='townhouse'&&p.var
 export function emptyGrowthPlan(seed=1,version=1){
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||![1,2].includes(version))throw Error('Invalid growth seed.');
  return Object.freeze({version,seed,roads:Object.freeze([]),places:Object.freeze([])});
-}
-function closest(p,a,b){const d=sub(b,a),t=clamp(dot(sub(p,a),d)/dot(d,d),0,1),point=add(a,mul(d,t));return {t,point,distance:dist(p,point)}}
-function segmentDistance(a,b,c,d){
- const ab=sub(b,a),cd=sub(d,c),den=cross(ab,cd);
- if(Math.abs(den)>EPS){const t=cross(sub(c,a),cd)/den,u=cross(sub(c,a),ab)/den;if(t>=0&&t<=1&&u>=0&&u<=1)return 0}
- return Math.min(closest(a,c,d).distance,closest(b,c,d).distance,closest(c,a,b).distance,closest(d,a,b).distance);
-}
-function roadBox(r,pad=ROAD_HALF){return [Math.min(r.a[0],r.b[0])-pad,Math.max(r.a[0],r.b[0])+pad,Math.min(r.a[1],r.b[1])-pad,Math.max(r.a[1],r.b[1])+pad]}
-const boxesMeet=(a,b)=>a[0]<=b[1]&&a[1]>=b[0]&&a[2]<=b[3]&&a[3]>=b[2];
-function spatial(){
- const bins=new Map(),STEP=5,key=(x,z)=>x+':'+z;
- function visit(box,fn){for(let x=Math.floor(box[0]/STEP);x<=Math.floor(box[1]/STEP);x++)for(let z=Math.floor(box[2]/STEP);z<=Math.floor(box[3]/STEP);z++)fn(key(x,z))}
- return {add(value,box){const item={value,box};visit(box,k=>{if(!bins.has(k))bins.set(k,[]);bins.get(k).push(item)})},query(box){const visited=new Set(),out=[];visit(box,k=>{for(const a of bins.get(k)??[])if(!visited.has(a)){visited.add(a);if(boxesMeet(a.box,box))out.push(a.value)}});return out}};
 }
 // Every placement owns its road reference and frontage coordinate. The
 // model, not the renderer, derives the continuous transform and envelope.
@@ -58,20 +45,6 @@ export function growthPlacement(p,road){
  if(access)for(const i of [-1,1])for(const j of [-1,1])envelope.push(add(access.center,add(mul(right,i*access.half[0]),mul(front,j*access.half[1]))));
  return {center,origin,right,front,yaw,half,anchor,corners,access,step,anchorOnRoad:closest(anchor,road.a,road.b).distance<EPS*3,box:[Math.min(...envelope.map(v=>v[0])),Math.max(...envelope.map(v=>v[0])),Math.min(...envelope.map(v=>v[1])),Math.max(...envelope.map(v=>v[1]))]};
 }
-function rectOverlap(a,b,margin=CLEAR){
- const d=sub(b.center,a.center);
- for(const axis of [a.right,a.front,b.right,b.front]){
-  const extent=t=>Math.abs(dot(axis,t.right))*t.half[0]+Math.abs(dot(axis,t.front))*t.half[1];
-  if(Math.abs(dot(axis,d))>=extent(a)+extent(b)+margin-EPS)return false;
- }
- return true;
-}
-function roadRectDistance(r,t){
- const local=p=>{const u=sub(p,t.center);return [dot(u,t.right),dot(u,t.front)]};
- const a=local(r.a),b=local(r.b),[x,z]=t.half,corners=[[-x,-z],[x,-z],[x,z],[-x,z]];
- if([a,b].some(p=>Math.abs(p[0])<=x&&Math.abs(p[1])<=z))return 0;
- return Math.min(...corners.map((p,i)=>segmentDistance(a,b,p,corners[(i+1)%4])));
-}
 function roadFitsRoad(a,b){
  if(segmentDistance(a.a,a.b,b.a,b.b)>=2*ROAD_HALF+CLEAR-EPS)return true;
  // Junctions must be real centreline connections, not parallel overlaps
@@ -79,7 +52,6 @@ function roadFitsRoad(a,b){
  const connected=[a.a,a.b].some(p=>closest(p,b.a,b.b).distance<EPS*3)||[b.a,b.b].some(p=>closest(p,a.a,a.b).distance<EPS*3);
  return connected&&closest(mul(add(a.a,a.b),.5),b.a,b.b).distance>=ROAD_HALF*.95;
 }
-const pad=(b,v)=>[b[0]-v,b[1]+v,b[2]-v,b[3]+v];
 function stateFrom(plan){
  const roads=[...plan.roads],places=[...plan.places],byRoad=new Map(),roadIndex=spatial(),placeIndex=spatial(),placements=new Map(),styleCount=new Map(),streetPlaces=new Map(),opportunities=new Map(),opportunityIndex=spatial();
  let blueprint=plan.blueprint??null;

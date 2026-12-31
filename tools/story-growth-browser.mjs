@@ -10,7 +10,7 @@ const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
-const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html',errors=[];
+const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?layout=story',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
@@ -66,10 +66,10 @@ try{
  await page.reload();await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)===n,first.roads.length);
  assert.deepEqual(await read(),first);
  console.log('Story brush actual touch:',first.roads.length,first.places.length,'then',second.roads.length,second.places.length,'branches, valid save, pinch and undo.');
- await page.goto(url+'?example=little-town',{waitUntil:'load'});await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.roads)>70);
+ await page.goto(url+'&example=little-town',{waitUntil:'load'});await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.roads)>70);
  await page.waitForTimeout(750);await page.screenshot({path:resolve(root,'test-results/story-growth-portrait.png')});
  const desktop=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});
- desktop.on('pageerror',e=>errors.push(e.message));await desktop.goto(url+'?example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.roads)>70);
+ desktop.on('pageerror',e=>errors.push(e.message));await desktop.goto(url+'&example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.roads)>70);
  await desktop.waitForTimeout(850);await desktop.screenshot({path:resolve(root,'test-results/story-growth-showcase.png')});
  const saved=await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-story-showcase-v2')));assert.deepEqual(loadGrowthPlan(saved),saved);
  console.log('Showcase',saved.roads.length,saved.places.length,saved.places.filter(p=>p.kind==='house').length,await desktop.locator('#town').evaluate(e=>({...e.dataset})));

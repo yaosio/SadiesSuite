@@ -44,7 +44,8 @@ try{
   return committed;
  }
  await buildThenPinch();
- await page.locator('#undo').tap();assert.deepEqual(await read(),first,'one undo restores the pre-swipe town');
+ // Let native touch navigation release its gesture before the next tap.
+ await page.waitForTimeout(150);await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-growth-town-v1')))===JSON.stringify(p),first);assert.deepEqual(await read(),first,'one undo restores the pre-swipe town');
  await page.locator('#home').tap();await page.waitForTimeout(300);
  const committed=await buildThenPinch();
  await page.reload({waitUntil:'load'});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)===n,committed.roads.length);
