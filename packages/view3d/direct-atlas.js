@@ -1,7 +1,7 @@
 // Extreme zoom is a deliberately simplified cartographic view of actual
 // authored places and paths, not invented buildings or substitute model data.
-import {cameraFrame,orthographicProjector} from '../camera/index.js?v=0.15.1';
-import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS} from '../model/index.js?v=0.15.1';
+import {cameraFrame,orthographicProjector} from '../camera/index.js?v=0.15.2';
+import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS} from '../model/index.js?v=0.15.2';
 const START=.105,FULL=.035,clamp=t=>Math.max(0,Math.min(1,t));
 export function atlasAmount(zoom){const t=clamp((START-zoom)/(START-FULL));return t*t*(3-2*t)}
 const colors={cream:'#ad8051',coral:'#be6c61',sage:'#688e58',azure:'#568da1',plum:'#9272b4',ochre:'#c48d38'};
@@ -17,7 +17,7 @@ function footprint(p){
  });
  const t=directPlacement(p);value={cells,center:t.center,corners:t.corners};cache.set(p,value);return value
 }
-const bounds=points=>[Math.min(...points.map(p=>p[0])),Math.max(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[1]))];
+function bounds(points){let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const p of points){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}return [a,b,c,d]}
 const visible=(b,w,h,pad=8)=>b[1]>=-pad&&b[0]<=w+pad&&b[3]>=-pad&&b[2]<=h+pad;
 function path(ctx,vertices){ctx.moveTo(...vertices[0]);for(const v of vertices.slice(1))ctx.lineTo(...v);ctx.closePath()}
 export function createDirectAtlas(canvas){

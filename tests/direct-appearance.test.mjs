@@ -25,6 +25,7 @@ test('appearance survives extending, supported storeys, connected curved homes, 
    const p=base(style,variant,foot),d=buildDirectAssetDetails(p);
    assert.ok(d.cells.every(c=>c.appearance===variant),'valid appearance must not silently fall back');
    assert.ok(roofSig(d).length>0);assert.equal(d.cells.length,p.cells.length+(p.upper?.length??0));
+   const door=Object.values(d.owners).find(o=>o.part==='door'),entry=directDoor(p).entry;assert.deepEqual(entry.cell,[door.x,door.z]);assert.equal(entry.face,door.face.axis+':'+door.face.sign);
    if(style==='townhouse'&&[1,4].includes(variant)&&foot.upper)assert.ok(Object.values(d.owners).some(o=>o.part==='balcony-rail'));
   }
   const p=base(style,variant,footprints[0]),d=buildDirectAssetDetails(p,{furnished:true});assert.ok(d.cells.every(c=>c.appearance===variant));assert.ok(d.model.pieces.some(piece=>d.owners[piece.id].part.startsWith('furniture-')));

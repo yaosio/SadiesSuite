@@ -104,8 +104,14 @@ export function legacyDirectHomeRooms(p){
  const oldEntry=cells.find(c=>typeof c.entry==='string'),swap=target.roomUse!=='common'&&oldEntry&&!common.has(key(oldEntry))?new Set(interiorRoomCells(cells,oldEntry).map(key)):new Set();
  return cells.map(c=>c.y?c:({...c,entry:c===target?p.entry.face:null,...(common.has(key(c))?{roomUse:'common'}:swap.has(key(c))?{roomUse:target.roomUse}: {})}));
 }
+// An unpinned entry depends on the local ground-room recipe, not world
+// position, curvature, path state or upper floors. Reuse its exact result
+// across moved/bent copies of the same footprint; keep the cache bounded.
+const entryCache=new Map();
 export function directEntry(p){
  if(p.entry)return p.entry;
- const c=directHomeRooms(p).find(c=>typeof c.entry==='string');
- return c?{cell:[c.x,c.z],face:c.entry}:null;
+ const key=JSON.stringify([p.style,p.variant,p.cells]);if(entryCache.has(key))return entryCache.get(key);
+ const c=directHomeRooms({...p,upper:[]}).find(c=>typeof c.entry==='string'),entry=c?Object.freeze({cell:Object.freeze([c.x,c.z]),face:c.entry}):null;
+ entryCache.set(key,entry);if(entryCache.size>256)entryCache.delete(entryCache.keys().next().value);
+ return entry
 }

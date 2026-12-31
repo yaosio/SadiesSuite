@@ -15,7 +15,7 @@ const boxesMeet=(a,b)=>a[0]<=b[1]&&a[1]>=b[0]&&a[2]<=b[3]&&a[3]>=b[2];
 export function spatial(step=5){
  const bins=new Map(),key=(x,z)=>x+':'+z;
  function visit(box,fn){for(let x=Math.floor(box[0]/step);x<=Math.floor(box[1]/step);x++)for(let z=Math.floor(box[2]/step);z<=Math.floor(box[3]/step);z++)fn(key(x,z))}
- return {add(value,box){const item={value,box};visit(box,k=>{if(!bins.has(k))bins.set(k,[]);bins.get(k).push(item)})},query(box){const visited=new Set(),out=[];visit(box,k=>{for(const a of bins.get(k)??[])if(!visited.has(a)){visited.add(a);if(boxesMeet(a.box,box))out.push(a.value)}});return out}};
+ return {add(value,box){const item={value,box};visit(box,k=>{if(!bins.has(k))bins.set(k,[]);bins.get(k).push(item)});return item},remove(item){visit(item.box,k=>{const bin=bins.get(k);if(!bin)return;const i=bin.indexOf(item);if(i>=0)bin.splice(i,1);if(!bin.length)bins.delete(k)})},query(box){const visited=new Set(),out=[];visit(box,k=>{for(const a of bins.get(k)??[])if(!visited.has(a)){visited.add(a);if(boxesMeet(a.box,box))out.push(a.value)}});return out}};
 }
 export function rect(center,right,front,half){
  const corners=[];for(const i of [-1,1])for(const j of [-1,1])corners.push(add(center,add(mul(right,i*half[0]),mul(front,j*half[1]))));
