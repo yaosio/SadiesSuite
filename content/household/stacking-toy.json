@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "stacking-toy",
+  "foot": [
+    0.3,
+    0.3
+  ],
+  "height": 0.5,
+  "parts": [
+    {
+      "name": "stack-base",
+      "shape": "cylinder",
+      "size": [
+        0.3,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "stack-middle",
+      "shape": "cylinder",
+      "size": [
+        0.25,
+        0.125,
+        0.25
+      ],
+      "position": [
+        0,
+        0.1875,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "stack-upper",
+      "shape": "cylinder",
+      "size": [
+        0.2,
+        0.125,
+        0.2
+      ],
+      "position": [
+        0,
+        0.3125,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "stack-cap",
+      "shape": "dome",
+      "size": [
+        0.15,
+        0.125,
+        0.15
+      ],
+      "position": [
+        0,
+        0.4375,
+        0
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

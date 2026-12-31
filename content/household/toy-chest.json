@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "toy-chest",
+  "foot": [
+    0.64,
+    0.43
+  ],
+  "height": 0.43,
+  "parts": [
+    {
+      "name": "toy-chest-body",
+      "shape": "block",
+      "size": [
+        0.62,
+        0.305,
+        0.41
+      ],
+      "position": [
+        0,
+        0.1525,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "toy-chest-lid",
+      "shape": "slab",
+      "size": [
+        0.64,
+        0.125,
+        0.43
+      ],
+      "position": [
+        0,
+        0.3675,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 4,
+      "points": [
+        [
+          380,
+          600
+        ],
+        [
+          644,
+          600
+        ],
+        [
+          644,
+          423
+        ],
+        [
+          380,
+          423
+        ],
+        [
+          380,
+          600
+        ]
+      ],
+      "color": "#f7e7cc",
+      "width": 38
+    },
+    {
+      "part": 1,
+      "face": 3,
+      "points": [
+        [
+          125,
+          125
+        ],
+        [
+          899,
+          125
+        ],
+        [
+          899,
+          899
+        ],
+        [
+          125,
+          899
+        ],
+        [
+          125,
+          125
+        ]
+      ],
+      "color": "#f7e7cc",
+      "width": 34
+    }
+  ],
+  "spots": {
+    "top": {
+      "part": 1,
+      "allows": [
+        "toy-rocket",
+        "stacking-toy",
+        "book",
+        "cup"
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
-import {householdSpecs} from './household-objects.js?v=0.9.39';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.39';
+import {householdSpecs} from './household-objects.js?v=0.9.40';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.40';
 // Room accents are small, reusable semantic assets. All coordinates are
 // continuous in the same entrance-relative frame as the furnished room.
 export const accentSpecs=Object.freeze({

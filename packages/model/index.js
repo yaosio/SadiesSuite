@@ -1,12 +1,12 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.39';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.39';
-import {contactPlane,collar} from './curved-join.js?v=0.9.39';
-import {aabbGridSeparated} from './aabb-certificate.js?v=0.9.39';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.39';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.39';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.39';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.39';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.39';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.40';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.40';
+import {contactPlane,collar} from './curved-join.js?v=0.9.40';
+import {aabbGridSeparated} from './aabb-certificate.js?v=0.9.40';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.40';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.40';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.40';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.40';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.40';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -1150,20 +1150,20 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.9.39';
+export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.9.40';
 
 export function planInteriorZone(town,cell,hit,seed,options){return planZone(town,cell,hit,seed,halfExtents,options)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.39';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.40';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.39';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.40';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.39';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.40';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.39';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.40';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1182,18 +1182,18 @@ export function buildHouseholdObject(kind,finishes={}){
  return Object.freeze({model,surfaces});
 }
 
-export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.39';
+export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.40';
 
-export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.9.39';
+export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.9.40';
 
 
 // A whole planned storey can be furnished as one undoable transaction. Plan
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.9.39';
-import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.9.39';
-import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.9.39';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.9.40';
+import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.9.40';
+import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.9.40';
 export function furnishPlannedFloor(cells,target,seed){
  if(!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid floor.');
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid furnishing seed.');
@@ -1211,7 +1211,7 @@ export function furnishPlannedFloor(cells,target,seed){
   const theme=themeFromSeed(nextSeed()),privateRoom=initial.roomUse==='bedroom',bathroom=initial.roomUse==='bathroom';
   // A small private bedroom needs a bed; a common area gets complementary
   // living/dining/kitchen uses. Larger rooms may accept a study as well.
-  const desired=bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?['study']:[])]:['living','kitchen','dining',...(room.length>3?['study']:[]),'reading-nook'];
+  const desired=bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?(theme%2?['play-nook','study']:['study','play-nook']):[])]:['living','kitchen','dining',...(room.length>3?(theme%2?['play-nook','study']:['study','play-nook']):[]),'reading-nook'];
   const maxGroups=bathroom?1:Math.min(privateRoom?2:4,room.length+1);let placed=0;
   // Sample actual room-cell centers. The shared planner finds continuous
   // positions near them, respecting furniture, doors and partition walls.
@@ -1239,4 +1239,4 @@ export function furnishPlannedFloor(cells,target,seed){
  return cells.map(c=>changed.get(key(c))??c);
 }
 
-export {planToyNeighborhood} from './neighborhood.js?v=0.9.39';
+export {planToyNeighborhood} from './neighborhood.js?v=0.9.40';

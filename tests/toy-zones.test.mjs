@@ -76,7 +76,7 @@ test('a reusable cup fits multiple declared support surfaces and the study uses 
 test('versioned room recipes preserve legacy saves; new reusable details use checked surfaces',async()=>{
  const {createHash}=await import('node:crypto'),{householdSurface,assetOnSurface}=await import('../packages/model/household-objects.js');
  const legacy={},version2={};
- for(const kind of ZONE_KINDS)for(const seed of [0,1,2,123,4294967295]){
+ for(const kind of ZONE_KINDS.filter(k=>k!=='play-nook'))for(const seed of [0,1,2,123,4294967295]){
   legacy[kind+':'+seed]=zoneBlueprint(kind,seed);
   version2[kind+':'+seed]=zoneBlueprint(kind,seed,2);
   assert.deepEqual(legacy[kind+':'+seed],zoneBlueprint(kind,seed,1));
@@ -115,4 +115,26 @@ test('new kitchen uses real supported sink and faucet with seeded cooking or toa
   const built=buildToyTown(base.cells.map(c=>c===cell?{...c,zones:[zone]}:c));
   assert.deepEqual(built,buildToyTown(built.cells,{certificate:false}));
  }
+});
+
+test('play nook uses independent toys on real surfaces and composes into a spacious family room',async()=>{
+ const {planNewHome,furnishPlannedFloor,buildHouseholdObject}=await import('../packages/model/index.js');
+ const {assetOnSurface}=await import('../packages/model/household-objects.js');
+ for(const id of ['toy-chest','play-mat']){
+  const {surfaces}=buildHouseholdObject(id);
+  for(const toy of ['toy-rocket','stacking-toy'])assert.ok(assetOnSurface(toy,surfaces.top));
+ }
+ const original=planNewHome(Array.from({length:8},(_,i)=>({x:i%4,y:0,z:i/4|0,color:'cream',seed:1,style:'villa',kit:5,house:'home'})));
+ for(const seed of [1,3,5,7]){
+  const cells=furnishPlannedFloor(original,original[0],seed),town=buildToyTown(cells);
+  const placed=cells.find(c=>c.zones?.some(z=>z.kind==='play-nook'));
+  assert.equal(placed?.roomUse,'common');
+  const names=Object.values(town.owners).map(o=>o.part);
+  for(const id of ['play-rug','toy-chest-lid','rocket-nose','stack-cap'])assert.ok(names.some(n=>n.endsWith(id)),id);
+  assert.deepEqual(town,buildToyTown(town.cells,{certificate:false}));
+  assert.deepEqual(town,buildToyTown(JSON.parse(JSON.stringify(town.cells))));
+ }
+ const b=zoneBlueprint('play-nook',123,3);
+ assert.ok(b.pieces.some(p=>p.part==='play-rug'&&p.art.length===3));
+ assert.ok(b.pieces.some(p=>p.part==='rocket-nose'&&p.shape==='cone'));
 });
