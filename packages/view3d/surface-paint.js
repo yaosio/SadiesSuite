@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {surfaceProjection} from '../model/index.js?v=0.9.1';
+import {surfaceProjection} from '../model/index.js?v=0.9.2';
 
 // Separate paint atlas: six non-overlapping directional islands. The base
 // mesh keeps its original repeated wood/stone/plaster UVs and material.
@@ -37,26 +37,42 @@ function paintAtlas(canvas,art){
 // Shared atlas geometry per primitive; unique small transparent texture only
 // for a painted instance. No new renderer resources for unpainted pieces.
 export function createSurfacePainter(){
- const geometries=new Map(),layers=new Map();
+ const geometries=new Map(),layers=new Map(),atlases=new Map();
+ // The art content, not the mesh ID, defines a texture. Identical window
+ // strokes and copied objects share one immutable atlas until edited.
+ function acquire(key,art){
+  let entry=atlases.get(key);
+  if(!entry){
+   const canvas=document.createElement('canvas');canvas.width=atlasW;canvas.height=atlasH;
+   paintAtlas(canvas,art);
+   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
+   const material=new THREE.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.86,metalness:0,transparent:true,opacity:.96,depthWrite:false,alphaTest:.01,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+   entry={key,texture,material,refs:0};atlases.set(key,entry);
+  }
+  entry.refs++;return entry;
+ }
+ function release(entry){
+  if(--entry.refs===0){entry.texture.dispose();entry.material.dispose();atlases.delete(entry.key)}
+ }
  function remove(mesh){
   const layer=layers.get(mesh);if(!layer)return;
-  mesh.remove(layer.overlay);layer.texture.dispose();layer.material.dispose();layers.delete(mesh)
+  mesh.remove(layer.overlay);release(layer.entry);layers.delete(mesh)
  }
  function update(mesh,art=[]){
   if(!art.length){remove(mesh);return}
   if(typeof document==='undefined')return;
   const key=JSON.stringify(art);let layer=layers.get(mesh);
-  if(!layer){
+  if(layer?.entry.key===key)return;
+  const entry=acquire(key,art);
+  if(layer){
+   layer.overlay.material=entry.material;release(layer.entry);layer.entry=entry;
+  }else{
    let geometry=geometries.get(mesh.geometry);
    if(!geometry){geometry=paintGeometryFrom(mesh.geometry);geometries.set(mesh.geometry,geometry)}
-   const canvas=document.createElement('canvas');canvas.width=atlasW;canvas.height=atlasH;
-   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
-   const material=new THREE.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.86,metalness:0,transparent:true,opacity:.96,depthWrite:false,alphaTest:.01,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-   const overlay=new THREE.Mesh(geometry,material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
-   layer={canvas,texture,material,overlay,key:null};layers.set(mesh,layer)
+   const overlay=new THREE.Mesh(geometry,entry.material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
+   layers.set(mesh,{overlay,entry});
   }
-  if(layer.key!==key){paintAtlas(layer.canvas,art);layer.texture.needsUpdate=true;layer.key=key}
  }
  function dispose(){for(const mesh of [...layers.keys()])remove(mesh);for(const geo of geometries.values())geo.dispose();geometries.clear()}
- return Object.freeze({update,remove,dispose})
+ return Object.freeze({update,remove,dispose});
 }

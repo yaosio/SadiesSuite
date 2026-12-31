@@ -125,3 +125,10 @@ For a promising idea, first make the smallest convincing demo, test with the own
 - First smart part to prototype: a doorway that can transform a compatible block into a genuinely hollow room. It must keep the shell editable and undoable, respect collision, and never silently destroy artwork.
 
 *Last updated: 2026-12-30. Related: [initial design](workshop.md), [art direction](art-style.md), [architecture](architecture.md).*
+
+## Toy box beyond houses (ideas, not all commitments)
+
+- Select a category rather than selecting individual mesh primitives: Houses, Gardens, Fences, Paths/Ground, Furniture and Decorations. Each category gets a short, context-aware placement recipe and a clear preview.
+- Fence brush follows chosen boundaries with sensible gaps/gates; ground/path brush joins adjacent paths; gardens fill an empty patch with coordinated plantings. Furniture and ornaments choose compatible surfaces, while respecting geometry and the child's choices.
+- A playful "Silly" setting can intentionally suggest surprising colors or placements while retaining valid geometry; sensible placement should be a helpful default, not a creativity prison.
+- Shared editable Workshop primitives/materials/assets remain the single source of truth. AI can still build precisely using the same API. Avoid introducing the Map Editor or Clubhouse before the toy's interaction, performance and art direction are proven.

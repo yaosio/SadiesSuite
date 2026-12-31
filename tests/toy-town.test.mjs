@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildToyTown,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile} from '../packages/model/index.js';
+import {buildToyTown,deriveJoinState,loadDocument,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile} from '../packages/model/index.js';
 const cell=(x=0,y=0,z=0,seed=12345)=>({x,y,z,seed,color:'cream',house:'house-a'});
 test('smart door makes an editable hollow room on all four sides in one undo',()=>{
  for(const axis of [0,2])for(const sign of [-1,1]){
@@ -48,4 +48,10 @@ test('one wall can change appearance without changing its neighbors, layout or r
  assert.ok(parts(different,chosen).some(p=>p.color==='coral'));
  assert.throws(()=>buildToyTown([{...cell(),walls:{bad:{color:'coral',seed:0}}}]));
  assert.throws(()=>buildToyTown([{...cell(),walls:{'0:1':{color:'nope',seed:0}}}]));
+});
+
+test('transient worker join state equals joins derived after document transfer',()=>{
+ const t=buildToyTown([cell(),cell(1),cell(0,1)]);
+ const message=structuredClone({model:t.model,joins:deriveJoinState(t.model)});
+ assert.deepEqual(message.joins,deriveJoinState(loadDocument(message.model)));
 });

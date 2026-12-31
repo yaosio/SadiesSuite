@@ -1,46 +1,41 @@
-import {buildToyTown,loadDocument,makePiece,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.1';
+import {buildToyTown,deriveJoinState,loadDocument,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.2';
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.1';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.1';
-const $=id=>document.getElementById(id),canvas=$('town'),storage='sadies-toy-town-v1';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.2';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.2';
+const $=id=>document.getElementById(id),canvas=$('town'),storage='sadies-toy-town-v1',backupKey='sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
-const hints={build:'Tap ground, a wall or a roof to choose what to build.',reroll:'Tap a house to change its look and layout.',erase:'Tap a room to choose what to remove.',look:'Drag to look around. Pinch to zoom.'};
-let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom()}),mode='build',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,selection=null,ghost=null,busy=false,queued=false,lastDrawn=null;
+const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',look:'Drag to look around. Pinch to zoom.'};
+let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom()}),mode='build',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null;
 const mobile=matchMedia('(pointer:coarse)').matches;
-const adapter=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true});
+function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
-function draw(){adapter.draw(view,town.model,selection?.id??null,ghost);lastDrawn=town.model}
+function draw(){
+  getAdapter().draw(view,town.model,null,null,null,town.joins);lastDrawn=town.model;
+  if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
+}
 function refresh(){
  for(const m of ['build','reroll','erase','look'])$(m).setAttribute('aria-pressed',String(mode===m));
- $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;
+ $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;
  $('room-count').textContent=town.cells.length?town.cells.length+(town.cells.length===1?' room':' rooms'):'';
- $('welcome').hidden=town.cells.length>0||!!selection||busy||mode!=='build';
+ $('welcome').hidden=town.cells.length>0||busy||mode!=='build';
  $('color-dot').style.background=paints[color];
  for(const b of $('colors').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.color===color));
  canvas.setAttribute('aria-label','Toy town, '+town.cells.length+' rooms');
- $('mode-hint').textContent=hints[mode];$('mode-hint').hidden=!!selection||busy||!town.cells.length;
- $('choice').hidden=!selection||busy;
- if(selection){
-  $('choice-label').textContent=selection.label==='Change wall'?'Update this wall only':selection.label==='Make house'?'Your new little house':selection.label==='Add room'?'Grow sideways':selection.label==='Add floor'?'Grow upwards':selection.label==='Change house'?'Try a new look':'Ready to remove?';
-  $('confirm-action').textContent=selection.label;
-  $('confirm-action').disabled=!selection.plan;
-  $('change-wall').hidden=!selection.wall;
- }
+ $('mode-hint').textContent=hints[mode];$('mode-hint').hidden=busy||!town.cells.length;
  $('building').hidden=!busy;$('town').setAttribute('aria-busy',String(busy));
  schedule();
 }
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(paintTimer);paintTimer=setTimeout(()=>$('notice').hidden=true,2600)}
-function clearSelection(){selection=null;ghost=null}
-function setMode(m){clearSelection();if(m==='look')view=viewCommand(view,{type:'mode',mode:'free'});mode=m;refresh()}
+function setMode(m){if(m==='look')view=viewCommand(view,{type:'mode',mode:'free'});mode=m;refresh()}
 function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(town.cells))}catch{notice('Save a copy to keep your toy.')}}
 let worker=null,requestId=0,pending=null;
 function workerUnavailable(){
  worker?.terminate();worker=null;
- if(pending){const p=pending;pending=null;afterPaint(()=>{try{p.resolve(buildToyTown(p.cells))}catch(error){p.reject(error)}})}
+ if(pending){const p=pending;pending=null;afterPaint(()=>{try{const built=buildToyTown(p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.1',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.2',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -51,9 +46,10 @@ function backgroundBuild(cells){
   if(worker){try{worker.postMessage({id,cells})}catch{workerUnavailable()}}else workerUnavailable();
  });
 }
-async function replace(cells,{remember=true,persist=true}={}){
+async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!'}={}){
  if(busy)return false;
- const before=town.cells;busy=true;clearSelection();refresh();
+ const before=town.cells;busy=true;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
+ $('building-status').textContent=label;$('building').style.left='50%';$('building').style.top='50%';refresh();
  try{
   const result=await backgroundBuild(cells);
   town={...result,model:loadDocument(result.model)};
@@ -62,7 +58,7 @@ async function replace(cells,{remember=true,persist=true}={}){
   // Keep the animated dust visible until the new model has rendered.
   refresh();await new Promise(resolve=>afterPaint(resolve));return true;
  }catch(error){notice(error.message||'Could not build here.');return false}
- finally{busy=false;refresh()}
+ finally{busy=false;workAnchor=null;refresh()}
 }
 const by=(x,y,z)=>town.cells.find(c=>c.x===x&&c.y===y&&c.z===z);
 const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
@@ -80,47 +76,38 @@ function ownerCell(hit){
  if(owner.part==='roof'){const x=Math.round(hit.point[0]/TOWN_CELL),z=Math.round(hit.point[2]/TOWN_CELL);if(by(x,t.y,z)){t.x=x;t.z=z}}
  return {owner,t};
 }
-function makeGhost(cells){return cells.map(c=>({...makePiece('block','azure'),size:[TOWN_CELL,TOWN_STORY,TOWN_CELL],position:[c.x*TOWN_CELL,c.y*TOWN_STORY+TOWN_STORY/2,c.z*TOWN_CELL]}))}
-function chooseAt(x,y){
+const site=c=>[c.x*TOWN_CELL,c.y*TOWN_STORY+.25,c.z*TOWN_CELL];
+function actAt(x,y){
  if(busy||mode==='look')return;
- if(lastDrawn!==town.model)draw();
- const hit=adapter.hitTest(x,y);clearSelection();if(!hit){refresh();return}
+ if(!adapter||lastDrawn!==town.model)draw();
+ const hit=adapter.hitTest(x,y);if(!hit)return;
  const located=ownerCell(hit),cell=located?.t,owner=located?.owner;
- if(mode==='erase'||mode==='reroll'){
-  if(!cell){refresh();return}
-  if(mode==='erase'){
-   const rest=town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y));
-   selection={id:hit.id,label:town.cells.length-rest.length>1?'Remove rooms above':'Remove room',plan:rest};
-  }else{
-   const selected=by(cell.x,cell.y,cell.z),seed=freshSeed(),members=town.cells.filter(c=>c.house===selected.house),rest=town.cells.filter(c=>c.house!==selected.house);
-   const anchor=members.slice().sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x)[0];
-   const plan=anchor.y===0?[...rest,...housePlan(anchor,seed,selected.house,selected.color,rest)]:null;
-   // Do not remove authored support of other houses. Reroll details if unsafe.
-   const supported=plan&&plan.every(c=>c.y===0||plan.some(p=>p.x===c.x&&p.z===c.z&&p.y===c.y-1));
-   selection={id:hit.id,label:'Change house',plan:supported?plan:[...rest,...members.map(c=>({...c,seed}))]};
+ if(mode==='erase'){
+  if(!cell)return;
+  replace(town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y)),{anchor:site(cell),label:'Sadie is removing a room'});return;
+ }
+ if(mode==='reroll'){
+  if(!cell)return;
+  if(owner.face){
+   const k=owner.face.axis+':'+owner.face.sign;
+   const plan=town.cells.map(c=>same(c,cell)?{...c,walls:{...c.walls,[k]:{color,seed:freshSeed()}}}:c);
+   replace(plan,{anchor:hit.point,label:'Sadie is changing this wall'});return;
   }
-  refresh();return;
+  const selected=by(cell.x,cell.y,cell.z),seed=freshSeed(),members=town.cells.filter(c=>c.house===selected.house),rest=town.cells.filter(c=>c.house!==selected.house);
+  const anchor=members.slice().sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x)[0];
+  const plan=anchor.y===0?[...rest,...housePlan(anchor,seed,selected.house,selected.color,rest)]:null;
+  const supported=plan&&plan.every(c=>c.y===0||plan.some(p=>p.x===c.x&&p.z===c.z&&p.y===c.y-1));
+  replace(supported?plan:[...rest,...members.map(c=>({...c,seed}))],{anchor:site(cell),label:'Sadie is making a surprise house'});return;
  }
  let t,label;
  if(!owner){t={x:Math.round(hit.point[0]/TOWN_CELL),y:0,z:Math.round(hit.point[2]/TOWN_CELL)};label=nearby(t)?'Add room':'Make house'}
  else if(owner.face){const {axis,sign}=owner.face;t=axis===0?{...cell,x:cell.x+sign}:{...cell,z:cell.z+sign};label='Add room'}
  else if(owner.part==='roof'||hit.normal[1]>.6){t={...cell,y:cell.y+1};label='Add floor'}
  else{const [nx,,nz]=hit.normal;t=Math.abs(nx)>Math.abs(nz)?{...cell,x:cell.x+Math.sign(nx)}:{...cell,z:cell.z+Math.sign(nz)};label='Add room'}
- const wall=owner?.face?{cell,face:owner.face}:null;
- let plan=null;
- if(!by(t.x,t.y,t.z)&&Math.abs(t.x)<=12&&Math.abs(t.z)<=12&&t.y<=4&&town.cells.length<MAX_TOWN_CELLS&&(t.y===0||by(t.x,t.y-1,t.z))){
-  const seed=freshSeed(),house='h'+seed+'_'+t.x+'_'+t.z+'_'+t.y;
-  const additions=label==='Make house'?housePlan(t,seed,house,color,town.cells):[{...t,seed,house,color}];
-  plan=[...town.cells,...additions];ghost=makeGhost(additions);
- }
- if(!plan&&!wall){notice('Choose a clear spot with room to build.');refresh();return}
- selection={id:hit.id,label,plan,wall};refresh();
-}
-function changeWall(){
- const target=selection?.wall;if(!target||busy)return;
- const {cell,face}=target,k=face.axis+':'+face.sign;
- const plan=town.cells.map(c=>same(c,cell)?{...c,walls:{...c.walls,[k]:{color,seed:freshSeed()}}}:c);
- selection={id:selection.id,label:'Change wall',plan,wallTarget:target};ghost=null;refresh();
+ if(by(t.x,t.y,t.z)||Math.abs(t.x)>12||Math.abs(t.z)>12||t.y>4||town.cells.length>=MAX_TOWN_CELLS||(t.y>0&&!by(t.x,t.y-1,t.z))){notice('Choose a clear spot with room to build.');return}
+ const seed=freshSeed(),house='h'+seed+'_'+t.x+'_'+t.z+'_'+t.y;
+ const additions=label==='Make house'?housePlan(t,seed,house,color,town.cells):[{...t,seed,house,color}];
+ replace([...town.cells,...additions],{anchor:site(t),label:label==='Make house'?'Sadie is making a house':label==='Add floor'?'Sadie is adding a floor':'Sadie is adding a room'});
 }
 function dimensions(){return {w:Math.max(1,canvas.clientWidth),h:Math.max(1,canvas.clientHeight)}}
 function pan(dx,dy){const {w,h}=dimensions(),u=cameraFrame(view,w/h).verticalSpan/h;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
@@ -129,7 +116,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false});
  if(pointers.size===1)multi=false;
- else if(pointers.size===2){multi=true;clearSelection();refresh()}
+ else if(pointers.size===2){multi=true;refresh()}
 });
 canvas.addEventListener('pointermove',e=>{
  const old=pointers.get(e.pointerId);if(!old)return;
@@ -138,24 +125,26 @@ canvas.addEventListener('pointermove',e=>{
  pointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY,moved});
  if(pointers.size!==1||multi||!moved)return;
  if(mode==='look'){view=viewCommand(view,{type:'orbit',yaw:-(e.clientX-old.x)*.008,pitch:(e.clientY-old.y)*.006});schedule()}
- else{if(selection){clearSelection();refresh()}pan(e.clientX-old.x,e.clientY-old.y)}
+ else pan(e.clientX-old.x,e.clientY-old.y)
 });
 function end(e,cancelled){
  const p=pointers.get(e.pointerId);if(!p)return;
- if(!cancelled&&!multi&&!p.moved&&pointers.size===1)chooseAt(e.clientX,e.clientY);
+ if(!cancelled&&!multi&&!p.moved&&pointers.size===1)actAt(e.clientX,e.clientY);
  pointers.delete(e.pointerId);if(!pointers.size)multi=false;
 }
 canvas.addEventListener('pointerup',e=>end(e,false));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));
 canvas.addEventListener('wheel',e=>{e.preventDefault();view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015)});schedule()},{passive:false});
 for(const m of ['build','reroll','erase','look'])$(m).onclick=()=>setMode(m);
-$('confirm-action').onclick=()=>{if(selection?.plan)replace(selection.plan)};
-$('change-wall').onclick=changeWall;
-$('cancel-choice').onclick=()=>{clearSelection();refresh()};
+$('new-town').onclick=async()=>{
+ if(busy||!town.cells.length)return;
+ try{localStorage.setItem(backupKey,JSON.stringify(town.cells))}catch{}
+ if(await replace([],{label:'Sadie is clearing the town'})){view=viewCommand(initialView(),{type:'zoom',factor:initialZoom()});setMode('build');notice('New town! Undo brings the old town back.')}
+};
 $('undo').onclick=async()=>{if(history.length&&!busy&&await replace(history.at(-1),{remember:false})){history.pop();refresh()}};
-$('home').onclick=()=>{clearSelection();view=viewCommand(initialView(mode==='look'?'free':'restricted'),{type:'zoom',factor:initialZoom()});refresh()};
+$('home').onclick=()=>{view=viewCommand(initialView(mode==='look'?'free':'restricted'),{type:'zoom',factor:initialZoom()});refresh()};
 $('color').onclick=()=>{$('colors').hidden=!$('colors').hidden;$('color').setAttribute('aria-expanded',String(!$('colors').hidden))};
-for(const name of Object.keys(paints)){const b=document.createElement('button');b.dataset.color=name;b.style.background=paints[name];b.setAttribute('aria-label',name+' walls');b.onclick=()=>{color=name;$('colors').hidden=true;$('color').setAttribute('aria-expanded','false');if(mode!=='build')setMode('build');else if(selection?.wallTarget){const {cell,face}=selection.wallTarget,k=face.axis+':'+face.sign;selection.plan=selection.plan.map(c=>same(c,cell)?{...c,walls:{...c.walls,[k]:{...c.walls[k],color}}}:c);refresh()}else if(selection?.plan){const ids=new Set(town.cells.map(c=>[c.x,c.y,c.z].join(',')));selection.plan=selection.plan.map(c=>ids.has([c.x,c.y,c.z].join(','))?c:{...c,color});refresh()}else refresh()};$('colors').append(b)}
+for(const name of Object.keys(paints)){const b=document.createElement('button');b.dataset.color=name;b.style.background=paints[name];b.setAttribute('aria-label',name+' walls');b.onclick=()=>{color=name;$('colors').hidden=true;$('color').setAttribute('aria-expanded','false');refresh()};$('colors').append(b)}
 $('save').onclick=()=>{if(!town.cells.length||busy)return;downloadProjectFile(buildProjectFile('My Toy Town',town.model));notice('Open the saved file in Workshop to edit the pieces.')};
 new ResizeObserver(schedule).observe(canvas);
 refresh();
-try{const raw=localStorage.getItem(storage);if(raw)replace(JSON.parse(raw),{remember:false,persist:false})}catch{notice('Your saved toy could not be opened.')}
+try{const raw=localStorage.getItem(storage);if(raw){const cells=JSON.parse(raw);if(cells.length)replace(cells,{remember:false,persist:false,label:'Sadie is opening your town'});else{const backup=localStorage.getItem(backupKey);if(backup){history.push(JSON.parse(backup));refresh()}}}}catch{notice('Your saved toy could not be opened.')}
