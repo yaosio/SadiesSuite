@@ -1,10 +1,10 @@
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.34';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.9.34';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.9.34';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.9.34';
-import {layoutActions} from './action-layout.js?v=0.9.34';
-import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.9.34';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.35';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.9.35';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.9.35';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.9.35';
+import {layoutActions} from './action-layout.js?v=0.9.35';
+import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.9.35';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,look=false,scheduled=false;
 // Isolate v3 artwork from older cached Workshop versions, which cannot
