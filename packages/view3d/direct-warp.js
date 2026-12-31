@@ -1,8 +1,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {arcPoint} from '../model/index.js?v=0.14.1';
-const STEP=.25,EPS=1e-7;
-function lerp(a,b,t){return a.map((x,i)=>x+(b[i]-x)*t)}
-function mix(a,b,t){return {p:lerp(a.p,b.p,t),n:lerp(a.n,b.n,t),uv:lerp(a.uv,b.uv,t)}}
+const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
+const blend=(a,b,t)=>a+(b-a)*t;
+function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
 function clip(poly,x,side,axis){
  const out=[];if(!poly.length)return out;
  for(let i=0;i<poly.length;i++){
@@ -19,20 +18,38 @@ const subdivisions=new WeakMap();
 function sectionGeometry(source,matrix,axes){
  let cached=subdivisions.get(source);if(!cached){cached=new Map();subdivisions.set(source,cached)}
  const key=matrix.elements.map(n=>Math.round(n*1e7)).join(',')+':'+axes.join(',');if(cached.has(key)){const old=cached.get(key);cached.delete(key);cached.set(key,old);return old}
- const g=source.index?source.toNonIndexed():source.clone();g.applyMatrix4(matrix);
- const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),uv=g.getAttribute('uv'),points=[],normals=[],tex=[];
- const v=i=>({p:[pos.getX(i),pos.getY(i),pos.getZ(i)],n:norm?[norm.getX(i),norm.getY(i),norm.getZ(i)]:[0,1,0],uv:uv?[uv.getX(i),uv.getY(i)]:[0,0]});
- function add(v){points.push(...v.p);normals.push(...v.n);tex.push(...v.uv)}
+ // Preserve original indexed input. Transform and read each source
+ // vertex once, not again for every triangle that references it.
+ const g=source.clone();g.applyMatrix4(matrix);
+ const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),uv=g.getAttribute('uv'),points=[],normals=[],tex=[],indices=[],vertices=new Map(),index=g.index?.array;
+ const input=Array.from({length:pos.count},(_,i)=>({p:[pos.getX(i),pos.getY(i),pos.getZ(i)],n:norm?[norm.getX(i),norm.getY(i),norm.getZ(i)]:[0,1,0],uv:uv?[uv.getX(i),uv.getY(i)]:[0,0],index:undefined}));
+ // Identical Float32 position, normal and UV triples are one vertex.
+ // Hard edges and texture seams remain distinct by construction.
+ function add(v){
+  if(v.index!==undefined){indices.push(v.index);return}
+  const px=Math.fround(v.p[0]),py=Math.fround(v.p[1]),pz=Math.fround(v.p[2]),nx=Math.fround(v.n[0]),ny=Math.fround(v.n[1]),nz=Math.fround(v.n[2]),u=Math.fround(v.uv[0]),w=Math.fround(v.uv[1]),key=px+','+py+','+pz+','+nx+','+ny+','+nz+','+u+','+w;
+  let i=vertices.get(key);if(i===undefined){i=points.length/3;vertices.set(key,i);points.push(px,py,pz);normals.push(nx,ny,nz);tex.push(u,w)}v.index=i;indices.push(i)
+ }
  function bands(poly,axis){
-  const min=Math.min(...poly.map(v=>v.p[axis])),max=Math.max(...poly.map(v=>v.p[axis])),first=Math.floor(min/STEP),last=Math.max(first,Math.ceil(max/STEP)-1),out=[];
-  for(let band=first;band<=last;band++){const p=clip(clip(poly,band*STEP,1,axis),(band+1)*STEP,-1,axis);if(p.length>=3)out.push(p)}return out;
+  let min=Infinity,max=-Infinity;for(const v of poly){min=Math.min(min,v.p[axis]);max=Math.max(max,v.p[axis])}
+  const first=Math.floor(min/STEP),last=Math.max(first,Math.ceil(max/STEP)-1);
+  // Most detailed furniture triangles fit entirely inside one band.
+  // Preserve the triangle without needless polygon clipping.
+  if(first===last)return [poly];
+  const out=[];for(let band=first;band<=last;band++){let p=poly;if(band!==first)p=clip(p,band*STEP,1,axis);if(band!==last)p=clip(p,(band+1)*STEP,-1,axis);if(p.length>=3)out.push(p)}return out;
  }
- for(let i=0;i+2<pos.count;i+=3){
-  let polys=[[v(i),v(i+1),v(i+2)]];
+ const n=index?.length??pos.count;
+ for(let i=0;i+2<n;i+=3){
+  let polys=[[input[index?index[i]:i],input[index?index[i+1]:i+1],input[index?index[i+2]:i+2]]];
   for(const axis of axes)polys=polys.flatMap(p=>bands(p,axis));
-  for(const poly of polys)for(let j=1;j+1<poly.length;j++){const a=poly[0],b=poly[j],c=poly[j+1],u=b.p.map((x,i)=>x-a.p[i]),w=c.p.map((x,i)=>x-a.p[i]);if(Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])<EPS)continue;add(a);add(b);add(c)}
+  for(const poly of polys)for(let j=1;j+1<poly.length;j++){
+   const a=poly[0],b=poly[j],c=poly[j+1],ux=b.p[0]-a.p[0],uy=b.p[1]-a.p[1],uz=b.p[2]-a.p[2],wx=c.p[0]-a.p[0],wy=c.p[1]-a.p[1],wz=c.p[2]-a.p[2],cx=uy*wz-uz*wy,cy=uz*wx-ux*wz,cz=ux*wy-uy*wx;
+   if(cx*cx+cy*cy+cz*cz<EPS*EPS)continue;add(a);add(b);add(c)
+  }
  }
- g.dispose();const result={points:new Float32Array(points),normals:new Float32Array(normals),tex:new Float32Array(tex)};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
+ g.dispose();const pts=new Float32Array(points),xs=[],map=new Map(),xIndex=new Uint32Array(pts.length/3);
+ for(let i=0;i<pts.length;i+=3){const x=pts[i];let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
+ const result={points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),xs:new Float64Array(xs),xIndex,index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
 }
 const clamp01=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>t*t*(3-2*t);
@@ -47,25 +64,53 @@ export function elasticPoint(position,normal,visual){
   du=1+(progress>0&&progress<1?r*w/2.5:0),dv=sign*r*t*(dl*h+l*dh),p=[...position],n=[...normal];
  p[ai]+=sign*r*t*w;n[ai]/=du;n[bi]-=dv*n[ai];return {position:p,normal:n}
 }
-function sections(source,matrix,k,visual){
+function axesFor(k,visual){
  const axes=k?[0]:[];
  if(visual){const ai=visual.axis===0?0:2,bi=ai===0?2:0;if(!axes.includes(ai))axes.push(ai);if((!visual.openMin||!visual.openMax)&&!axes.includes(bi))axes.push(bi)}
- return sectionGeometry(source,matrix,axes)
+ return axes
+}
+// One exact trigonometric evaluation per distinct section x (many
+// vertices share each strip band), and no per-vertex vector allocation
+// on ordinary bending. Compute a conservative sphere from the same box.
+function bendCoefficients(section,k){
+ if(section.trig?.k===k)return section.trig;
+ const a=new Float64Array(section.xs.length*4);
+ for(let i=0;i<section.xs.length;i++){const x=section.xs[i],t=k*x,c=Math.cos(t),s=Math.sin(t),o=i*4;
+  a[o]=c;a[o+1]=s;a[o+2]=Math.abs(k)<ARC_EPS?x:s/k;a[o+3]=Math.abs(k)<ARC_EPS?0:-2*Math.sin(t/2)**2/k}
+ return section.trig={k,a};
+}
+export function boundsFromBox(geometry){
+ geometry.boundingSphere??=new THREE.Sphere();const box=geometry.boundingBox;
+ box.getCenter(geometry.boundingSphere.center);geometry.boundingSphere.radius=box.isEmpty()?0:box.min.distanceTo(box.max)/2;
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
+ const elastic=!!visual?.residual,coeff=elastic?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS;
+ let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
-  let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2];
-  if(visual?.residual){const e=elasticPoint([x,y,z],[nx0,ny,nz0],visual);[x,y,z]=e.position;[nx0,ny,nz0]=e.normal}
-  const t=k*x,c=Math.cos(t),s=Math.sin(t),[a,b]=arcPoint(k,x,z),u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.hypot(nx,ny,nz)||1;
+  let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
+  if(elastic){const e=elasticPoint([x,y,z],[nx0,ny,nz0],visual);[x,y,z]=e.position;[nx0,ny,nz0]=e.normal;const t=k*x;c=Math.cos(t);s=Math.sin(t);a=straight?x:s/k+z*s;b=straight?z:-2*Math.sin(t/2)**2/k+z*c}
+  else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
+  const u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   points[i]=a;points[i+1]=y;points[i+2]=b;normals[i]=nx/m;normals[i+1]=ny/m;normals[i+2]=nz/m;
+  // Use stored Float32 values so the bound contains the actual GPU mesh.
+  const px=points[i],py=points[i+1],pz=points[i+2];xmin=Math.min(xmin,px);ymin=Math.min(ymin,py);zmin=Math.min(zmin,pz);xmax=Math.max(xmax,px);ymax=Math.max(ymax,py);zmax=Math.max(zmax,pz);
  }
- position.needsUpdate=true;normal.needsUpdate=true;out.computeBoundingBox();out.computeBoundingSphere();return true
+ position.needsUpdate=true;normal.needsUpdate=true;out.boundingBox??=new THREE.Box3();out.boundingBox.min.set(xmin,ymin,zmin);out.boundingBox.max.set(xmax,ymax,zmax);boundsFromBox(out);return true;
 }
+export function prepareBendSection(source,matrix){sectionGeometry(source,matrix,[0])}
+const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null){
- const section=sections(source,matrix,k,visual),out=new THREE.BufferGeometry();
+ const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
+ geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section});out.setIndex(new THREE.BufferAttribute(section.index,1));
  out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
- if(visual){out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)}
+ out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
  fill(out,section,k,visual);return out
 }
-export function updateBentGeometry(out,source,matrix,k,visual){return fill(out,sections(source,matrix,k,visual),k,visual)}
+export function updateBentGeometry(out,source,matrix,k,visual){
+ const cached=geometrySections.get(out);
+ if(!cached||cached.source!==source||cached.axes!==axesFor(k,visual).join(',')||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
+ // Keep the live mesh's exact tessellation even if an inactive source
+ // section fell out of the bounded shared cache.
+ return fill(out,cached.section,k,visual)
+}
