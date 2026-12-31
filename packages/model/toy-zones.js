@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.23';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.24';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.23';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.23';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.23';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.24';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.24';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.24';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
@@ -97,7 +97,9 @@ export function planZone(town,cell,hit,seed,halfExtents){
  const existing=space.rooms.flatMap(c=>[...(c.zones??[]).map(z=>z.kind),...(c.furnishSeed===undefined?[]:[ZONE_KINDS[c.furnishSeed%3]])]);
  const order=existing.includes('kitchen')&&!existing.includes('dining')?['dining','living','bedroom','kitchen']:existing.includes('dining')&&!existing.includes('kitchen')?['kitchen','living','bedroom','dining']:existing.includes('living')?['dining','kitchen','bedroom','living']:existing.includes('bedroom')?['living','dining','kitchen','bedroom']:cell.y>0?['bedroom','living','dining','kitchen']:['living','kitchen','dining','bedroom'];
  if(!existing.length&&seed%3){const first=cell.y>0?['bedroom','living','dining'][seed%3]:['living','kitchen','bedroom'][seed%3];const i=order.indexOf(first);if(i>=0)order.unshift(...order.splice(i,1))}
- if(['living','bedroom','kitchen','dining'].every(k=>existing.includes(k)))order.unshift('study');
+ if(cell.roomUse==='bedroom'){order.splice(0,order.length,'bedroom','study')}
+ else if(cell.roomUse==='common'){const i=order.indexOf('bedroom');if(i>=0)order.splice(i,1);order.push('study')}
+ else if(['living','bedroom','kitchen','dining'].every(k=>existing.includes(k)))order.unshift('study');
  order.sort((a,b)=>Number(existing.includes(a))-Number(existing.includes(b)));
  const touch=[hit.point[0],hit.point[2]],base=cell.y*2+.16,margin=.08,rects=space.rects;
  const xmin=Math.min(...rects.map(r=>r[0])),xmax=Math.max(...rects.map(r=>r[1])),zmin=Math.min(...rects.map(r=>r[2])),zmax=Math.max(...rects.map(r=>r[3]));

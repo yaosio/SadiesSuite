@@ -1,13 +1,14 @@
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.23';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.24';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.24';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.23';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.23';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.23';
-import {validatedAccents} from './toy-interior.js?v=0.9.23';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.23';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.23';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.24';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.24';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.24';
+import {validatedAccents} from './toy-interior.js?v=0.9.24';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.24';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.24';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -60,15 +61,23 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
+  if(c.roomUse!==undefined&&(kind!=='room'||!ROOM_USES.includes(c.roomUse)))throw Error('Invalid room purpose.');
+  if(c.entry!==undefined&&(kind!=='room'||c.y!==0||c.entry!==null&&!['0:-1','0:1','2:-1','2:1'].includes(c.entry)))throw Error('Invalid exterior entrance.');
+  const dividers={};
+  if(c.dividers!==undefined){if(kind!=='room'||!c.dividers||Array.isArray(c.dividers)||typeof c.dividers!=='object')throw Error('Invalid interior partition.');
+   for(const [axis,type] of Object.entries(c.dividers)){if(!['x','z'].includes(axis)||!['wall','door'].includes(type))throw Error('Invalid interior partition.');dividers[axis]=type}
+  }
   if(c.style!==undefined&&(kind!=='room'||!HOUSE_STYLES.includes(c.style)))throw Error('Invalid house style.');
   if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
  const roomCells=cells.filter(c=>!c.kind),has=(x,y,z)=>!!by.get(key(x,y,z))&&!by.get(key(x,y,z)).kind;
  for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
+ for(const c of roomCells)for(const axis of Object.keys(c.dividers??{}))if(!has(c.x+(axis==='x'?1:0),c.y,c.z+(axis==='z'?1:0)))throw Error('An interior partition needs rooms on both sides.');
+ const entries=exteriorEntrances(cells);
  const commands=[],owners={},readFloor=createFloorSpaceReader(cells),themes=decorThemeMap(cells,readFloor);let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
  const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
@@ -86,7 +95,7 @@ export function townRecipe(input){
   const wall={color:c.color,material:'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
   const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz));
-  const entrance=c.y===0?(exposed.find(f=>f.axis===2&&f.sign===1)??exposed.at(0)):null;
+  const chosen=entries.get(key(c.x,c.y,c.z)),entrance=chosen?exposed.find(f=>f.axis===chosen.axis&&f.sign===chosen.sign):null;
   add(c,'floor','slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],c.y===0?trim:wall);
   for(const face of exposed){
    const {axis:n,sign}=face,u=2-n,base=[X,Y,Z],h=TOWN_STORY-T;
@@ -139,6 +148,27 @@ export function townRecipe(input){
      }
     }
    }
+  }
+  // Canonical positive-edge interior walls. Lower and upper portions
+  // are real solids; the cutaway hides upper pieces only while viewing inside.
+  for(const [axis,type] of Object.entries(c.dividers??{})){
+   const n=axis==='x'?0:2,u=2-n,dx=n===0?1:0,dz=n===2?1:0;
+   const edge=[X,Y,Z];edge[n]+=R;
+   const endInset=sign=>{
+    const tx=u===0?sign:0,tz=u===2?sign:0;
+    return !has(c.x+tx,c.y,c.z+tz)||!has(c.x+dx+tx,c.y,c.z+dz+tz)?T:0;
+   };
+   const lo=-R+endInset(-1),hi=R-endInset(1),h=TOWN_STORY-T;
+   const wallPart=(part,a,b,bottom,height)=>{
+    if(b-a<.125||height<.125)return;
+    const position=[...edge],size=[0,height,0];size[n]=T;size[u]=b-a;position[u]+=(a+b)/2;position[1]+=T+bottom+height/2;
+    add(c,part,'block',size,position,{color:'cream',material:'plaster',tint:'#f0e5d1'});
+   };
+   const dh=1.28,low=.55;
+   for(const [a,b] of type==='door'?[[lo,-.41],[.41,hi]]:[[lo,hi]]){
+    wallPart('divider-low',a,b,0,low);wallPart('divider-upper',a,b,low,h-low);
+   }
+   if(type==='door')wallPart('divider-upper',-.41,.41,dh,h-dh);
   }
   if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
   if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T,readFloor(c));

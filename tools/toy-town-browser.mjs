@@ -14,13 +14,13 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.9.23');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
+ await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.9.24');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
  assert.equal(await page.locator('#fill-test').isVisible(),false);assert.equal(await page.locator('#profile-test').isVisible(),false);
  const rect=await page.locator('#town').boundingBox(),span=13/1.65*Math.max(1,1.05/(rect.width/rect.height)),u=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
  const tap=async p=>{const q=screen(p);await page.touchscreen.tap(q.x,q.y)};
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
- await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=4);assert.ok(['cottage','townhouse','villa'].includes(starter[0].style));assert.ok(starter.every(c=>c.style===starter[0].style),'a generated house keeps its architectural family');
+ await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=4);assert.ok(['cottage','townhouse','villa'].includes(starter[0].style));assert.ok(starter.every(c=>c.style===starter[0].style),'a generated house keeps its architectural family');assert.ok(starter.every(c=>c.roomUse==='common'||c.roomUse==='bedroom'),'new homes have logical room purposes');
  await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await page.screenshot({path:resolve(root,'test-results/phone-toy-town.png')});
  assert.equal(await page.locator('#choice').count(),0,'no preview popup');
  await page.locator('#new-town').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===0);

@@ -1,27 +1,28 @@
+import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.9.24';
 // Logical rooms share one continuous floor whenever their horizontal faces
 // connect. This is independent of vertical house assembly and visual camera.
 const key=(x,y,z)=>[x,y,z].join(','),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-export function floorRoomCells(cells,target){
+export function floorRoomCells(cells,target,{logical=false}={}){
  if(!target)return [];
  const map=new Map(cells.filter(c=>!c.kind&&c.y===target.y).map(c=>[key(c.x,c.y,c.z),c])),first=map.get(key(target.x,target.y,target.z));if(!first)return [];
  const visited=new Set([key(first.x,first.y,first.z)]),queue=[first];
- for(let i=0;i<queue.length;i++){const c=queue[i];for(const [dx,dz] of dirs){const k=key(c.x+dx,c.y,c.z+dz),next=map.get(k);if(next&&!visited.has(k)){visited.add(k);queue.push(next)}}}
+ for(let i=0;i<queue.length;i++){const c=queue[i];for(const [dx,dz] of dirs){const k=key(c.x+dx,c.y,c.z+dz),next=map.get(k);if(next&&!visited.has(k)&&(!logical||!dividerBetween(c,next))){visited.add(k);queue.push(next)}}}
  return queue;
 }
+export const interiorRoomCells=(cells,target)=>floorRoomCells(cells,target,{logical:true});
 export function floorSpace(cells,target,{size=2.5,wall=.16}={}){
- const rooms=floorRoomCells(cells,target),map=new Set(rooms.map(c=>key(c.x,c.y,c.z))),has=(c,dx,dz)=>map.has(key(c.x+dx,c.y,c.z+dz)),r=size/2,rects=[],doors=[];
+ const rooms=interiorRoomCells(cells,target),all=new Map(cells.filter(c=>!c.kind).map(c=>[key(c.x,c.y,c.z),c])),entrances=exteriorEntrances(cells),r=size/2,rects=[],doors=[];
  for(const c of rooms){
   const x=c.x*size,z=c.z*size;
-  rects.push([x-r+(has(c,-1,0)?0:wall),x+r-(has(c,1,0)?0:wall),z-r+(has(c,0,-1)?0:wall),z+r-(has(c,0,1)?0:wall)]);
-  if(c.y===0){
-   const exposed=[[-1,0],[1,0],[0,-1],[0,1]].filter(([dx,dz])=>!has(c,dx,dz));
-   const d=exposed.find(([dx,dz])=>dx===0&&dz===1)??exposed[0];
-   if(d){const [dx,dz]=d;
-    // The entrance extends inward from the exterior opening. Keep the
-    // tangential opening (including asymmetric corner wall) accessible.
-    if(dx)doors.push([x+Math.min(dx*r,dx*.40),x+Math.max(dx*r,dx*.40),z-.53,z+.53]);
-    else doors.push([x-.53,x+.53,z+Math.min(dz*r,dz*.40),z+Math.max(dz*r,dz*.40)]);
-   }
+  const neighbor=(dx,dz)=>all.get(key(c.x+dx,c.y,c.z+dz));
+  const inset=(dx,dz)=>{const n=neighbor(dx,dz);return !n?wall:dividerBetween(c,n)?wall/2:0};
+  rects.push([x-r+inset(-1,0),x+r-inset(1,0),z-r+inset(0,-1),z+r-inset(0,1)]);
+  const e=entrances.get(key(c.x,c.y,c.z));
+  for(const [dx,dz] of dirs){
+   const interior=dividerBetween(c,neighbor(dx,dz))==='door',exterior=e&&(e.axis===0?dx===e.sign&&dz===0:dz===e.sign&&dx===0);
+   if(!interior&&!exterior)continue;
+   if(dx)doors.push([x+Math.min(dx*r,dx*.40),x+Math.max(dx*r,dx*.40),z-.53,z+.53]);
+   else doors.push([x-.53,x+.53,z+Math.min(dz*r,dz*.40),z+Math.max(dz*r,dz*.40)]);
   }
  }
  return {rooms,rects,doors};
