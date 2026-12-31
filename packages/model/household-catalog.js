@@ -471,6 +471,538 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "birdbath": {
+    "version": 1,
+    "id": "birdbath",
+    "foot": [
+      0.84,
+      0.84
+    ],
+    "height": 0.92,
+    "parts": [
+      {
+        "name": "foot",
+        "shape": "cylinder",
+        "size": [
+          0.46,
+          0.15,
+          0.46
+        ],
+        "position": [
+          0,
+          0.075,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "pedestal",
+        "shape": "cylinder",
+        "size": [
+          0.21,
+          0.39,
+          0.21
+        ],
+        "position": [
+          0,
+          0.345,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "neck",
+        "shape": "cylinder",
+        "size": [
+          0.32,
+          0.125,
+          0.32
+        ],
+        "position": [
+          0,
+          0.6025,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "bowl",
+        "shape": "cylinder",
+        "size": [
+          0.84,
+          0.13,
+          0.84
+        ],
+        "position": [
+          0,
+          0.73,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "water",
+        "shape": "cylinder",
+        "size": [
+          0.7,
+          0.125,
+          0.7
+        ],
+        "position": [
+          0,
+          0.8575,
+          0
+        ],
+        "finish": "blue"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 3,
+        "face": 0,
+        "points": [
+          [
+            150,
+            512
+          ],
+          [
+            280,
+            420
+          ],
+          [
+            420,
+            512
+          ],
+          [
+            560,
+            605
+          ],
+          [
+            700,
+            512
+          ],
+          [
+            850,
+            420
+          ]
+        ],
+        "color": "#cfad87",
+        "width": 55
+      },
+      {
+        "part": 3,
+        "face": 1,
+        "points": [
+          [
+            150,
+            512
+          ],
+          [
+            280,
+            420
+          ],
+          [
+            420,
+            512
+          ],
+          [
+            560,
+            605
+          ],
+          [
+            700,
+            512
+          ],
+          [
+            850,
+            420
+          ]
+        ],
+        "color": "#cfad87",
+        "width": 55
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            150,
+            512
+          ],
+          [
+            280,
+            420
+          ],
+          [
+            420,
+            512
+          ],
+          [
+            560,
+            605
+          ],
+          [
+            700,
+            512
+          ],
+          [
+            850,
+            420
+          ]
+        ],
+        "color": "#cfad87",
+        "width": 55
+      },
+      {
+        "part": 3,
+        "face": 5,
+        "points": [
+          [
+            150,
+            512
+          ],
+          [
+            280,
+            420
+          ],
+          [
+            420,
+            512
+          ],
+          [
+            560,
+            605
+          ],
+          [
+            700,
+            512
+          ],
+          [
+            850,
+            420
+          ]
+        ],
+        "color": "#cfad87",
+        "width": 55
+      }
+    ],
+    "spots": {}
+  },
+  "blossom-tree": {
+    "version": 1,
+    "id": "blossom-tree",
+    "foot": [
+      1.1,
+      1.1
+    ],
+    "height": 1.74,
+    "parts": [
+      {
+        "name": "trunk",
+        "shape": "cylinder",
+        "size": [
+          0.24,
+          0.65,
+          0.24
+        ],
+        "position": [
+          0,
+          0.325,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "crown",
+        "shape": "sphere",
+        "size": [
+          1.08,
+          0.84,
+          1.08
+        ],
+        "position": [
+          0,
+          1.07,
+          0
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "top-bloom",
+        "shape": "sphere",
+        "size": [
+          0.25,
+          0.25,
+          0.25
+        ],
+        "position": [
+          0,
+          1.615,
+          0
+        ],
+        "finish": "light"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            212,
+            370
+          ],
+          [
+            288,
+            370
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            512,
+            235
+          ],
+          [
+            588,
+            235
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            682,
+            550
+          ],
+          [
+            758,
+            550
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            352,
+            700
+          ],
+          [
+            428,
+            700
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            212,
+            370
+          ],
+          [
+            288,
+            370
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            512,
+            235
+          ],
+          [
+            588,
+            235
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            682,
+            550
+          ],
+          [
+            758,
+            550
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            352,
+            700
+          ],
+          [
+            428,
+            700
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            212,
+            370
+          ],
+          [
+            288,
+            370
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            512,
+            235
+          ],
+          [
+            588,
+            235
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            682,
+            550
+          ],
+          [
+            758,
+            550
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            352,
+            700
+          ],
+          [
+            428,
+            700
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            212,
+            370
+          ],
+          [
+            288,
+            370
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            512,
+            235
+          ],
+          [
+            588,
+            235
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            682,
+            550
+          ],
+          [
+            758,
+            550
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            352,
+            700
+          ],
+          [
+            428,
+            700
+          ]
+        ],
+        "color": "#fff0da",
+        "width": 85
+      }
+    ],
+    "spots": {}
+  },
   "book-wide": {
     "version": 1,
     "id": "book-wide",
@@ -1786,6 +2318,264 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "flower-barrel": {
+    "version": 1,
+    "id": "flower-barrel",
+    "foot": [
+      0.8,
+      0.8
+    ],
+    "height": 1.245,
+    "parts": [
+      {
+        "name": "tub",
+        "shape": "cylinder",
+        "size": [
+          0.76,
+          0.31,
+          0.76
+        ],
+        "position": [
+          0,
+          0.155,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "rim",
+        "shape": "cylinder",
+        "size": [
+          0.8,
+          0.125,
+          0.8
+        ],
+        "position": [
+          0,
+          0.3725,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "soil",
+        "shape": "cylinder",
+        "size": [
+          0.68,
+          0.125,
+          0.68
+        ],
+        "position": [
+          0,
+          0.4975,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "stem-0",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.25,
+          0.125
+        ],
+        "position": [
+          -0.19,
+          0.685,
+          -0.13
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower-0",
+        "shape": "dome",
+        "size": [
+          0.26,
+          0.22,
+          0.26
+        ],
+        "position": [
+          -0.19,
+          0.92,
+          -0.13
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "center-0",
+        "shape": "sphere",
+        "size": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "position": [
+          -0.19,
+          1.0925,
+          -0.13
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "stem-1",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.34,
+          0.125
+        ],
+        "position": [
+          0.19,
+          0.73,
+          -0.13
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower-1",
+        "shape": "dome",
+        "size": [
+          0.26,
+          0.22,
+          0.26
+        ],
+        "position": [
+          0.19,
+          1.01,
+          -0.13
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "center-1",
+        "shape": "sphere",
+        "size": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0.19,
+          1.1825,
+          -0.13
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "stem-2",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.2,
+          0.125
+        ],
+        "position": [
+          0,
+          0.66,
+          0.2
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower-2",
+        "shape": "dome",
+        "size": [
+          0.26,
+          0.22,
+          0.26
+        ],
+        "position": [
+          0,
+          0.87,
+          0.2
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "center-2",
+        "shape": "sphere",
+        "size": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0,
+          1.0425,
+          0.2
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 0,
+        "points": [
+          [
+            160,
+            200
+          ],
+          [
+            160,
+            830
+          ]
+        ],
+        "color": "#dcb58c",
+        "width": 60
+      },
+      {
+        "part": 0,
+        "face": 1,
+        "points": [
+          [
+            160,
+            200
+          ],
+          [
+            160,
+            830
+          ]
+        ],
+        "color": "#dcb58c",
+        "width": 60
+      },
+      {
+        "part": 0,
+        "face": 4,
+        "points": [
+          [
+            160,
+            200
+          ],
+          [
+            160,
+            830
+          ]
+        ],
+        "color": "#dcb58c",
+        "width": 60
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            160,
+            200
+          ],
+          [
+            160,
+            830
+          ]
+        ],
+        "color": "#dcb58c",
+        "width": 60
+      }
+    ],
+    "spots": {}
+  },
   "flower-pot": {
     "version": 1,
     "id": "flower-pot",
@@ -2094,6 +2884,301 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "garden-lantern": {
+    "version": 1,
+    "id": "garden-lantern",
+    "foot": [
+      0.45,
+      0.45
+    ],
+    "height": 1.79,
+    "parts": [
+      {
+        "name": "stone-base",
+        "shape": "cylinder",
+        "size": [
+          0.44,
+          0.14,
+          0.44
+        ],
+        "position": [
+          0,
+          0.07,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "brass-foot",
+        "shape": "cylinder",
+        "size": [
+          0.27,
+          0.18,
+          0.27
+        ],
+        "position": [
+          0,
+          0.23,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "turned-post",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.85,
+          0.125
+        ],
+        "position": [
+          0,
+          0.745,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "brass-collar",
+        "shape": "cylinder",
+        "size": [
+          0.25,
+          0.13,
+          0.25
+        ],
+        "position": [
+          0,
+          1.235,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "lantern-bottom",
+        "shape": "block",
+        "size": [
+          0.36,
+          0.125,
+          0.36
+        ],
+        "position": [
+          0,
+          1.3625,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "golden-glass",
+        "shape": "block",
+        "size": [
+          0.31,
+          0.23,
+          0.31
+        ],
+        "position": [
+          0,
+          1.54,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "lantern-roof",
+        "shape": "pyramid",
+        "size": [
+          0.44,
+          0.135,
+          0.44
+        ],
+        "position": [
+          0,
+          1.7225,
+          0
+        ],
+        "finish": "wood"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 5,
+        "face": 0,
+        "points": [
+          [
+            115,
+            115
+          ],
+          [
+            910,
+            115
+          ],
+          [
+            910,
+            910
+          ],
+          [
+            115,
+            910
+          ],
+          [
+            115,
+            115
+          ]
+        ],
+        "color": "#fff2be",
+        "width": 70
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            115,
+            115
+          ],
+          [
+            910,
+            115
+          ],
+          [
+            910,
+            910
+          ],
+          [
+            115,
+            910
+          ],
+          [
+            115,
+            115
+          ]
+        ],
+        "color": "#fff2be",
+        "width": 70
+      },
+      {
+        "part": 5,
+        "face": 4,
+        "points": [
+          [
+            115,
+            115
+          ],
+          [
+            910,
+            115
+          ],
+          [
+            910,
+            910
+          ],
+          [
+            115,
+            910
+          ],
+          [
+            115,
+            115
+          ]
+        ],
+        "color": "#fff2be",
+        "width": 70
+      },
+      {
+        "part": 5,
+        "face": 5,
+        "points": [
+          [
+            115,
+            115
+          ],
+          [
+            910,
+            115
+          ],
+          [
+            910,
+            910
+          ],
+          [
+            115,
+            910
+          ],
+          [
+            115,
+            115
+          ]
+        ],
+        "color": "#fff2be",
+        "width": 70
+      },
+      {
+        "part": 5,
+        "face": 0,
+        "points": [
+          [
+            512,
+            115
+          ],
+          [
+            512,
+            910
+          ]
+        ],
+        "color": "#986c45",
+        "width": 44
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            512,
+            115
+          ],
+          [
+            512,
+            910
+          ]
+        ],
+        "color": "#986c45",
+        "width": 44
+      },
+      {
+        "part": 5,
+        "face": 4,
+        "points": [
+          [
+            512,
+            115
+          ],
+          [
+            512,
+            910
+          ]
+        ],
+        "color": "#986c45",
+        "width": 44
+      },
+      {
+        "part": 5,
+        "face": 5,
+        "points": [
+          [
+            512,
+            115
+          ],
+          [
+            512,
+            910
+          ]
+        ],
+        "color": "#986c45",
+        "width": 44
+      }
+    ],
+    "spots": {}
+  },
   "kitchen-cabinet": {
     "version": 1,
     "id": "kitchen-cabinet",
@@ -2385,6 +3470,494 @@ export const HOUSEHOLD_CATALOG={
       }
     ],
     "strokes": [],
+    "spots": {}
+  },
+  "mushroom-patch": {
+    "version": 1,
+    "id": "mushroom-patch",
+    "foot": [
+      0.85,
+      0.85
+    ],
+    "height": 0.55,
+    "parts": [
+      {
+        "name": "stem-0",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.32,
+          0.125
+        ],
+        "position": [
+          -0.22,
+          0.16,
+          -0.16
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "cap-0",
+        "shape": "dome",
+        "size": [
+          0.37,
+          0.23,
+          0.37
+        ],
+        "position": [
+          -0.22,
+          0.435,
+          -0.16
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "stem-1",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.21,
+          0.125
+        ],
+        "position": [
+          0.22,
+          0.105,
+          -0.12
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "cap-1",
+        "shape": "dome",
+        "size": [
+          0.33,
+          0.23,
+          0.33
+        ],
+        "position": [
+          0.22,
+          0.325,
+          -0.12
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "stem-2",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.18,
+          0.125
+        ],
+        "position": [
+          0.02,
+          0.09,
+          0.25
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "cap-2",
+        "shape": "dome",
+        "size": [
+          0.28,
+          0.23,
+          0.28
+        ],
+        "position": [
+          0.02,
+          0.295,
+          0.25
+        ],
+        "finish": "coral"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 0,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 1,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 1,
+        "face": 5,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 0,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 0,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 1,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 1,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 5,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 3,
+        "face": 5,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 0,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 0,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 4,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 4,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 5,
+        "points": [
+          [
+            265,
+            350
+          ],
+          [
+            335,
+            350
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      },
+      {
+        "part": 5,
+        "face": 5,
+        "points": [
+          [
+            635,
+            475
+          ],
+          [
+            705,
+            475
+          ]
+        ],
+        "color": "#fff0de",
+        "width": 95
+      }
+    ],
     "spots": {}
   },
   "nightstand": {
@@ -3828,6 +5401,411 @@ export const HOUSEHOLD_CATALOG={
         ],
         "color": "#b7e1ea",
         "width": 45
+      }
+    ],
+    "spots": {}
+  },
+  "wishing-well": {
+    "version": 1,
+    "id": "wishing-well",
+    "foot": [
+      0.98,
+      0.98
+    ],
+    "height": 1.565,
+    "parts": [
+      {
+        "name": "plinth",
+        "shape": "slab",
+        "size": [
+          0.98,
+          0.125,
+          0.98
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "water",
+        "shape": "slab",
+        "size": [
+          0.59,
+          0.125,
+          0.59
+        ],
+        "position": [
+          0,
+          0.1875,
+          0
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "wall-front",
+        "shape": "block",
+        "size": [
+          0.86,
+          0.38,
+          0.135
+        ],
+        "position": [
+          0,
+          0.315,
+          0.3625
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "wall-back",
+        "shape": "block",
+        "size": [
+          0.86,
+          0.38,
+          0.135
+        ],
+        "position": [
+          0,
+          0.315,
+          -0.3625
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "wall-left",
+        "shape": "block",
+        "size": [
+          0.135,
+          0.38,
+          0.59
+        ],
+        "position": [
+          -0.3625,
+          0.315,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "wall-right",
+        "shape": "block",
+        "size": [
+          0.135,
+          0.38,
+          0.59
+        ],
+        "position": [
+          0.3625,
+          0.315,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "post-left",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.72,
+          0.125
+        ],
+        "position": [
+          -0.3625,
+          0.865,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "post-right",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.72,
+          0.125
+        ],
+        "position": [
+          0.3625,
+          0.865,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "roof",
+        "shape": "pyramid",
+        "size": [
+          0.98,
+          0.34,
+          0.98
+        ],
+        "position": [
+          0,
+          1.395,
+          0
+        ],
+        "finish": "coral"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 2,
+        "face": 5,
+        "points": [
+          [
+            80,
+            512
+          ],
+          [
+            944,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 2,
+        "face": 5,
+        "points": [
+          [
+            515,
+            70
+          ],
+          [
+            515,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 2,
+        "face": 5,
+        "points": [
+          [
+            260,
+            512
+          ],
+          [
+            260,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 2,
+        "face": 5,
+        "points": [
+          [
+            770,
+            512
+          ],
+          [
+            770,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            80,
+            512
+          ],
+          [
+            944,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            515,
+            70
+          ],
+          [
+            515,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            260,
+            512
+          ],
+          [
+            260,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 3,
+        "face": 4,
+        "points": [
+          [
+            770,
+            512
+          ],
+          [
+            770,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 4,
+        "face": 0,
+        "points": [
+          [
+            80,
+            512
+          ],
+          [
+            944,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 4,
+        "face": 0,
+        "points": [
+          [
+            515,
+            70
+          ],
+          [
+            515,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 4,
+        "face": 0,
+        "points": [
+          [
+            260,
+            512
+          ],
+          [
+            260,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 4,
+        "face": 0,
+        "points": [
+          [
+            770,
+            512
+          ],
+          [
+            770,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            80,
+            512
+          ],
+          [
+            944,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            515,
+            70
+          ],
+          [
+            515,
+            512
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            260,
+            512
+          ],
+          [
+            260,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
+      },
+      {
+        "part": 5,
+        "face": 1,
+        "points": [
+          [
+            770,
+            512
+          ],
+          [
+            770,
+            955
+          ]
+        ],
+        "color": "#bdab94",
+        "width": 42
       }
     ],
     "spots": {}

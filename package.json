@@ -58,7 +58,9 @@
     "check:direct-curved-edge": "node tools/direct-curved-edge-browser.mjs",
     "check:direct-retained-frame": "node tools/direct-retained-frame-browser.mjs",
     "check:direct-obstacle": "node tools/direct-obstacle-browser.mjs",
-    "benchmark:direct-contact": "node tools/benchmark-direct-contact.mjs"
+    "benchmark:direct-contact": "node tools/benchmark-direct-contact.mjs",
+    "check:direct-gpu": "node tools/direct-gpu-backbone-browser.mjs",
+    "check:direct-garden-walk": "node tools/direct-garden-walk-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

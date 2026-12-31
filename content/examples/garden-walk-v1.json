@@ -1,0 +1,264 @@
+{
+  "type": "direct-town",
+  "version": 3,
+  "seed": 556,
+  "nextRoad": 7,
+  "nextPlace": 16,
+  "roads": [
+    {
+      "id": "r0",
+      "a": [
+        -7,
+        0
+      ],
+      "b": [
+        -5,
+        0
+      ]
+    },
+    {
+      "id": "r1",
+      "a": [
+        -5,
+        0
+      ],
+      "b": [
+        -3,
+        0
+      ]
+    },
+    {
+      "id": "r2",
+      "a": [
+        -3,
+        0
+      ],
+      "b": [
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "r3",
+      "a": [
+        -1,
+        0
+      ],
+      "b": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "r4",
+      "a": [
+        1,
+        0
+      ],
+      "b": [
+        3,
+        0
+      ]
+    },
+    {
+      "id": "r5",
+      "a": [
+        3,
+        0
+      ],
+      "b": [
+        5,
+        0
+      ]
+    },
+    {
+      "id": "r6",
+      "a": [
+        5,
+        0
+      ],
+      "b": [
+        7,
+        0
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "p0",
+      "kind": "garden",
+      "anchor": [
+        -5.8,
+        1.1
+      ],
+      "yaw": 0,
+      "asset": "garden-lantern",
+      "scale": 1
+    },
+    {
+      "id": "p1",
+      "kind": "garden",
+      "anchor": [
+        5.8,
+        1.1
+      ],
+      "yaw": 0,
+      "asset": "garden-lantern",
+      "scale": 1
+    },
+    {
+      "id": "p2",
+      "kind": "garden",
+      "anchor": [
+        2.5,
+        -1.75
+      ],
+      "yaw": 0,
+      "asset": "birdbath",
+      "scale": 1
+    },
+    {
+      "id": "p3",
+      "kind": "garden",
+      "anchor": [
+        -3.5,
+        -2.1
+      ],
+      "yaw": 0,
+      "asset": "blossom-tree",
+      "scale": 1
+    },
+    {
+      "id": "p4",
+      "kind": "garden",
+      "anchor": [
+        4.8,
+        -2.2
+      ],
+      "yaw": 0,
+      "asset": "blossom-tree",
+      "scale": 1
+    },
+    {
+      "id": "p5",
+      "kind": "garden",
+      "anchor": [
+        -1.7,
+        1.25
+      ],
+      "yaw": 0,
+      "asset": "flower-barrel",
+      "scale": 1
+    },
+    {
+      "id": "p6",
+      "kind": "garden",
+      "anchor": [
+        1.7,
+        1.25
+      ],
+      "yaw": 0,
+      "asset": "flower-barrel",
+      "scale": 1
+    },
+    {
+      "id": "p7",
+      "kind": "garden",
+      "anchor": [
+        -5,
+        -2.1
+      ],
+      "yaw": 0,
+      "asset": "mushroom-patch",
+      "scale": 1
+    },
+    {
+      "id": "p8",
+      "kind": "garden",
+      "anchor": [
+        5.6,
+        -3.5
+      ],
+      "yaw": 0,
+      "asset": "mushroom-patch",
+      "scale": 1
+    },
+    {
+      "id": "p9",
+      "kind": "garden",
+      "anchor": [
+        0,
+        -2.2
+      ],
+      "yaw": 0,
+      "asset": "wishing-well",
+      "scale": 1
+    },
+    {
+      "id": "p10",
+      "kind": "garden",
+      "anchor": [
+        -2,
+        -1.1
+      ],
+      "yaw": 0,
+      "asset": "garden-bench",
+      "scale": 1
+    },
+    {
+      "id": "p11",
+      "kind": "garden",
+      "anchor": [
+        3.7,
+        -1.05
+      ],
+      "yaw": 0,
+      "asset": "garden-bench",
+      "scale": 1
+    },
+    {
+      "id": "p12",
+      "kind": "garden",
+      "anchor": [
+        -4.7,
+        1.2
+      ],
+      "yaw": 0,
+      "asset": "flower-pot",
+      "scale": 1
+    },
+    {
+      "id": "p13",
+      "kind": "garden",
+      "anchor": [
+        4.7,
+        1.2
+      ],
+      "yaw": 0,
+      "asset": "flower-pot",
+      "scale": 1
+    },
+    {
+      "id": "p14",
+      "kind": "garden",
+      "anchor": [
+        -6.8,
+        -2.7
+      ],
+      "yaw": 0,
+      "asset": "pine-tree",
+      "scale": 1
+    },
+    {
+      "id": "p15",
+      "kind": "garden",
+      "anchor": [
+        6.9,
+        -2.7
+      ],
+      "yaw": 0,
+      "asset": "oak-tree",
+      "scale": 1
+    }
+  ]
+}

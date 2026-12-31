@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.8';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.9';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -267,4 +267,10 @@ export function flatWarpHit(geometry,face,point){
  const w=THREE.Triangle.getBarycoord(point,A,B,C,weights);if(!w||![w.x,w.y,w.z].every(Number.isFinite))return null;
  const p=cached.section.points;
  return [p[a*3]*w.x+p[b*3]*w.y+p[c*3]*w.z,p[a*3+2]*w.x+p[b*3+2]*w.y+p[c*3+2]*w.z]
+}
+
+// Exact authored section inputs for a display-only GPU warp. The CPU
+// geometry and its picking correspondence remain available separately.
+export function flatWarpSection(geometry){
+ const c=geometrySections.get(geometry);if(!c)return null;const s=c.section;return {position:s.points,normal:s.normals,limits:s.limits,axis:c.axes}
 }
