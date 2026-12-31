@@ -1,3 +1,4 @@
+import {touchAction} from './touch-action.js?v=0.12.1';
 import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight,growthHalf} from '../../packages/model/index.js?v=0.11.0';
 import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.11.0';
 import {createGrowthView} from '../../packages/view3d/index.js?v=0.11.0';
@@ -65,7 +66,7 @@ async function start(){
  $('app-version').textContent=story?'v0.11.0':'v0.10.5';
  if(showcase)document.querySelector('.brand b').textContent='Storybook';
  if(story){$('welcome').querySelector('span').textContent='Brush your finger across the grass to discover a town.';$('hint').textContent='Brush to discover · Tap a house · Pinch'}
- $('undo').onclick=()=>{if(history.length){editor.replace(history.pop());persist();schedule()}};
+ touchAction($('undo'),()=>{if(history.length){editor.replace(history.pop());persist();schedule()}});
  $('new-town').onclick=()=>{if(editor.snapshot().roads.length){push(editor.snapshot());editor.replace(emptyGrowthPlan(seed(),story?2:1));persist();schedule()}};
  if(document.fullscreenEnabled){$('fullscreen').hidden=false;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Fullscreen is not available here.')}};document.addEventListener('fullscreenchange',schedule)}
  $('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});schedule()};

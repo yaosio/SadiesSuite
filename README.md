@@ -2,9 +2,9 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.0
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.1
 
-Choose one of three brushes (Building, Path, Garden) and tap or drag directly on the world. A building starts where you touch, extends when you brush from it, and gets real room partitions and roofs from the shared Workshop model. New objects spring and wobble into place, with no idle animation loop. Tap a house to explore its furnished cutaway; two fingers pan/pinch; Undo reverses a whole swipe. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
+Choose one of three brushes (Building, Path, Garden). Tap to place one building piece or extend an adjacent house; buildings face and connect to paths when nearby. Paint continuous paths and gardens directly under your finger. New and reoriented objects spring into place. Pinch closer to a house to gradually fade its roof and front walls, revealing the real rooms in the same world. Undo reverses the whole gesture. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
 

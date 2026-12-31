@@ -63,6 +63,7 @@ try{
  await page.reload({waitUntil:'load'});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.roads)===n,first.roads.length);assert.deepEqual(await read(),first);
  assert.deepEqual(errors,[]);
  console.log('Actual touch swipes grow curved streets and street-facing houses; two fingers, turn, reload and single undo preserve the validated plan.');
+ await page.close();
  const desktop=await browser.newPage({viewport:{width:1100,height:760},deviceScaleFactor:1});desktop.on('pageerror',e=>errors.push(e.message));desktop.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await desktop.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=54321,a)});
  await desktop.goto(url,{waitUntil:'load'});await desktop.waitForFunction(()=>document.querySelector('#town').dataset.roads==='0');
  const mouseStroke=async pts=>{await desktop.mouse.move(...pts[0]);await desktop.mouse.down();for(const p of pts.slice(1))await desktop.mouse.move(...p,{steps:4});await desktop.mouse.up()};
@@ -82,6 +83,7 @@ try{
  assert.deepEqual(isolated.normal,p);assert.ok(isolated.showcase.places.length>30);assert.deepEqual(loadGrowthPlan(isolated.showcase),isolated.showcase);
  await desktop.screenshot({path:resolve(root,'test-results/growth-showcase.png')});
  console.log('Showcase:',isolated.showcase.roads.length,'roads',isolated.showcase.places.length,'places',await desktop.locator('#town').evaluate(e=>({...e.dataset})));assert.deepEqual(errors,[]);
+ await desktop.close();
 
  const crossing=await browser.newPage({viewport:{width:1100,height:760},deviceScaleFactor:1});crossing.on('pageerror',e=>errors.push(e.message));crossing.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await crossing.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=1,a)});
  await crossing.goto(url,{waitUntil:'load'});await crossing.waitForFunction(()=>document.querySelector('#town').dataset.roads==='0');
@@ -92,6 +94,6 @@ try{
  await crossSwipe([0,-18],[0,18]);const crossed=await crossRead();assert.deepEqual(loadGrowthPlan(crossed),crossed);assert.deepEqual(crossed.places.slice(0,original.places.length),original.places);
  const newRoads=crossed.roads.slice(original.roads.length),up=newRoads.find(r=>Math.abs(r.a[1])<.08&&r.b[1]>1),down=newRoads.find(r=>Math.abs(r.a[1])<.08&&r.b[1]<-1);
  assert.ok(up&&down,'two actual crossing branches');assert.ok(Math.hypot(up.a[0]-down.a[0],up.a[1]-down.a[1])<.1,'single actual junction');
- await crossing.locator('#home').click();await crossing.waitForTimeout(800);await crossing.screenshot({path:resolve(root,'test-results/growth-crossing.png')});assert.deepEqual(errors,[]);console.log('Actual mouse crossing joins opposite branches while retaining earlier houses',crossed.roads.length,crossed.places.length);
+ assert.deepEqual(errors,[]);console.log('Actual mouse crossing joins opposite branches while retaining earlier houses',crossed.roads.length,crossed.places.length);await crossing.locator('#home').click();await crossing.waitForTimeout(800);await crossing.screenshot({path:resolve(root,'test-results/growth-crossing.png'),timeout:90000});assert.deepEqual(errors,[]);
 
 }finally{await browser.close();server.close()}

@@ -1290,16 +1290,16 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect} from './direct-plan.js?v=0.12.0';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.0';
-import {subdivideDirectRooms} from './direct-room-layout.js?v=0.12.0';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect,directDoor} from './direct-plan.js?v=0.12.1';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.1';
+import {subdivideDirectRooms,directHomeRooms} from './direct-room-layout.js?v=0.12.1';
 const directAssetModels=new Map(),directFurnishedModels=new Map();
-export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells]):p.asset;
+export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.entry??null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false}={}){
  if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
  const cache=furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
  if(cache.has(key)){const old=cache.get(key);cache.delete(key);cache.set(key,old);return old}
- const basic=planGrowthRooms(p.cells.map(([x,z])=>({x,y:0,z,kit:5,style:p.style,seed:[0,2,4,6,32,35][p.variant],color:p.color,house:'direct-house'})));
+ const basic=directHomeRooms(p);
  let cells=p.cells.length>6?subdivideDirectRooms(basic):basic,result;
  // Extra partitions are a proposal, not an exception to the ordinary
  // Workshop shape validator. If an unusual footprint cannot accept them,

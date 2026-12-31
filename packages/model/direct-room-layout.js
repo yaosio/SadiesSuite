@@ -31,3 +31,29 @@ export function subdivideDirectRooms(input){
  }
  return result;
 }
+
+// A linked house retains its actual entrance even when room expansion
+// changes the best interior partition. The linked doorway must remain on
+// an exterior edge; the same data drives the door mesh and path endpoint.
+import {planNewHome} from './room-layout.js?v=0.10.4';
+export function entryExposed(p){
+ if(!p.entry)return false;const [x,z]=p.entry.cell??[],[axis,sign]=String(p.entry.face).split(':').map(Number);
+ if(![0,2].includes(axis)||![-1,1].includes(sign)||!p.cells.some(c=>c[0]===x&&c[1]===z))return false;
+ return !p.cells.some(c=>c[0]===x+(axis===0?sign:0)&&c[1]===z+(axis===2?sign:0));
+}
+export function directHomeRooms(p){
+ const cells=planNewHome(p.cells.map(([x,z])=>({x,y:0,z,kit:5,style:p.style,seed:[0,2,4,6,32,35][p.variant],color:p.color,house:'direct-house'})));
+ if(!p.entry)return cells;
+ if(!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
+ const target=cells.find(c=>c.x===p.entry.cell[0]&&c.z===p.entry.cell[1]);
+ const common=new Set(interiorRoomCells(cells,target).map(key));
+ // If the old plan put the pinned door in a private room, swap its use
+ // with the old entry-room instead of converting every room to common.
+ const oldEntry=cells.find(c=>typeof c.entry==='string'),swap=target.roomUse!=='common'&&oldEntry&&!common.has(key(oldEntry))?new Set(interiorRoomCells(cells,oldEntry).map(key)):new Set();
+ return cells.map(c=>({...c,entry:c===target?p.entry.face:null,...(common.has(key(c))?{roomUse:'common'}:swap.has(key(c))?{roomUse:target.roomUse}: {})}));
+}
+export function directEntry(p){
+ if(p.entry)return p.entry;
+ const c=directHomeRooms(p).find(c=>typeof c.entry==='string');
+ return c?{cell:[c.x,c.z],face:c.entry}:null;
+}
