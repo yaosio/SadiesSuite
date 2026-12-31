@@ -1,10 +1,10 @@
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.7';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.7';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.8';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.8';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.15.7';
+import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.15.8';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:128,maxFloors:8,maxRecords:4000});
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
@@ -677,7 +677,7 @@ export function createDirectEditorInternal(initial,validateHouse){
     // Test the next strip in the *current* curved frame, not an eventual
     // different road-guided bend. That encloses the elastic preview.
     const shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},next=stretchHouse(current,shifted,1);
-    sh.visualCheck={key:certificate,ok:!!next&&shapePreview(next,true)}
+    sh.visualCheck={key:certificate,ok:!!next&&shapePreview(next,true),next:next?freezePlace(next):null}
    }if(!sh.visualCheck.ok)residual=0
   }
   const cross=1-edge.axis,coords=run.strip.map(c=>c[cross]*CELL),all=p.cells.map(c=>c[cross]*CELL);
@@ -706,6 +706,7 @@ export function createDirectEditorInternal(initial,validateHouse){
  return Object.freeze({
   snapshot:()=>plan,
   visualPreview:()=>stroke?.shape?.visual??null,
+  nextShapePreview:()=>{const sh=stroke?.shape,v=sh?.visual,c=sh?.visualCheck;if(!v||v.axis===2||v.residual<=0||!c?.ok||!c.next)return null;return {house:c.next,visual:{...v,end:v.end+v.sign*CELL,residual:-.1}}},
   outcome:()=>lastOutcome,
   begin(brush,point,{houseId=null,cell=null,face=null,roof=false,shapeMode='move',edge=null,shapeIntent=null}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
    const requested=s.byId.get(houseId),pathStart=brush==='path'&&requested?.kind==='house'?directDoor(requested):null;if(pathStart&&validPoint(pathStart.approach))point=pathStart.approach;const requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);

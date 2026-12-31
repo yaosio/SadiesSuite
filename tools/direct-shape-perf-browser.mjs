@@ -33,7 +33,7 @@ try{
   assert.ok(a[0]>0&&a[0]<390&&a[1]>0&&a[1]<844,JSON.stringify({a,vv}));
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:1}))});
   await touch('touchStart',[a]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='clay');
-  const samples=[];let prior=await stats();
+  const samples=[];let prior=await stats();const preparation=[+prior.warmPrepared,+prior.warmTotal];
   for(let i=1;i<=32;i++){
    const f=.3+.7*Math.sin(i/32*Math.PI*2),pt=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
    await touch('touchMove',[pt]);await page.waitForTimeout(65);const now=await stats();
@@ -42,6 +42,6 @@ try{
   }
   await touch('touchEnd',[]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='false');
   const final=loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))));assert.ok(samples.length>=12,JSON.stringify(samples));assert.ok(final.places[0].flexNodes?.length>0);assert.deepEqual(final.places[0].cells,fixture.places[0].cells);assert.deepEqual(errors,[]);
-  const summary={inside,warmMs:Number(process.env.SHAPE_WARM_MS??0),samples:samples.length,firstChangedDrawMs:samples[0].draw,final:final.places[0],metrics:Object.fromEntries(['draw','model','reconcile','focus','flush','rebuilt','calls'].map(k=>[k,{median:quant(samples.map(s=>s[k]),.5),p95:quant(samples.map(s=>s[k]),.95),max:Math.max(...samples.map(s=>s[k]))}]))};console.log(JSON.stringify(summary));await page.close();
+  const end=await stats(),actual={first:+end.shapeFirstActual,peak:+end.shapePeakActual,firstReconcile:+end.shapeFirstReconcile,peakReconcile:+end.shapePeakReconcile,frames:+end.shapeActualFrames};assert.ok(actual.frames>0);const summary={inside,actual,preparation,warmMs:Number(process.env.SHAPE_WARM_MS??0),samples:samples.length,firstChangedDrawMs:samples[0].draw,final:final.places[0],metrics:Object.fromEntries(['draw','model','reconcile','focus','flush','rebuilt','calls'].map(k=>[k,{median:quant(samples.map(s=>s[k]),.5),p95:quant(samples.map(s=>s[k]),.95),max:Math.max(...samples.map(s=>s[k]))}]))};console.log(JSON.stringify(summary));await page.close();
  }
 }finally{await browser.close();server.close()}

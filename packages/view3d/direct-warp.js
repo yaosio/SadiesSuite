@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects} from '../model/index.js?v=0.15.7';
+import {flexField,flexSample,flexAffects} from '../model/index.js?v=0.15.8';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -40,13 +40,18 @@ function baseSectionGeometry(source,matrix,axes){
   const out=[];for(let band=first;band<=last;band++){let p=poly;if(band!==first)p=clip(p,band*step,1,axis);if(band!==last)p=clip(p,(band+1)*step,-1,axis);if(p.length>=3)out.push(p)}return out;
  }
  const n=index?.length??pos.count;
+ function emit(a,b,c){const ux=b.p[0]-a.p[0],uy=b.p[1]-a.p[1],uz=b.p[2]-a.p[2],wx=c.p[0]-a.p[0],wy=c.p[1]-a.p[1],wz=c.p[2]-a.p[2],cx=uy*wz-uz*wy,cy=uz*wx-ux*wz,cz=ux*wy-uy*wx;
+  if(cx*cx+cy*cy+cz*cz<EPS*EPS)return;add(a);add(b);add(c)
+ }
  for(let i=0;i+2<n;i+=3){
-  let polys=[[input[index?index[i]:i],input[index?index[i+1]:i+1],input[index?index[i+2]:i+2]]];
-  for(const axis of axes)polys=polys.flatMap(p=>bands(p,axis));
-  for(const poly of polys)for(let j=1;j+1<poly.length;j++){
-   const a=poly[0],b=poly[j],c=poly[j+1],ux=b.p[0]-a.p[0],uy=b.p[1]-a.p[1],uz=b.p[2]-a.p[2],wx=c.p[0]-a.p[0],wy=c.p[1]-a.p[1],wz=c.p[2]-a.p[2],cx=uy*wz-uz*wy,cy=uz*wx-ux*wz,cz=ux*wy-uy*wx;
-   if(cx*cx+cy*cy+cz*cz<EPS*EPS)continue;add(a);add(b);add(c)
-  }
+  const a=input[index?index[i]:i],b=input[index?index[i+1]:i+1],c=input[index?index[i+2]:i+2];let crossing=0;
+  // The vast majority of detailed triangles already sit inside every
+  // required strip. Avoid temporary polygon arrays and clipping calls
+  // entirely for them; the emitted triangle and dedup order are exact.
+  for(let j=0;j<axes.length;j++){const axis=axes[j],step=axis===1?2:STEP,lo=Math.min(a.p[axis],b.p[axis],c.p[axis]),hi=Math.max(a.p[axis],b.p[axis],c.p[axis]),first=Math.floor(lo/step);if(Math.max(first,Math.ceil(hi/step)-1)!==first)crossing|=1<<j}
+  if(!crossing){emit(a,b,c);continue}
+  let polys=[[a,b,c]];for(let j=0;j<axes.length;j++)if(crossing&(1<<j))polys=polys.flatMap(p=>bands(p,axes[j]));
+  for(const poly of polys)for(let j=1;j+1<poly.length;j++)emit(poly[0],poly[j],poly[j+1])
  }
  g.dispose();const pts=new Float32Array(points),xs=[],map=new Map(),xIndex=new Uint32Array(pts.length/3);
  for(let i=0;i<pts.length;i+=3){const x=pts[i];let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
@@ -135,7 +140,7 @@ function fill(out,section,k,visual){
  }
  position.needsUpdate=true;normal.needsUpdate=true;out.boundingBox??=new THREE.Box3();out.boundingBox.min.set(xmin,ymin,zmin);out.boundingBox.max.set(xmax,ymax,zmax);boundsFromBox(out);return true;
 }
-export function prepareBendSection(source,matrix,flex=false){sectionBasis(source,matrix,flex?[0,2]:[0])}
+export function prepareBendSection(source,matrix,flex=false){sectionBasis(source,matrix,Array.isArray(flex)?flex:flex?[0,2]:[0])}
 const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null){
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();

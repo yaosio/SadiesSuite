@@ -32,10 +32,10 @@ try{
   const vv=JSON.parse((await stats()).view),world=directWorld(fixture.places[0],3.73,0),a=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]]),b=projectWorldPoint(vv,rect,[world[0]+5,inside?.16:1.05,world[1]]);
   assert.ok(a[0]>0&&a[0]<390&&a[1]>0&&a[1]<844,JSON.stringify({a,vv}));
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:1}))});
-  await touch('touchStart',[a]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='true');
+  await touch('touchStart',[a]);await touch('touchMove',[[a[0]+(b[0]-a[0])*.22,a[1]+(b[1]-a[1])*.22]]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='edge');
   const samples=[];let prior=await stats();
   for(let i=1;i<=32;i++){
-   const f=i<=24?i/24:1-(i-24)/32,pt=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+   const f=i<=24?.22+.78*i/24:1-(i-24)/32,pt=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
    await touch('touchMove',[pt]);await page.waitForTimeout(65);const now=await stats();
    if(inside&&now.rooms!==prior.rooms){assert.equal(now.interiorBusy,"false");assert.equal(now.interiorReady,"false")}
    if((now.elastic!==prior.elastic||now.rooms!==prior.rooms)&&Number(now.frame)>Number(prior.frame))samples.push({rooms:Number(now.rooms),elastic:Number(now.elastic),changedRooms:now.rooms!==prior.rooms,draw:Number(now.drawMs),model:Number(now.shapeModelMs),...JSON.parse(now.shapeProfile),rebuilt:Number(now.rebuiltChunks),calls:Number(now.drawCalls)});
@@ -44,6 +44,6 @@ try{
   await touch('touchEnd',[]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='false');
   if(inside)await page.waitForFunction(()=>document.querySelector("#town").dataset.interiorReady==="true");
   const final=loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))));assert.ok(samples.length>=12,JSON.stringify(samples));assert.ok(final.places[0].cells.length>=3,JSON.stringify(final));assert.equal(final.places.length,1);assert.deepEqual(errors,[]);
-  const summary={inside,warmMs:Number(process.env.SHAPE_WARM_MS??0),samples:samples.length,firstChangedDrawMs:samples[0].draw,topologyChanges:samples.filter(s=>s.changedRooms).map(s=>({rooms:s.rooms,draw:s.draw,model:s.model,reconcile:s.reconcile,reusedSources:s.reusedSources,reusedFocusSources:s.reusedFocusSources})),final:final.places[0],metrics:Object.fromEntries(['draw','model','reconcile','focus','flush','rebuilt','calls'].map(k=>[k,{median:quant(samples.map(s=>s[k]),.5),p95:quant(samples.map(s=>s[k]),.95),max:Math.max(...samples.map(s=>s[k]))}]))};console.log(JSON.stringify(summary));await page.close();
+  const end=await stats(),actual={first:+end.shapeFirstActual,peak:+end.shapePeakActual,topologyPeak:+end.shapeTopologyPeak,topologyReconcile:+end.shapeTopologyReconcile};assert.ok(actual.topologyPeak>0);const summary={inside,actual,warmMs:Number(process.env.SHAPE_WARM_MS??0),samples:samples.length,firstChangedDrawMs:samples[0].draw,topologyChanges:samples.filter(s=>s.changedRooms).map(s=>({rooms:s.rooms,draw:s.draw,model:s.model,reconcile:s.reconcile,reusedSources:s.reusedSources,reusedFocusSources:s.reusedFocusSources,recipe:s.templateRecipeMs,source:s.templateSourcesMs,merge:s.templateMergeMs,focusRecipe:s.focusRecipeMs,focusSources:s.focusSourcesMs,focusBatch:s.focusBatchMs})),final:final.places[0],metrics:Object.fromEntries(['draw','model','reconcile','focus','flush','rebuilt','calls'].map(k=>[k,{median:quant(samples.map(s=>s[k]),.5),p95:quant(samples.map(s=>s[k]),.95),max:Math.max(...samples.map(s=>s[k]))}]))};console.log(JSON.stringify(summary));await page.close();
  }
 }finally{await browser.close();server.close()}
