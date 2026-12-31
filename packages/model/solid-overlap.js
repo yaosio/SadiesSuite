@@ -1,7 +1,7 @@
 // Solid intersection of the actual canonical convex primitives.
 // Broad phase is handled by the caller. GJK is the fast common case;
 // ambiguous/degenerate simplices fall back to the complete polyhedral SAT.
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.24';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.25';
 
 export const CONTACT_EPS=2e-6;
 const keyFor=piece=>piece.shape==='block'||piece.shape==='slab'?'block'+(piece.joinMask||''):piece.shape;

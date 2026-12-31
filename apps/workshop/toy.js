@@ -1,11 +1,11 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells} from '../../packages/model/index.js?v=0.9.24';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.24';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.24';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.24';
-import {loadStressPlan} from './stress-plan.js?v=0.9.24';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.24';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells,furnishPlannedFloor} from '../../packages/model/index.js?v=0.9.25';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.25';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.25';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.25';
+import {loadStressPlan} from './stress-plan.js?v=0.9.25';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.25';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
-const APP_VERSION='0.9.24';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
+const APP_VERSION='0.9.25';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
@@ -83,27 +83,27 @@ function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(town.cells)
 let worker=null,requestId=0,pending=null;
 function workerUnavailable(){
  worker?.terminate();worker=null;
- if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
+ if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.interior?furnishPlannedFloor(p.cells,p.interior.target,p.interior.seed):p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.24',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.25',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
 function afterPaint(fn){requestAnimationFrame(()=>requestAnimationFrame(fn))}
-function backgroundBuild(cells,stress=false,cold=false,measure=false){
+function backgroundBuild(cells,stress=false,cold=false,measure=false,interior=null){
  return new Promise((resolve,reject)=>{
-  const id=++requestId;pending={id,cells,stress,cold,measure,resolve,reject};
-  if(worker){try{worker.postMessage({id,cells,stress,cold,measure})}catch{workerUnavailable()}}else workerUnavailable();
+  const id=++requestId;pending={id,cells,stress,cold,measure,interior,resolve,reject};
+  if(worker){try{worker.postMessage({id,cells,stress,cold,measure,interior})}catch{workerUnavailable()}}else workerUnavailable();
  });
 }
-async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false,stress=false,profile=null,coldProfile=true}={}){
+async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false,stress=false,profile=null,coldProfile=true,interior=null}={}){
  if(busy)return false;
  const before=town.cells;busy=true;if(!moving)dragPreview=null;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
  $('building-status').textContent=label;$('building').style.left='50%';$('building').style.top='50%';refresh();
  try{
   const countBefore=profile?getAdapter().viewportStats():null;
-  const start=performance.now(),result=await backgroundBuild(cells,stress,!!profile&&coldProfile,!!profile),received=performance.now();
+  const start=performance.now(),result=await backgroundBuild(cells,stress,!!profile&&coldProfile,!!profile,interior),received=performance.now();
   town={...result,model:loadDocument(result.model)};if(profile)Object.assign(profile,{requestMs:received-start,mainValidationMs:performance.now()-received,workerBreakdown:result.profile??{worker:false}});dragPreview=null;
   if(remember){history.push(before);if(history.length>40)history.shift()}
   if(persist)saveLocal();
@@ -197,6 +197,10 @@ function actAt(x,y){
 function furnishRoom(cell,again,hit=null){
  const selected=by(cell.x,cell.y,cell.z),floor=interiorRoomCells(town.cells,selected),theme=floor.filter(c=>c.furnishSeed!==undefined).sort((a,b)=>((a.x-cell.x)**2+(a.z-cell.z)**2)-((b.x-cell.x)**2+(b.z-cell.z)**2))[0];
  const hasZones=floor.some(c=>c.zones?.length),decor=floorDecorTheme(floor),point=hit?.point??site(selected),occupied=zoneAtPoint(town.cells,selected,point);
+ const storey=floorRoomCells(town.cells,selected);
+ if(selected.roomUse&&storey.every(c=>c.roomUse&&c.furnishSeed===undefined&&!c.zones?.length&&!c.accents?.length)){
+  replace(town.cells,{anchor:point,label:'Sadie is furnishing the whole floor',interior:{target:{x:selected.x,y:selected.y,z:selected.z},seed:freshSeed()}});return;
+ }
  if(again&&occupied){
   const next=(decor+1+freshSeed()%(DECOR_THEMES.length-1))%DECOR_THEMES.length;
   const members=new Set(floor.map(c=>[c.x,c.y,c.z].join(',')));

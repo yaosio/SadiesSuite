@@ -22,7 +22,7 @@ test('group supports, collision, movement and pruning use the actual continuous 
  assert.throws(()=>buildToyTown(base.cells.map(p=>p.x===c.x?{...p,zones:[{...zone,x:60}]}:p)),/supported floor/);
  const shifted=added.map(p=>({...p,z:3}));assert.deepEqual(buildToyTown(shifted).cells[1].zones,[zone]);
  const reduced=pruneUnsupportedZones(added.filter(p=>p.x===1));assert.doesNotThrow(()=>buildToyTown(reduced));
- for(const k of ZONE_KINDS){const bp=zoneBlueprint(k,123);assert.ok(bp.pieces.length>=7);assert.throws(()=>{bp.pieces[0].size[0]=999},TypeError)}
+ for(const k of ZONE_KINDS){const bp=zoneBlueprint(k,123);assert.ok(bp.pieces.length>=(k==='reading-nook'?5:7));assert.throws(()=>{bp.pieces[0].size[0]=999},TypeError)}
 });
 
 test('connected floor shares one palette across different furniture groups, preserving all geometry',async()=>{

@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.24';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.24';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.25';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.25';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.24';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.24';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.24';
-import {validatedAccents} from './toy-interior.js?v=0.9.24';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.24';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.24';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.25';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.25';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.25';
+import {validatedAccents} from './toy-interior.js?v=0.9.25';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.25';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.25';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
