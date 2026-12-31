@@ -2,13 +2,15 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.16.8
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.16.9
 
 Use five brushes: **Building, Path, Garden, Sculpt and Erase**. Tap to place a building piece or add a supported floor on a roof. Draw paths and gardens directly under your finger. Buildings connect their actual doors to nearby paths, with stable roofs and architectural details.
 
 **Sculpt** lets you pull and push exposed edges to grow or retract rooms, bend connected buildings, or pull a roof upward to add storeys. A short hold arms bending explicitly. Unlinked buildings can move; a linked doorstep stays anchored until you deliberately tap Unlink, keeping the path. Grab an unlinked door to move and pin it. Erase removes pieces top-first, and Undo reverses the whole gesture.
 
 Zoom in on exterior details, or enable **See inside** to reveal real furnished interiors with a continuous cutaway lens. Use the optional floor arrows for a fixed floor, and zoom far out for a readable atlas of the actual town. Large interiors assemble in visible waves. The continuous world is 512 units across. Town files lets you save a portable JSON backup and reopen a checked town, with Undo restoring the previous creation. Browser autosave is convenient but not a backup. Saved direct towns migrate in place, and the [editable example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town) is separate from your ordinary town. The [local profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?profile=1) records performance without uploading the town.
+
+Explore the six new reusable garden ornaments in the [editable Garden Walk](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=garden-walk), or discover them with the Garden brush. The [GPU bending lab](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?gpu=1&profile=1) is an opt-in display experiment; it preserves the ordinary Sculpt solver and saved town.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 
@@ -19,7 +21,7 @@ Separate previous saves remain available in [storybook discovery](https://yaosio
 
 ## How it works
 
-- Workshop model operations validate primitive geometry, overlap, grouping, painting, save/import and snapping. There are eight shared primitives, ten material types and 47 individually editable [household asset descriptors](content/household/). Each asset uses ordinary model operations; typed support surfaces allow composition without bespoke variants.
+- Workshop model operations validate primitive geometry, overlap, grouping, painting, save/import and snapping. There are eight shared primitives, ten material types and 53 individually editable [household asset descriptors](content/household/). Each asset uses ordinary model operations; typed support surfaces allow composition without bespoke variants.
 - Little Town keeps a versioned continuous plan of streets and independent placements. A small neighborhood search chooses viable growth using frontage, clearance, neighborhood variety and connection rules. Reusable Workshop house/garden documents are instanced at arbitrary yaw and scale; geometry, paint and roof/door details remain shared.
 - Existing advanced project files and optional parent-configured Firebase cloud saving remain separate. Little Town does not automatically export a rotated world into the old quarter-turn-only Workshop format.
 

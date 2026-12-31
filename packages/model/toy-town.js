@@ -1,15 +1,15 @@
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.8';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.9';
 import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
-import {createFloorSpaceReader} from './floor-space.js?v=0.16.8';
+import {createFloorSpaceReader} from './floor-space.js?v=0.16.9';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.8';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.16.8';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.16.8';
-import {validatedAccents} from './toy-interior.js?v=0.16.8';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.16.8';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.16.8';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.9';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.16.9';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.16.9';
+import {validatedAccents} from './toy-interior.js?v=0.16.9';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.16.9';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.16.9';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -137,7 +137,7 @@ export function townRecipe(input,cacheToken=null){
    };
    pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL,reachesDoor);continue;
   }
-  const start=next,commandStart=commands.length,fragment=cache&&fragmentEligible(c)?'room:'+JSON.stringify([c,entries.get(key(c.x,c.y,c.z))??null,[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([dx,dz])=>[has(c.x+dx,c.y,c.z+dz),has(c.x+dx,c.y-1,c.z+dz)])]):null;
+  const start=next,commandStart=commands.length,fragment=cache&&fragmentEligible(c)?'room:'+JSON.stringify([c,entries.get(key(c.x,c.y,c.z))??null,[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([dx,dz])=>[has(c.x+dx,c.y,c.z+dz),has(c.x+dx,c.y-1,c.z+dz)]),[-1,1].flatMap(dx=>[-1,1].map(dz=>has(c.x+dx,c.y,c.z+dz)))]):null;
   if(fragment&&restoreFragment(fragment))continue;
   const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
   const appearance=houseAppearance(c.style,c.appearance),accent=appearance?.accent??trim;
@@ -202,11 +202,17 @@ export function townRecipe(input,cacheToken=null){
     if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
     const newer=[2,4,5].includes(choice?.kit??c.kit),style=c.style,count=appearance?.windows??(c.style==='cottage'?1:c.style==='townhouse'?2:c.style==='villa'?3:newer?1+((wallSeed>>>13)%3):1);
     const ww=appearance?(count===1?appearance.detail==='shutters'?.90:1.18:count===2?.57:.42):style==='cottage'?.82:style==='townhouse'?.54:count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=appearance?style==='townhouse'?1.02:appearance.detail==='box'?.82:.88:style==='townhouse'?1.06:style==='villa'?.88:.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
-    if(appearance?.detail==='band')part('base-trim',length,.17,.125,center,.27,sign*(R+.0625),accent,'slab');
+    if(appearance?.detail==='band'){
+     // At a reentrant corner the adjacent perpendicular facade occupies
+     // the trim's end. Shorten the decoration, never reject the whole room.
+     const corner=side=>has(c.x+(n===0?sign:side),c.y,c.z+(n===2?sign:side));
+     const a=lo+(corner(-1)?.125:0),b=hi-(corner(1)?.125:0);
+     part('base-trim',b-a,.17,.125,(a+b)/2,.27,sign*(R+.0625),accent,'slab');
+    }
     // Edge pilasters emphasize only selected facade styles, staying out
     // of glazing, sill, entry and adjacent roof space.
     if(appearance&&(c.style==='villa'&&[1,3].includes(c.appearance)||c.style==='townhouse'&&c.appearance===1))
-     for(const side of [-1,1])part('pilaster',.125,1.40,.125,center+side*(length/2-.075),1.13,sign*(R+.0625),accent);
+     for(const side of [-1,1])if(!has(c.x+(n===0?sign:side),c.y,c.z+(n===2?sign:side)))part('pilaster',.125,1.40,.125,center+side*(length/2-.075),1.13,sign*(R+.0625),accent);
     for(let i=0;i<count;i++){
      const cx=center+(i-(count-1)/2)*spacing,windowId=part('window',ww,wh,.125,cx,T+1.02,sign*(R+.0625),glass);
      const f=n*2+(sign===1?1:0),ink='#eaf4e6',xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;

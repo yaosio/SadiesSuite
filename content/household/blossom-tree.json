@@ -1,0 +1,315 @@
+{
+  "version": 1,
+  "id": "blossom-tree",
+  "foot": [
+    1.1,
+    1.1
+  ],
+  "height": 1.74,
+  "parts": [
+    {
+      "name": "trunk",
+      "shape": "cylinder",
+      "size": [
+        0.24,
+        0.65,
+        0.24
+      ],
+      "position": [
+        0,
+        0.325,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "crown",
+      "shape": "sphere",
+      "size": [
+        1.08,
+        0.84,
+        1.08
+      ],
+      "position": [
+        0,
+        1.07,
+        0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "top-bloom",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "position": [
+        0,
+        1.615,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 0,
+      "points": [
+        [
+          212,
+          370
+        ],
+        [
+          288,
+          370
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "points": [
+        [
+          512,
+          235
+        ],
+        [
+          588,
+          235
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "points": [
+        [
+          682,
+          550
+        ],
+        [
+          758,
+          550
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "points": [
+        [
+          352,
+          700
+        ],
+        [
+          428,
+          700
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "points": [
+        [
+          212,
+          370
+        ],
+        [
+          288,
+          370
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "points": [
+        [
+          512,
+          235
+        ],
+        [
+          588,
+          235
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "points": [
+        [
+          682,
+          550
+        ],
+        [
+          758,
+          550
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "points": [
+        [
+          352,
+          700
+        ],
+        [
+          428,
+          700
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          212,
+          370
+        ],
+        [
+          288,
+          370
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          512,
+          235
+        ],
+        [
+          588,
+          235
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          682,
+          550
+        ],
+        [
+          758,
+          550
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          352,
+          700
+        ],
+        [
+          428,
+          700
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          212,
+          370
+        ],
+        [
+          288,
+          370
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          512,
+          235
+        ],
+        [
+          588,
+          235
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          682,
+          550
+        ],
+        [
+          758,
+          550
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          352,
+          700
+        ],
+        [
+          428,
+          700
+        ]
+      ],
+      "color": "#fff0da",
+      "width": 85
+    }
+  ],
+  "spots": {}
+}
