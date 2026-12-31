@@ -83,7 +83,7 @@ test('invalid source, containment, center bounds and capacity reject the entire 
   {type:'insert-object',model:source,position:[100,2,0]},
   {type:'insert-object',model:source,position:[NaN,2,0]},
  ]){assert.throws(()=>editor.dispatch(command));assert.equal(editor.snapshot(),before)}
- const full=loadDocument({version:1,nextId:1501,pieces:Array.from({length:1500},(_,i)=>({id:'p'+(i+1),shape:'block',color:'wood',size:[1,1,1],position:[0,0,0],rotation:0}))});
+ const full=loadDocument({version:1,nextId:3001,pieces:Array.from({length:3000},(_,i)=>({id:'p'+(i+1),shape:'block',color:'wood',size:[1,1,1],position:[0,0,0],rotation:0}))});
  assert.throws(()=>applyCommand(full,{type:'insert-object',model:source,position:[10,2,0]}),/Too many pieces/);
 });
 

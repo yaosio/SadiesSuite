@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDocument,loadDocument,makePiece,applyCommand,createEditor,snapPlacement,halfExtents,localAxes,resizeFromFace} from '../packages/model/index.js';
+import {emptyDocument,loadDocument,makePiece,applyCommand,createEditor,snapPlacement,halfExtents,localAxes,resizeFromFace,MAX_ART_SEGMENTS,MAX_ART_SAMPLES,MAX_ART_POINTS_PER_SEGMENT} from '../packages/model/index.js';
 test('editable data serializes, is immutable, and uses stable ids',()=>{
  const a=emptyDocument(),b=applyCommand(a,{type:'add',shape:'slab',position:[0,.125,0],color:'wood'});
  assert.equal(a.pieces.length,0);assert.equal(b.pieces[0].id,'p1');assert.deepEqual(loadDocument(JSON.parse(JSON.stringify(b))),b);
@@ -130,10 +130,10 @@ test('canonical immutable piece reuse does not trust caller-frozen input',()=>{
 });
 test('cached art is charged again for the complete document and untrusted frozen art is checked',()=>{
  const stroke={face:5,color:'#abcdef',width:8,points:[[100,100]]};
- const art=Array.from({length:601},()=>stroke);
+ const art=Array.from({length:Math.floor(MAX_ART_SEGMENTS/2)+1},()=>stroke);
  const a=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,.5,0],art});
  assert.throws(()=>applyCommand(a,{type:'add',shape:'block',position:[3,.5,0],art}),/painting limit/);
- const long={...stroke,points:Array.from({length:2048},()=>[100,100])},longArt=[long,long,long];
+ const long={...stroke,points:Array.from({length:MAX_ART_POINTS_PER_SEGMENT},()=>[100,100])},longArt=Array.from({length:Math.floor(MAX_ART_SAMPLES/2/MAX_ART_POINTS_PER_SEGMENT)+1},()=>long);
  const b=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,.5,0],art:longArt});
  assert.throws(()=>applyCommand(b,{type:'add',shape:'block',position:[3,.5,0],art:b.pieces[0].art}),/painting limit/);
  const forged=Object.freeze({...b.pieces[0],art:Object.freeze([Object.freeze({...stroke,points:Object.freeze([Object.freeze([-1,0])])})])});
