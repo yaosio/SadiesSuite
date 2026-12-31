@@ -18,7 +18,7 @@ try{
  const expected=buildDirectAssetDetails(plan.places[0],{furnished:true});assert.ok(expected.cells.flatMap(c=>c.zones??[]).length>=4);
  await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p)),plan);
  await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
- assert.equal(await page.locator('#app-version').textContent(),'v0.16.6');
+ assert.equal(await page.locator('#app-version').textContent(),'v0.16.7');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));
  await page.locator('#home').click();
  await page.waitForTimeout(300);
