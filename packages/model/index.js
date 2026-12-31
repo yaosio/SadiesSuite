@@ -1,11 +1,11 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.23';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.23';
-import {contactPlane,collar} from './curved-join.js?v=0.9.23';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.23';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.23';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.23';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.23';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.23';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.24';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.24';
+import {contactPlane,collar} from './curved-join.js?v=0.9.24';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.24';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.9.24';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.9.24';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.24';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.24';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1])});
@@ -1158,20 +1158,20 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells} from './floor-space.js?v=0.9.23';
+export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.9.24';
 
 export function planInteriorZone(town,cell,hit,seed){return planZone(town,cell,hit,seed,halfExtents)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.23';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.9.24';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.23';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.9.24';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.23';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.9.24';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.23';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.9.24';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1190,4 +1190,6 @@ export function buildHouseholdObject(kind,finishes={}){
  return Object.freeze({model,surfaces});
 }
 
-export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.23';
+export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.9.24';
+
+export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.9.24';

@@ -1,11 +1,11 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from '../../packages/model/index.js?v=0.9.23';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.23';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.23';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.23';
-import {loadStressPlan} from './stress-plan.js?v=0.9.23';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.23';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells} from '../../packages/model/index.js?v=0.9.24';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.24';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.24';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.24';
+import {loadStressPlan} from './stress-plan.js?v=0.9.24';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.24';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
-const APP_VERSION='0.9.23';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
+const APP_VERSION='0.9.24';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
@@ -24,7 +24,7 @@ function cutaway(focus){
  if(!focus)return null;
  if(cutawayCache?.model===town.model&&cutawayCache.focus===focus&&cutawayCache.yaw===view.yaw)return cutawayCache.ids;
  const keys=new Set(toyAssembly(town.cells,focus).map(c=>[c.x,c.y,c.z].join(','))),sx=Math.sign(Math.sin(view.yaw)),sz=Math.sign(Math.cos(view.yaw));
- const ids=new Set(Object.entries(town.owners).filter(([,o])=>keys.has([o.x,o.y,o.z].join(','))&&(o.y>focus.y||o.y===focus.y&&(o.part==='roof'||o.face&&(o.face.axis===0?o.face.sign===sx:o.face.sign===sz)))).map(([id])=>id));
+ const ids=new Set(Object.entries(town.owners).filter(([,o])=>keys.has([o.x,o.y,o.z].join(','))&&(o.y>focus.y||o.y===focus.y&&(o.part==='roof'||o.part==='divider-upper'||o.face&&(o.face.axis===0?o.face.sign===sx:o.face.sign===sz)))).map(([id])=>id));
  const protectedCells=new Set(floorRoomCells(town.cells,focus).map(c=>[c.x,c.y,c.z].join(',')));
  for(const id of foregroundOccluders(town.model.pieces,town.owners,focus,view,halfExtents,{cellSize:TOWN_CELL,story:TOWN_STORY,protectedCells}))ids.add(id);
  const list=[...ids];cutawayCache={model:town.model,focus,yaw:view.yaw,ids:list};return list;
@@ -86,7 +86,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.23',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.24',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -118,8 +118,8 @@ const nearby=(t,cells=town.cells)=>[[1,0],[-1,0],[0,1],[0,-1]].some(([x,z])=>cel
 const freshSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 function housePlan(anchor,seed,house,paint,rest,style=houseStyleFromSeed(seed)){
  const proposed=houseFootprint(style,seed).map(([x,y,z])=>({x:anchor.x+x,y:anchor.y+y,z:anchor.z+z,color:paint,seed,house,kit:2,style}));
- if(proposed.every(c=>Math.abs(c.x)<=12&&Math.abs(c.z)<=12&&!rest.some(p=>same(p,c))&&!nearby(c,rest))&&rest.length+proposed.length<=MAX_TOWN_CELLS)return proposed;
- return [{x:anchor.x,y:anchor.y,z:anchor.z,color:paint,seed,house,kit:2,style}];
+ if(proposed.every(c=>Math.abs(c.x)<=12&&Math.abs(c.z)<=12&&!rest.some(p=>same(p,c))&&!nearby(c,rest))&&rest.length+proposed.length<=MAX_TOWN_CELLS)return planNewHome(proposed);
+ return planNewHome([{x:anchor.x,y:anchor.y,z:anchor.z,color:paint,seed,house,kit:2,style}]);
 }
 function ownerCell(hit){
  const owner=hit.id?town.owners[hit.id]:null;if(!owner)return null;
@@ -136,7 +136,7 @@ function actAt(x,y){
  const located=ownerCell(hit),cell=located?.t,owner=located?.owner,inside=activeRoom();
  if(mode==='erase'){
   if(!cell)return;
-  replace(pruneUnsupportedZones(removeUnsupportedFloorAccents(town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y)))),{anchor:site(cell),label:'Sadie is removing a room'});return;
+  replace(pruneUnsupportedZones(removeUnsupportedFloorAccents(pruneInteriorDividers(town.cells.filter(c=>!(c.x===cell.x&&c.z===cell.z&&c.y>=cell.y))))),{anchor:site(cell),label:'Sadie is removing a room'});return;
  }
  if(mode==='reroll'){
   if(!cell)return;
@@ -191,11 +191,11 @@ function actAt(x,y){
  if(by(t.x,t.y,t.z)||Math.abs(t.x)>12||Math.abs(t.z)>12||t.y>4||town.cells.length>=MAX_TOWN_CELLS||(t.y>0&&(!by(t.x,t.y-1,t.z)||by(t.x,t.y-1,t.z).kind))){notice('Choose a clear spot with room to build.');return}
  const seed=freshSeed(),house='h'+seed+'_'+t.x+'_'+t.z+'_'+t.y;
  const neighbor=cell?by(cell.x,cell.y,cell.z):[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dz])=>by(t.x+dx,t.y,t.z+dz)).find(c=>c&&!c.kind);
- const additions=label==='Make house'?housePlan(t,seed,house,color,town.cells):[{...t,seed,house,color,kit:2,...(neighbor?.style?{style:neighbor.style}:{})}];
+ const additions=label==='Make house'?housePlan(t,seed,house,color,town.cells):[{...t,seed,house,color,kit:2,...(neighbor?.style?{style:neighbor.style}:{}),...(neighbor?.roomUse?{roomUse:label==='Add floor'?'bedroom':neighbor.roomUse,...(t.y===0?{entry:null}:{})}:{})}];
  replace([...town.cells,...additions],{anchor:site(t),label:label==='Make house'?'Sadie is making a house':label==='Add floor'?'Sadie is adding a floor':'Sadie is adding a room'});
 }
 function furnishRoom(cell,again,hit=null){
- const selected=by(cell.x,cell.y,cell.z),floor=floorRoomCells(town.cells,selected),theme=floor.filter(c=>c.furnishSeed!==undefined).sort((a,b)=>((a.x-cell.x)**2+(a.z-cell.z)**2)-((b.x-cell.x)**2+(b.z-cell.z)**2))[0];
+ const selected=by(cell.x,cell.y,cell.z),floor=interiorRoomCells(town.cells,selected),theme=floor.filter(c=>c.furnishSeed!==undefined).sort((a,b)=>((a.x-cell.x)**2+(a.z-cell.z)**2)-((b.x-cell.x)**2+(b.z-cell.z)**2))[0];
  const hasZones=floor.some(c=>c.zones?.length),decor=floorDecorTheme(floor),point=hit?.point??site(selected),occupied=zoneAtPoint(town.cells,selected,point);
  if(again&&occupied){
   const next=(decor+1+freshSeed()%(DECOR_THEMES.length-1))%DECOR_THEMES.length;
