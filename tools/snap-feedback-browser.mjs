@@ -1,4 +1,4 @@
-// Focused actual phone touch regression for the 0.10.2 snap pulse.
+// Focused actual phone touch regression for the 0.10.3 snap pulse.
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';

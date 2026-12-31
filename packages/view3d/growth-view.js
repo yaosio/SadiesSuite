@@ -1,19 +1,21 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.10.2';
-import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.2';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.2';
-import {createSurfacePainter} from './surface-paint.js?v=0.10.2';
+import {cameraFrame} from '../camera/index.js?v=0.10.3';
+import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.3';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.3';
+import {createSurfacePainter} from './surface-paint.js?v=0.10.3';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.3';
 
 // One immutable validated asset template, many arbitrary rigid placements.
 // Spatially batched instancing appends only changed objects; an undo/load
 // deliberately rebuilds the instance index. Authored geometry lives in
 // model data, including the actual window paint and all join hulls.
-export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1}={}){
+export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cacheOverview=true}={}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));renderer.setClearColor(0xbfcfbb);
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:invalidate}),painter=createSurfacePainter();
+ let overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,overviewBakes=0,lastBakeCalls=0,wideShadow=false;
+ const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material;
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.015;ground.receiveShadow=true;scene.add(ground);
  scene.add(new THREE.HemisphereLight(0xffffff,0xa6b7ba,1.9));
@@ -76,15 +78,30 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1}={}){
   if(!prefix)clear();
   for(let i=ri;i<plan.roads.length;i++){const r=plan.roads[i];roadIndex.set(r.id,r);path(r.a,r.b,GROWTH_LIMITS.roadHalf*2)}
   for(let i=pi;i<plan.places.length;i++)addPlace(plan.places[i]);
-  for(const b of dirty){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.computeBoundingSphere()}dirty.clear();previous=plan;shadowDirty=true;
+  for(const b of dirty){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.computeBoundingSphere()}dirty.clear();previous=plan;shadowDirty=true;overviewDirty=true;
  }
- function draw(view,plan){
+ function draw(view,plan,{allowOverview=true}={}){
   sync(plan);const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),fr=cameraFrame(view,w/h);
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.3+20);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  if(Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>9){lightTarget=[...view.target];light.position.set(lightTarget[0]-12,23,lightTarget[1]+12);light.target.position.set(lightTarget[0],0,lightTarget[1]);shadowDirty=true}
+  // A stable world-centred light makes the wide-view image independent
+  // of panning. Close views retain the familiar high-detail shadow region.
+  const span=w<h?480:256,maxTexture=renderer.capabilities.maxTextureSize;
+  const distant=total>=1200&&view.zoom<=.25&&overviewSharpEnough(canvas.width,fr,maxTexture,span)&&overviewCovers(view,fr,span);
+  if(distant!==wideShadow||(!distant&&Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>9)){
+   wideShadow=distant;lightTarget=distant?[0,0]:[...view.target];
+   const size=distant?104:32,scale=distant?6:1;
+   light.position.set(lightTarget[0]-12*scale,23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],0,lightTarget[1]);
+   Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?400:100});light.shadow.camera.updateProjectionMatrix();
+   shadowDirty=true;overviewDirty=true;
+  }
   if(shadowDirty){renderer.shadowMap.needsUpdate=true;shadowDirty=false}
-  renderer.render(scene,camera);
+  overviewActive=cacheOverview&&allowOverview&&distant;
+  if(overviewActive){
+   if(!overview||overviewSpan!==span){overview?.dispose();overview=createOverviewCache(renderer,{partial:false,span});overviewSpan=span;overviewDirty=true}
+   if(overviewDirty||!overview.matches(view,plan)){const b=overview.capture(scene,view,plan,[],true);lastBakeCalls=b.calls;overviewBakes++;overviewDirty=false}
+   overview.render(view,fr)
+  }else renderer.render(scene,camera);
  }
  function planePoint(x,y){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.x)/r.width*2-1,1-(y-r.y)/r.height*2),camera);const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());return hit?[hit.x,hit.z]:null}
- return Object.freeze({draw,planePoint,stats:()=>({instances:total,newInstances,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,batches:buckets.size}),dispose(){clear();painter.dispose();library.dispose();paving.dispose();edge.dispose();ground.geometry.dispose();roadStrip.dispose();roadCap.dispose();renderer.dispose()}});
+ return Object.freeze({draw,planePoint,stats:()=>({instances:total,newInstances,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,batches:buckets.size,cachedOverview:overviewActive,overviewBakes,lastBakeCalls}),dispose(){overview?.dispose();clear();painter.dispose();library.dispose();paving.dispose();edge.dispose();ground.geometry.dispose();roadStrip.dispose();roadCap.dispose();renderer.dispose()}});
 }

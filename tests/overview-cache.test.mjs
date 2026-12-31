@@ -18,3 +18,14 @@ test('cached crop maps the original orthographic projection exactly at all quart
   for(let axis=0;axis<2;axis++){const width=axis===0?frame.verticalSpan*frame.aspect:frame.verticalSpan;const screen=.5+(dot(p,axes[axis])-dot(frame.target,axes[axis]))/width;const expected=.5+dot(p,axes[axis])/OVERVIEW_SPAN;assert.ok(Math.abs(uv.offset[axis]+uv.repeat[axis]*screen-expected)<1e-12)}
  }
 });
+
+test('a larger continuous-city atlas maps exactly and falls back if the full viewport leaves its bounds',async()=>{
+ const {overviewCovers}=await import('../packages/view3d/overview-cache.js'),span=480,p=[41,2,-36];
+ for(let i=0;i<4;i++){
+  const state=viewCommand(viewCommand(initialView(),{type:'turn',steps:i}),{type:'focus',x:2,z:-3,height:.6,zoom:.085,range:'growth'}),frame=cameraFrame(state,390/844),uv=overviewUV(state,frame,span);
+  assert.ok(overviewCovers(state,frame,span));assert.ok(overviewSharpEnough(390,frame,4096,span));
+  const sx=Math.sin(state.yaw),cx=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),axes=[[cx,0,-sx],[-sx*sp,cp,-cx*sp]],dot=(a,b)=>a.reduce((n,v,j)=>n+v*b[j],0);
+  for(let axis=0;axis<2;axis++){const width=axis===0?frame.verticalSpan*frame.aspect:frame.verticalSpan,screen=.5+(dot(p,axes[axis])-dot(frame.target,axes[axis]))/width;assert.ok(Math.abs(uv.offset[axis]+uv.repeat[axis]*screen-(.5+dot(p,axes[axis])/span))<1e-12)}
+  const far=viewCommand(state,{type:'zoom',factor:.001,range:'growth'});assert.equal(overviewCovers(far,cameraFrame(far,390/844),span),false);
+ }
+});
