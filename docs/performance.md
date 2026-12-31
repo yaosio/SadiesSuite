@@ -2,6 +2,10 @@
 
 Treat the validated semantic model as authoritative. Optimization must not weaken collision, support, save/Undo, or resource cleanup. Local CPU tests and software Chromium timings are not physical Samsung A36 FPS. Timings are evidence, not CI pass thresholds.
 
+## Opt-in device profiling
+
+Open [Little Town with the local profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?profile=1). This uses the ordinary saved town, not the test world. Start a new run, reproduce the slowdown, let go and wait briefly, then stop and copy the report. The panel can collapse while recording. The report separates browser display cadence, actual town redraw rate, CPU frame/renderer submission, shape model and collision/self-contact checks, native versus queued input delay, interior and shadow work, release commit, and optional non-blocking GPU timer-query spans. GPU timing and JS heap reporting depend on browser support; the browser does not expose fan RPM, overall GPU occupancy, or total process/device memory. The profiler records bounded session-local numeric timings and counts, never town coordinates, saved plan data, screenshots or automatic uploads.
+
 ## Current persistence and residency
 
 Matched deterministic single-room house fixtures, phone-sized software Chromium, overview enabled and atlas disabled for the demanding 3D overview workload. JavaScript heaps measured after explicit garbage collection; these figures exclude GPU memory and total browser/process memory.

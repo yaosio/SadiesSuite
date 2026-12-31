@@ -20,7 +20,7 @@ try{
  const errors=[],page=await browser.newPage({viewport:{width:1400,height:940},deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p)),fixture);await page.goto(url,{waitUntil:'load'});
- await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='18');assert.equal(await page.locator('#app-version').textContent(),'v0.16.3');
+ await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='18');assert.equal(await page.locator('#app-version').textContent(),'v0.16.4');
  await page.locator('#home').click();await page.waitForTimeout(500);
  await page.screenshot({path:resolve(root,'test-results/direct-appearance-town.png'),timeout:90000});assert.ok(Number(await page.locator('#town').getAttribute('data-draw-calls'))>0);assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))),fixture);
  await page.close();

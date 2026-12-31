@@ -158,3 +158,10 @@ test('a side extrusion from a curved strip keeps nearly constant actual width wi
   for(const x of [-1.25,0,1.25])assert.ok(near(directWorld(p,x,1.25),directWorld(q,x,1.25),.001))
  }
 });
+
+test('opt-in shape timing records candidate and self-contact work without changing checked results',()=>{
+ const p=house(Array.from({length:8},(_,i)=>[i,0])),a=createDirectEditor(plan([p])),b=createDirectEditor(plan([p]),{measure:(()=>{let t=0;return ()=>++t})()}),start=directWorld(p,18.75,0);
+ for(const e of [a,b])assert.ok(e.begin('shape',start,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[7,0]}}));
+ for(let i=1;i<=12;i++){const target=[start[0]+.1*i,start[1]+.25*i];a.extend(target,{clay:true});b.extend(target,{clay:true});assert.deepEqual(a.snapshot(),b.snapshot());const m=b.shapeProfile();assert.ok(m.attempts>=1&&m.selfChecks>=1);assert.ok(m.validationMs>0&&m.selfMs>0);assert.equal(a.shapeProfile(),null)}
+ assert.deepEqual(a.end(),b.end())
+});
