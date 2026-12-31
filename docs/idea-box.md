@@ -173,3 +173,9 @@ The world could also build itself on request: a child chooses a region or a gene
 
 - Distinct architectural families (cottage, townhouse, villa, and eventually shops, towers, civic buildings) can vary within a shared look. Extensions inherit their building style. Architectural changes must preserve already-furnished rooms.
 - Neighborhood planning is a separate experiment: front entrances face useful paths, paths connect destinations, gardens complement homes, and squares/landmarks provide a recognizable town layout. Generate coordinated groups of buildings and landscape, not a random collection.
+
+### Reusable household object catalog
+
+- One cup recipe, many valid locations: table, desk, shelf, kitchen counter. Furniture exposes typed support surfaces with a physical footprint; the placement system validates fit and ordinary geometry checks still reject collisions. A study combines a desk, chair, bookcase, lamp, books and cups using the shared recipes.
+- Expand the reusable library over time: bathroom fixtures before generating private bathrooms, storage, armchairs, toys, kitchen appliances, household details. Shared primitives and object recipes help preserve style and reduce duplicated work.
+- The interior needs a real spatial plan, not matching colors on furniture islands. Future partitions, doors and room purposes should be decided before filling the space; preserve clear movement routes and provide storage/support surfaces for details.

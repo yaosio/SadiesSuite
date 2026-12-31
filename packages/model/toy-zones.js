@@ -1,10 +1,11 @@
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.20';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.19';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.19';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.19';
-export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining']);
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.20';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor} from './floor-space.js?v=0.9.20';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.20';
+export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 export function zoneBlueprint(kind,seed){
@@ -14,13 +15,26 @@ export function zoneBlueprint(kind,seed){
  const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
  const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
  if(!ZONE_KINDS.includes(kind))throw Error('Unknown furniture group.');
- if(kind!=='dining'){
-  furnitureRecipe(room,null,add,paint,2.5,2,0);
-  if(kind==='living'){
+ if(kind!=='dining'&&kind!=='study'){
+  const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0);
+  if(kind==='living'||kind==='kitchen'){
    // An intentional place setting on the existing coffee table. The
    // cup is part of the whole group, not a precise interaction target.
-   const cup=add(room,'cup','cylinder',[.16,.18,.16],[.475,.66,.33],{color:colors[seed%5],material:'paint'},null,0);
-   paint(cup,3,[[240,500],[280,320],[500,240],[720,320],[780,500],[720,700],[500,780],[280,700],[240,500]],'#f7eedb',68);
+   const parent=anchors.get(kind==='living'?'table-top':'counter');
+   const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book']);
+   const origin=assetOnSurface('cup',top,kind==='living'?[.225,.23]:[.52,0]);
+   emitHousehold('cup',origin,(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0),paint,{hue:{color:colors[seed%5],material:'paint'}});
+  }
+ }
+ else if(kind==='study'){
+  const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},finishes={wood,light,hue,metal};
+  const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
+  const desk=emitHousehold('desk',[-.20,0,-.49],p,paint,finishes);
+  emitHousehold('chair',[-.2,0,.13],p,paint,finishes);
+  const shelf=emitHousehold('bookcase',[.78,0,-.58],p,paint,finishes);
+  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],['lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],['cup',shelf.shelf2,[0,0],'shelf-top-']]){
+   const origin=assetOnSurface(kind,surface,offset);if(!origin)throw Error('Object does not fit its surface.');
+   emitHousehold(kind,origin,p,paint,finishes,prefix);
   }
  }
  else{
@@ -83,6 +97,7 @@ export function planZone(town,cell,hit,seed,halfExtents){
  const existing=space.rooms.flatMap(c=>[...(c.zones??[]).map(z=>z.kind),...(c.furnishSeed===undefined?[]:[ZONE_KINDS[c.furnishSeed%3]])]);
  const order=existing.includes('kitchen')&&!existing.includes('dining')?['dining','living','bedroom','kitchen']:existing.includes('dining')&&!existing.includes('kitchen')?['kitchen','living','bedroom','dining']:existing.includes('living')?['dining','kitchen','bedroom','living']:existing.includes('bedroom')?['living','dining','kitchen','bedroom']:cell.y>0?['bedroom','living','dining','kitchen']:['living','kitchen','dining','bedroom'];
  if(!existing.length&&seed%3){const first=cell.y>0?['bedroom','living','dining'][seed%3]:['living','kitchen','bedroom'][seed%3];const i=order.indexOf(first);if(i>=0)order.unshift(...order.splice(i,1))}
+ if(['living','bedroom','kitchen','dining'].every(k=>existing.includes(k)))order.unshift('study');
  order.sort((a,b)=>Number(existing.includes(a))-Number(existing.includes(b)));
  const touch=[hit.point[0],hit.point[2]],base=cell.y*2+.16,margin=.08,rects=space.rects;
  const xmin=Math.min(...rects.map(r=>r[0])),xmax=Math.max(...rects.map(r=>r[1])),zmin=Math.min(...rects.map(r=>r[2])),zmax=Math.max(...rects.map(r=>r[3]));

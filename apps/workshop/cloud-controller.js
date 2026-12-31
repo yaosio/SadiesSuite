@@ -1,14 +1,14 @@
 // Optional cloud integration. The only network path is the pinned SDK adapter;
 // the builder, locally saved document and portable-file codec remain independent.
-import {createCloudSync} from './cloud-sync-core.js?v=0.9.19';
+import {createCloudSync} from './cloud-sync-core.js?v=0.9.20';
 import {firebaseConfig} from './firebase-config.js?v=0.7.1';
-import {decodeProjectFile} from '../../packages/model/index.js?v=0.9.19';
+import {decodeProjectFile} from '../../packages/model/index.js?v=0.9.20';
 
 const enabledKey='sadies-suite-cloud-enabled-v1',metaKey='sadies-suite-cloud-meta-v3',legacyMetaKey='sadies-suite-cloud-meta-v1';
 export function createWorkshopCloud({readBody,hasLocalPieces,applyRemote,onState=()=>{},onNotice=()=>{},
  storage=globalThis.localStorage,online=()=>globalThis.navigator?.onLine!==false,eventTarget=globalThis,
  newId=()=>crypto.randomUUID(),syncDelay=1200,config=firebaseConfig,legacyMetaMigration=false,
- serviceFactory=async()=>{const sdk=await import('./firebase-cloud.js?v=0.9.19');return sdk.createFirebaseCloud(config)}
+ serviceFactory=async()=>{const sdk=await import('./firebase-cloud.js?v=0.9.20');return sdk.createFirebaseCloud(config)}
 }){
  function stored(key){try{return JSON.parse(storage.getItem(key)||'null')}catch{return null}}
  function write(key,value){try{if(value==null)storage.removeItem(key);else storage.setItem(key,JSON.stringify(value))}catch{}}

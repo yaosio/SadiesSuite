@@ -1,4 +1,5 @@
-import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.19';
+import {emitHousehold} from './household-objects.js?v=0.9.20';
+import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.20';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.
@@ -17,9 +18,7 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
   anchors.set(part,{size,x,y,z});return add(c,'furniture-'+part,shape,size,[X+mirror*x*cos+z*sin,Y+y,Z-mirror*x*sin+z*cos],finish,null,rotation);
  };
  function lamp(x,z,baseY){
-  p('lamp-base','cylinder',[.22,.125,.22],x,baseY+.0625,z,timber);
-  p('lamp-stem','cylinder',[.125,.25,.125],x,baseY+.25,z,gold);
-  p('lamp-shade','sphere',[.32,.26,.32],x,baseY+.505,z,ivory);
+  emitHousehold('lamp',[x,baseY,z],p,paint,{wood:timber,light:ivory,metal:gold,hue:fabric});
  }
  function rug(x,z,w,d){
   const id=p('rug','slab',[w,.125,d],x,.0625,z,fabric);
@@ -77,7 +76,7 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
   if(a.anchor==='floor'&&entrance&&a.x+hx>-.45&&a.x-hx<.45&&a.z+hz>.40)throw Error('Leave a clear doorway.');
   emitAccent(a,i,base,p,paint);
  }
-
+ return anchors;
 }
 
 function emitAccent(a,i,base,p,paint){
@@ -88,13 +87,8 @@ function emitAccent(a,i,base,p,paint){
   }else if(a.kind==='stool'){
    accent('leg','cylinder',[.25,.28,.25],.14,timber);
    accent('seat','slab',[.38,.125,.38],.3425,hue);
-  }else if(a.kind==='cup'){
-   const mug=accent('cup','cylinder',[.16,.18,.16],.09,hue);
-   paint(mug,3,[[240,500],[280,320],[500,240],[720,320],[780,500],[720,700],[500,780],[280,700],[240,500]],'#f7eedb',68);
-  }else if(a.kind==='book'){
-   const book=accent('book','slab',[.22,.125,.28],.0625,hue);
-   paint(book,3,[[120,160],[900,160],[900,860],[120,860],[120,160]],'#efe3c8',32);
-   paint(book,3,[[270,410],[750,410]],'#efe3c8',45);
+  }else if(a.kind==='cup'||a.kind==='book'){
+   emitHousehold(a.kind,[a.x,base,a.z],p,paint,{hue},'accent-'+i+'-');
   }else if(a.kind==='cushion')accent('cushion','block',[.28,.15,.25],.075,hue);
 }
 
