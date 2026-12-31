@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialView,viewCommand,centralRoom,foregroundOccluders} from '../packages/camera/index.js';
+import {initialView,viewCommand,centralRoom,foregroundOccluders,floorFrame} from '../packages/camera/index.js';
 import {buildToyTown,halfExtents} from '../packages/model/index.js';
 const cell=(x,y,z,house='h')=>({x,y,z,color:'cream',seed:1,house});
 const view=(x,z,zoom,height=0)=>viewCommand(initialView(),{type:'focus',x,z,height,zoom,range:'toy'});
@@ -31,4 +31,10 @@ test('panning to the projected upper room reveals it even if the ground center i
  // At isometric 45°, an upper room center y=4.8 projects to this
  // screen center even though the ground anchor is outside this house.
  assert.equal(centralRoom(cells,v).y,2);
+});
+
+test('long floor fits the view and its contiguous furniture is protected from foreground removal',()=>{
+ const cells=Array.from({length:8},(_,i)=>({...cell(i,0,0,'long'),furnishSeed:i===0?1:undefined})),town=buildToyTown(cells),v=view(0,0,4),fit=floorFrame(town.cells,v,390/844);
+ assert.ok(fit.zoom<2.2);assert.equal(fit.x,8.75);
+ const protectedCells=new Set(town.cells.map(c=>[c.x,c.y,c.z].join(',')));assert.deepEqual(foregroundOccluders(town.model.pieces,town.owners,town.cells[0],v,halfExtents,{protectedCells}),[]);
 });

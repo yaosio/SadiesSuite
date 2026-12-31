@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nearestClearPoint} from '../packages/model/toy-interior.js';
-import {buildToyTown,planInteriorAccent,toyDrop} from '../packages/model/index.js';
+import {buildToyTown,planInteriorAccent,toyDrop,removeUnsupportedFloorAccents} from '../packages/model/index.js';
 const room=(seed=1,x=0,z=0)=>({x,y:0,z,color:'cream',seed:1,house:'h',furnishSeed:seed});
 const add=(town,accent)=>buildToyTown(town.cells.map(c=>c.x===0&&c.y===0&&c.z===0?{...c,accents:[...(c.accents??[]),accent]}:c));
 test('nearest viable placement uses actual footprint boundaries, not a fixed grid',()=>{
@@ -41,4 +41,14 @@ test('invalid decoration anchors, out-of-bounds and overlapping props cannot ent
  assert.throws(()=>buildToyTown([{...room(1),accents:[{...a,x:1.1}]}]),/fit on its support/);
  assert.throws(()=>buildToyTown([{...room(1),accents:[a,a]}]),/overlap|enclose/);
  assert.throws(()=>buildToyTown([{...room(1),accents:[{kind:'stool',anchor:'floor',x:0,z:.8,seed:1}]}]),/clear doorway/);
+});
+
+test('contiguous floor permits a prop centered directly over the former cell seam, without creating a second preset room',()=>{
+ const cells=[room(1),{...room(1,1,0),furnishSeed:undefined}],town=buildToyTown(cells),c=town.cells[1],floor=town.model.pieces.find(p=>town.owners[p.id].part==='floor'&&town.owners[p.id].x===1);
+ const accent=planInteriorAccent(town,c,{id:floor.id,point:[1.25,.16,-.6],normal:[0,1,0]},1,1);
+ assert.equal(accent.anchor,'floor-space');assert.equal(accent.x,-1.25,'the exact continuous touch position crosses both floor tiles');
+ const plan=[town.cells[0],{...c,accents:[accent]}],next=buildToyTown(plan);assert.equal(next.cells[1].furnishSeed,undefined);assert.equal(next.cells[1].accents.length,1);
+ assert.ok(next.model.pieces.some(p=>town.owners[p.id]?.part!=='floor'&&p.position[0]===1.25));
+ const reduced=removeUnsupportedFloorAccents(plan.slice(1));assert.equal(reduced[0].accents.length,0);assert.doesNotThrow(()=>buildToyTown(reduced));
+ const moved=toyDrop(next.cells,next.cells[0],2,1);assert.ok(moved);assert.doesNotThrow(()=>buildToyTown(moved.cells));
 });
