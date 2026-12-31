@@ -1,15 +1,17 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells,furnishPlannedFloor,planToyNeighborhood} from '../../packages/model/index.js?v=0.9.30';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.30';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.30';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.30';
-import {loadStressPlan} from './stress-plan.js?v=0.9.30';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.30';
-const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
-const APP_VERSION='0.9.30';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
+import {loadStorybookPlan} from './storybook-plan.js?v=0.9.31';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells,furnishPlannedFloor,planToyNeighborhood} from '../../packages/model/index.js?v=0.9.31';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.31';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.31';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.31';
+import {loadStressPlan} from './stress-plan.js?v=0.9.31';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.31';
+const $=id=>document.getElementById(id),canvas=$('town'),parameters=new URLSearchParams(location.search),stressMode=parameters.get('test')==='1',exampleMode=!stressMode&&parameters.get('example')==='storybook',storage=stressMode?'sadies-toy-town-test-v1':exampleMode?'sadies-toy-town-storybook-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':exampleMode?'sadies-toy-town-storybook-previous-v1':'sadies-toy-town-previous-v1';
+const APP_VERSION='0.9.31';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
+const exampleZoom=()=>innerWidth/innerHeight>1.1?.40:.30;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise clear ground with a little street, a wall or roof with a new look.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
-let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false,floorPinned=false,focusExitZoom=2.2;
+let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:exampleMode?exampleZoom():initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false,floorPinned=false,focusExitZoom=2.2;
 const mobile=matchMedia('(pointer:coarse)').matches;
 function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true,cacheOverview:!(stressMode&&new URLSearchParams(location.search).get('live3d')==='1'),partialOverview:!(stressMode&&new URLSearchParams(location.search).get('fullcache')==='1')})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
@@ -40,7 +42,7 @@ function draw(){
    canvas.dataset.focusFloorCells=String(floors.length);canvas.dataset.hiddenFocusFloorPieces=String(Object.entries(town.owners).filter(([id,o])=>o.part==='floor'&&keys.has([o.x,o.y,o.z].join(','))&&omitted.has(id)).length);
   }else{canvas.dataset.focusFloorCells='0';canvas.dataset.hiddenFocusFloorPieces='0';}
   canvas.dataset.focusRoom=focus?[focus.x,focus.y,focus.z].join(','):'';
-  $('brand-name').textContent=stressMode?'Test Town':focus?'Inside':'Toy Town';
+  $('brand-name').textContent=stressMode?'Test Town':focus?'Inside':exampleMode?'Storybook':'Toy Town';
   $('build').querySelector('span').textContent=focus?'Furnish':'Build';
   const floors=floorChoices(focus);$('floor-nav').hidden=floors.length<2;
   if(focus&&floors.length>1){$('floor-label').textContent='Floor '+(focus.y+1);$('floor-down').disabled=!floors.some(c=>c.y<focus.y);$('floor-up').disabled=!floors.some(c=>c.y>focus.y)}
@@ -86,7 +88,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.interior?furnishPlannedFloor(p.cells,p.interior.target,p.interior.seed):p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.30',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.31',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -338,10 +340,10 @@ function changeFloor(direction){
 }
 $('floor-up').onclick=()=>changeFloor(1);$('floor-down').onclick=()=>changeFloor(-1);
 $('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});refresh()};
-$('home').onclick=()=>{closeRoom();category='room';view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'});setMode('build')};
+$('home').onclick=()=>{closeRoom();category='room';view=viewCommand(initialView(),{type:'zoom',factor:exampleMode&&town.cells.length>=30?exampleZoom():initialZoom(),range:'toy'});setMode('build')};
 $('color').onclick=()=>{$('colors').hidden=!$('colors').hidden;$('color').setAttribute('aria-expanded',String(!$('colors').hidden))};
 for(const name of Object.keys(paints)){const b=document.createElement('button');b.dataset.color=name;b.style.background=paints[name];b.setAttribute('aria-label',name+' walls');b.onclick=()=>{color=name;$('colors').hidden=true;$('color').setAttribute('aria-expanded','false');refresh()};$('colors').append(b)}
 $('save').onclick=()=>{if(!town.cells.length||busy)return;try{downloadProjectFile(buildProjectFile('My Toy Town',town.model));notice('Saved editable Workshop file.')}catch(error){notice(error.message+' Your town remains saved in this browser.')}};
 new ResizeObserver(schedule).observe(canvas);
 refresh();
-try{const raw=localStorage.getItem(storage);if(raw){const cells=JSON.parse(raw);if(cells.length)replace(cells,{remember:false,persist:false,label:'Sadie is opening your town'});else{const backup=localStorage.getItem(backupKey);if(backup){history.push(JSON.parse(backup));refresh()}}}}catch{notice('Your saved toy could not be opened.')}
+try{const raw=localStorage.getItem(storage);if(raw){const cells=JSON.parse(raw);if(cells.length)replace(cells,{remember:false,persist:false,label:'Sadie is opening your town'});else{const backup=localStorage.getItem(backupKey);if(backup){history.push(JSON.parse(backup));refresh()}}}else if(exampleMode){loadStorybookPlan().then(cells=>replace(cells,{remember:false,anchor:[0,0,0],label:'Sadie is opening the storybook village'})).catch(error=>notice(error.message))}}catch{notice('Your saved toy could not be opened.')}
