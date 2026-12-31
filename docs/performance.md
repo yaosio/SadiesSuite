@@ -24,21 +24,18 @@ Relevant current browser commands: `npm run check:direct-shape`, `check:direct-t
 
 ## Shape render latency
 
-An explicit 235 ms hold arms local clay bending; ordinary pulls grow rooms instead. The selected object and camera-near room surfaces can prepare a bounded number of distinct two-axis tessellations in idle slices, cancelled by movement. The active owner retains exclusive render buffers and separate static-chunk ownership. Reproduce actual held-clay touch movement through the normal entry point with `npm run check:direct-shape-perf` (optional `SHAPE_WARM_MS=1000` for additional idle preparation). No timing threshold substitutes for actual model, touch and visual checks.
+An explicit 235 ms hold arms local clay bending; ordinary pulls grow rooms instead. The selected object and camera-near room surfaces can prepare a bounded number of distinct two-axis tessellations in idle slices, cancelled by movement. The active owner retains exclusive render buffers and separate static-chunk ownership. The exact clipping fast path was independently compared against the prior code on 175 varied indexed section buffer sets (positions, normals, UVs, indices byte-identical). Two alternating four-room interior hold trials recorded first renderer reconciliation 538.5/481 ms versus 132.4/123.1 ms, although complete first-frame wall times were highly variable due to the software graphics queue (910/654 vs 1,374/186 ms). Do not infer an overall frame-time speedup from those two trials. Reproduce actual held-clay touch movement through the normal entry point with `npm run check:direct-shape-perf` (optional `SHAPE_WARM_MS=1000` for additional idle preparation). No timing threshold substitutes for actual model, touch and visual checks.
 
 ## Elastic extrusion and furnishing
 
-The actual 390 × 844 warm touch drag grows a two-room cottage into four rooms, then reverses, finishing with the same independently checked plan. Matching exact source meshes across a discrete room-count change retains both exterior and furnished cutaway resources, and stationary pieces stay rigid while the terminal strip deforms. Both share material batches; only changed position/normal ranges are updated. Reproduce with `SHAPE_WARM_MS=1000 npm run check:direct-extrude-perf`.
+The actual 390 × 844 touch drag grows a two-room cottage into four rooms, finishing with the same independently checked plan. The next supported room is checked as the current wall stretches; exact terminal section bases prepare in brief cancellable timer slices before the topology snap. Rigid sources retain their original geometry and instance transforms. In a visible cutaway, a topology change uses the checked exterior plus old locally certified unchanged interior pieces rather than synchronously reconstructing the entire furnishing program. Complete checked details are generated on the worker after release.
 
-| Local changed frame | Before | Current |
+| Sampled actual topology frame (local software Chromium) | Before | Current |
 |---|---:|---:|
-| Exterior median | 11.9 ms | 3.2 ms |
-| Furnished interior median | 17.8 ms | 3.9 ms |
-| Exterior p95 | 137.2 ms | 39.4 ms |
-| Furnished interior p95 | 160.6 ms | 19.4 ms |
-| Maximum sampled outside / inside | 300.8 / 420.6 ms | 173.9 / 116.9 ms |
+| Exterior worst | 92.5 ms | 11.6 ms |
+| Furnished interior worst | 100.6 ms | 23.3 ms |
 
-The brief topology transitions still require one-time checked geometry changes; timings on software Chromium vary. No physical phone FPS claim. During outside growth, 21–28 exterior sources transferred at room-count changes, with the same 16 median exterior draws. When the cutaway is visible, 31–38 cutaway sources transferred and the hidden exterior was deliberately not rebuilt until needed. The pure furnishing proposal benchmark uses 18 mixed footprints; alternating 12 warmed runs per implementation gave 75.47→62.20 ms median total and byte-identical proposed room/furniture data (SHA256 48ef28a9cf04a2f2992aca0da98ac05126b8ba28f948947099a584ff4dfb8004). Its conservative sampled-grid topology is indexed once per room, with unchanged connectivity/access predicates. Reproduce with `node tools/benchmark-direct-furnishing.mjs`.
+The retained preview reduces synchronous full interior construction; the later worker builds the checked new program. Source geometry preparation, collision checks and the final ordinary save replay remain distinct. These are local observations, not phone FPS. Reproduce with `npm run check:direct-extrude-perf`; the diagnostic captures actual changed frames, including topology transitions that periodic sampling may miss.
 
 ## Model network and entry lookup
 
@@ -73,4 +70,4 @@ A matched 128-ground-module villa plus an eight-storey tower, 390 × 844 softwar
 | Exterior pan median submitted triangles | 195,314 | 80,158 |
 | Exterior pan median app draw | 2.2 ms | 1.55 ms |
 
-The observed staged preparation slice maximum was 4.4 ms in the sampled trial, and the checked 128-module interior produced 38 furnishing zones. The two cutaway batch tiers share geometry and materials; wider transition batches save draw calls and fine batches cull narrow close-up views. The interior fades/pops in room by room; no background furnishing runs when closed. Lower-detail ornamental geometry is a rendering approximation for distance and does not change the saved model or exact picking. Results are local software-browser observations, not physical-device FPS.
+The observed staged preparation slice maximum was 4.4 ms in the sampled trial, and the checked 128-module interior produced 38 furnishing zones. The two cutaway batch tiers share geometry and materials; wider transition batches save draw calls and fine batches cull narrow close-up views. The interior fades/pops in room by room; no background furnishing runs when closed. The camera lens prioritizes a bounded set of projected visible houses and a single worker so neighboring reveals do not start competing full interior jobs. Lower-detail ornamental geometry is a rendering approximation for distance and does not change the saved model or exact picking. Results are local software-browser observations, not physical-device FPS.

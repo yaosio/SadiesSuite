@@ -138,3 +138,10 @@ test('unchanged distant elastic sections keep their existing vertex buffer while
  const fresh=bendGeometry(source,nearMatrix,0,next);assert.deepEqual(near.getAttribute('position').array,fresh.getAttribute('position').array);
  for(const geo of [source,far,near,fresh])geo.dispose()
 });
+
+test('a positive elastic pull exposes only its checked next room for render preparation',()=>{
+ const h={...house([[0,0],[1,0]]),anchor:[0,0],yaw:0},initial=plan([h]),e=createDirectEditor(initial),start=directWorld(h,3.75,0);
+ e.begin('shape',start,{houseId:h.id,shapeMode:'edge',shapeIntent:'grow',edge:{axis:0,sign:1,cell:[1,0]}});
+ e.extend([start[0]+.8,start[1]]);const predicted=e.nextShapePreview();assert.ok(predicted);assert.equal(e.snapshot().places[0].cells.length,2);assert.equal(predicted.house.cells.length,3);assert.deepEqual(loadDirectPlan({...initial,places:[predicted.house]}).places[0],predicted.house);
+ e.extend([start[0]+2.5,start[1]]);assert.deepEqual(e.snapshot().places[0].cells,predicted.house.cells);assert.equal(e.end().places[0].cells.length,3);assert.equal(e.nextShapePreview(),null)
+});
