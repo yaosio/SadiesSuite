@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,jointField,jointSample} from '../model/index.js?v=0.16.4';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.5';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -174,12 +174,29 @@ function affected(section,v){
  if(!v.openMin&&q[b+1]<=v.crossMin||!v.openMax&&q[b]>=v.crossMax)return false;
  return true
 }
+ // A changed joint array does not imply that every piece bends. The
+ // continuous field is determined on a section by the actual intersected
+ // segment coefficients, including the accumulated pose at its boundary.
+ // If those coefficients match exactly, its stored vertex/normal buffers
+ // are still byte-identical and do not need CPU work or GPU uploads.
+ function sameJointSection(section,a,b){
+  const f=jointField(a?.joints),g=jointField(b?.joints);if(!f||!g||f.axis!==g.axis||f.center!==g.center)return false;
+  const q=section.limits;
+  if(a?.residual||b?.residual)return false;
+  let bounds=q;if(flexAffects(a?.flexNodes,q[0],q[1],q[2],q[3])||flexAffects(b?.flexNodes,q[0],q[1],q[2],q[3])){
+   if(a?.flexNodes!==b?.flexNodes)return false;bounds=flexBounds(a.flexNodes,q[0],q[1],q[2],q[3])
+  }
+  const off=2*f.axis,lo=bounds[off],hi=bounds[off+1];
+  function sections(v){const out=[];if(lo<v.lo)out.push(v.before);const step=v.segments[0].hi-v.segments[0].lo;
+   for(let i=Math.max(0,Math.floor((lo-v.lo)/step));i<=Math.min(v.segments.length-1,Math.floor((hi-v.lo)/step));i++)out.push(v.segments[i]);if(hi>=v.hi)out.push(v.after);return out}
+  const x=sections(f),y=sections(g);return x.length===y.length&&x.every((s,i)=>{const t=y[i];return s.k===t.k&&s.theta===t.theta&&s.a===t.a&&s.b===t.b&&s.lo===t.lo&&s.hi===t.hi&&s.origin===t.origin})
+ }
 export function updateBentGeometry(out,source,matrix,k,visual){
  const cached=geometrySections.get(out);
  if(!cached||cached.source!==source||cached.axes!==axesFor(k,visual).join(',')||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
  // Keep the live mesh's exact tessellation even if an inactive source
  // section fell out of the bounded shared cache.
- const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual);
+ const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual||sameJointSection(cached.section,cached.visual,visual));
  cached.k=k;cached.visual=visual;
  return unchanged||fill(out,cached.section,k,visual)
 }

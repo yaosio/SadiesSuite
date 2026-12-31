@@ -21,7 +21,7 @@ try{
  assert.deepEqual(loadDirectPlan(unpackDirectSave(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-town-v3'))))),plan);
  // Production mode has the actual saved world; test mode supplies exact
  // camera diagnostics for repeatable physical touch inputs.
- await page.goto(base+'?profile=1&direct-test',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
+ await page.goto(base+'?profile=1&direct-test&string=1',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
  await page.locator('#home').tap();await page.waitForTimeout(100);
  let view=JSON.parse(await page.locator('#town').getAttribute('data-view'));await page.mouse.move(640,400);await page.mouse.wheel(0,-Math.log(.30/view.zoom)/.0015);
  await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#town').dataset.view).zoom-.30)<.02);
@@ -33,7 +33,7 @@ try{
  await touch('touchEnd',[]);await page.waitForTimeout(400);await page.locator('#perf-minimize').tap();await page.locator('#perf-stop').tap();await page.locator('#perf-copy').tap();
  await page.waitForFunction(()=>document.querySelector('#perf-status').textContent.includes('Copied')||!document.querySelector('#perf-text').hidden);
  const value=await page.evaluate(async()=>document.querySelector('#perf-text').hidden?await navigator.clipboard.readText():document.querySelector('#perf-text').value),report=JSON.parse(value);
- assert.ok(report.shape.samples>0);assert.ok(report.shape.attempts.max>0);assert.ok(report.releases.length);assert.ok(report.phases.release);assert.ok(report.phases.shape);assert.ok(report.worstShape.some(v=>v.selfChecks>0));assert.equal(typeof report.gpu.supported,'boolean');assert.ok(!value.includes('"anchor"')&&!value.includes('"places"')&&!value.includes('"cells"'));assert.deepEqual(errors,[]);
+ assert.match(report.version,/String lab/);assert.ok(report.shape.samples>0);assert.ok(report.shape.attempts.max>0);assert.ok(report.releases.length);assert.ok(report.phases.release);assert.ok(report.phases.shape);assert.ok(report.worstShape.some(v=>v.selfChecks>0));assert.equal(typeof report.gpu.supported,'boolean');assert.ok(!value.includes('"anchor"')&&!value.includes('"places"')&&!value.includes('"cells"'));assert.deepEqual(errors,[]);
  console.log(JSON.stringify({productionSave:true,samples:report.shape.samples,attempts:report.shape.attempts,releases:report.releases.length,gpu:report.gpu,reportBytes:Buffer.byteLength(value)}));
  await page.goto(base,{waitUntil:'load'});assert.equal(await page.locator('#perf-profile').count(),0);
 }finally{await browser.close();server.close()}

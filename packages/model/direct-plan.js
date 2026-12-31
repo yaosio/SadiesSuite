@@ -1,14 +1,15 @@
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.5';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.4';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.4';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.5';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.5';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.4';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.5';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.4';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.4';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.4';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.5';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.5';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.5';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -261,7 +262,7 @@ export function loadDirectPlanInternal(input,validateHouse){return checkedDirect
 // Stroke transactions use world-distance sampling, not device event rate.
 // A local house can only grow from its actual connected footprint; another
 // house never gets absorbed just because its neighbor was brushed.
-export function createDirectEditorInternal(initial,validateHouse,measure=null){
+export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false){
  let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records,lastOutcome=null,shapeProbe=null;
  const rebuild=next=>{s=checkedDirectState(next,validateHouse);plan=s.snapshot();syncedRecords=s.budget.records;stroke=null;return plan};
  function sync(){if(s.budget.records!==syncedRecords){plan=s.snapshot();syncedRecords=s.budget.records}return plan}
@@ -775,6 +776,52 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null){
   if(best&&shapePreview(best)){sh.feedback={status:'guided',distance,progress:start-distance};return true}
   return false
  }
+ // Experimental incremental free-string motion. The held point is the
+ // only temporary constraint. At contact, try a fixed small number of
+ // local steps and remember a blocked direction until the finger steers
+ // elsewhere; never run a global inverse search against an impossible
+ // target on every input sample.
+ function moveFreeString(c,sh,target,before){
+  const remainder=sub(target,before),distance=norm(remainder),last=c.lastStringTarget??before,input=sub(target,last);c.lastStringTarget=target;
+  if(distance<.045){sh.feedback={status:'tracking',distance,progress:0};return true}
+  // Recognize a sustained winding path, not a rapid left/right wave.
+  // The angle is measured from native incremental motion, never around
+  // an invented fixed world point. A reversal drops the assistance.
+  if(c.terminal&&c.ext.n>=20&&norm(input)>.08){
+   const heading=Math.atan2(-input[1],input[0]);if(c.stringHeading!==undefined){const turn=normalizeYaw(heading-c.stringHeading);
+    if(Math.abs(turn)>1.2){c.stringWind=0;c.stringWindSamples=0}
+    else if(Math.abs(turn)>.015){if(Math.sign(turn)===Math.sign(c.stringWind??0)||Math.abs(c.stringWind??0)<.2){c.stringWind=(c.stringWind??0)+turn;c.stringWindSamples=(c.stringWindSamples??0)+1}else{c.stringWind=(c.stringWind??0)*.55+turn;c.stringWindSamples=0}}
+   }c.stringHeading=heading
+  }
+  const pressed=c.stringBlocked;
+  if(pressed&&dist(before,pressed.at)<.015&&distance>=pressed.distance-.025&&(norm(input)<.035||dot(unit(input),pressed.direction)>.98)){
+   sh.feedback={status:'blocked',distance,progress:0};return false
+  }
+  const {bend,...base}=c.base;
+  function propose(aim,assist=false){
+   let motion=stepFreeString(c.current,c.pose,c.grip,aim,c.limits);if(assist)motion=guideFreeCoil(motion,c.grip,c.stringWind*c.sign,c.sign,c.limits);const j=motion.j,pose=motion.pose;
+   const next={...base,anchor:q(pose.offset),yaw:normalizeYaw(pose.yaw),...(j.closed||j.turns.some(v=>Math.abs(v[1])>1e-5)?{joints:j}:{})};
+   return {next,j,pose,point:motion.point}
+  }
+  // Four bounded local checks at most. The first keeps the exact
+  // direction, then smaller steps approach the obstacle; the last may
+  // slide along a nearby clear direction.
+  const step=mul(remainder,Math.min(1,CELL*.9/distance)),candidates=[add(before,step),add(before,mul(step,.5)),add(before,mul(step,.25))];
+  const slide=guideSteps(step).sort((a,b)=>dist(add(before,a),target)-dist(add(before,b),target))[0];if(slide)candidates.push(add(before,slide));
+  const assist=c.terminal&&Math.abs(c.stringWind??0)>2.8&&(c.stringWindSamples??0)>=6;
+  const choices=assist?[{aim:candidates[0],assist:true},{aim:candidates[0]},...candidates.slice(1,3).map(aim=>({aim}))]:candidates.map(aim=>({aim}));
+  for(let i=0;i<choices.length;i++){
+   if(choices.slice(0,i).some(v=>!!v.assist===!!choices[i].assist&&dist(v.aim,choices[i].aim)<.02))continue;
+   if(shapeProbe&&i===3)shapeProbe.guidePasses++;
+   const trial=propose(choices[i].aim,choices[i].assist),at=trial.point;
+   if(dist(at,target)>=distance-.015)continue;
+   if(!shapePreview(trial.next))continue;
+   c.current=trial.j;c.pose={offset:trial.next.anchor,yaw:trial.next.yaw};c.stringBlocked=null;lastOutcome=null;
+   clayFeedback(sh,c.gripLocal,target,before,i>0);return true
+  }
+  c.stringBlocked={at:before,distance,direction:unit(remainder)};
+  sh.feedback={status:'blocked',distance,progress:0};return false
+ }
  function moveArticulated(point){
   const sh=stroke.shape,p=sh.house;sh.visual=null;
   if(!sh.jointControl){
@@ -791,6 +838,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null){
 
   }
   const c=sh.jointControl,target=add(c.origin,sub(point,stroke.start)),before=world(plan.places[sh.index],...c.gripLocal);
+  if(freeString&&!p.link)return moveFreeString(c,sh,target,before);
   if(!c.grown&&norm(sub(point,stroke.start))<.045)return shapePreview(p);
   const pull=sub(target,c.origin),t=Math.min(1,norm(pull)/(c.ext.n*CELL*.32)),boost=.40*t*t*(3-2*t);let rests=c.restEnds.map((v,i)=>add(v,mul(pull,c.follow[i]===0?0:Math.min(.92,c.follow[i]+boost))));
   if(c.anchor){
