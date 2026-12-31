@@ -31,3 +31,10 @@ test('extension omits internal shared walls, floor addition replaces roof, undo 
  assert.equal(c.model.groups.length,1);assert.deepEqual(buildToyTown([cell(),cell(1)]),b);
  assert.throws(()=>buildToyTown([cell(0,1)]));assert.throws(()=>buildToyTown([cell(),cell()]));
 });
+test('upper-room windows never protrude into a neighboring lower roof',()=>{
+ const base=cell(),upper=cell(0,1),other=cell(0,0,1,0);
+ for(const seed of [0,128,256,512,12345,4278190080]){
+  const t=buildToyTown([base,upper,{...other,seed}]);
+  assert.ok(!Object.values(t.owners).some(o=>o.y===1&&o.part==='sill'&&o.face?.axis===2&&o.face.sign===1));
+ }
+});

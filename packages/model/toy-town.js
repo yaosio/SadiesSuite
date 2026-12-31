@@ -53,6 +53,9 @@ export function townRecipe(input){
 
    }else{
     part('wall',length,h,T,center,T+h/2,wallN,wall);
+    // A neighboring lower roof can rise through the normal window/sill
+    // zone. Keep that wall plain rather than embed a decorative object.
+    if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
     const ww=.8+.1*((c.seed>>>7)%4),wh=.70+.04*((c.seed>>>10)%4);const windowId=part('window',ww,wh,.125,center,T+1.02,sign*(R+.0625),glass);
     // White trim and panes are normal local artwork; no special renderer.
     const f=n*2+(sign===1?1:0),ink='#eaf4e6';

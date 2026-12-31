@@ -27,7 +27,7 @@ try{
  await tap([0,1,1.25]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===2);
  let next=await save();assert.ok(next.some(c=>c.x===0&&c.z===1&&c.y===0));
  await page.screenshot({path:resolve(root,'test-results/phone-toy-extended.png')});
- await tap([0,2.5,0]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===3);
+ await tap([.65,2.64,-.7]);await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===3);
  next=await save();assert.ok(next.some(c=>c.x===0&&c.z===0&&c.y===1));
  await page.locator('#undo').tap();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===2);
  await page.locator('#undo').tap();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===1);assert.deepEqual(await save(),before);
