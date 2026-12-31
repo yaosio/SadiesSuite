@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js?v=0.10.4';
-import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.10.4';
+import {buildGrowthAsset,buildGrowthAssetDetails,growthLayout,growthAssetKey,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.11.0';
 import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.4';
 import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
 import {growthBatchCoverage} from './growth-batches.js?v=0.10.4';
@@ -26,6 +26,26 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cache
  const edge=new THREE.MeshStandardMaterial({color:'#b49f80',roughness:1});
  const roadStrip=new THREE.BoxGeometry(1,.028,1),roadCap=new THREE.CylinderGeometry(.5,.5,.028,24);
  const fineRoot=new THREE.Group(),wideRoot=new THREE.Group();wideRoot.visible=false;scene.add(fineRoot,wideRoot);
+ const inspectScene=new THREE.Scene(),inspectGroup=new THREE.Group();inspectScene.add(inspectGroup,ground.clone(),new THREE.HemisphereLight(0xffffff,0xa6b7ba,2.0));
+ const inspectLight=new THREE.DirectionalLight(0xfff0de,2.6);inspectLight.position.set(-8,12,7);inspectScene.add(inspectLight);
+ let inspection=null,inspectMeshes=[];
+ function clearInspection(){for(const m of inspectMeshes)painter.remove(m.mesh);inspectGroup.clear();inspectMeshes=[];inspection=null;shadowDirty=true}
+ function openInspection(place){
+  clearInspection();const details=buildGrowthAssetDetails(place,{furnished:true}),joins=deriveJoinState(details.model),layout=growthLayout(place);
+  inspectGroup.position.set(-layout.center[0],0,-layout.center[1]);
+  for(const piece of details.model.pieces){
+   const o=details.owners[piece.id];if(!o||o.y!==0||o.part==='roof'||o.part==='divider-upper')continue;
+   const mesh=library.meshFor(joinGeometry(piece,joins));painter.update(mesh,piece.art);mesh.castShadow=false;mesh.receiveShadow=false;inspectGroup.add(mesh);inspectMeshes.push({mesh,owner:o});
+  }
+  inspection=place;return details.cells.filter(c=>c.y===0).map(c=>c.roomUse);
+ }
+ function drawInspection(view){
+  const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),fr=cameraFrame(view,w/h);
+  if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}
+  camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.3+20);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  for(const {mesh,owner:o} of inspectMeshes)mesh.visible=!o.face||o.face.sign*(o.face.axis===0?Math.sin(view.yaw):Math.cos(view.yaw))<0||o.part==='step';
+  renderer.render(inspectScene,camera);
+ }
  const cache=new Map(),buckets=new Map(),wideBuckets=new Map(),dirty=new Set(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  let width=0,height=0,previous=null,roadIndex=new Map(),lightTarget=[0,0],newInstances=0,total=0,shadowDirty=true,wideBuilt=false,wideActive=false,wideTotal=0,worldBounds=null;
  function include(x,z,height=0){
@@ -70,7 +90,7 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cache
   append(roadStrip,paving,roadMatrix(a,b,width,.018),mid,false);for(const p of [a,b])append(roadCap,paving,capMatrix(p,width,.018),p,false);
  }
  function template(p){
-  const key=p.kind==='house'?[p.style,p.color,p.variant].join(':'):p.asset;
+  const key=growthAssetKey(p);
   if(!cache.has(key)){
    const model=buildGrowthAsset(p),joins=deriveJoinState(model),parts=[];
    for(const piece of model.pieces){
@@ -83,11 +103,10 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cache
  }
  function addPlace(p){
   const t=growthPlacement(p,roadIndex.get(p.road)),rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),t.yaw),scale=new THREE.Vector3(p.scale,p.scale,p.scale);
-  const matrix=new THREE.Matrix4().compose(new THREE.Vector3(t.center[0],0,t.center[1]),rotation,scale);
+  const matrix=new THREE.Matrix4().compose(new THREE.Vector3(t.origin[0],0,t.origin[1]),rotation,scale);
   for(const [x,z] of t.corners)include(x,z,growthAssetHeight(p)*p.scale);
-  if(p.kind==='house'){
-   // The existing local house step ends at z=1.47; join it to the
-   // actual frontage. Ground stays one unbroken lawn on either side.
+  if(t.access){
+   // Join the actual entrance or public site's front edge to its street.
    path(t.anchor,t.step,t.access.half[0]*2,false);
   }
   for(const v of template(p))append(v.geometry,v.material,new THREE.Matrix4().multiplyMatrices(matrix,v.local),t.center,v.cast,v.order);
@@ -104,6 +123,7 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cache
   flushDirty();previous=plan;shadowDirty=true;overviewDirty=true;
  }
  function draw(view,plan,{allowOverview=true}={}){
+  if(inspection){drawInspection(view);return}
   sync(plan);const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),fr=cameraFrame(view,w/h);
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.3+20);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   // A stable world-centred light makes the wide-view image independent
@@ -132,6 +152,16 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1,cache
    overview.render(view,fr)
   }else renderer.render(scene,camera);
  }
+ function pickHouse(x,y,plan){
+  const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.x)/r.width*2-1,1-(y-r.y)/r.height*2),camera);
+  const roads=new Map(plan.roads.map(v=>[v.id,v]));let best=null,distance=Infinity;
+  for(const p of plan.places){if(p.kind!=='house')continue;const t=growthPlacement(p,roads.get(p.road));
+   const matrix=new THREE.Matrix4().makeRotationY(t.yaw).setPosition(t.center[0],0,t.center[1]).invert(),local=ray.ray.clone().applyMatrix4(matrix);
+   const box=new THREE.Box3(new THREE.Vector3(-t.half[0],0,-t.half[1]),new THREE.Vector3(t.half[0],growthAssetHeight(p)*p.scale,t.half[1]));
+   const hit=local.intersectBox(box,new THREE.Vector3());if(hit){const d=hit.distanceTo(local.origin);if(d<distance){best=p;distance=d}}
+  }
+  return best;
+ }
  function planePoint(x,y){const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((x-r.x)/r.width*2-1,1-(y-r.y)/r.height*2),camera);const hit=ray.ray.intersectPlane(plane,new THREE.Vector3());return hit?[hit.x,hit.z]:null}
- return Object.freeze({draw,planePoint,stats:()=>({instances:total,newInstances,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,batches:wideActive?wideBuckets.size:buckets.size,coarseActive:wideActive,fineBatches:buckets.size,coarseBatches:wideBuckets.size,coarseInstances:wideTotal,cachedOverview:overviewActive,overviewBakes,lastBakeCalls}),dispose(){overview?.dispose();clear();painter.dispose();library.dispose();paving.dispose();edge.dispose();ground.geometry.dispose();roadStrip.dispose();roadCap.dispose();renderer.dispose()}});
+ return Object.freeze({draw,planePoint,pickHouse,openInspection,clearInspection,stats:()=>({instances:total,newInstances,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,batches:wideActive?wideBuckets.size:buckets.size,coarseActive:wideActive,fineBatches:buckets.size,coarseBatches:wideBuckets.size,coarseInstances:wideTotal,cachedOverview:overviewActive,overviewBakes,lastBakeCalls}),dispose(){overview?.dispose();clearInspection();clear();painter.dispose();library.dispose();paving.dispose();edge.dispose();ground.geometry.dispose();roadStrip.dispose();roadCap.dispose();renderer.dispose()}});
 }

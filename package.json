@@ -12,7 +12,9 @@
     "check:growth": "node tools/growth-browser.mjs",
     "check:growth-scale": "node tools/growth-scale-browser.mjs",
     "check:growth-overview": "node tools/growth-overview-browser.mjs",
-    "check:growth-coarse": "node tools/growth-coarse-browser.mjs"
+    "check:growth-coarse": "node tools/growth-coarse-browser.mjs",
+    "check:story-growth": "node tools/story-growth-browser.mjs",
+    "example:story-growth": "node tools/build-storybook-growth.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -726,6 +726,135 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "cafe-sign": {
+    "version": 1,
+    "id": "cafe-sign",
+    "foot": [
+      1,
+      0.125
+    ],
+    "height": 0.25,
+    "parts": [
+      {
+        "name": "signboard",
+        "shape": "block",
+        "size": [
+          1,
+          0.25,
+          0.125
+        ],
+        "position": [
+          0,
+          0.125,
+          0
+        ],
+        "finish": "light"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            180,
+            330
+          ],
+          [
+            180,
+            660
+          ],
+          [
+            610,
+            660
+          ],
+          [
+            610,
+            330
+          ],
+          [
+            180,
+            330
+          ]
+        ],
+        "color": "#8b513b",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            610,
+            390
+          ],
+          [
+            800,
+            390
+          ],
+          [
+            810,
+            560
+          ],
+          [
+            610,
+            560
+          ]
+        ],
+        "color": "#8b513b",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            120,
+            760
+          ],
+          [
+            720,
+            760
+          ]
+        ],
+        "color": "#8b513b",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            330,
+            260
+          ],
+          [
+            290,
+            160
+          ]
+        ],
+        "color": "#8b513b",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            470,
+            260
+          ],
+          [
+            430,
+            160
+          ]
+        ],
+        "color": "#8b513b",
+        "width": 42
+      }
+    ],
+    "spots": {}
+  },
   "chair": {
     "version": 1,
     "id": "chair",
@@ -2662,6 +2791,135 @@ export const HOUSEHOLD_CATALOG={
         ],
         "color": "#f7eedb",
         "width": 45
+      }
+    ],
+    "spots": {}
+  },
+  "school-sign": {
+    "version": 1,
+    "id": "school-sign",
+    "foot": [
+      1,
+      0.125
+    ],
+    "height": 0.25,
+    "parts": [
+      {
+        "name": "signboard",
+        "shape": "block",
+        "size": [
+          1,
+          0.25,
+          0.125
+        ],
+        "position": [
+          0,
+          0.125,
+          0
+        ],
+        "finish": "light"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            100,
+            220
+          ],
+          [
+            450,
+            300
+          ],
+          [
+            512,
+            400
+          ],
+          [
+            574,
+            300
+          ],
+          [
+            924,
+            220
+          ],
+          [
+            924,
+            770
+          ],
+          [
+            574,
+            840
+          ],
+          [
+            512,
+            740
+          ],
+          [
+            450,
+            840
+          ],
+          [
+            100,
+            770
+          ],
+          [
+            100,
+            220
+          ]
+        ],
+        "color": "#376c88",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            512,
+            400
+          ],
+          [
+            512,
+            740
+          ]
+        ],
+        "color": "#376c88",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            200,
+            430
+          ],
+          [
+            420,
+            490
+          ]
+        ],
+        "color": "#376c88",
+        "width": 42
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            604,
+            490
+          ],
+          [
+            824,
+            430
+          ]
+        ],
+        "color": "#376c88",
+        "width": 42
       }
     ],
     "spots": {}
