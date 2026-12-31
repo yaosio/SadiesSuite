@@ -119,6 +119,9 @@
       "apps/workshop/main.js"
     ],
     "apps/workshop/toy.html": [
+      "apps/workshop/growth.js"
+    ],
+    "apps/workshop/toy-legacy.html": [
       "apps/workshop/toy.js"
     ]
   },

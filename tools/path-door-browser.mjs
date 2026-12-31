@@ -16,7 +16,7 @@ try{
  const cells=[{x:0,y:0,z:0,color:'sage',seed:1,house:'home',style:'cottage',kit:2,roomUse:'common',entry:'2:1'}];
  const page=await browser.newPage({viewport:{width:800,height:650},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await page.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),cells);
- await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
+ await page.goto(url+'toy-legacy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
  await page.locator('[data-category="path"]').click();
  const angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3)),u=650/(13/1.65*Math.max(1,1.05/(800/650)));
  await page.touchscreen.tap(400-1.25*Math.sin(angle)*u,325-(Math.cos(elev)-1.25*Math.cos(angle)*Math.sin(elev))*u);

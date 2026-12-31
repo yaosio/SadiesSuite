@@ -23,7 +23,7 @@ try{
  assert.deepEqual(saved.normal,normal);assert.equal(saved.example.length,71);
  await page.waitForTimeout(500);
  await page.screenshot({path:resolve(root,'test-results/storybook-village.png')});
- await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms'&&document.querySelector('#town').getAttribute('aria-busy')==='false');
+ await page.goto(url+'toy-legacy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms'&&document.querySelector('#town').getAttribute('aria-busy')==='false');
  assert.equal(await page.locator('#brand-name').textContent(),'Toy Town');
  assert.deepEqual(errors,[]);console.log('Storybook 71-plot sample loads in actual browser, independent of normal save.');
 }finally{await browser.close();server.close()}

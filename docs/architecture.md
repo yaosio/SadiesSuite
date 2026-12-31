@@ -1,12 +1,12 @@
-# Architecture and enforceable constraints (initial design)
+# Architecture and enforceable constraints
 
-The goal is to let content grow without growing the engine or forcing every change to retest the entire game. Rules below are architectural contracts to implement with automated checks as code is introduced; they are not yet implemented or verified.
+The goal is to let content grow without growing the engine or forcing every change to retest the entire game. The current fast gate enforces dependency boundaries and entry points, pinned vendor hashes and banned escape hatches. Model tests cover the applicable contracts; some future features below are not yet implemented.
 
 ## Proposed boundaries
 
 One repository, independent apps, shared small packages. Create a directory only when work actually starts there.
 
-- `apps/workshop/` — object authoring UI, selection, workbench interactions.
+- `apps/workshop/` — advanced authoring and the child-facing Little Town, with separate entry points and saves.
 - `apps/map-editor/` — later, world placement UI.
 - `apps/activity-editor/` — later, declarative gameplay configuration.
 - `apps/clubhouse/` — later, runtime/playing.
@@ -41,3 +41,9 @@ Before shipping the first feature, implement the few applicable rules and a CI c
 
 ## Content pipeline
 Workshop's edit format is separate from runtime-ready render assets (e.g. GLB plus validated metadata). A created object may be placed many times, with geometry and material reuse. Edits to ordinary assets do not modify the engine. Later Map and Activity editors consume the same IDs and compatible contracts. Do not prematurely implement those editors; demonstrate the Workshop first.
+
+## Continuous growth boundary
+
+Little Town uses a separate versioned semantic plan in the shared model: streets, frontage references, editable asset identities and transforms. Import and growth commands use the same checked continuous footprint, access and street predicates. World positions are continuous; a spatial hash is only an acceleration structure. A growth house is a validated ordinary Workshop document, rigidly transformed as a whole in the renderer; no direct arbitrary-yaw editing of individual legacy solids. The renderer handles instancing and paving visualization but cannot authorize a placement. See [continuous growth](decisions/continuous-growth.md).
+
+The new default Toy entry changes only the allowlisted HTML entry point, with the legacy prototype separately allowlisted. All dependency and geometry checks remain in force. Keep architecture policy changes deliberate and documented.

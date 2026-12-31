@@ -1,43 +1,26 @@
-# Workshop — initial design (proposals, not commitments)
+# Current Workshop and Little Town design
 
-## Experience
+**Goal:** a six-year-old makes a surprising, beautiful world with almost no instructions, while an AI/adult uses the same checked geometry and reusable building assets. Little Town is the child-facing growth toy; Advanced Workshop is the precise authoring tool. Do not turn the toy into CAD.
 
-A child should be able to start with a blank workbench, pick a piece from a picture-based tray, move it around, and see where it will attach before letting go. AI should be able to achieve the same result using the editor's documented operations. The user never has to type code.
+## Little Town: current prototype
 
-### Cameras
-- **Restricted:** orthographic/isometric camera with predictable rotation in quarter turns, zoom, pan and a Home button. This is the default proposal.
-- **Free:** orbit freely and optionally use perspective. These are camera choices; neither changes placement coordinates or the snap rules.
-- Always show the ground, an orientation cue, and the selected piece. Make rotate and move easy on mouse and touch.
+- One creative action: drag to grow. The stroke indicates where development is wanted; the model chooses valid, useful placement proposals. One undo per complete stroke. Two-finger pan/pinch, mouse right/Shift drag and wheel, intentional isometric quarter turns.
+- The visible town is continuous rather than tiled: real street segments and rotated building footprints, frontage-facing doors, joined paving over one continuous lawn.
+- The planner rejects collisions, protects entrance access and favors useful connections and available frontage. Local context and seeded variety control styles/colors rather than blindly choosing objects.
+- Initial work is outdoors (homes, paths, gardens). An existing advanced house recipe can still provide actual hollow geometry. Interior viewing/furnishing is in the previous prototype; reintegrate deliberately after growth is good.
+- Stable object identities and validated footprints prepare for moving things later. A grabbed place should eventually cause sensible local reflow, reconnect its access, and preserve unrelated areas. This is **not implemented** yet.
+- Save locally, load through the same validation boundary. Do not silently convert free-yaw placement into an incompatible old Workshop file.
 
-### Snapping
-- Placement preview: a ghost of the piece, visible contact face or anchor, and a clear indication of a valid attachment.
-- Start with ground/grid and face snapping. Use an agreed real-world unit and anchor coordinates relative to each object's local origin.
-- Later: named attachment anchors (e.g. a tabletop, door frame, roof edge), compatible orientation, resize handles and rotation steps.
-- A clear snap toggle or "free" placement mode. A free camera is not the same as free placement.
-- Never silently move a committed asset; offer predictable choices and undo.
+## Advanced Workshop
 
-### Smart pieces (later)
-Imagine placing a door against a solid block. Offer a simple visual choice:
-1. **Just attach:** decorative door on the surface; no cut.
-2. **Make opening:** if the host supports it, cut a door-shaped aperture.
-3. **Make room:** preview a hollow shell using the host's dimensions and sensible wall thickness. Show the interior and let the child resize it before accepting.
+- Editable shapes, free/isometric camera, snapping to actual visible surfaces, drag/stretch, group, move, paint independent base finish and surface art. Solid geometry must not interpenetrate or go below the floor.
+- Reusable assets are versioned data with typed support surfaces. The shared model, not the app, handles commands and rejects invalid edits. Door conversion can make a true hollow block room; the previous town prototype has planned rooms, doors, bathroom, kitchen and furnishing groups.
+- Existing local/project-file saving and optional parent Firebase cloud save remain independent from the toy.
 
-Use the existing block's bounds as the starting dimensions, not a guessed hidden interior. On imported arbitrary meshes or an incompatible host, don't assume a valid room can be cut. Prefer explicit authored building-piece geometry or a supported cut operation; ask for a simple choice only where needed. A smart conversion must remain editable and undoable.
+## Priorities
 
-### Pieces and imports
-- A few high-quality reusable objects can be more valuable than a large library of crude single-purpose code.
-- Built-in library: shapes first, then carefully crafted themed pieces, walls, roofs, doors, windows, fixtures, plants and toys.
-- Later accept self-contained GLB assets and editable Workshop assemblies. Validate imported files, normalize units, preview and let the user add/adjust attachment anchors. A model without recognized attachment points can still be placed with ordinary surface/grid snapping.
-- Protect user originals; edits produce an editable draft or instance. Reuse a definition rather than duplicating its geometry.
+1. Make the growth interaction intuitive and the local/global arrangements believable. Test real gestures and inspect the actual scene.
+2. Improve asset variety, path/landscape transitions, and measurable local-update/render efficiency. Reuse components instead of adding bespoke combinations.
+3. Add intentional movement and neighborhood reflow, then the deeper storybook interior/zoom experience. Keep advanced authoring separate and avoid unrelated apps.
 
-## One capability at a time
-
-Proposed development order; refine it together before committing to each stage:
-1. Empty workbench, predictable camera and touch-friendly controls.
-2. Place, select, move and rotate a few primitive pieces; grid/face snapping, ghost previews and undo.
-3. Save/open a small assembly, demonstrate exact round trip, and reuse that assembly.
-4. Piece library and import, with documented anchor format and validation.
-5. Smart openings and room-shell conversion on supported geometry.
-6. Longer-term asset export and first Map Editor integration.
-
-Each slice has a small visible demo and a specific pass/fail check. No speculative full engine, activity editor or town generation yet.
+Keep a compact optional idea box, not a checklist. Preserve the old prototype as a research/reference example and retain historical implementation notes in version history and benchmark/decision files.
