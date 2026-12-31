@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.34';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.34';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.35';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.35';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.34';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.34';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.34';
-import {validatedAccents} from './toy-interior.js?v=0.9.34';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.34';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.34';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.35';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.35';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.35';
+import {validatedAccents} from './toy-interior.js?v=0.9.35';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.35';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.35';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -16,7 +16,10 @@ const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
 // independent toys, even when their paths or fence rails touch neighbors.
 export function toyAssembly(cells,target){
  if(!Array.isArray(cells)||!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid toy.');
- const by=new Map(cells.map(c=>[keyOf(c.x,c.y,c.z),c])),first=by.get(keyOf(target.x,target.y,target.z));
+ const by=new Map(cells.map(c=>[keyOf(c.x,c.y,c.z),c]));return assemblyFromIndex(by,target);
+}
+function assemblyFromIndex(by,target){
+ const first=by.get(keyOf(target.x,target.y,target.z));
  if(!first)return [];
  if(first.kind)return [first];
  const result=[],stack=[first],visited=new Set([keyOf(first.x,first.y,first.z)]);
@@ -234,7 +237,7 @@ export function townRecipe(input){
  for(const [id,c] of Object.entries(owners)){const k=key(c.x,c.y,c.z),ids=ownerByCell.get(k)??[];ids.push(id);ownerByCell.set(k,ids)}
  for(const first of cells){const k=key(first.x,first.y,first.z);if(visited.has(k))continue;
   const ids=[];
-  for(const c of toyAssembly(cells,first)){const ck=key(c.x,c.y,c.z);visited.add(ck);ids.push(...(ownerByCell.get(ck)??[]))}
+  for(const c of assemblyFromIndex(by,first)){const ck=key(c.x,c.y,c.z);visited.add(ck);ids.push(...(ownerByCell.get(ck)??[]))}
   if(ids.length>1)commands.push({type:'create-group',ids});
  }
  return {cells,commands,owners};
