@@ -15,7 +15,7 @@ const plan=e.snapshot();assert.equal(plan.places.length,200);assert.deepEqual(lo
 const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.addInitScript(p=>{localStorage.setItem('sadies-direct-test-v1',JSON.stringify(p));},plan);
+ await page.addInitScript(p=>{localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p));},plan);
  await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test',{waitUntil:'load'});
  await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='200');
  await page.locator('#home').tap();await page.waitForFunction(()=>document.querySelector('#town').dataset.cachedOverview==='true',{},{timeout:40000});await page.waitForTimeout(500);
@@ -29,7 +29,7 @@ try{
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  await touch('touchStart',[[90,400,1],[270,400,2]]);await touch('touchMove',[[100,409,1],[280,409,2]]);await touch('touchEnd',[]);
  await page.waitForTimeout(450);const pan=await page.locator('#town').evaluate(e=>({...e.dataset}));
- assert.equal(Number(pan.drawCalls),1);assert.equal(pan.overviewBakes,stats.overviewBakes);assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v1'))),plan);
+ assert.equal(Number(pan.drawCalls),1);assert.equal(pan.overviewBakes,stats.overviewBakes);assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v2'))),plan);
  console.log('Actual 200-house world spanning 437×432 units, portrait Home fit, cached pan', {instances:stats.instances,sceneChunks:stats.chunks,coarseChunks:stats.coarseChunks,lastBakeCalls:stats.lastBakeCalls,stablePanCalls:pan.drawCalls,zoom:view.zoom});
  // At full scale, zoom into one region and add one garden object. The
  // animation and static update must not rebuild distant chunks.
@@ -43,7 +43,7 @@ try{
  assert.ok(spots.length);await touch('touchStart',[[...spots[0],1]]);await touch('touchEnd',[]);
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.places)===201);await page.waitForFunction(()=>document.querySelector('#town').dataset.animations==='0');
  const peak=await page.evaluate(()=>({chunks:window.chunkPeak,owners:window.ownerPeak}));assert.ok(peak.chunks<=2&&peak.owners===1,JSON.stringify(peak));
- const updated=JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v1')));assert.deepEqual(updated.places.slice(0,200),plan.places);assert.deepEqual(loadDirectPlan(updated),updated);
+ const updated=JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v2')));assert.deepEqual(updated.places.slice(0,200),plan.places);assert.deepEqual(loadDirectPlan(updated),updated);
  console.log('Local edit in 200-house world:',peak,'one changed owner, only affected chunk.');
 
  assert.deepEqual(errors,[]);

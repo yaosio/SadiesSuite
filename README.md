@@ -2,9 +2,9 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.1
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.2
 
-Choose one of three brushes (Building, Path, Garden). Tap to place one building piece or extend an adjacent house; buildings face and connect to paths when nearby. Paint continuous paths and gardens directly under your finger. New and reoriented objects spring into place. Pinch closer to a house to gradually fade its roof and front walls, revealing the real rooms in the same world. Undo reverses the whole gesture. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
+Choose one of four brushes (Building, Path, Garden, Erase). Tap to place a building piece; nearby buildings follow the local angle of a street, and dragging from a house deliberately extends it in its own straight local frame. Tap a roof to add a floor. Paint continuous paths and gardens directly under your finger. New and reoriented objects spring into place. Pinch closer to a house to gradually fade its roof and front walls, revealing the real rooms in the same world. Use the contextual floor arrows when looking inside a multi-storey house. Erase removes individual building pieces (top first), paths and garden objects. Undo reverses the whole gesture. Previous direct towns migrate in place. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
 
@@ -21,7 +21,7 @@ Choose one of three brushes (Building, Path, Garden). Tap to place one building 
 
 - [Current design](docs/workshop.md), [architecture and checks](docs/architecture.md), [growth plan](docs/decisions/continuous-growth.md), [art style](docs/art-style.md), [idea box](docs/idea-box.md).
 - [Benchmarks](docs/benchmarks/) (historical and local measurements distinguished). [Cloud saving](docs/decisions/firebase-cloud-save.md) applies to Advanced Workshop.
-- `npm run check:direct-town`: actual default building/path/garden brushes, animated growth, tap interiors, touch navigation, undo and reload. `npm run check:direct-scale`: larger world, portrait fit, cache and chunk-local updates.
+- `npm run check:direct-town`: actual default building/path/garden brushes, animated growth, roof stacks, erase, gradual zoom interiors, touch navigation, undo and reload. `npm run check:direct-scale`: larger world, portrait fit, cache and chunk-local updates.
 - `npm run check:story-growth`: preserved storybook brush, repaint, interiors and touch interaction.
 - `npm ci && npm run check`: fast checked model, asset catalog and architecture.
 - `npm run serve`: local static server at port 8000. Three.js is bundled locally.

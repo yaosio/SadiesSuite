@@ -1,34 +1,38 @@
-import {touchAction} from './touch-action.js?v=0.12.1';
-import {emptyDirectPlan,createDirectEditor,directPlacement,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.12.1';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.12.1';
-import {createDirectView} from '../../packages/view3d/index.js?v=0.12.1';
+import {touchAction} from './touch-action.js?v=0.12.2';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.12.2';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.12.2';
+import {createDirectView} from '../../packages/view3d/index.js?v=0.12.2';
 const params=new URLSearchParams(location.search);
-const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v1':showcase?'sadies-direct-showcase-v1':'sadies-direct-town-v1',history=[],pointers=new Map();
+const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v2':showcase?'sadies-direct-showcase-v2':'sadies-direct-town-v2',oldStorage=storage.replace(/v2$/,'v1'),history=[],pointers=new Map();
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
-let frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,brush='building',animateNext=false,dragOffset=[0,0];
+let frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,focusLevel=null,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0];
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-const hints={building:'Tap to add a building piece · Pinch to look inside',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly'};
+const hints={building:'Tap ground or roof to build · Pinch to look inside',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-try{const saved=localStorage.getItem(storage),example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.12.1')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
+let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.12.2')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
 const adapter=createDirectView(canvas,{invalidate:schedule,pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
  const started=diagnostic?performance.now():0,p=editor.snapshot();
- adapter.draw(view,p,{animateEdits:animateNext,allowOverview:gesture!=='build',focusHint});animateNext=false;
- const s=adapter.stats(),g=editor.statistics(),houses=p.places.filter(v=>v.kind==='house'),rooms=houses.reduce((n,h)=>n+h.cells.length,0);
- Object.assign(canvas.dataset,{inspect:s.focus??'',interiorFade:s.interiorFade??0,brush,roads:p.roads.length,places:p.places.length,houses:houses.length,rooms,instances:s.instances,drawCalls:s.drawCalls,animations:s.animations,settled:s.settled,chunks:s.chunks,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,queries:g.queries});
+ if(floorTween){const t=Math.min(1,(performance.now()-floorTween.start)/250),a=t*t*(3-2*t);view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:floorTween.from+(floorTween.to-floorTween.from)*a,zoom:view.zoom,range:'direct'});if(t===1)floorTween=null;else schedule()}
+ adapter.draw(view,p,{animateEdits:animateNext,allowOverview:gesture!=='build',focusHint,focusLevel});animateNext=false;
+ const s=adapter.stats(),g=editor.statistics(),houses=p.places.filter(v=>v.kind==='house'),rooms=houses.reduce((n,h)=>n+h.cells.length+(h.upper?.length??0),0);
+ Object.assign(canvas.dataset,{inspect:s.focus??'',interiorFade:s.interiorFade??0,interiorLevel:s.interiorLevel??0,brush,roads:p.roads.length,places:p.places.length,houses:houses.length,rooms,instances:s.instances,drawCalls:s.drawCalls,animations:s.animations,settled:s.settled,chunks:s.chunks,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,queries:g.queries});
  if(diagnostic)Object.assign(canvas.dataset,{view:JSON.stringify(view),drawMs:(performance.now()-started).toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,lastBakeCalls:s.lastBakeCalls,coarseChunks:s.coarseChunks,frame:++frameId});
+ const focused=houses.find(v=>v.id===s.focus),level=Math.round(focusLevel??s.interiorLevel??0);
+ const showFloors=!!(focused&&directLevels(focused)>1&&s.interiorFade>.2);
+ $('direct-floors').hidden=!showFloors;if(showFloors){$('direct-floor-label').textContent='Floor '+(Math.min(level,directLevels(focused)-1)+1);$('direct-floor-down').disabled=level<=0;$('direct-floor-up').disabled=level>=directLevels(focused)-1}
  const empty=!p.roads.length&&!p.places.length;$('welcome').hidden=!empty;$('undo').disabled=!history.length;$('new-town').disabled=empty;
  canvas.setAttribute('aria-label','Little Town: '+houses.length+' houses and '+p.roads.length+' paths. '+hints[brush]);
 }
 function persist(){try{localStorage.setItem(storage,JSON.stringify(editor.snapshot()))}catch{notice('Town could not be saved on this device.')}}
 function push(before){history.push(before);if(history.length>32)history.shift()}
-function commitBuild(tap=false){const before=editor.snapshot(),next=editor.end({tap});if(next!==prior){push(prior);persist();if(next!==before)animateNext=true}else if(editor.statistics().records>=DIRECT_LIMITS.maxRecords)notice('This little town is very full.');}
+function commitBuild(tap=false){const before=editor.snapshot(),next=editor.end({tap});if(next!==prior){push(prior);persist();if(next!==before)animateNext=true}else if(editor.statistics().records>=DIRECT_LIMITS.maxRecords)notice('This little town is very full.');else if(brush==='building')notice('Try a little more space or another roof.');}
 function choose(next){brush=next;for(const b of $('brushes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));$('hint').textContent=hints[brush];schedule()}
-for(const b of $('brushes').querySelectorAll('button'))b.onclick=()=>{if(!pointers.size)choose(b.dataset.brush)};
+for(const b of $('brushes').querySelectorAll('button'))touchAction(b,()=>{if(!pointers.size)choose(b.dataset.brush)});
 $('brushes').hidden=false;choose('building');$('welcome').querySelector('span').textContent='Tap to build. Draw paths and gardens.';
 if(showcase)document.querySelector('.brand b').textContent='Build & play';
-function pan(dx,dy){focusHint=null;const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
+function pan(dx,dy,keepFloor=false){focusHint=null;floorTween=null;if(!keepFloor)focusLevel=null;const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
 function center(){const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 function groundAt(state,x,y){
  const r=canvas.getBoundingClientRect(),fr=cameraFrame(state,r.width/Math.max(1,r.height)),u=fr.verticalSpan/r.height,right=(x-r.x-r.width/2)*u,up=(r.y+r.height/2-y)*u,back=(-up-(state.targetHeight??0)*Math.cos(state.pitch))/Math.sin(state.pitch),c=Math.cos(state.yaw),s=Math.sin(state.yaw);
@@ -38,21 +42,21 @@ function roomNear(point){
  let best=null,distance=2.15;
  for(const p of editor.snapshot().places)if(p.kind==='house'){
   const t=directPlacement(p);
-  for(const [x,z] of p.cells){const center=[p.anchor[0]+t.right[0]*x*DIRECT_LIMITS.room+t.front[0]*z*DIRECT_LIMITS.room,p.anchor[1]+t.right[1]*x*DIRECT_LIMITS.room+t.front[1]*z*DIRECT_LIMITS.room],d=Math.hypot(center[0]-point[0],center[1]-point[1]);if(d<distance){best=center;distance=d}}
+  for(const [x,z] of p.cells){const center=[p.anchor[0]+t.right[0]*x*DIRECT_LIMITS.room+t.front[0]*z*DIRECT_LIMITS.room,p.anchor[1]+t.right[1]*x*DIRECT_LIMITS.room+t.front[1]*z*DIRECT_LIMITS.room],d=Math.hypot(center[0]-point[0],center[1]-point[1]);if(d<distance){best={point:center,houseId:p.id,level:directTop(p,[x,z])};distance=d}}
  }
  return best;
 }
 function zoomAt(factor,x,y){
  const before=groundAt(view,x,y);view=viewCommand(view,{type:'zoom',factor,range:'direct'});const after=groundAt(view,x,y),dx=before[0]-after[0],dz=before[1]-after[1],c=Math.cos(view.yaw),s=Math.sin(view.yaw);
  view=viewCommand(view,{type:'pan',right:dx*c-dz*s,back:dx*s+dz*c});
- if(!zoomRoom&&factor>1){const hit=adapter.pickHouseHit(x,y,editor.snapshot());zoomRoom=roomNear(hit?.point??before)}
+ if(!zoomRoom&&factor>1){const hit=adapter.pickHouseHit(x,y,editor.snapshot());zoomRoom=roomNear(hit?.point??before);if(zoomRoom){if(focusHint&&focusLevel!==null&&adapter.stats().focus===zoomRoom.houseId)zoomRoom.level=focusLevel;else focusLevel=zoomRoom.level}}
  // Blend from anchored map zoom to a centered room when zooming in.
  // The camera remains the same isometric world camera; panning itself
  // never pulls the player back to a previously inspected room.
  if(zoomRoom&&Math.abs(factor-1)>.012){
   const t=Math.max(0,Math.min(1,(view.zoom-1.65)/1.55)),blend=t*t*(3-2*t);
-  if(blend>0)view=viewCommand(view,{type:'focus',x:view.target[0]*(1-blend)+zoomRoom[0]*blend,z:view.target[1]*(1-blend)+zoomRoom[1]*blend,height:(view.targetHeight??0)*(1-blend)+.8*blend,zoom:view.zoom,range:'direct'});
-  focusHint=zoomRoom;
+  if(blend>0)view=viewCommand(view,{type:'focus',x:view.target[0]*(1-blend)+zoomRoom.point[0]*blend,z:view.target[1]*(1-blend)+zoomRoom.point[1]*blend,height:(view.targetHeight??0)*(1-blend)+(zoomRoom.level*2+.8)*blend,zoom:view.zoom,range:'direct'});
+  focusHint=zoomRoom.point;
  }else focusHint=before;
  schedule()
 }
@@ -60,17 +64,20 @@ const world=e=>{const p=adapter.planePoint(e.clientX,e.clientY);return p?[p[0]+d
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&![0,1,2].includes(e.button))return;
+ // A new primary touch means the preceding native gesture has ended,
+ // even on a device/browser that missed its final pointer release.
+ if(e.pointerType==='touch'&&e.isPrimary&&pointers.size&&!pointers.has(e.pointerId)){if(gesture==='build'&&editor.snapshot()!==prior)commitBuild();else editor.cancel();pointers.clear();gesture=null;prior=null;tapStart=null;dragged=false}
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(pointers.size>1){tapStart=null;zoomRoom=null;if(gesture==='build'){if(editor.snapshot()!==prior)commitBuild();else editor.cancel()}gesture='navigate';prior=null;schedule();return}
  if(e.pointerType==='mouse'&&(e.button!==0||e.shiftKey)){gesture='navigate';return}
  tapStart={x:e.clientX,y:e.clientY};dragged=false;
- dragOffset=[0,0];const p=world(e),hit=adapter.pickHouseHit(e.clientX,e.clientY,editor.snapshot());
+ dragOffset=[0,0];const p=world(e),hit=brush==='erase'?adapter.pickPlaceHit(e.clientX,e.clientY,editor.snapshot(),true):adapter.pickHouseHit(e.clientX,e.clientY,editor.snapshot());
  if(p&&hit&&brush==='building')dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
- if(p&&editor.begin(brush,world(e),{houseId:hit?.place.id})){prior=editor.snapshot();gesture='build'}
+ if(p&&editor.begin(brush,hit?.place.kind==='garden'?hit.point:world(e),{houseId:hit?.place.kind==='house'?hit.place.id:null,cell:hit?.cell,roof:!!hit?.roof&&(adapter.stats().interiorFade??0)<.35})){prior=editor.snapshot();gesture='build'}
 });
 canvas.addEventListener('pointermove',e=>{
  const old=pointers.get(e.pointerId);if(!old)return;
- if(pointers.size===2){const a=center();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=center();pan(b.x-a.x,b.y-a.y);if(a.d>2&&b.d>2)zoomAt(b.d/a.d,b.x,b.y);schedule();return}
+ if(pointers.size===2){const a=center();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=center();pan(b.x-a.x,b.y-a.y,true);if(a.d>2&&b.d>2)zoomAt(b.d/a.d,b.x,b.y);schedule();return}
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(gesture==='navigate'){zoomRoom=null;pan(e.clientX-old.x,e.clientY-old.y);return}
  if(gesture!=='build')return;
@@ -90,14 +97,20 @@ function finish(e,cancel=false){
  if(!pointers.size){gesture=null;prior=null;tapStart=null;dragged=false;dragOffset=[0,0];zoomRoom=null}schedule();
 }
 canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
-canvas.addEventListener('wheel',e=>{e.preventDefault();const point=groundAt(view,e.clientX,e.clientY);if(zoomRoom&&Math.hypot(point[0]-zoomRoom[0],point[1]-zoomRoom[1])>3)zoomRoom=null;zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<1.65)zoomRoom=null},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();const point=groundAt(view,e.clientX,e.clientY);if(zoomRoom&&Math.hypot(point[0]-zoomRoom.point[0],point[1]-zoomRoom.point[1])>3)zoomRoom=null;zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<1.65){zoomRoom=null;focusLevel=null}},{passive:false});
 touchAction($('undo'),()=>{if(history.length){editor.replace(history.pop());animateNext=false;persist();schedule()}});
 $('new-town').onclick=()=>{const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));animateNext=false;persist();schedule()}};
 if(document.fullscreenEnabled){$('fullscreen').hidden=false;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Fullscreen is not available here.')}};document.addEventListener('fullscreenchange',schedule)}
 $('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});schedule()};
-$('home').onclick=()=>{focusHint=null;zoomRoom=null;const p=editor.snapshot();if(!p.roads.length&&!p.places.length){view=initial();schedule();return}
+$('home').onclick=()=>{focusHint=null;zoomRoom=null;focusLevel=null;floorTween=null;const p=editor.snapshot();if(!p.roads.length&&!p.places.length){view=initial();schedule();return}
  const pts=[];for(const r of p.roads)for(const [x,z] of [r.a,r.b])for(const dx of [-.65,.65])for(const dz of [-.65,.65])pts.push([x+dx,0,z+dz]);
  for(const place of p.places){const t=directPlacement(place);for(const [x,z] of t.corners)pts.push([x,0,z],[x,t.height,z])}
  view=fitGrowthPoints(view,pts,canvas.clientWidth/Math.max(1,canvas.clientHeight));schedule()
 };
-window.addEventListener('resize',schedule);draw();if(showcase&&(editor.snapshot().roads.length||editor.snapshot().places.length)){$('home').onclick();persist()}
+function switchFloor(delta){
+ const p=editor.snapshot().places.find(v=>v.id===adapter.stats().focus);if(!p)return;
+ const level=Math.max(0,Math.min(directLevels(p)-1,Math.round(focusLevel??adapter.stats().interiorLevel??0)+delta));
+ focusLevel=level;focusHint=focusHint??directPlacement(p).center;zoomRoom=null;floorTween={from:view.targetHeight??0,to:level*2+.8,start:performance.now()};schedule();
+}
+touchAction($('direct-floor-down'),()=>switchFloor(-1));touchAction($('direct-floor-up'),()=>switchFloor(1));
+window.addEventListener('resize',schedule);draw();if(migrated)persist();if(showcase&&(editor.snapshot().roads.length||editor.snapshot().places.length)){$('home').onclick();persist()}

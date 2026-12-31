@@ -6,3 +6,5 @@
 #brushes button small{font-size:11px;font-weight:750;line-height:1.1;color:#52675c}
 #brushes button[aria-pressed=true]{background:#dbe9cf;border-color:#87aa77;box-shadow:inset 0 1px 1px #fff}
 #brushes button:focus-visible{outline:2px solid #507c63}#brushes:not([hidden])~#growth-note{bottom:116px}
+#direct-floors{position:absolute;left:12px;top:max(64px,calc(env(safe-area-inset-top) + 60px));display:flex;gap:4px;align-items:center;padding:3px 5px;background:#fffaf0e8;border-radius:14px;box-shadow:0 3px 10px #4c604324}
+#direct-floors button{width:35px;height:35px;font-size:21px}#direct-floors small{font-size:12px;font-weight:750;color:#52675c;min-width:41px;text-align:center}
