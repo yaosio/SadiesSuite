@@ -1,10 +1,10 @@
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.15.9';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.0';
 import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
-import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
+import {createFloorSpaceReader} from './floor-space.js?v=0.16.0';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.9';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.0';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
 import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
@@ -67,6 +67,10 @@ export function townRecipe(input){
   }
   if(c.roomUse!==undefined&&(kind!=='room'||!ROOM_USES.includes(c.roomUse)))throw Error('Invalid room purpose.');
   if(c.entry!==undefined&&(kind!=='room'||c.y!==0||c.entry!==null&&!['0:-1','0:1','2:-1','2:1'].includes(c.entry)))throw Error('Invalid exterior entrance.');
+  const joined={};
+  if(c.joined!==undefined){if(kind!=='room'||kit!==5||!c.joined||typeof c.joined!=='object'||Array.isArray(c.joined))throw Error('Invalid joined room face.');
+   for(const [face,mate] of Object.entries(c.joined)){if(!['0:-1','0:1','2:-1','2:1'].includes(face)||!Array.isArray(mate)||mate.length!==2||!mate.every(Number.isInteger)||c.entry===face)throw Error('Invalid joined room face.');joined[face]=[...mate]}
+  }
   const dividers={};
   if(c.dividers!==undefined){if(kind!=='room'||!c.dividers||Array.isArray(c.dividers)||typeof c.dividers!=='object')throw Error('Invalid interior partition.');
    for(const [axis,type] of Object.entries(c.dividers)){if(!['x','z'].includes(axis)||!['wall','door'].includes(type))throw Error('Invalid interior partition.');dividers[axis]=type}
@@ -75,13 +79,17 @@ export function townRecipe(input){
   if(c.appearance!==undefined&&(kind!=='room'||kit!==5||!Number.isInteger(c.appearance)||!houseAppearance(c.style,c.appearance)))throw Error('Invalid house appearance.');
   if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.appearance!==undefined?{appearance:c.appearance}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit!==1?{kit}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.appearance!==undefined?{appearance:c.appearance}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(Object.keys(joined).length?{joined}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit!==1?{kit}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
  const roomCells=cells.filter(c=>!c.kind),has=(x,y,z)=>!!by.get(key(x,y,z))&&!by.get(key(x,y,z)).kind;
  for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
  for(const c of roomCells)for(const axis of Object.keys(c.dividers??{}))if(!has(c.x+(axis==='x'?1:0),c.y,c.z+(axis==='z'?1:0)))throw Error('An interior partition needs rooms on both sides.');
+ for(const c of roomCells)for(const [face,mate] of Object.entries(c.joined??{})){
+  const [axis,sign]=face.split(':').map(Number),other=by.get(key(mate[0],c.y,mate[1])),back=other?.joined?.[axis+':'+(-sign)];
+  if(!other||other===c||other.house!==c.house||!back||back[0]!==c.x||back[1]!==c.z||has(c.x+(axis===0?sign:0),c.y,c.z+(axis===2?sign:0)))throw Error('Joined room faces must reciprocate on exposed faces.');
+ }
  const entries=exteriorEntrances(cells);
  const commands=[],owners={},readFloor=createFloorSpaceReader(cells,entries),themes=decorThemeMap(cells,readFloor);let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
@@ -112,7 +120,7 @@ export function townRecipe(input){
   const appearance=houseAppearance(c.style,c.appearance),accent=appearance?.accent??trim;
   const wall={color:c.color,material:appearance?.wall??'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
-  const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz));
+  const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz)&&!c.joined?.[f.axis+':'+f.sign]);
   const chosen=entries.get(key(c.x,c.y,c.z)),entrance=chosen?exposed.find(f=>f.axis===chosen.axis&&f.sign===chosen.sign):null;
   add(c,'floor','slab',[TOWN_CELL,T,TOWN_CELL],[X,Y+T/2,Z],roomFloor(c,c.y===0?trim:wall));
   for(const face of exposed){
@@ -122,7 +130,7 @@ export function townRecipe(input){
    // X walls span the cell; Z walls leave precisely the room's exposed
    // perpendicular walls. Shared faces are omitted rather than buried.
    let lo=-R,hi=R;
-   if(n===2){if(!has(c.x-1,c.y,c.z))lo+=T;if(!has(c.x+1,c.y,c.z))hi-=T}
+   if(n===2){if(!has(c.x-1,c.y,c.z)&&!c.joined?.['0:-1'])lo+=T;if(!has(c.x+1,c.y,c.z)&&!c.joined?.['0:1'])hi-=T}
    const center=(lo+hi)/2,length=hi-lo;
    const part=(part,ww,hh,dd,px,py,pz,finish,shape='block')=>{
     const sz=[0,hh,0],pos=[...base];sz[u]=ww;sz[n]=dd;

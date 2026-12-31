@@ -1,15 +1,15 @@
 import {touchAction} from './touch-action.js?v=0.12.2';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.15.9';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.15.9';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.15.9';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.16.0';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.0';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.16.0';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v3':showcase?'sadies-direct-showcase-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
-let shapePerf=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPlaces=null,countedHouses=[],countedRooms=0,frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,lastZoomPoint=null,focusLevel=null,manualFloor=false,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0],shapeSelected=null,shapeGrip=null,shapeBaseGrip=null,shapeCanHold=false,shapeWarmPoint=null,shapeRoofEdge=null,shapePending=null,shapeHoldTimer=null,shapePulseStart=-Infinity,inspectionEnabled=false,settleVisual=null,pinchPending=false,pinchApplied=null,pinchDistance=0,lastWheelAt=-Infinity,wheelTimer=null;
+let shapePerf=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPlaces=null,countedHouses=[],countedRooms=0,frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,lastZoomPoint=null,focusLevel=null,focusLevelOwner=null,manualFloor=false,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0],shapeSelected=null,shapeGrip=null,shapeBaseGrip=null,shapeCanHold=false,shapeWarmPoint=null,shapeRoofEdge=null,shapePending=null,shapeHoldTimer=null,shapePulseStart=-Infinity,inspectionEnabled=false,settleVisual=null,pinchPending=false,pinchApplied=null,pinchDistance=0,lastWheelAt=-Infinity,wheelTimer=null;
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const hints={building:'Tap ground or roof to build',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull to grow · Hold to bend'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.15.9')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
+let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/direct-town-v1.json?v=0.16.0')).json():null;editor=createDirectEditor(saved?JSON.parse(saved):example??emptyDirectPlan(seed()))}catch{editor=createDirectEditor(emptyDirectPlan(seed()));notice('This town could not be opened.')}
 const atlasEnabled=!(diagnostic&&params.has('no-atlas')),atlas=createDirectAtlas($('town-atlas'));
 const adapter=createDirectView(canvas,{diagnostic,invalidate:schedule,cacheOverview:!(diagnostic&&params.has('no-overview')),coarseLive:!(diagnostic&&params.has('fine-batches')),pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
@@ -20,12 +20,12 @@ function draw(){
  const pulseT=(performance.now()-shapePulseStart)/210,shapePulse=gesture==='build'&&shapeGrip==='clay'&&pulseT>=0&&pulseT<1?-.07*Math.sin(2*Math.PI*pulseT)*(1-pulseT):0;if(pulseT>=0&&pulseT<1&&gesture==='build')schedule();
  let visual=editor.visualPreview();if(!visual&&settleVisual){const t=Math.min(1,(performance.now()-settleVisual.started)/230),residual=Math.round(settleVisual.residual*(1-t)**3*20)/20;if(t>=1||!residual)settleVisual=null;else{visual={...settleVisual,residual};schedule()}}
  const map=atlasEnabled?atlas.draw(view,p,shapeSelected):{opacity:0,full:false,visibleHouses:0,ms:0};$('atlas-tag').hidden=map.opacity<.6;
- adapter.draw(view,p,{skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:floorTween?.owner??null,shapeOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,shapePulse,shapeMotion:shapeGrip,visual});animateNext=false;
+ adapter.draw(view,p,{skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,focusLevelOwner,focusScreen:lastZoomPoint?.screen??null,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:floorTween?.owner??(manualFloor?focusLevelOwner:null),shapeOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,shapePulse,shapeMotion:shapeGrip,visual});animateNext=false;
  if(brush==='shape'&&gesture==='build'&&shapeGrip==='edge'&&dragged)adapter.warmNextShape(editor.nextShapePreview());else adapter.cancelNextShapeWarmup();
  if(brush==='shape'&&(!pointers.size&&performance.now()-lastWheelAt>120||gesture==='build'&&!dragged&&shapeGrip!=='door'))adapter.warmShape(view,shapeSelected,pointers.size?shapeWarmPoint:null);else adapter.cancelShapeWarmup();
  const s=adapter.stats(),g=editor.statistics();if(countedPlaces!==p.places){countedPlaces=p.places;countedHouses=p.places.filter(v=>v.kind==='house');countedRooms=countedHouses.reduce((n,h)=>n+h.cells.length+(h.upper?.length??0),0)}const houses=countedHouses,rooms=countedRooms;
  Object.assign(canvas.dataset,{inspect:s.focus??'',interiorReady:String(s.interiorReady),interiorZones:s.interiorZones,interiorBusy:String(s.interiorBusy),interiorProgress:s.interiorProgress,interiorPieces:s.interiorPieces,interiorBuildMs:s.lastInteriorBuildMs,interiorWorker:String(s.lastInteriorWorker),interiorFade:s.interiorFade??0,interiorLevel:s.interiorLevel??0,brush,roads:p.roads.length,places:p.places.length,houses:houses.length,rooms,instances:s.instances,drawCalls:s.drawCalls,lodActive:String(s.lodActive),animations:s.animations,settled:s.settled,chunks:s.chunks,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,queries:g.queries});
- if(diagnostic){const elapsed=performance.now()-started;if(shapePerf&&gesture==='build'&&brush==='shape'&&['clay','edge','height'].includes(shapeGrip)&&p!==shapePerf.last){shapePerf.last=p;if(p!==prior){const reconcile=s.profile.reconcile??0;if(shapePerf.first===null){shapePerf.first=elapsed;shapePerf.firstReconcile=reconcile}shapePerf.peak=Math.max(shapePerf.peak,elapsed);shapePerf.peakReconcile=Math.max(shapePerf.peakReconcile,reconcile);if(rooms!==shapePerf.lastRooms){shapePerf.topologyPeak=Math.max(shapePerf.topologyPeak??0,elapsed);shapePerf.topologyReconcile=Math.max(shapePerf.topologyReconcile??0,reconcile);shapePerf.lastRooms=rooms}shapePerf.changed++}}Object.assign(canvas.dataset,{shapeFirstActual:shapePerf?.first??0,shapePeakActual:shapePerf?.peak??0,shapeFirstReconcile:shapePerf?.firstReconcile??0,shapePeakReconcile:shapePerf?.peakReconcile??0,shapeActualFrames:shapePerf?.changed??0,shapeTopologyPeak:shapePerf?.topologyPeak??0,shapeTopologyReconcile:shapePerf?.topologyReconcile??0,shapeSelected:shapeSelected??'',warmPrepared:s.warmPrepared,warmTotal:s.warmTotal,visibleRoofPieces:s.visibleRoofPieces,solidTransparent:s.solidTransparent,cachedInterior:String(s.cachedInterior),lensOwners:s.lensOwners,view:JSON.stringify(view),drawMs:elapsed.toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,shadowUpdates:s.shadowUpdates,lastBakeCalls:s.lastBakeCalls,lastBakeMs:s.lastBakeMs,coarseBuildMs:s.lastCoarseBuildMs,captureBuildMs:s.lastCaptureBuildMs,captureGroups:s.captureGroups,captureBucket:s.captureBucket,coarseChunks:s.coarseChunks,coarseActive:String(s.coarseActive),geometryCache:s.dynamicGeometries,templates:s.templates,elastic:visual?.residual??0,shapeGrip:shapeGrip??"",shapeModelMs,inputMs,commitMs,broadRebuilt:s.broadRebuilt,shapeProfile:JSON.stringify(s.profile),shapeBend:p.places.find(h=>h.id===shapeSelected)?.bend??0,shapeFlex:JSON.stringify(p.places.find(h=>h.id===shapeSelected)?.flexNodes??[]),shapeDragging:String(brush==='shape'&&gesture==='build'),atlasOpacity:map.opacity,atlasHouses:map.visibleHouses,atlasDrawMs:map.ms,renderSkipped:String(s.renderSkipped),frame:++frameId})}
+ if(diagnostic){const elapsed=performance.now()-started;if(shapePerf&&gesture==='build'&&brush==='shape'&&['clay','edge','height'].includes(shapeGrip)&&p!==shapePerf.last){shapePerf.last=p;if(p!==prior){const reconcile=s.profile.reconcile??0;if(shapePerf.first===null){shapePerf.first=elapsed;shapePerf.firstReconcile=reconcile}shapePerf.peak=Math.max(shapePerf.peak,elapsed);shapePerf.peakReconcile=Math.max(shapePerf.peakReconcile,reconcile);if(rooms!==shapePerf.lastRooms){shapePerf.topologyPeak=Math.max(shapePerf.topologyPeak??0,elapsed);shapePerf.topologyReconcile=Math.max(shapePerf.topologyReconcile??0,reconcile);shapePerf.lastRooms=rooms}shapePerf.changed++}}Object.assign(canvas.dataset,{shapeFirstActual:shapePerf?.first??0,shapePeakActual:shapePerf?.peak??0,shapeFirstReconcile:shapePerf?.firstReconcile??0,shapePeakReconcile:shapePerf?.peakReconcile??0,shapeActualFrames:shapePerf?.changed??0,shapeTopologyPeak:shapePerf?.topologyPeak??0,shapeTopologyReconcile:shapePerf?.topologyReconcile??0,shapeSelected:shapeSelected??'',warmPrepared:s.warmPrepared,warmTotal:s.warmTotal,visibleRoofPieces:s.visibleRoofPieces,solidTransparent:s.solidTransparent,cachedInterior:String(s.cachedInterior),lensOwners:s.lensOwners,lensLevels:JSON.stringify(s.lensLevels),view:JSON.stringify(view),drawMs:elapsed.toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,shadowUpdates:s.shadowUpdates,lastBakeCalls:s.lastBakeCalls,lastBakeMs:s.lastBakeMs,coarseBuildMs:s.lastCoarseBuildMs,captureBuildMs:s.lastCaptureBuildMs,captureGroups:s.captureGroups,captureBucket:s.captureBucket,coarseChunks:s.coarseChunks,coarseActive:String(s.coarseActive),geometryCache:s.dynamicGeometries,templates:s.templates,elastic:visual?.residual??0,shapeGrip:shapeGrip??"",shapeModelMs,inputMs,commitMs,broadRebuilt:s.broadRebuilt,shapeProfile:JSON.stringify(s.profile),shapeBend:p.places.find(h=>h.id===shapeSelected)?.bend??0,shapeFlex:JSON.stringify(p.places.find(h=>h.id===shapeSelected)?.flexNodes??[]),shapeJoints:JSON.stringify(p.places.find(h=>h.id===shapeSelected)?.joints??null),shapeDragging:String(brush==='shape'&&gesture==='build'),atlasOpacity:map.opacity,atlasHouses:map.visibleHouses,atlasDrawMs:map.ms,renderSkipped:String(s.renderSkipped),frame:++frameId})}
  const focused=houses.find(v=>v.id===s.focus),level=Math.round(s.interiorLevel??focusLevel??0);$('roof-view').hidden=map.opacity>.75;$('roof-view').setAttribute('aria-pressed',String(inspectionEnabled));$('roof-view').textContent=inspectionEnabled?'🏠 Show roofs':'👁 See inside';
  $('hint').textContent=map.opacity>.6&&brush==='path'?'Draw between places · Doorways snap close':map.opacity>.6&&brush==='building'?'Tap grass to build · Pinch in for details':brush==='building'&&s.interiorFade>.25?'Drag to look around · Show roofs to build':brush==='shape'?(gesture==='build'&&shapeGrip==='door'?'Door grabbed · Slide to move, tap to pin':gesture==='build'&&shapeGrip==='clay'?'Clay grabbed · Drag freely to bend':gesture==='build'&&shapeGrip==='height'?'Pull up or push down to change floors':gesture==='build'&&shapeGrip==='roof'?'Pull roof up/down · Drag sideways to move':gesture==='build'&&shapeGrip==='edge'&&dragged?'Pull or push to resize · Release to settle':hints.shape):hints[brush];
  const doorHouse=brush==='shape'&&houses.find(h=>h.id===shapeSelected),badge=$('door-grab');
@@ -56,7 +56,7 @@ function choose(next){clearShapeHold();if(next!=='shape')adapter.cancelShapeWarm
 for(const b of $('brushes').querySelectorAll('button'))touchAction(b,()=>{if(!pointers.size)choose(b.dataset.brush)});
 $('brushes').hidden=false;choose('building');$('welcome').querySelector('span').textContent='Tap to build. Draw paths and gardens.';
 if(showcase)document.querySelector('.brand b').textContent='Build & play';
-function pan(dx,dy,keepFloor=false,redraw=true){focusHint=null;floorTween=null;lastZoomPoint=null;if(!manualFloor||!keepFloor)focusLevel=null;const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});if(redraw)schedule()}
+function pan(dx,dy,keepFloor=false,redraw=true){focusHint=null;floorTween=null;lastZoomPoint=null;if(!manualFloor||!keepFloor){focusLevel=null;focusLevelOwner=null;}const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});if(redraw)schedule()}
 function center(){const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 // Native touch updates the two pointers separately. Apply their combined
 // positions once per frame; a tiny spread wobble is a pan, not a costly
@@ -73,26 +73,26 @@ function processPinch(){
 const planeAt=(state,x,y,height=0)=>screenPlanePoint(state,canvas.getBoundingClientRect(),x,y,height);
 const groundAt=(state,x,y)=>planeAt(state,x,y,0);
 function roomCenter(p,x,z){return directWorld(p,x*DIRECT_LIMITS.room,z*DIRECT_LIMITS.room)}
-function projectedRoomNear(state,x,y){
+function projectedRoomNear(state,x,y,inside=false){
  const rect=canvas.getBoundingClientRect(),scale=rect.height/cameraFrame(state,rect.width/rect.height).verticalSpan,radius=Math.max(12,Math.min(38,scale*DIRECT_LIMITS.room*.75));let best=null,distance=radius;
  for(const p of editor.snapshot().places)if(p.kind==='house')for(const [cx,cz] of p.cells){
-  const center=roomCenter(p,cx,cz),level=directTop(p,[cx,cz]),height=level*2+2.55,at=projectWorldPoint(state,rect,[center[0],height,center[1]]),d=Math.hypot(at[0]-x,at[1]-y);
-  if(d<distance){best={point:center,houseId:p.id,level,height,screen:[x,y]};distance=d}
+  const center=roomCenter(p,cx,cz),top=directTop(p,[cx,cz]),base=projectWorldPoint(state,rect,[center[0],.8,center[1]]),one=projectWorldPoint(state,rect,[center[0],2.8,center[1]]),level=inside?Math.max(0,Math.min(top,Math.round((y-base[1])/(one[1]-base[1])))):top,height=inside?level*2+.8:level*2+2.55,at=projectWorldPoint(state,rect,[center[0],height,center[1]]),d=Math.hypot(at[0]-x,at[1]-y);
+  if(d<distance){best={point:center,houseId:p.id,record:p,level,height,screen:[x,y]};distance=d}
  }return best
 }
 const zoomBlend=directRevealProgress;
 function zoomPick(state,x,y,visible=false){
  const plan=editor.snapshot(),mapPick=atlasEnabled&&atlasAmount(state.zoom)>.6,hit=mapPick?atlas.hit(state,plan,x,y):visible?adapter.pickShapeHit(x,y,plan,state):adapter.pickHouseHit(x,y,plan,state);
- if(!hit?.cell)return state.zoom>.24?projectedRoomNear(state,x,y):null;
+ if(!hit?.cell)return state.zoom>.24?projectedRoomNear(state,x,y,inspectionEnabled):null;
  const lev=hit.roof||mapPick?directTop(hit.place,hit.cell):hit.hitLevel??directTop(hit.place,hit.cell);
- return {houseId:hit.place.id,point:roomCenter(hit.place,...hit.cell),level:lev,height:hit.height??lev*2+2.55,screen:[x,y]}
+ return {houseId:hit.place.id,record:hit.place,point:roomCenter(hit.place,...hit.cell),level:lev,height:hit.height??lev*2+2.55,screen:[x,y]}
 }
 function zoomAt(factor,x,y,redraw=true){
  if(!Number.isFinite(factor)||Math.abs(Math.log(factor))<.002)return;
  const old=view,oldBlend=zoomBlend(old.zoom);
- if(!zoomRoom&&factor>1){zoomRoom=zoomPick(old,x,y,inspectionEnabled&&oldBlend>.8);manualFloor=false}
- if(zoomRoom&&factor>1){lastZoomPoint=zoomRoom;if(inspectionEnabled){focusHint=zoomRoom.point;focusLevel=zoomRoom.level}}
- const anchorHeight=factor>1&&zoomRoom?zoomRoom.height:old.targetHeight??0;
+ if(!zoomRoom){focusLevel=null;focusLevelOwner=null;focusHint=null;zoomRoom=zoomPick(old,x,y,inspectionEnabled&&oldBlend>.8);if(!zoomRoom)lastZoomPoint=null;manualFloor=false}
+ if(zoomRoom){lastZoomPoint={...zoomRoom,screen:[x,y]};if(inspectionEnabled&&factor>1){focusHint=zoomRoom.point;focusLevel=zoomRoom.level;focusLevelOwner=zoomRoom.houseId}}
+ const anchorHeight=zoomRoom?.height??old.targetHeight??0;
  view=viewCommand(old,{type:'zoom',factor,range:'direct'});const nextBlend=zoomBlend(view.zoom);
  // Zoom controls camera position and scale only. The independent roof
  // switch controls visibility. Real roof/floor height stays under the
@@ -103,15 +103,15 @@ function zoomAt(factor,x,y,redraw=true){
   view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:(old.targetHeight??0)*(1-blend)+target*blend,zoom:view.zoom,range:'direct'});
  }else if(factor<1){
   const height=inspectionEnabled&&oldBlend>0?(old.targetHeight??0)*Math.min(1,nextBlend/oldBlend):(old.targetHeight??0)*Math.min(1,factor);
-  view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height,zoom:view.zoom,range:'direct'});focusHint=null;if(nextBlend===0){focusLevel=null;manualFloor=false;zoomRoom=null;lastZoomPoint=null}
+  view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height,zoom:view.zoom,range:'direct'});focusHint=null;if(!manualFloor){focusLevel=null;focusLevelOwner=null}if(nextBlend===0){focusLevel=null;focusLevelOwner=null;manualFloor=false;zoomRoom=null;if(!inspectionEnabled&&view.zoom<.2)lastZoomPoint=null}
  }
  view=preserveScreenAnchor(old,view,canvas.getBoundingClientRect(),x,y,anchorHeight);if(redraw)schedule()
 }
 function toggleLens(){
- inspectionEnabled=!inspectionEnabled;focusHint=null;focusLevel=null;manualFloor=false;zoomRoom=null;floorTween=null;
+ inspectionEnabled=!inspectionEnabled;focusHint=null;focusLevel=null;focusLevelOwner=null;manualFloor=false;zoomRoom=null;floorTween=null;
  if(inspectionEnabled){
-  const rect=canvas.getBoundingClientRect(),spot=lastZoomPoint?.screen??[rect.left+rect.width/2,rect.top+rect.height/2],target=zoomPick(view,...spot,false);
-  if(target){focusHint=target.point;focusLevel=target.level;floorTween={owner:target.houseId,from:view.targetHeight??0,to:target.level*2+.8,start:performance.now(),anchor:{x:spot[0],y:spot[1],height:target.height}}}
+  const rect=canvas.getBoundingClientRect(),spot=lastZoomPoint?.screen??[rect.left+rect.width/2,rect.top+rect.height/2],target=lastZoomPoint&&editor.snapshot().places.includes(lastZoomPoint.record)?lastZoomPoint:zoomPick(view,...spot,false);
+  if(target){focusHint=target.point;focusLevel=target.level;focusLevelOwner=target.houseId;floorTween={owner:target.houseId,from:view.targetHeight??0,to:target.level*2+.8,start:performance.now(),anchor:{x:spot[0],y:spot[1],height:target.height}}}
  }
  schedule()
 }
@@ -120,7 +120,7 @@ $('roof-view').onclick=toggleLens;
 // rooms; a visible floor rim works too when the exterior wall is faded.
 function shapeEdge(hit){
  const p=hit.place,cell=hit.cell;if(!cell)return null;
- const keys=new Set(p.cells.map(c=>c.join(','))),exposed=(axis,sign)=>!keys.has(cell.map((v,i)=>i===axis?v+sign:v).join(','));
+ const keys=new Set(p.cells.map(c=>c.join(','))),exposed=(axis,sign)=>!keys.has(cell.map((v,i)=>i===axis?v+sign:v).join(','))&&!jointOpenings(p,...cell)?.[axis*2+':'+sign];
  if(hit.face&&[0,2].includes(hit.face.axis)&&[-1,1].includes(hit.face.sign)){const axis=hit.face.axis===0?0:1,sign=hit.face.sign;if(exposed(axis,sign))return {axis,sign,cell}}
  if(!hit.roof&&!['floor','step','base','roof'].includes(hit.part??''))return null;
  const at=directLocal(p,hit.point),r=DIRECT_LIMITS.room/2,options=[];
@@ -198,12 +198,12 @@ function finish(e,cancel=false){
  if(!pointers.size){gesture=null;shapeGrip=null;shapeBaseGrip=null;shapeCanHold=false;shapeWarmPoint=null;shapeRoofEdge=null;prior=null;tapStart=null;dragged=false;dragOffset=[0,0];zoomRoom=null}schedule();
 }
 canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
-canvas.addEventListener('wheel',e=>{e.preventDefault();adapter.cancelShapeWarmup();lastWheelAt=performance.now();clearTimeout(wheelTimer);wheelTimer=setTimeout(schedule,140);if(zoomRoom&&Math.hypot(e.clientX-zoomRoom.screen[0],e.clientY-zoomRoom.screen[1])>24){zoomRoom=null;focusHint=null}zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<=DIRECT_REVEAL.start){zoomRoom=null;focusLevel=null;manualFloor=false}},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();adapter.cancelShapeWarmup();lastWheelAt=performance.now();clearTimeout(wheelTimer);wheelTimer=setTimeout(schedule,140);if(zoomRoom&&Math.hypot(e.clientX-zoomRoom.screen[0],e.clientY-zoomRoom.screen[1])>24){zoomRoom=null;focusHint=null}zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<=DIRECT_REVEAL.start){zoomRoom=null;focusLevel=null;focusLevelOwner=null;manualFloor=false}},{passive:false});
 touchAction($('undo'),()=>{if(history.length){editor.replace(history.pop());animateNext=false;persist();schedule()}});
 $('new-town').onclick=()=>{const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));animateNext=false;persist();schedule()}};
 if(document.fullscreenEnabled){$('fullscreen').hidden=false;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Fullscreen is not available here.')}};document.addEventListener('fullscreenchange',schedule)}
-$('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});schedule()};
-$('home').onclick=()=>{focusHint=null;zoomRoom=null;lastZoomPoint=null;focusLevel=null;manualFloor=false;floorTween=null;const p=editor.snapshot();if(!p.roads.length&&!p.places.length){view=initial();schedule();return}
+$('turn').onclick=()=>{lastZoomPoint=null;zoomRoom=null;focusHint=null;if(!manualFloor){focusLevel=null;focusLevelOwner=null}view=viewCommand(view,{type:'turn',steps:1});schedule()};
+$('home').onclick=()=>{focusHint=null;zoomRoom=null;lastZoomPoint=null;focusLevel=null;focusLevelOwner=null;manualFloor=false;floorTween=null;const p=editor.snapshot();if(!p.roads.length&&!p.places.length){view=initial();schedule();return}
  const pts=[];for(const r of p.roads)for(const [x,z] of [r.a,r.b])for(const dx of [-.65,.65])for(const dz of [-.65,.65])pts.push([x+dx,0,z+dz]);
  for(const place of p.places){const t=directPlacement(place);for(const [x,z] of t.corners)pts.push([x,0,z],[x,t.height,z])}
  view=fitGrowthPoints(view,pts,canvas.clientWidth/Math.max(1,canvas.clientHeight));schedule()
@@ -211,7 +211,7 @@ $('home').onclick=()=>{focusHint=null;zoomRoom=null;lastZoomPoint=null;focusLeve
 function switchFloor(delta){
  const p=editor.snapshot().places.find(v=>v.id===adapter.stats().focus);if(!p)return;
  const level=Math.max(0,Math.min(directLevels(p)-1,Math.round(adapter.stats().interiorLevel??focusLevel??0)+delta));
- focusLevel=level;manualFloor=true;focusHint=focusHint??directPlacement(p).center;zoomRoom=null;floorTween={owner:p.id,from:view.targetHeight??0,to:level*2+.8,start:performance.now()};schedule();
+ focusLevel=level;focusLevelOwner=p.id;manualFloor=true;focusHint=focusHint??directPlacement(p).center;zoomRoom=null;floorTween={owner:p.id,from:view.targetHeight??0,to:level*2+.8,start:performance.now()};schedule();
 }
 touchAction($('direct-floor-down'),()=>switchFloor(-1));touchAction($('direct-floor-up'),()=>switchFloor(1));
 window.addEventListener('resize',schedule);draw();if(migrated)persist();if(showcase&&(editor.snapshot().roads.length||editor.snapshot().places.length)){$('home').onclick();persist()}
