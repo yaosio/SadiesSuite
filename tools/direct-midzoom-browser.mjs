@@ -17,7 +17,7 @@ try{
  for(const fine of [true,false]){
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p)),fixture);
-  await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test'+(fine?'&fine-batches':''),{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='200');
+  await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test&no-atlas'+(fine?'&fine-batches':''),{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='200');
   const stats=()=>page.locator('#town').evaluate(c=>({...c.dataset})),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
   await page.locator('#home').tap();await page.waitForTimeout(250);const home=JSON.parse((await stats()).view);await page.mouse.move(195,422);await page.mouse.wheel(0,-Math.log(.075/home.zoom)/.0015);await page.waitForFunction(()=>document.querySelector('#town').dataset.cachedOverview==='true',{},{timeout:60000});const cached=await stats();console.log("cache",fine,cached.view,cached.lastBakeCalls,cached.lastBakeMs);
   async function panSamples(n){

@@ -16,7 +16,7 @@ const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePat
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(p=>{localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p));},plan);
- await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test',{waitUntil:'load'});
+ await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test&no-atlas',{waitUntil:'load'});
  await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='200');
  await page.locator('#home').tap();await page.waitForFunction(()=>document.querySelector('#town').dataset.cachedOverview==='true',{},{timeout:40000});await page.waitForTimeout(500);
  const stats=await page.locator('#town').evaluate(e=>({...e.dataset})),view=JSON.parse(stats.view),fr=cameraFrame(view,390/844),s=Math.sin(view.yaw),c=Math.cos(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);

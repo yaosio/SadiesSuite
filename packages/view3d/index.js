@@ -340,4 +340,6 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
 }
 
 export {createGrowthView} from './growth-view.js?v=0.11.0';
-export {createDirectView} from './direct-view.js?v=0.14.0';
+export {createDirectView} from './direct-view.js?v=0.14.1';
+
+export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.14.1';
