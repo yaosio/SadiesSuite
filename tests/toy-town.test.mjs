@@ -136,3 +136,16 @@ test('incremental town builder reuses only exact successful command checkpoints'
  const moved=toyDrop(adapted,adapted[1],0,-1).cells;
  for(const c of [moved,base.slice(0,-1),[],base,adapted])assert.deepEqual(b.build(c),buildToyTown(c));
 });
+test('coherent furniture fits hollow rooms and preserves existing unfurnished rooms',()=>{
+ const base={...cell(),kit:2},neighbors=[[0,1],[-1,0],[1,0],[0,-1]];
+ for(const seed of [0,1,2])for(let mask=0;mask<16;mask++){
+  const ns=neighbors.filter((p,i)=>mask&(1<<i)),cells=[{...base,furnishSeed:seed},...ns.map(([x,z],i)=>({...base,x,z,house:'neighbor'+i}))];
+  const t=buildToyTown(cells);assert.ok(Object.values(t.owners).some(o=>o.part.startsWith('furniture-')));
+  const original=buildToyTown(cells.map(({furnishSeed,...c})=>c));
+  const structural=m=>m.model.pieces.filter(p=>!m.owners[p.id].part.startsWith('furniture-')).map(({id,...p})=>p);
+  assert.deepEqual(structural(t),structural(original),'furnishing does not replace exterior');
+ }
+ const upper=buildToyTown([base,{...cell(0,1),furnishSeed:1}]);assert.ok(Object.values(upper.owners).some(o=>o.y===1&&o.part.startsWith('furniture-')));
+ assert.throws(()=>buildToyTown([{...base,kind:'garden',furnishSeed:2}]));
+ assert.throws(()=>buildToyTown([{...base,furnishSeed:-1}]));
+});
