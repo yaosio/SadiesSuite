@@ -1,11 +1,12 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.18';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.18';
-import {validatedAccents} from './toy-interior.js?v=0.9.18';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.18';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.18';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.19';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.19';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.19';
+import {validatedAccents} from './toy-interior.js?v=0.9.19';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.19';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.19';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -58,9 +59,10 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
+  if(c.style!==undefined&&(kind!=='room'||!HOUSE_STYLES.includes(c.style)))throw Error('Invalid house style.');
   if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
@@ -107,7 +109,10 @@ export function townRecipe(input){
     // An open leaf on the inside edge: it is actual editable solid geometry.
     part('door',.125,dh,dw,center-dw/2+.0625,T+dh/2,sign*(R-T-dw/2),door);
     part('step',1.04,.125,.22,center,.0625,sign*(R+.11),trim,'slab');
-    const stripes=3+(wallSeed%2),awning=roofs[(wallSeed>>>3)%roofs.length];for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
+    const stripes=3+(wallSeed%2),awning=roofs[(wallSeed>>>3)%roofs.length];
+    if(c.style==='townhouse')part('awning',1.06,.20,.24,center,T+dh+.12,sign*(R+.12),trim,'slab');
+    else if(c.style==='villa')part('awning',1.22,.16,.40,center,T+dh+.14,sign*(R+.20),{color:'cream',material:'paint',tint:'#fff1d4'},'slab');
+    else for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
     part('planter',.30,.25,.30,center+Math.min(.85,length/2-.2),.125,sign*(R+.18),{color:'coral',material:'paint',tint:'#bd7157'},'cylinder');
     part('plant',.28,.32,.28,center+Math.min(.85,length/2-.2),.41,sign*(R+.18),{color:'sage',material:'paint',tint:'#78a965'},'sphere');
 
@@ -116,8 +121,8 @@ export function townRecipe(input){
     // A neighboring lower roof can rise through the normal window/sill
     // zone. Keep that wall plain rather than embed a decorative object.
     if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
-    const newer=(choice?.kit??c.kit)===2,count=newer?1+((wallSeed>>>13)%3):1;
-    const ww=count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
+    const newer=(choice?.kit??c.kit)===2,style=c.style,count=c.style==='cottage'?1:c.style==='townhouse'?2:c.style==='villa'?3:newer?1+((wallSeed>>>13)%3):1;
+    const ww=style==='cottage'?.82:style==='townhouse'?.54:count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=style==='townhouse'?1.06:style==='villa'?.88:.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
     for(let i=0;i<count;i++){
      const cx=center+(i-(count-1)/2)*spacing,windowId=part('window',ww,wh,.125,cx,T+1.02,sign*(R+.0625),glass);
      const f=n*2+(sign===1?1:0),ink='#eaf4e6',xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
@@ -125,6 +130,12 @@ export function townRecipe(input){
      if(!newer||(wallSeed>>>17)%3!==1)paint(windowId,f,xy([[512,110],[512,910]]),ink,39);
      if(!newer||(wallSeed>>>17)%3!==2)paint(windowId,f,xy([[110,512],[910,512]]),ink,39);
      part('sill',ww+.14,.125,.24,cx,T+1.02-wh/2-.0625,sign*(R+.12),trim,'slab');
+     if(style==='cottage'){
+      const shutter={color:'sage',material:'timber',tint:'#739b83'};
+      for(const side of [-1,1])part('shutter',.22,wh,.125,cx+side*(ww/2+.11),T+1.02,sign*(R+.0625),shutter,'slab');
+     }else if(style==='townhouse'){
+      part('window-cap',ww+.18,.125,.18,cx,T+1.02+wh/2+.0625,sign*(R+.09),{color:'cream',material:'paint',tint:'#f7e9cf'},'slab');
+     }
     }
    }
   }
@@ -138,13 +149,30 @@ export function townRecipe(input){
  for(const a of tops){
   const k=key(a.x,a.y,a.z);if(!remaining.has(k))continue;
   let last=a.x;
-  while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z)))last++;
+  while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z))&&by.get(key(last+1,a.y,a.z)).style===a.style)last++;
   for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
   const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
   add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],trim);
   const roof=roofs[(a.seed>>>1)%roofs.length],rh=.55+.13*((a.seed>>>5)%5);
   const roofVariant=a.kit===2?(a.seed>>>12)%4:-1;
-  if((a.seed>>>12)%4===3){
+  if(a.style==='cottage'){
+   // Taller pitched roof and painted wooden shutters give a distinct silhouette.
+   add(a,'roof','wedge',[TOWN_CELL,.92+.10*((a.seed>>>5)%3),w],[X,Y+.18+(.92+.10*((a.seed>>>5)%3))/2,Z],roof,null,1);
+  }else if(a.style==='townhouse'){
+   const cap={color:'cream',material:'paint',tint:'#f4e3c7'},parapet=.28,d=.16;
+   add(a,'roof','slab',[w,.20,TOWN_CELL],[X,Y+.28,Z],roof);
+   for(const sign of [-1,1]){
+    add(a,'roof','block',[w,parapet,d],[X,Y+.38+parapet/2,Z+sign*(TOWN_CELL-d)/2],cap);
+    add(a,'roof','block',[d,parapet,TOWN_CELL-2*d],[X+sign*(w-d)/2,Y+.38+parapet/2,Z],cap);
+   }
+  }else if(a.style==='villa'){
+   // Mediterranean-style stacked terracotta roof with a little ceramic cupola.
+   const terracotta={color:'coral',material:'paint',tint:'#bd7762'};
+   add(a,'roof','slab',[w,.21,TOWN_CELL],[X,Y+.285,Z],terracotta);
+   add(a,'roof','slab',[w-.32,.22,TOWN_CELL-.32],[X,Y+.50,Z],terracotta);
+   add(a,'roof','cylinder',[.55,.33,.55],[X,Y+.775,Z],{color:'cream',material:'plaster',tint:'#f5debe'});
+   add(a,'roof','sphere',[.64,.39,.64],[X,Y+1.135,Z],roof);
+  }else if((a.seed>>>12)%4===3){
    add(a,'roof','slab',[w,.28,TOWN_CELL],[X,Y+.18+.14,Z],roof);
    add(a,'roof','slab',[w-.32,.18,TOWN_CELL-.32],[X,Y+.46+.09,Z],roof);
    if(a.kit===2&&(a.seed>>>16)%2===0)add(a,'roof','block',[.3,.52,.35],[X+w/2-.50,Y+.64+.26,Z-.58],{color:'coral',material:'plaster',tint:'#b67862'});
