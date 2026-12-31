@@ -25,7 +25,9 @@
     "check:direct-shape-perf": "node tools/direct-shape-perf-browser.mjs",
     "check:direct-appearance": "node tools/direct-appearance-browser.mjs",
     "check:direct-extrude-perf": "node tools/direct-extrude-perf-browser.mjs",
-    "check:direct-interaction-perf": "node tools/direct-interaction-perf-browser.mjs"
+    "check:direct-interaction-perf": "node tools/direct-interaction-perf-browser.mjs",
+    "check:direct-combined-overview": "node tools/direct-combined-overview-browser.mjs",
+    "check:direct-door": "node tools/direct-door-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
