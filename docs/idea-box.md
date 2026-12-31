@@ -116,4 +116,12 @@ These are suggestions, not a commitment or fixed implementation order:
 
 For a promising idea, first make the smallest convincing demo, test with the owner/child, then refine or drop it. The list is allowed to shrink. A good idea that does not fit the Workshop is not a requirement. Keep architecture constraints executable and do not add new layers or checks unless they solve an actual problem.
 
+## 9. What the café test taught us
+
+- The same command API can create a recognizable 63-piece toy café from five shapes, with local paint and reusable groups. Keep the editable object and reproducible builder, not a bespoke mesh.
+- On phone, a scene full of toys must still allow camera orbit; a dedicated Look toggle and separate fixed-height slide address the actual user observations. Avoid escalating to a CAD-style tool rack. Future interaction experiments should simplify common gestures rather than merely add handles.
+- A Townscaper-like building brush that places compatible pieces while a finger moves is a possible experiment, not yet an implemented feature. Smart defaults should make beautiful results from simple gestures.
+- Map Editor is the eventual next consumer: place instances of Workshop creations, not copies of bespoke source code; preserve their local materials, edits, and consistent art style. Do not start the map or Clubhouse until Workshop controls are comfortable.
+- First smart part to prototype: a doorway that can transform a compatible block into a genuinely hollow room. It must keep the shell editable and undoable, respect collision, and never silently destroy artwork.
+
 *Last updated: 2026-12-30. Related: [initial design](workshop.md), [art direction](art-style.md), [architecture](architecture.md).*

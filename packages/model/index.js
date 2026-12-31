@@ -1,7 +1,7 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.8';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.8';
-import {contactPlane,collar} from './curved-join.js?v=0.8.8';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.8';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.9';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.9';
+import {contactPlane,collar} from './curved-join.js?v=0.8.9';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.9';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
