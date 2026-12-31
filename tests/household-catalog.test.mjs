@@ -50,3 +50,15 @@ test('bathroom example uses individually reusable ceramic fixtures and a truly h
  // The basin is an actual empty cavity in the middle, not a painted solid.
  assert.doesNotThrow(()=>applyCommand(tub,{type:'add',shape:'block',size:[.3,.2,.2],position:[0,.225,0],color:'azure'}));
 });
+
+test('counter fixtures are independent editable assets; basin has a real open cavity',async()=>{
+ const {assetOnSurface}=await import('../packages/model/household-objects.js');
+ const {surfaces}=buildHouseholdObject('kitchen-cabinet');
+ for(const id of ['counter-basin','counter-faucet','cooktop'])assert.ok(assetOnSurface(id,surfaces.top));
+ const basin=buildHouseholdObject('counter-basin').model;
+ assert.equal(basin.pieces.length,5);
+ assert.doesNotThrow(()=>applyCommand(basin,{type:'add',shape:'block',size:[.125,.125,.125],position:[0,.1875,0],color:'azure'}));
+ assert.throws(()=>applyCommand(basin,{type:'add',shape:'block',size:[.125,.125,.125],position:[.18,.1875,0],color:'azure'}),/overlap|enclose/);
+ const faucet=buildHouseholdObject('counter-faucet').model;
+ assert.equal(faucet.groups.length,1);assert.equal(faucet.pieces.length,3);
+});

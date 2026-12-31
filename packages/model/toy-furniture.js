@@ -1,5 +1,5 @@
-import {emitHousehold} from './household-objects.js?v=0.9.38';
-import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.38';
+import {emitHousehold,assetOnSurface} from './household-objects.js?v=0.9.39';
+import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.39';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.
@@ -11,9 +11,9 @@ const timber={color:'wood',material:'timber',tint:'#b79067'},
  plum={color:'plum',material:'paint',tint:'#b9a0c4'},
  gold={color:'ochre',material:'paint',tint:'#e6c17b'};
 const fabrics=[sage,blue,coral,plum,gold];
-export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight){
+export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight,version=1){
  const X=c.x*cellSize,Y=c.y*story+floorHeight,Z=c.z*cellSize,{rotation,cos,sin,mirror}=roomFrame(entrance);
- const fabric=fabrics[(c.furnishSeed>>>3)%fabrics.length],anchors=new Map(),finishes={wood:timber,light:ivory,hue:fabric,metal:gold,blue,coral,sage};
+ const fabric=fabrics[(c.furnishSeed>>>3)%fabrics.length],anchors=new Map(),finishes={wood:timber,light:ivory,hue:fabric,metal:gold,blue,coral,sage,glaze:{color:'azure',material:'ceramic',tint:'#c1e2e7'}};
  const p=(part,shape,size,x,y,z,finish)=>{
   anchors.set(part,{size,x,y,z});return add(c,'furniture-'+part,shape,size,[X+mirror*x*cos+z*sin,Y+y,Z-mirror*x*sin+z*cos],finish,null,rotation);
  };
@@ -42,9 +42,13 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
   default: {
    // Kitchen: real cabinetry with painted drawer borders, countertop,
    // sink and a little refrigerator tucked safely beside it.
-   object('kitchen-cabinet',-.05,0,-.84);
-   object('sink',-.25,.845,-.84);
-   object('tap',.17,.845,-.84);
+   const cabinet=object('kitchen-cabinet',-.05,0,-.84);
+   if(version>=3){
+    for(const [id,offset] of [['counter-basin',[-.15,0]],['counter-faucet',[.07,0]]]){
+     const origin=assetOnSurface(id,cabinet.top,offset);if(!origin)throw Error('Fixture does not fit its countertop.');
+     emitHousehold(id,origin,p,paint,finishes);
+    }
+   }else{object('sink',-.25,.845,-.84);object('tap',.17,.845,-.84)}
    object('fridge',.76,0,-.23);
    object('kitchen-stool',.67,0,.42);
   }

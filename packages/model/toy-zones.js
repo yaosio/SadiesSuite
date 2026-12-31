@@ -1,17 +1,17 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.38';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.39';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.38';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.38';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.38';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.39';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.39';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.39';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 // An omitted version is the original saved recipe. New placements carry
 // their explicit version, so opening an old creation cannot change its solids.
-export const CURRENT_ZONE_VERSION=2;
-const validVersion=v=>v===1||v===2;
+export const CURRENT_ZONE_VERSION=3;
+const validVersion=v=>v===1||v===2||v===3;
 export function zoneBlueprint(kind,seed,version=1){
  if(!validVersion(version))throw Error('Unknown furniture recipe version.');
  const key=kind+':'+seed+':'+version;if(cache.has(key))return cache.get(key);
@@ -21,19 +21,20 @@ export function zoneBlueprint(kind,seed,version=1){
  const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
  if(!ZONE_KINDS.includes(kind))throw Error('Unknown furniture group.');
  if(!['dining','study','reading-nook','bathroom','washroom'].includes(kind)){
-  const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0);
+  const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0,version);
   if(kind==='living'||kind==='kitchen'){
    // An intentional place setting on the existing coffee table. The
    // cup is part of the whole group, not a precise interaction target.
    const parent=anchors.get(kind==='living'?'table-top':'counter');
-   const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book','toaster']);
+   const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book','toaster','cooktop']);
    const origin=assetOnSurface('cup',top,kind==='living'?[.225,.23]:[.52,0]);
    const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
    emitHousehold('cup',origin,p,paint,{hue:{color:colors[seed%5],material:'paint'}});
-   if(version===2&&kind==='kitchen'){
-    const toaster=assetOnSurface('toaster',top,[-.535,0]);
-    if(!toaster)throw Error('Toaster does not fit its counter.');
-    emitHousehold('toaster',toaster,p,paint,{glaze:{color:'cream',material:'ceramic'}});
+   if(version>=2&&kind==='kitchen'){
+    const appliance=version>=3&&seed%2===0?'cooktop':'toaster';
+    const origin=assetOnSurface(appliance,top,[-.535,0]);
+    if(!origin)throw Error('Appliance does not fit its counter.');
+    emitHousehold(appliance,origin,p,paint,{glaze:{color:'cream',material:'ceramic'}});
    }
   }
  }
@@ -66,7 +67,7 @@ export function zoneBlueprint(kind,seed,version=1){
   const desk=emitHousehold('desk',[-.20,0,-.49],p,paint,finishes);
   emitHousehold('chair',[-.2,0,.13],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
   const shelf=emitHousehold('bookcase',[.78,0,-.58],p,paint,finishes);
-  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],[version===2?'preserve-jar':'cup',shelf.shelf2,[0,0],'shelf-top-']]){
+  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],[version>=2?'preserve-jar':'cup',shelf.shelf2,[0,0],'shelf-top-']]){
    const origin=assetOnSurface(kind,surface,offset);if(!origin)throw Error('Object does not fit its surface.');
    emitHousehold(kind,origin,p,paint,finishes,prefix);
   }

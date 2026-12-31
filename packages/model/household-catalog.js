@@ -925,6 +925,330 @@ export const HOUSEHOLD_CATALOG={
     ],
     "spots": {}
   },
+  "cooktop": {
+    "version": 1,
+    "id": "cooktop",
+    "foot": [
+      0.24,
+      0.3
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "cooktop",
+        "shape": "slab",
+        "size": [
+          0.24,
+          0.125,
+          0.3
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            170,
+            400
+          ],
+          [
+            215,
+            210
+          ],
+          [
+            390,
+            115
+          ],
+          [
+            640,
+            115
+          ],
+          [
+            809,
+            210
+          ],
+          [
+            854,
+            400
+          ],
+          [
+            809,
+            590
+          ],
+          [
+            640,
+            685
+          ],
+          [
+            390,
+            685
+          ],
+          [
+            215,
+            590
+          ],
+          [
+            170,
+            400
+          ]
+        ],
+        "color": "#544c4b",
+        "width": 92
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            350,
+            400
+          ],
+          [
+            400,
+            300
+          ],
+          [
+            620,
+            300
+          ],
+          [
+            680,
+            400
+          ],
+          [
+            620,
+            510
+          ],
+          [
+            400,
+            510
+          ],
+          [
+            350,
+            400
+          ]
+        ],
+        "color": "#8f706c",
+        "width": 52
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            280,
+            820
+          ],
+          [
+            420,
+            820
+          ]
+        ],
+        "color": "#666061",
+        "width": 58
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            690,
+            820
+          ],
+          [
+            775,
+            820
+          ]
+        ],
+        "color": "#d47759",
+        "width": 52
+      }
+    ],
+    "spots": {}
+  },
+  "counter-basin": {
+    "version": 1,
+    "id": "counter-basin",
+    "foot": [
+      0.49,
+      0.42
+    ],
+    "height": 0.25,
+    "parts": [
+      {
+        "name": "basin-sink",
+        "shape": "slab",
+        "size": [
+          0.49,
+          0.125,
+          0.42
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "basin-side-sink",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.125,
+          0.42
+        ],
+        "position": [
+          -0.1825,
+          0.1875,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "basin-side-sink",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.125,
+          0.42
+        ],
+        "position": [
+          0.1825,
+          0.1875,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "basin-rim-sink",
+        "shape": "block",
+        "size": [
+          0.24,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0,
+          0.1875,
+          -0.1475
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "basin-rim-sink",
+        "shape": "block",
+        "size": [
+          0.24,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0,
+          0.1875,
+          0.1475
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            460,
+            460
+          ],
+          [
+            564,
+            460
+          ],
+          [
+            564,
+            564
+          ],
+          [
+            460,
+            564
+          ],
+          [
+            460,
+            460
+          ]
+        ],
+        "color": "#779aa1",
+        "width": 36
+      }
+    ],
+    "spots": {}
+  },
+  "counter-faucet": {
+    "version": 1,
+    "id": "counter-faucet",
+    "foot": [
+      0.56,
+      0.125
+    ],
+    "height": 0.495,
+    "parts": [
+      {
+        "name": "faucet-stem-tap",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.37,
+          0.125
+        ],
+        "position": [
+          0.16,
+          0.185,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "faucet-spout-tap",
+        "shape": "slab",
+        "size": [
+          0.43,
+          0.125,
+          0.125
+        ],
+        "position": [
+          -0.055,
+          0.4325,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "faucet-mouth-tap",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "position": [
+          -0.2075,
+          0.3075,
+          0
+        ],
+        "finish": "metal"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "cup": {
     "version": 1,
     "id": "cup",
@@ -1767,7 +2091,10 @@ export const HOUSEHOLD_CATALOG={
           "book",
           "sink",
           "tap",
-          "toaster"
+          "toaster",
+          "counter-basin",
+          "counter-faucet",
+          "cooktop"
         ]
       }
     }

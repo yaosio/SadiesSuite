@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "counter-faucet",
+  "foot": [
+    0.56,
+    0.125
+  ],
+  "height": 0.495,
+  "parts": [
+    {
+      "name": "faucet-stem-tap",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.37,
+        0.125
+      ],
+      "position": [
+        0.16,
+        0.185,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "faucet-spout-tap",
+      "shape": "slab",
+      "size": [
+        0.43,
+        0.125,
+        0.125
+      ],
+      "position": [
+        -0.055,
+        0.4325,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "faucet-mouth-tap",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        -0.2075,
+        0.3075,
+        0
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

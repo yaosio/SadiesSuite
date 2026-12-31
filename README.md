@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.38: exact spatial buckets for town validation.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.39: real hollow kitchen sink and reusable counter appliances.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -51,3 +51,5 @@ More reusable content examples: [Sadie's bathroom](content/examples/sadies-bathr
 Newly furnished groups have an explicit recipe version. Version 2 adds a little toaster on the counter, separate fruit and a serving plate on the dining table, and a preserve jar on a study shelf. All four are independently reusable catalog assets with checked support footprints. Existing saved groups without a version retain exactly their original recipe and geometry.
 
 Newly generated room kit 5 uses the same solid geometry as kit 4, with lighter timber floors and a reusable porcelain mosaic material for planned bathrooms. The shared Workshop Finish palette includes Mosaic. Older house recipes retain their original finishes and geometry.
+
+Version 3 newly furnished kitchens use an actual five-piece hollow porcelain basin, a separate three-piece faucet extending over its opening, and a seeded choice of toaster or compact cooktop, all placed on valid surfaces using the same independent asset catalog. The faucet is geometry, not a water simulation. Existing version 1 and 2 groups keep their original geometry.

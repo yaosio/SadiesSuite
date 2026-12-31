@@ -124,7 +124,10 @@
         "book",
         "sink",
         "tap",
-        "toaster"
+        "toaster",
+        "counter-basin",
+        "counter-faucet",
+        "cooktop"
       ]
     }
   }
