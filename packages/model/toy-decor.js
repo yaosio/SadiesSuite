@@ -1,3 +1,4 @@
+import {emitHousehold} from './household-objects.js?v=0.9.27';
 // Contextual little garden and fence recipes. All output is normal editable
 // Workshop shape/finish commands through the caller, never a custom mesh.
 const green={color:'sage',material:'plaster',tint:'#a6be88'},soil={color:'wood',material:'plaster',tint:'#a17d5c'},
@@ -6,7 +7,7 @@ const green={color:'sage',material:'plaster',tint:'#a6be88'},soil={color:'wood',
  water={color:'azure',material:'paint',tint:'#6cadae'};
 const petals=[{color:'coral',material:'paint',tint:'#e38c91'},{color:'ochre',material:'paint',tint:'#edcb72'},{color:'plum',material:'paint',tint:'#ba9ac6'},{color:'cream',material:'paint',tint:'#fff1d9'}];
 const paintColors={cream:'#f1dfbd',coral:'#dba395',sage:'#a2b787',azure:'#9bc7d3',plum:'#b9a0c3',ochre:'#e4c17b'};
-export function gardenRecipe(c,add,step){
+export function gardenRecipe(c,add,step,paint){
  const X=c.x*step,Z=c.z*step;
  const p=(part,shape,size,x,y,z,finish)=>add(c,part,shape,size,[X+x,y,Z+z],finish);
  p('garden','slab',[1.55,.125,1.55],0,.0625,0,green);
@@ -21,8 +22,9 @@ export function gardenRecipe(c,add,step){
    break;
   }
   case 1:{
-   p('trunk','cylinder',[.23,.85,.23],0,.55,0,wood);
-   p('canopy','sphere',[1.18,.95,1.18],0,1.45,0,leaf);
+   if(c.kit===3)emitHousehold('pine-tree',[0,.125,0],p,paint, {wood,sage:leaf});
+   else{p('trunk','cylinder',[.23,.85,.23],0,.55,0,wood);
+    p('canopy','sphere',[1.18,.95,1.18],0,1.45,0,leaf);}
    for(const [x,z] of [[-.5,-.48],[.5,.48]])p('pebble','sphere',[.22,.13,.24],x,.19,z,stone);
    break;
   }
