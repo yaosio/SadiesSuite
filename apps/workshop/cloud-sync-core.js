@@ -1,4 +1,4 @@
-import {decodeProjectFile,encodeProjectFile} from '../../packages/model/index.js?v=0.9.6';
+import {decodeProjectFile,encodeProjectFile} from '../../packages/model/index.js?v=0.9.7';
 
 // A private creation autosave coordinator. The backend owns authentication,
 // storage and atomic compare-and-set; this module never performs network IO.

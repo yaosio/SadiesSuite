@@ -177,6 +177,25 @@ try{
  await inside.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1'))[0].seed!==12345&&document.querySelector('#town').getAttribute('aria-busy')==='false');
  assert.equal((await insideSave()).length,1);assert.equal((await insideSave())[0].furnishSeed,interiorSeed,'outside surprise preserves furnished room');
  await inside.close();
+ // Pure viewing action: a hidden short house is revealed by pinch,
+ // no click on an obscured wall or saved-data mutation needed.
+ const reveal=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ reveal.on('pageerror',e=>errors.push(e.message));
+ const surround=[{x:0,y:0,z:0,color:'cream',seed:1,house:'short',furnishSeed:1},...[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([x,z])=>Array.from({length:4},(_,y)=>({x,y,z,color:'coral',seed:1,house:'tower'+x+'_'+z})))];
+ await reveal.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),surround);
+ await reveal.goto(url+'toy.html',{waitUntil:'load'});await reveal.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 17 rooms');
+ const uncut=await reveal.locator('#town').screenshot(),savedSurround=await reveal.evaluate(()=>localStorage.getItem('sadies-toy-town-v1'));
+ const revealTouch=await reveal.context().newCDPSession(reveal);
+ const revealPinch=async(a,b)=>{const points=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];await revealTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(a)});await revealTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(b)});await revealTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+ await revealPinch(38,96);
+ await reveal.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,0,0');
+ assert.equal(await reveal.locator('#brand-name').textContent(),'Inside');assert.equal(await reveal.locator('#category-row').isVisible(),false);assert.equal(await reveal.locator('#move').isVisible(),false);
+ assert.notDeepEqual(await reveal.locator('#town').screenshot(),uncut);
+ await reveal.screenshot({path:resolve(root,'test-results/phone-toy-auto-inside.png')});
+ await revealPinch(96,38);await reveal.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='');
+ assert.equal(await reveal.locator('#brand-name').textContent(),'Toy Town');assert.equal(await reveal.locator('#category-row').isVisible(),true);
+ assert.equal(await reveal.evaluate(()=>localStorage.getItem('sadies-toy-town-v1')),savedSurround,'camera reveal and restore never modify the creation');
+ await reveal.close();
  const doorPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  doorPage.on('pageerror',e=>{errors.push(e.message);console.log('door page error',e.message)});
  const fixture={version:3,nextId:2,nextGroupId:1,groups:[],pieces:[{id:'p1',shape:'block',color:'cream',material:'paint',tint:null,size:[2.5,2.5,2.5],position:[0,1.25,0],rotation:0,tilt:0,art:[]}]};
