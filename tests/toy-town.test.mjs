@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildToyTown,deriveJoinState,loadDocument,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile} from '../packages/model/index.js';
+import {buildToyTown,createToyTownBuilder,toyAssembly,toyDrop,deriveJoinState,loadDocument,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile} from '../packages/model/index.js';
 const cell=(x=0,y=0,z=0,seed=12345)=>({x,y,z,seed,color:'cream',house:'house-a'});
 test('smart door makes an editable hollow room on all four sides in one undo',()=>{
  for(const axis of [0,2])for(const sign of [-1,1]){
@@ -87,12 +87,14 @@ test('new kit makes multiple window counts and preserves old layout data',()=>{
  assert.deepEqual([...counts].sort(),[1,2,3]);
  assert.equal(buildToyTown([cell()]).cells[0].kit,undefined);
 });
-test('32 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
- const cells=Array.from({length:32},(_,i)=>({...cell((i%8)-3,0,Math.floor(i/8)-1,i*17731),kind:i%3===1?'garden':i%3===2?'fence':undefined,kit:2,house:'h'+i}));
- const t=buildToyTown(cells);assert.equal(t.cells.length,32);assert.ok(t.model.pieces.length>220);
- const dense=Array.from({length:32},(_,i)=>({...cell(i%4,Math.floor(i/16),Math.floor(i/4)%4,16384+i*7),kit:2,house:'h'+i}));
- assert.equal(buildToyTown(dense).cells.length,32);
+test('128 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
+ const cells=Array.from({length:128},(_,i)=>({...cell((i%12)-5,0,Math.floor(i/12)-5,i*17731),kind:['room','garden','fence','path'][i%4],kit:2,house:'h'+i}));
+ const t=buildToyTown(cells);assert.equal(t.cells.length,128);assert.ok(t.model.pieces.length>900);
+ const dense=Array.from({length:128},(_,i)=>({...cell(i%8,Math.floor(i/32),Math.floor(i/8)%4,16384+i*7),kit:2,house:'h'+i}));
+ assert.equal(buildToyTown(dense).cells.length,128);
  assert.throws(()=>buildToyTown([...cells,cell(10,0,10)]),/full/);
+ const veryDetailed=Array.from({length:64},(_,i)=>({...cell((i%8)*3-10,0,Math.floor(i/8)*3-10,16384),kit:2,house:'h'+i}));
+ assert.throws(()=>buildToyTown(veryDetailed),/very detailed/,'detail budgets still enforced without replay');
 });
 test('path stones connect on the common boundary and leave neighboring doors clear',()=>{
  const p=(x,z)=>({...cell(x,0,z,2),kind:'path',house:'p'+x+'_'+z});
@@ -100,4 +102,37 @@ test('path stones connect on the common boundary and leave neighboring doors cle
  const arms=t.model.pieces.filter(q=>t.owners[q.id].kind==='path'&&q.size[0]<.9&&q.size[2]===.92);
  assert.equal(arms.length,2);assert.ok(arms.some(q=>Math.abs(q.position[0]+q.size[0]/2-1.25)<1e-8));assert.ok(arms.some(q=>Math.abs(q.position[0]-q.size[0]/2-1.25)<1e-8));
  assert.equal(t.model.groups.length,4);
+});
+
+test('whole-toy drop snaps a connected house and all upper stories without changing its recipe',()=>{
+ const base=cell(),upper=cell(0,1),wing=cell(1),garden={...cell(3,0,0,2),kind:'garden',house:'garden'};
+ const cells=buildToyTown([base,upper,wing,garden]).cells;
+ assert.equal(toyAssembly(cells,base).length,3);assert.equal(toyAssembly(cells,garden).length,1);
+ const drop=toyDrop(cells,base,2.05,.08);
+ assert.ok(drop);assert.notDeepEqual(drop.offset,[2,0],'occupied desired footprint must not be used');
+ assert.ok(Math.abs(drop.offset[0]-2)<=1&&Math.abs(drop.offset[1])<=1);
+ assert.ok(!drop.cells.some((c,i)=>drop.cells.some((b,j)=>j!==i&&c.x===b.x&&c.y===b.y&&c.z===b.z)));
+ const moved=buildToyTown(drop.cells);assert.equal(moved.cells.length,4);
+ assert.deepEqual(moved.cells.find(c=>c.kind==='garden'),garden);
+ assert.ok(moved.cells.some(c=>c.y===1&&c.x===drop.offset[0]&&c.z===drop.offset[1]));
+ assert.equal(toyDrop(cells,base,1e40,0),null);assert.throws(()=>toyDrop(cells,base,NaN,0));
+});
+test('decor moves as a single editable toy and path/fence neighbors reconnect',()=>{
+ const f=(x)=>({...cell(x,0,0,0),kind:'fence',house:'f'+x});
+ const t=buildToyTown([f(0),f(1),f(2)]),drop=toyDrop(t.cells,f(1),0,2);
+ assert.deepEqual(drop.offset,[0,2]);assert.equal(drop.cells.find(c=>c.house==='f1').z,2);
+ const next=buildToyTown(drop.cells);assert.equal(next.model.groups.length,3);
+ assert.ok(next.model.pieces.length>t.model.pieces.length,'disconnected fence sections have end posts');
+ assert.equal(drop.cells.find(c=>c.house==='f1').seed,0);
+});
+
+test('incremental town builder reuses only exact successful command checkpoints',()=>{
+ const b=createToyTownBuilder(),base=Array.from({length:18},(_,i)=>({...cell(i%6,0,Math.floor(i/6),i*12345),house:'h'+i,kind:i%3===1?'garden':i%3===2?'path':undefined,kit:2}));
+ const initial=b.build(base);assert.deepEqual(initial,buildToyTown(base));assert.equal(b.stats().total,b.stats().replayed);
+ assert.deepEqual(b.build(base),initial);assert.equal(b.stats().replayed,0);
+ const adapted=base.map((c,i)=>i===base.length-1?{...c,seed:54321}:c);
+ assert.deepEqual(b.build(adapted),buildToyTown(adapted));assert.ok(b.stats().replayed<b.stats().total,'unchanged prefix reused');
+ const stats=b.stats();assert.throws(()=>b.build([...adapted,adapted[0]]));assert.deepEqual(b.stats(),stats,'bad build cannot poison cache');
+ const moved=toyDrop(adapted,adapted[1],0,-1).cells;
+ for(const c of [moved,base.slice(0,-1),[],base,adapted])assert.deepEqual(b.build(c),buildToyTown(c));
 });

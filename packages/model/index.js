@@ -1,9 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.3';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.3';
-import {contactPlane,collar} from './curved-join.js?v=0.9.3';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.3';
-import {townRecipe} from './toy-town.js?v=0.9.3';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.3';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.4';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.4';
+import {contactPlane,collar} from './curved-join.js?v=0.9.4';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.4';
+import {townRecipe} from './toy-town.js?v=0.9.4';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.4';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -1007,10 +1007,47 @@ export function verticalMoveDelta(range,delta,snap=true,step=.125){
  return clamp(snap?Math.round(delta/step)*step:delta,range.min,range.max);
 }
 
-// The same validated editor API used by ordinary Workshop pieces authors
-// every part of the smart town. It also produces a portable regular v3 model.
+// The same validated commands used by ordinary Workshop author every part
+// of the smart town. Budget preflight is only a quick rejection.
+function checkedTownRecipe(cells){
+ const recipe=townRecipe(cells);let pieces=0,segments=0,samples=0;
+ for(const cmd of recipe.commands){
+  if(cmd.type==='add')pieces++;
+  if(cmd.type==='draw-stroke')for(const stroke of cmd.segments){segments++;samples+=stroke.points.length}
+ }
+ if(pieces>maxPieces||segments>MAX_ART_SEGMENTS||samples>MAX_ART_SAMPLES)throw Error('This town is very detailed. Remove a few toys or save and start a new town.');
+ return recipe;
+}
+function townResult(recipe,model){
+ return Object.freeze({model,owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
+}
 export function buildToyTown(cells){
- const recipe=townRecipe(cells),editor=createEditor();
- for(const command of recipe.commands)editor.dispatch(command);
- return Object.freeze({model:editor.snapshot(),owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
+ const recipe=checkedTownRecipe(cells);let model=emptyDocument();
+ for(const command of recipe.commands)model=applyCommand(model,command);
+ return townResult(recipe,model);
+}
+// Retain bounded, immutable checkpoints from ONLY the previous successful
+// deterministic recipe. An exact matching command prefix has the exact
+// same intermediate model. All changed commands replay normally, with
+// all ordinary validation; failures never overwrite the last good cache.
+export function createToyTownBuilder(){
+ const stride=32;
+ let previousKeys=[],previousCheckpoints=[{index:0,model:emptyDocument()}],lastStats=Object.freeze({total:0,replayed:0});
+ return Object.freeze({
+  build(cells){
+   const recipe=checkedTownRecipe(cells),keys=recipe.commands.map(c=>JSON.stringify(c));
+   let prefix=0;while(prefix<keys.length&&prefix<previousKeys.length&&keys[prefix]===previousKeys[prefix])prefix++;
+   let cp=previousCheckpoints.length-1;while(previousCheckpoints[cp].index>prefix)cp--;const checkpoint=previousCheckpoints[cp];
+   let model=checkpoint.model;
+   const checkpoints=previousCheckpoints.filter(c=>c.index<=checkpoint.index);
+   for(let i=checkpoint.index;i<recipe.commands.length;i++){
+    model=applyCommand(model,recipe.commands[i]);
+    if((i+1)%stride===0||i+1===recipe.commands.length)checkpoints.push({index:i+1,model});
+   }
+   previousKeys=keys;previousCheckpoints=checkpoints;
+   lastStats=Object.freeze({total:keys.length,replayed:keys.length-checkpoint.index});
+   return townResult(recipe,model);
+  },
+  stats:()=>lastStats
+ });
 }

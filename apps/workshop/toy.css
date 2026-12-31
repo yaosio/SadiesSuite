@@ -51,3 +51,7 @@ header{z-index:3}.control,#home{z-index:3}
 .brand{white-space:nowrap;gap:5px;flex-shrink:0}
 .brand small{font-variant-numeric:tabular-nums;font-size:10px;background:#ecdfd9;padding:3px 5px;border-radius:8px;color:#755f73}
 @media(max-width:375px){.header-actions button span{display:none}.header-actions{gap:3px}.brand{padding:7px 8px}}
+.control nav #move svg{background:#f0d8ec;color:#9a5d94}
+.control nav{gap:3px;padding:5px}
+.control nav button{min-width:46px;padding:4px 4px}
+@media(max-width:350px){.control nav button{min-width:42px;font-size:10px;padding:3px}}
