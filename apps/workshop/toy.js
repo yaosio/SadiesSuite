@@ -1,16 +1,16 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorAccent,floorRoomCells,removeUnsupportedFloorAccents} from '../../packages/model/index.js?v=0.9.15';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.15';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.15';
-import {benchmarkPhase} from './toy-profiler.js?v=0.9.15';
-import {loadStressPlan} from './stress-plan.js?v=0.9.15';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.15';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorAccent,floorRoomCells,removeUnsupportedFloorAccents} from '../../packages/model/index.js?v=0.9.16';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.9.16';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.16';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.16';
+import {loadStressPlan} from './stress-plan.js?v=0.9.16';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.16';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
 let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false,floorPinned=false,focusExitZoom=2.2;
 const mobile=matchMedia('(pointer:coarse)').matches;
-function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true,cacheOverview:!(stressMode&&new URLSearchParams(location.search).get('live3d')==='1')})}
+function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true,cacheOverview:!(stressMode&&new URLSearchParams(location.search).get('live3d')==='1'),partialOverview:!(stressMode&&new URLSearchParams(location.search).get('fullcache')==='1')})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
 function activeRoom(){
  if(mode==='move'||mode==='erase'||(category!=='room'&&category!=='inside')){autoFocus=null;return null}
@@ -47,7 +47,7 @@ function draw(){
   for(const id of ['move','erase','color'])$(id).hidden=!!focus;
   $('category-row').hidden=mode!=='build'||!!(focus&&(!focusRoom||floorPinned));
   if(focus){$('colors').hidden=true;if(floorPinned)$('mode-hint').hidden=true;}lastDrawn=town.model;
-  const counts=a.viewportStats();canvas.dataset.totalPieces=String(counts.total);canvas.dataset.realizedPieces=String(counts.realized);canvas.dataset.cachedOverview=String(counts.cachedOverview);canvas.dataset.drawCalls=String(counts.calls);
+  const counts=a.viewportStats();canvas.dataset.totalPieces=String(counts.total);canvas.dataset.realizedPieces=String(counts.realized);canvas.dataset.cachedOverview=String(counts.cachedOverview);canvas.dataset.drawCalls=String(counts.calls);canvas.dataset.lastBakeTiles=String(counts.lastBakeTiles);canvas.dataset.lastBakeCalls=String(counts.lastBakeCalls);
   if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
 }
 function refresh(){
@@ -85,7 +85,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.15',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.16',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
@@ -107,7 +107,7 @@ async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadi
   if(remember){history.push(before);if(history.length>40)history.shift()}
   if(persist)saveLocal();
   // Keep the animated dust visible until the new model has rendered.
-  refresh();await new Promise(resolve=>afterPaint(resolve));if(profile){profile.firstRenderedMs=performance.now()-start;const after=getAdapter().viewportStats();profile.overviewBakes=after.overviewBakes-countBefore.overviewBakes;profile.lastBakeDispatchMs=profile.overviewBakes?after.lastBakeDispatchMs:0}return true;
+  refresh();await new Promise(resolve=>afterPaint(resolve));if(profile){profile.firstRenderedMs=performance.now()-start;const after=getAdapter().viewportStats();profile.overviewBakes=after.overviewBakes-countBefore.overviewBakes;profile.lastBakeDispatchMs=profile.overviewBakes?after.lastBakeDispatchMs:0;profile.lastBakeTiles=profile.overviewBakes?after.lastBakeTiles:0;profile.lastBakeCalls=profile.overviewBakes?after.lastBakeCalls:0}return true;
  }catch(error){notice(error.message||'Could not build here.');return false}
  finally{busy=false;workAnchor=null;dragPreview=null;refresh()}
 }
@@ -293,7 +293,7 @@ $('profile-test').onclick=async()=>{
    if(!await replace(original,{profile:restore,coldProfile:false,persist:false,remember:false,label:'Sadie is testing an addition'}))throw Error('Benchmark restore failed; reload to return to the saved fixture.');
    edits[name]={plot:target.kind,remove,restore};
   }
-  const report={version:'0.9.15',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases,edits};
+  const report={version:'0.9.16',overviewCache:new URLSearchParams(location.search).get('live3d')!=='1',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases,edits};
   output.value=JSON.stringify(report,null,2);output.hidden=false;actions.hidden=false;status.textContent='Performance test complete. Copy or download the report.';
  }catch(error){status.textContent=error.message;actions.hidden=false;$('copy-profile').hidden=true;$('download-profile').hidden=true}
  finally{profiling=false;view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh()}
