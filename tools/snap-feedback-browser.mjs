@@ -33,7 +33,7 @@ try{
   });
  },fixture);
  await page.goto(url+'/',{waitUntil:'load'});await page.waitForURL('**/apps/workshop/');
- assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.0$/);
+ assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.1$/);
  assert.equal(await page.locator('.camera-cluster #camera-tools-toggle').count(),1);
  await page.locator('#camera-tools-toggle').click();
  const panel=await page.locator('#camera-advanced').boundingBox(),compass=await page.locator('.orientation').boundingBox(),fullscreen=await page.locator('#fullscreen').boundingBox();
