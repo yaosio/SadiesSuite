@@ -20,7 +20,7 @@ try{
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
  const tap=async p=>{const q=screen(p);await page.touchscreen.tap(q.x,q.y)};
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
- await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=4);
+ await tap([0,0,0]);await page.waitForFunction(()=>!!localStorage.getItem('sadies-toy-town-v1'));const starter=await save();assert.ok(starter.length>=1&&starter.length<=4);assert.ok(['cottage','townhouse','villa'].includes(starter[0].style));assert.ok(starter.every(c=>c.style===starter[0].style),'a generated house keeps its architectural family');
  await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false');await page.screenshot({path:resolve(root,'test-results/phone-toy-town.png')});
  assert.equal(await page.locator('#choice').count(),0,'no preview popup');
  await page.locator('#new-town').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length===0);

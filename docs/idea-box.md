@@ -168,3 +168,8 @@ The world could also build itself on request: a child chooses a region or a gene
 
 - Shared, coordinated materials and colors should apply to a whole connected interior, not random independent furnishings. Keep the functional groups, and vary their palette and later their shapes.
 - A future divider/door tool could split a connected footprint into real separate rooms; room-level themes and an automatic furnishing planner would then follow those actual boundaries. One tap could furnish an entire room with clear doorways and appropriate uses, not a random pile.
+
+### Exterior coherence
+
+- Distinct architectural families (cottage, townhouse, villa, and eventually shops, towers, civic buildings) can vary within a shared look. Extensions inherit their building style. Architectural changes must preserve already-furnished rooms.
+- Neighborhood planning is a separate experiment: front entrances face useful paths, paths connect destinations, gardens complement homes, and squares/landmarks provide a recognizable town layout. Generate coordinated groups of buildings and landscape, not a random collection.

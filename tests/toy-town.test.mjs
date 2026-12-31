@@ -167,3 +167,30 @@ test('a valid but AABB-overlapping curved arrangement falls back to original exa
  const rooms=[base,{...base,y:1,furnishSeed:0,accents}],b=createToyTownBuilder(),result=b.build(rooms);assert.deepEqual(result,buildToyTown(rooms,{certificate:false}));assert.equal(b.stats().certified,undefined);assert.equal(b.stats().replayed,b.stats().total);
  const bad=[base,{...rooms[1],accents:[accents[0],accents[0]]}],before=b.stats();assert.throws(()=>b.build(bad),/overlap|enclose/);assert.deepEqual(b.stats(),before);
 });
+
+test('distinct house families have characteristic editable roof and window geometry',async()=>{
+ const {HOUSE_STYLES,houseFootprint}=await import('../packages/model/index.js');
+ const signature=new Set();
+ for(const style of HOUSE_STYLES){
+  for(let seed=0;seed<12;seed++){
+   const plan=houseFootprint(style,seed).map(([x,y,z])=>({...cell(x,y,z,seed),style,kit:2}));
+   const town=buildToyTown(plan);assert.deepEqual(buildToyTown(town.cells),town);
+   assert.ok(town.cells.every(c=>c.style===style));
+   if(style==='cottage')assert.ok(Object.values(town.owners).some(o=>o.part==='shutter'));
+   if(style==='townhouse')assert.ok(Object.values(town.owners).some(o=>o.part==='window-cap'));
+   if(style==='villa')assert.ok(town.model.pieces.some(p=>p.shape==='sphere'&&town.owners[p.id].part==='roof'));
+   if(seed===0)signature.add(town.model.pieces.filter(p=>town.owners[p.id].part==='roof').map(p=>p.shape+':'+p.size.join('/')).join('|'));
+  }
+  // Style changes are constrained to the outer recipe, not the interior.
+  const old=buildToyTown([{...cell(),furnishSeed:1}]),styled=buildToyTown([{...cell(),furnishSeed:1,style,kit:2}]);
+  const interior=t=>t.model.pieces.filter(p=>t.owners[p.id].part.startsWith('furniture-')).map(({id,...p})=>p);
+  assert.deepEqual(interior(styled),interior(old));
+  for(const other of HOUSE_STYLES){
+   assert.doesNotThrow(()=>buildToyTown([{...cell(),style},{...cell(1),style:other},{...cell(0,1),style}]));
+   assert.doesNotThrow(()=>buildToyTown([{...cell(),style},{...cell(0,0,1),style:other},{...cell(0,1),style}]));
+  }
+ }
+ assert.equal(signature.size,3);
+ assert.throws(()=>buildToyTown([{...cell(),style:'unknown'}]),/style/);
+ assert.throws(()=>buildToyTown([{...cell(),kind:'garden',style:'villa'}]),/style/);
+});
