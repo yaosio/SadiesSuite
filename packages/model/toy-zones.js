@@ -6,6 +6,7 @@ import {furnitureRecipe} from './toy-furniture.js?v=0.10.4';
 import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 import {nearestClearPoint} from './toy-interior.js?v=0.10.4';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
+export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 // An omitted version is the original saved recipe. New placements carry
@@ -19,8 +20,26 @@ export function zoneBlueprint(kind,seed,version=1){
  const add=(_room,part,shape,size,position,finish,face,rotation=0)=>{const id='z'+pieces.length;pieces.push({id,part,shape,size,position,finish,rotation});art.set(id,[]);return id};
  const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
  const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
- if(!ZONE_KINDS.includes(kind))throw Error('Unknown furniture group.');
- if(!['dining','study','reading-nook','bathroom','washroom','play-nook'].includes(kind)){
+ if(!ZONE_KINDS.includes(kind)&&!(version===3&&DIRECT_ZONE_KINDS.includes(kind)))throw Error('Unknown furniture group.');
+ if(DIRECT_ZONE_KINDS.includes(kind)){
+  // Smaller coherent sets for a genuinely small room. They are not
+  // scattered substitutes: each has a back wall and usable front.
+  const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'fabric'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},glaze={color:'cream',material:'ceramic',tint:'#f5e6ce'},finishes={wood,light,hue,metal,glaze};
+  const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
+  if(kind==='living-compact'){
+   emitHousehold('sofa',[-.20,0,0],p,paint,finishes);
+   const table=emitHousehold('nightstand',[.72,0,-.10],p,paint,finishes);emitHousehold('cup',assetOnSurface('cup',table.top),p,paint,{...finishes,hue:{...hue,material:'ceramic'}});
+  }else if(kind==='bedroom-compact'){
+   emitHousehold('bed',[-.22,0,0],p,paint,finishes);
+   const table=emitHousehold('nightstand',[.46,0,-.49],p,paint,finishes);emitHousehold('lamp',assetOnSurface('lamp',table.top),p,paint,finishes);
+  }else{
+   const cabinet=emitHousehold('kitchen-cabinet',[-.23,0,0],p,paint,finishes);
+   for(const [id,offset] of [['counter-basin',[-.15,0]],['counter-faucet',[.07,0]],['cooktop',[-.535,0]]]){
+    const origin=assetOnSurface(id,cabinet.top,offset);if(!origin)throw Error('Appliance does not fit compact counter.');emitHousehold(id,origin,p,paint,finishes);
+   }
+   emitHousehold('fridge',[.73,0,0],p,paint,finishes);
+  }
+ }else if(!['dining','study','reading-nook','bathroom','washroom','play-nook'].includes(kind)){
   const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0,version);
   if(kind==='living'||kind==='kitchen'){
    // An intentional place setting on the existing coffee table. The
@@ -111,7 +130,7 @@ export function zoneBlueprint(kind,seed,version=1){
 export function validatedZones(room){
  if(room.zones===undefined)return [];
  if(room.kind&&room.kind!=='room'||!Array.isArray(room.zones)||room.zones.length>3000)throw Error('Invalid interior groups.');
- return room.zones.map(v=>{if(!v||!ZONE_KINDS.includes(v.kind)||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295||(v.version!==undefined&&!validVersion(v.version)))throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed,...v.version===undefined?{}:{version:v.version}}});
+ return room.zones.map(v=>{if(!v||!(ZONE_KINDS.includes(v.kind)||v.version===3&&DIRECT_ZONE_KINDS.includes(v.kind))||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295||(v.version!==undefined&&!validVersion(v.version)))throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed,...v.version===undefined?{}:{version:v.version}}});
 }
 const halfZone=(b,turn)=>turn%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
 function placedParts(blueprint,turn){

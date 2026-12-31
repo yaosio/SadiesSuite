@@ -5,7 +5,7 @@ import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 // occupancy so neighbors and stories automatically change the building.
 import {HOUSE_STYLES} from './house-styles.js?v=0.10.4';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.10.4';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.3';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
 import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.10.4';
 import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.10.4';
