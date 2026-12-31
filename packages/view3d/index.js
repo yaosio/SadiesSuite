@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,primitiveHull,surfaceProjection,deriveJoinMasks} from '../model/index.js?v=0.8.3';
-import {createPieceLibrary} from './pieces.js?v=0.8.3';
-import {createSurfacePainter} from './surface-paint.js?v=0.8.3';
+import {localAxes,pieceContains,primitiveHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.8.4';
+import {createPieceLibrary} from './pieces.js?v=0.8.4';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.4';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -76,7 +76,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
  function sync(snapshot,selected,ghost,guide){
   if(previous!==snapshot){
-   const wanted=new Set(snapshot.pieces.map(p=>p.id)),joined=deriveJoinMasks(snapshot);let shadowChanged=false;
+   const wanted=new Set(snapshot.pieces.map(p=>p.id)),{masks:joined,components}=deriveJoinState(snapshot),descriptors=new Map(snapshot.pieces.map(p=>[p.id,p])),materialKeys=new Set();let shadowChanged=false;
    for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     let m=pieces.get(piece.id);
@@ -89,11 +89,13 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
      m.position.set(...piece.position);m.scale.set(...piece.size);m.rotation.order="YXZ";m.rotation.y=piece.rotation*Math.PI/2;m.rotation.x=(piece.tilt??0)*Math.PI/2;
      m.userData.transformKey=transformKey;shadowChanged=true;
     }
-    const finishKey=[piece.color,piece.material,piece.tint].join('|');
-    if(m.userData.finishKey!==finishKey){library.setColor(m,piece.color,piece.material,piece.tint);m.userData.finishKey=finishKey}
+    const root=components[piece.id],component=root?{id:root,origin:descriptors.get(root).position}:null;
+    const finishKey=[piece.color,piece.material,piece.tint,root].join('|');
+    if(m.userData.finishKey!==finishKey||component){library.setColor(m,piece.color,piece.material,piece.tint,component);m.userData.finishKey=finishKey}
+    materialKeys.add(m.material.userData.cacheKey);
     painter.update(m,piece.art??[]);
    }
-   previous=snapshot;if(shadowChanged)renderer.shadowMap.needsUpdate=true;
+   library.pruneMaterials(materialKeys);previous=snapshot;if(shadowChanged)renderer.shadowMap.needsUpdate=true;
   }
   scene.updateMatrixWorld(true);
   const selectedMesh=typeof selected==='string'?pieces.get(selected):null;

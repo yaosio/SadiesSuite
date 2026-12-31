@@ -1,5 +1,5 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.3';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval} from './solid-overlap.js?v=0.8.3';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.4';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval} from './solid-overlap.js?v=0.8.4';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -328,39 +328,70 @@ function potentialNeighbors(pieces){
  }
  return neighbors;
 }
-export function deriveJoinMasks(input){
+// The flat part of an original rounded block's face is the central
+// rectangle with normalized tangential coordinates in [-.425,.425].
+// A smaller cap that fits wholly inside it can meet that surface without
+// changing the host's exposed perimeter or creating a nonconvex solid.
+const footprintFits=(small,host,axes)=>axes.every(i=>Math.abs(small.p.position[i]-host.p.position[i])+small.h[i]<=.85*host.h[i]+JOIN_EPS);
+export function deriveJoinState(input){
  const pieces=Array.isArray(input)?input:input.pieces;
  if(Object.isFrozen(pieces)&&joinCache.has(pieces))return joinCache.get(pieces);
- const eligible=pieces.filter(eligibleJoin),masks={};
- if(eligible.length<2){const empty=Object.freeze(masks);if(Object.isFrozen(pieces))joinCache.set(pieces,empty);return empty}
+ const eligible=pieces.filter(eligibleJoin),masks={},components={},parents=new Map();
+ const result=()=>{const value=Object.freeze({masks:Object.freeze(masks),components:Object.freeze(components)});if(Object.isFrozen(pieces))joinCache.set(pieces,value);return value};
+ if(eligible.length<2)return result();
+ const root=id=>{let p=id;while(parents.has(p)&&parents.get(p)!==p)p=parents.get(p);return p};
+ const connect=(a,b)=>{const x=root(a),y=root(b);parents.set(x,x);parents.set(y,y);if(x!==y)parents.set(x<y?y:x,x<y?x:y)};
  const faces=new Map(),pairs=[];
  const q=v=>Math.round(v/JOIN_EPS);
  for(const p of eligible){
   const h=halfExtents(p),finish=joinFinish(p);
   for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
-   const otherAxes=[0,1,2].filter(i=>i!==axis),plane=p.position[axis]+sign*h[axis];
-   const key=[finish,axis,q(plane),...otherAxes.flatMap(i=>[q(p.position[i]),q(h[i])])].join(':');
-   const prior=faces.get(key)??[];
-   for(const f of prior)if(f.sign!==sign&&Math.abs(f.plane-plane)<=JOIN_EPS&&otherAxes.every(i=>Math.abs(f.p.position[i]-p.position[i])<=JOIN_EPS&&Math.abs(f.h[i]-h[i])<=JOIN_EPS))
-    pairs.push({a:f.p,b:p,bitA:faceBit(f.p,axis,f.sign),bitB:faceBit(p,axis,sign)});
-   prior.push({p,h,plane,sign});faces.set(key,prior);
+   const plane=p.position[axis]+sign*h[axis],entry={p,h,plane,sign};
+   const key=[finish,axis,q(plane)].join(':'),bucket=faces.get(key)??{axis,neg:[],pos:[]};
+   (sign>0?bucket.pos:bucket.neg).push(entry);faces.set(key,bucket);
   }
  }
- pairs.sort((x,y)=>x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
+ // Sweep the first tangential interval per plane. Ordinary large tiled
+ // builds compare only nearby opposing faces, not every face pair.
+ for(const {axis,neg,pos} of faces.values()){
+  if(!neg.length||!pos.length)continue;
+  const tangents=[0,1,2].filter(i=>i!==axis),i=tangents[0],j=tangents[1];
+  const entries=[...neg,...pos].map(f=>({...f,min:f.p.position[i]-f.h[i],max:f.p.position[i]+f.h[i]})).sort((a,b)=>a.min-b.min);
+  let activeNeg=[],activePos=[];
+  for(const entry of entries){
+   activeNeg=activeNeg.filter(f=>f.max-entry.min>JOIN_EPS);activePos=activePos.filter(f=>f.max-entry.min>JOIN_EPS);
+   for(const f of entry.sign>0?activeNeg:activePos){
+    if(Math.abs(f.plane-entry.plane)>JOIN_EPS||Math.abs(f.p.position[j]-entry.p.position[j])>=f.h[j]+entry.h[j]-JOIN_EPS)continue;
+    const same=tangents.every(k=>Math.abs(f.p.position[k]-entry.p.position[k])<=JOIN_EPS&&Math.abs(f.h[k]-entry.h[k])<=JOIN_EPS);
+    const fitsA=!same&&footprintFits(f,entry,tangents),fitsB=!same&&footprintFits(entry,f,tangents);
+    if(!same&&!fitsA&&!fitsB)continue;
+    pairs.push({a:f.p,b:entry.p,bitA:same||fitsA?faceBit(f.p,axis,f.sign):0,bitB:same||fitsB?faceBit(entry.p,axis,entry.sign):0,full:same});
+   }
+   (entry.sign>0?activePos:activeNeg).push(entry);
+  }
+ }
+ if(!pairs.length)return result();
+ // Keep complete straight joins first, then compatible one-sided joins.
+ pairs.sort((x,y)=>Number(y.full)-Number(x.full)||x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
  const neighbors=potentialNeighbors(pieces);
+ const compatible=(old,bit)=>!bit||!old||axisBits(old)===axisBits(bit);
  for(const {a,b,bitA,bitB} of pairs){
   const oldA=masks[a.id]??0,oldB=masks[b.id]??0;
-  if((oldA&bitA)||(oldB&bitB)||(oldA&&axisBits(oldA)!==axisBits(bitA))||(oldB&&axisBits(oldB)!==axisBits(bitB)))continue;
+  if(!compatible(oldA,bitA)||!compatible(oldB,bitB))continue;
   const maskA=oldA|bitA,maskB=oldB|bitB;
   const expandedA={...a,joinMask:maskA},expandedB={...b,joinMask:maskB};
   // Expanded rounded ends stay inside their old AABBs. Check every
   // potentially intersecting outsider against the actual new hulls.
   const collides=p=>neighbors.get(p.id).some(other=>piecesOverlap(p,{...other,joinMask:masks[other.id]??0}));
-  if(collides(expandedA)||collides(expandedB))continue;
-  masks[a.id]=maskA;masks[b.id]=maskB;
+  if((maskA!==oldA&&collides(expandedA))||(maskB!==oldB&&collides(expandedB)))continue;
+  if(maskA)masks[a.id]=maskA;if(maskB)masks[b.id]=maskB;
+  connect(a.id,b.id);
  }
- const result=Object.freeze(masks);if(Object.isFrozen(pieces))joinCache.set(pieces,result);return result;
+ for(const id of parents.keys())components[id]=root(id);
+ return result();
 }
+export function deriveJoinMasks(input){return deriveJoinState(input).masks}
+
 function preventSolidOverlap(candidate,pieces,derivedMasks=null){
  const outside=pieces.some(p=>p.id===candidate.id)?pieces.filter(p=>p.id!==candidate.id):pieces;
  const masks=derivedMasks??deriveJoinMasks(outside);
