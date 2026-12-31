@@ -58,3 +58,5 @@ export function cameraFrame(s,aspect){
   position:Object.freeze([s.target[0]+h*Math.sin(s.yaw),targetHeight+distance*Math.sin(s.pitch),s.target[1]+h*Math.cos(s.yaw)]),
   target:Object.freeze([s.target[0],targetHeight,s.target[1]]),aspect,distance});
 }
+
+export {centralRoom,foregroundOccluders} from './toy-focus.js?v=0.9.7';
