@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic seamless ceramic and woven fabric texture maps."""
+"""Deterministic seamless ceramic, woven fabric, grass and paving texture maps."""
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -14,6 +14,17 @@ ceramic=244+1.7*np.cos(2*np.pi*(x+2*y))+1.3*np.sin(2*np.pi*(3*x-y))+grain
 warp=np.cos(2*np.pi*64*x);weft=np.cos(2*np.pi*64*y)
 cross=np.sign(np.cos(2*np.pi*32*x)*np.cos(2*np.pi*32*y))
 fabric=219+5.5*warp+5.5*weft+7.5*cross*(warp-weft)/2+2*np.sin(2*np.pi*(2*x+y))+grain
-for name,data in [('ceramic',ceramic),('fabric',fabric)]:
+# Subtle clay-like grass, broad flecks and fine mottling, no green baked in.
+grass=232+3.8*np.cos(2*np.pi*(5*x+3*y))+2.8*np.sin(2*np.pi*(11*x-7*y))+1.8*np.cos(2*np.pi*(27*x+23*y))+1.7*grain
+# Rounded, staggered stone pavers, periodic in both directions. Soft grout
+# and tiny irregularities rather than hard black lines at phone zoom.
+row=np.floor(y*6)
+px=(x*4+(row%2)*.5)%1
+py=(y*6)%1
+dx=np.abs(px-.5);dy=np.abs(py-.5)
+edge=np.sqrt(np.maximum(dx-.35,0)**2+np.maximum(dy-.35,0)**2)
+mortar=np.clip((edge-.102)/.048,0,1)
+paving=241-27*mortar+2.5*np.sin(2*np.pi*(x*13+y*9))+grain
+for name,data in [('ceramic',ceramic),('fabric',fabric),('grass',grass),('paving',paving)]:
  im=Image.fromarray(np.repeat(np.clip(data,0,255).astype('uint8')[...,None],3,axis=2),'RGB')
  im.save(out/(name+'.jpg'),quality=92,subsampling=0,optimize=True)

@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "garden-bench",
+  "foot": [
+    1.16,
+    0.53
+  ],
+  "height": 0.952,
+  "parts": [
+    {
+      "name": "leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.36,
+        0.35
+      ],
+      "position": [
+        -0.43,
+        0.18,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.36,
+        0.35
+      ],
+      "position": [
+        0.43,
+        0.18,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat",
+      "shape": "slab",
+      "size": [
+        1.16,
+        0.125,
+        0.48
+      ],
+      "position": [
+        0,
+        0.4225,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "back",
+      "shape": "block",
+      "size": [
+        1.16,
+        0.465,
+        0.125
+      ],
+      "position": [
+        0,
+        0.7195,
+        -0.1775
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "cushion",
+      "shape": "slab",
+      "size": [
+        0.98,
+        0.125,
+        0.26
+      ],
+      "position": [
+        0,
+        0.5475,
+        0.06
+      ],
+      "finish": "textile"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

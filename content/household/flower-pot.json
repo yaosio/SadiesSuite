@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "flower-pot",
+  "foot": [
+    0.34,
+    0.34
+  ],
+  "height": 0.68,
+  "parts": [
+    {
+      "name": "pot",
+      "shape": "cylinder",
+      "size": [
+        0.34,
+        0.26,
+        0.34
+      ],
+      "position": [
+        0,
+        0.13,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "leaves",
+      "shape": "sphere",
+      "size": [
+        0.3,
+        0.23,
+        0.3
+      ],
+      "position": [
+        0,
+        0.375,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "flower",
+      "shape": "dome",
+      "size": [
+        0.24,
+        0.19,
+        0.24
+      ],
+      "position": [
+        0,
+        0.585,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

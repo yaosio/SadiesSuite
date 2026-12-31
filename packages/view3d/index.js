@@ -1,11 +1,11 @@
-import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.9.32';
+import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.9.33';
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.9.32';
-import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.32';
-import {visibleToyIds} from './visible-set.js?v=0.9.32';
-import {createPieceLibrary} from './pieces.js?v=0.9.32';
-import {createSurfacePainter} from './surface-paint.js?v=0.9.32';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.9.33';
+import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.33';
+import {visibleToyIds} from './visible-set.js?v=0.9.33';
+import {createPieceLibrary} from './pieces.js?v=0.9.33';
+import {createSurfacePainter} from './surface-paint.js?v=0.9.33';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false,toyGround=false,streamView=false,cacheOverview=true,partialOverview=true}={}){

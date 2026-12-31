@@ -3,7 +3,7 @@
 import {planToyNeighborhood,planNewHome,furnishPlannedFloor,buildToyTown,encodeProjectFile} from '../packages/model/index.js';
 import {writeFileSync} from 'node:fs';
 let cells=[];
-const road=(x,z)=>({x,y:0,z,color:'cream',seed:0,house:'road_'+x+'_'+z,kind:'path',kit:3});
+const road=(x,z)=>({x,y:0,z,color:'cream',seed:0,house:'road_'+x+'_'+z,kind:'path',kit:4});
 const addRoad=(x,z)=>{if(!cells.some(c=>c.x===x&&c.z===z&&c.y===0))cells.push(road(x,z))};
 const addStreet=(x,z,seed,color)=>{
  const plan=planToyNeighborhood(cells,{x,z},seed,color);if(!plan)throw Error('No room for planned street');
@@ -17,7 +17,7 @@ for(const sign of [-1,1])for(let x=1;x<=3;x++)addRoad(sign*x,-4);
 const villa=planNewHome(Array.from({length:4},(_,i)=>({x:3+i%2,y:0,z:i>>1,color:'plum',style:'villa',kit:2,seed:0x7101122,house:'villa_square'})));
 cells.push(...villa);
 for(let x=1;x<=4;x++)addRoad(x,2);
-for(const [x,z,seed] of [[2,-1,3],[-2,0,2],[2,4,0],[-2,4,1]])if(!cells.some(c=>c.x===x&&c.z===z&&c.y===0))cells.push({x,y:0,z,color:'sage',seed,house:'park_'+x+'_'+z,kind:'garden',kit:3});
+for(const [x,z,seed] of [[2,-1,3],[-2,0,2],[2,4,0],[-2,4,1]])if(!cells.some(c=>c.x===x&&c.z===z&&c.y===0))cells.push({x,y:0,z,color:'sage',seed,house:'park_'+x+'_'+z,kind:'garden',kit:4});
 // Furnish all planned storeys through the same reusable local planner.
 const targets=cells.filter(c=>!c.kind&&c.roomUse),seen=new Set();
 for(const c of targets){

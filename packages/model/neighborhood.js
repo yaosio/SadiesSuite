@@ -1,8 +1,8 @@
 // One modest street composition, using the same house/path/garden recipes.
 // Building is bounded, deterministic, and never replaces existing plots.
-import {planNewHome} from './room-layout.js?v=0.9.32';
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.32';
-import {MAX_TOWN_CELLS} from './toy-town.js?v=0.9.32';
+import {planNewHome} from './room-layout.js?v=0.9.33';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.33';
+import {MAX_TOWN_CELLS} from './toy-town.js?v=0.9.33';
 const key=c=>[c.x,c.y,c.z].join(',');
 const colors=['cream','coral','sage','azure','plum','ochre'];
 const companion={cream:'sage',coral:'cream',sage:'cream',azure:'cream',plum:'cream',ochre:'cream'};
@@ -15,7 +15,7 @@ export function planToyNeighborhood(cells,anchor,seed,color){
  for(let attempt=0;attempt<4;attempt++){
   const turn=(seed+attempt)%4,at=(x,z,y=0)=>{const [dx,dz]=rotate(x,z,turn);return {x:anchor.x+dx,y,z:anchor.z+dz}};
   const additions=[];
-  for(const z of [-1,0,1])additions.push({...at(0,z),color:'cream',seed,house:houseId+'_p'+(z+1),kind:'path',kit:3});
+  for(const z of [-1,0,1])additions.push({...at(0,z),color:'cream',seed,house:houseId+'_p'+(z+1),kind:'path',kit:4});
   for(const [i,side] of [-1,1].entries()){
    const style=HOUSE_STYLES[((seed>>>8)+i)%HOUSE_STYLES.length],s=(seed+Math.imul(i+1,7919))>>>0,paint=i?companion[color]:color;
    const room={...at(side,0),color:paint,seed:s,house:houseId+'_h'+i,kit:2,style};
@@ -24,7 +24,7 @@ export function planToyNeighborhood(cells,anchor,seed,color){
    plan.find(c=>c.y===0).entry=entry;
    additions.push(...plan);
    // A little side garden is a destination, not another random house.
-   additions.push({...at(side,1),color:paint,seed:((s>>>2)*4+(i?0:1))>>>0,house:houseId+'_g'+i,kind:'garden',kit:3});
+   additions.push({...at(side,1),color:paint,seed:((s>>>2)*4+(i?0:1))>>>0,house:houseId+'_g'+i,kind:'garden',kit:4});
   }
   if(cells.length+additions.length>MAX_TOWN_CELLS)continue;
   if(additions.some(c=>Math.abs(c.x)>12||Math.abs(c.z)>12||occupied.has(key(c))))continue;
