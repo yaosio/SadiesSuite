@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "fruit",
+  "foot": [
+    0.15,
+    0.15
+  ],
+  "height": 0.15,
+  "parts": [
+    {
+      "name": "fruit",
+      "shape": "sphere",
+      "size": [
+        0.15,
+        0.15,
+        0.15
+      ],
+      "position": [
+        0,
+        0.075,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

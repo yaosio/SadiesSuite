@@ -118,7 +118,8 @@
       "part": 5,
       "allows": [
         "cup",
-        "book"
+        "book",
+        "preserve-jar"
       ]
     }
   }

@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "preserve-jar",
+  "foot": [
+    0.16,
+    0.16
+  ],
+  "height": 0.31,
+  "parts": [
+    {
+      "name": "preserve-jar",
+      "shape": "cylinder",
+      "size": [
+        0.16,
+        0.185,
+        0.16
+      ],
+      "position": [
+        0,
+        0.0925,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "jar-lid",
+      "shape": "cylinder",
+      "size": [
+        0.16,
+        0.125,
+        0.16
+      ],
+      "position": [
+        0,
+        0.2475,
+        0
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          220,
+          330
+        ],
+        [
+          804,
+          330
+        ],
+        [
+          804,
+          730
+        ],
+        [
+          220,
+          730
+        ],
+        [
+          220,
+          330
+        ]
+      ],
+      "color": "#f7eedb",
+      "width": 85
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          360,
+          530
+        ],
+        [
+          670,
+          530
+        ]
+      ],
+      "color": "#f7eedb",
+      "width": 45
+    }
+  ],
+  "spots": {}
+}

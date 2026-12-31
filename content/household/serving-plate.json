@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "serving-plate",
+  "foot": [
+    0.35,
+    0.34
+  ],
+  "height": 0.125,
+  "parts": [
+    {
+      "name": "serving-plate",
+      "shape": "slab",
+      "size": [
+        0.35,
+        0.125,
+        0.34
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          100,
+          100
+        ],
+        [
+          924,
+          100
+        ],
+        [
+          924,
+          924
+        ],
+        [
+          100,
+          924
+        ],
+        [
+          100,
+          100
+        ]
+      ],
+      "color": "#b8a9a0",
+      "width": 28
+    }
+  ],
+  "spots": {
+    "top": {
+      "part": 0,
+      "allows": [
+        "fruit"
+      ]
+    }
+  }
+}
