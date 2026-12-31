@@ -60,3 +60,4 @@ header{z-index:3}.control,#home{z-index:3}
 @media(max-width:620px){main:has(.category-row:not([hidden])):has(.mode-hint:not([hidden])) #home{bottom:max(188px,calc(env(safe-area-inset-bottom) + 178px))}}
 @media(max-width:420px){.header-actions button{padding:6px 10px}}
 @media(max-width:620px){main:has(.category-row:not([hidden])):has(.mode-hint:not([hidden])) #home{bottom:max(222px,calc(env(safe-area-inset-bottom) + 210px))}}
+#fill-test{background:#f0d8ec;color:#815278;font-weight:800}

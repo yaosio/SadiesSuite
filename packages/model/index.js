@@ -1,9 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.5';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.5';
-import {contactPlane,collar} from './curved-join.js?v=0.9.5';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.5';
-import {townRecipe} from './toy-town.js?v=0.9.5';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.5';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.6';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.6';
+import {contactPlane,collar} from './curved-join.js?v=0.9.6';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.6';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.6';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.6';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -17,7 +17,7 @@ function finishFor(color,material,tint){
  if(tint!=null&&(typeof tint!=='string'||!/^#[0-9a-f]{6}$/i.test(tint)))throw Error('Invalid custom color');
  return Object.freeze({color,material:surface,tint:tint==null?null:tint.toLowerCase()});
 }
-const minSize=.125,maxSize=20,maxPosition=100,maxPieces=1500;
+const minSize=.125,maxSize=20,maxPosition=100,maxPieces=3000;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 const vec=(v,min,max,name)=>{if(!Array.isArray(v)||v.length!==3||!v.every(x=>finite(x)&&x>=min&&x<=max))throw Error('Invalid '+name);return Object.freeze([...v])};
@@ -26,7 +26,7 @@ const validId=id=>typeof id==='string'&&/^p[1-9][0-9]*$/.test(id);
 // Surface doodles are independent of pigment/texture and remain normalized
 // to the original primitive as it is moved, rotated or resized. Document-wide
 // limits keep art replay and portable/cloud snapshots bounded.
-export const MAX_ART_SAMPLES=12000,MAX_ART_SEGMENTS=1200,MAX_ART_POINTS_PER_SEGMENT=2048;
+export const MAX_ART_SAMPLES=24000,MAX_ART_SEGMENTS=2400,MAX_ART_POINTS_PER_SEGMENT=2048;
 export const ART_COORD_MAX=1024,ART_WIDTH_MAX=256;
 const EMPTY_ART=Object.freeze([]),knownSegments=new WeakMap(),knownArtwork=new WeakMap(),knownPieces=new WeakMap();
 function chargeArt(budget,count){
@@ -1009,16 +1009,39 @@ export function verticalMoveDelta(range,delta,snap=true,step=.125){
 
 // The same validated commands used by ordinary Workshop author every part
 // of the smart town. Budget preflight is only a quick rejection.
-function checkedTownRecipe(cells){
- const recipe=townRecipe(cells);let pieces=0,segments=0,samples=0;
+function townUsage(recipe){
+ let pieces=0,segments=0,samples=0;
  for(const cmd of recipe.commands){
   if(cmd.type==='add')pieces++;
   if(cmd.type==='draw-stroke')for(const stroke of cmd.segments){segments++;samples+=stroke.points.length}
  }
+ return {pieces,segments,samples};
+}
+function fitsTownBudget(usage){return usage.pieces<=maxPieces&&usage.segments<=MAX_ART_SEGMENTS&&usage.samples<=MAX_ART_SAMPLES}
+function checkedTownRecipe(cells){
+ const recipe=townRecipe(cells),{pieces,segments,samples}=townUsage(recipe);
  if(pieces>maxPieces)throw Error('This town is very detailed: '+pieces+' pieces (limit '+maxPieces+').');
  if(segments>MAX_ART_SEGMENTS)throw Error('This town is very detailed: '+segments+' paint strokes (limit '+MAX_ART_SEGMENTS+').');
  if(samples>MAX_ART_SAMPLES)throw Error('This town is very detailed: '+samples+' paint points (limit '+MAX_ART_SAMPLES+').');
  return recipe;
+}
+// A deterministic development fixture, not a hidden bypass. Fit the same
+// ordinary limits using recipe counts, then the caller builds normally.
+export function makeToyStressPlan(){
+ const spots=[];for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++)spots.push({x,z});
+ spots.sort((a,b)=>Math.abs(a.x)+Math.abs(a.z)-Math.abs(b.x)-Math.abs(b.z)||a.z-b.z||a.x-b.x);
+ const cells=[];
+ for(let i=0;i<spots.length&&cells.length<MAX_TOWN_CELLS;i++){
+  const {x,z}=spots[i],room=(x+z)%2===0,seed=(i*137+17)>>>0;
+  const primary=room?undefined:['garden','fence','path'][i%3];
+  const base={x,y:0,z,color:['cream','sage','coral','azure','plum','ochre'][i%6],seed,house:'stress'+i,kit:2};
+  for(const kind of [primary,'fence','path']){
+   const c={...base,...(kind?{kind}:{})},candidate=[...cells,c];
+   const usage=townUsage(townRecipe(candidate));
+   if(fitsTownBudget(usage)){cells.push(c);if(usage.pieces===maxPieces)return cells;break}
+  }
+ }
+ return cells;
 }
 function townResult(recipe,model){
  return Object.freeze({model,owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});

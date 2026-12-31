@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildToyTown,createToyTownBuilder,toyAssembly,toyDrop,deriveJoinState,loadDocument,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile} from '../packages/model/index.js';
+import {readFileSync} from 'node:fs';
+import {buildToyTown,createToyTownBuilder,toyAssembly,toyDrop,deriveJoinState,loadDocument,createEditor,emptyDocument,applyCommand,decodeProjectFile,encodeProjectFile,MAX_TOWN_CELLS} from '../packages/model/index.js';
 const cell=(x=0,y=0,z=0,seed=12345)=>({x,y,z,seed,color:'cream',house:'house-a'});
 test('smart door makes an editable hollow room on all four sides in one undo',()=>{
  for(const axis of [0,2])for(const sign of [-1,1]){
@@ -87,13 +88,13 @@ test('new kit makes multiple window counts and preserves old layout data',()=>{
  assert.deepEqual([...counts].sort(),[1,2,3]);
  assert.equal(buildToyTown([cell()]).cells[0].kit,undefined);
 });
-test('128 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
- const cells=Array.from({length:128},(_,i)=>({...cell((i%12)-5,0,Math.floor(i/12)-5,i*17731),kind:['room','garden','fence','path'][i%4],kit:2,house:'h'+i}));
- const t=buildToyTown(cells);assert.equal(t.cells.length,128);assert.ok(t.model.pieces.length>900);
+test('256 mixed plots and 128 multi-story rooms fit the larger detail budget',()=>{
+ const cells=Array.from({length:256},(_,i)=>({...cell((i%16)-7,0,Math.floor(i/16)-7,i*17731),kind:['room','garden','fence','path'][i%4],kit:2,house:'h'+i}));
+ const t=buildToyTown(cells);assert.equal(t.cells.length,256);assert.ok(t.model.pieces.length>1800);
  const dense=Array.from({length:128},(_,i)=>({...cell(i%8,Math.floor(i/32),Math.floor(i/8)%4,16384+i*7),kit:2,house:'h'+i}));
  assert.equal(buildToyTown(dense).cells.length,128);
- assert.throws(()=>buildToyTown([...cells,cell(10,0,10)]),/full/);
- const veryDetailed=Array.from({length:64},(_,i)=>({...cell((i%8)*3-10,0,Math.floor(i/8)*3-10,16384),kit:2,house:'h'+i}));
+ assert.throws(()=>buildToyTown(Array(MAX_TOWN_CELLS+1).fill(cell())),/full/);
+ const veryDetailed=Array.from({length:120},(_,i)=>({...cell((i%12)*2-11,0,Math.floor(i/12)*2-11,16384),kit:2,house:'h'+i}));
  assert.throws(()=>buildToyTown(veryDetailed),/very detailed/,'detail budgets still enforced without replay');
 });
 test('path stones connect on the common boundary and leave neighboring doors clear',()=>{
@@ -148,4 +149,9 @@ test('coherent furniture fits hollow rooms and preserves existing unfurnished ro
  const upper=buildToyTown([base,{...cell(0,1),furnishSeed:1}]);assert.ok(Object.values(upper.owners).some(o=>o.y===1&&o.part.startsWith('furniture-')));
  assert.throws(()=>buildToyTown([{...base,kind:'garden',furnishSeed:2}]));
  assert.throws(()=>buildToyTown([{...base,furnishSeed:-1}]));
+});
+
+test('precomputed stress layout reaches the exact current piece budget through ordinary model validation',()=>{
+ const fixture=JSON.parse(readFileSync(new URL('../content/examples/toy-stress-plan.json',import.meta.url),'utf8'));
+ assert.equal(fixture.version,1);const town=buildToyTown(fixture.cells);assert.equal(town.model.pieces.length,3000);assert.ok(town.cells.length>128);
 });

@@ -1,0 +1,1798 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "color": "cream",
+      "seed": 17,
+      "house": "stress0",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 154,
+      "house": "stress1",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 291,
+      "house": "stress2",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 428,
+      "house": "stress3",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 565,
+      "house": "stress4",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -2,
+      "color": "ochre",
+      "seed": 702,
+      "house": "stress5",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -1,
+      "color": "cream",
+      "seed": 839,
+      "house": "stress6",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 976,
+      "house": "stress7",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 1113,
+      "house": "stress8",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 1250,
+      "house": "stress9",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 1387,
+      "house": "stress10",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "color": "ochre",
+      "seed": 1524,
+      "house": "stress11",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "color": "cream",
+      "seed": 1661,
+      "house": "stress12",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -3,
+      "color": "sage",
+      "seed": 1798,
+      "house": "stress13",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -2,
+      "color": "coral",
+      "seed": 1935,
+      "house": "stress14",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -2,
+      "color": "azure",
+      "seed": 2072,
+      "house": "stress15",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -1,
+      "color": "plum",
+      "seed": 2209,
+      "house": "stress16",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -1,
+      "color": "ochre",
+      "seed": 2346,
+      "house": "stress17",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 0,
+      "color": "cream",
+      "seed": 2483,
+      "house": "stress18",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "color": "sage",
+      "seed": 2620,
+      "house": "stress19",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 1,
+      "color": "coral",
+      "seed": 2757,
+      "house": "stress20",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "color": "azure",
+      "seed": 2894,
+      "house": "stress21",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 2,
+      "color": "plum",
+      "seed": 3031,
+      "house": "stress22",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "color": "ochre",
+      "seed": 3168,
+      "house": "stress23",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 3,
+      "color": "cream",
+      "seed": 3305,
+      "house": "stress24",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -4,
+      "color": "sage",
+      "seed": 3442,
+      "house": "stress25",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -3,
+      "color": "coral",
+      "seed": 3579,
+      "house": "stress26",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -3,
+      "color": "azure",
+      "seed": 3716,
+      "house": "stress27",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -2,
+      "color": "plum",
+      "seed": 3853,
+      "house": "stress28",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -2,
+      "color": "ochre",
+      "seed": 3990,
+      "house": "stress29",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -1,
+      "color": "cream",
+      "seed": 4127,
+      "house": "stress30",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 4264,
+      "house": "stress31",
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 4401,
+      "house": "stress32",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 4538,
+      "house": "stress33",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 4675,
+      "house": "stress34",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "color": "ochre",
+      "seed": 4812,
+      "house": "stress35",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 2,
+      "color": "cream",
+      "seed": 4949,
+      "house": "stress36",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "color": "sage",
+      "seed": 5086,
+      "house": "stress37",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 3,
+      "color": "coral",
+      "seed": 5223,
+      "house": "stress38",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 3,
+      "color": "azure",
+      "seed": 5360,
+      "house": "stress39",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 4,
+      "color": "plum",
+      "seed": 5497,
+      "house": "stress40",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -5,
+      "color": "ochre",
+      "seed": 5634,
+      "house": "stress41",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -4,
+      "color": "cream",
+      "seed": 5771,
+      "house": "stress42",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -4,
+      "color": "sage",
+      "seed": 5908,
+      "house": "stress43",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -3,
+      "color": "coral",
+      "seed": 6045,
+      "house": "stress44",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -3,
+      "color": "azure",
+      "seed": 6182,
+      "house": "stress45",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -2,
+      "color": "plum",
+      "seed": 6319,
+      "house": "stress46",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -2,
+      "color": "ochre",
+      "seed": 6456,
+      "house": "stress47",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": -1,
+      "color": "cream",
+      "seed": 6593,
+      "house": "stress48",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 6730,
+      "house": "stress49",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 6867,
+      "house": "stress50",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 7004,
+      "house": "stress51",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 7141,
+      "house": "stress52",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "color": "ochre",
+      "seed": 7278,
+      "house": "stress53",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 2,
+      "color": "cream",
+      "seed": 7415,
+      "house": "stress54",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "color": "sage",
+      "seed": 7552,
+      "house": "stress55",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 3,
+      "color": "coral",
+      "seed": 7689,
+      "house": "stress56",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 3,
+      "color": "azure",
+      "seed": 7826,
+      "house": "stress57",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 4,
+      "color": "plum",
+      "seed": 7963,
+      "house": "stress58",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 4,
+      "color": "ochre",
+      "seed": 8100,
+      "house": "stress59",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 5,
+      "color": "cream",
+      "seed": 8237,
+      "house": "stress60",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -6,
+      "color": "sage",
+      "seed": 8374,
+      "house": "stress61",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -5,
+      "color": "coral",
+      "seed": 8511,
+      "house": "stress62",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -5,
+      "color": "azure",
+      "seed": 8648,
+      "house": "stress63",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -4,
+      "color": "plum",
+      "seed": 8785,
+      "house": "stress64",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -4,
+      "color": "ochre",
+      "seed": 8922,
+      "house": "stress65",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -3,
+      "color": "cream",
+      "seed": 9059,
+      "house": "stress66",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -3,
+      "color": "sage",
+      "seed": 9196,
+      "house": "stress67",
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": -2,
+      "color": "coral",
+      "seed": 9333,
+      "house": "stress68",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -2,
+      "color": "azure",
+      "seed": 9470,
+      "house": "stress69",
+      "kit": 2
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": -1,
+      "color": "plum",
+      "seed": 9607,
+      "house": "stress70",
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": -1,
+      "color": "ochre",
+      "seed": 9744,
+      "house": "stress71",
+      "kit": 2
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": 0,
+      "color": "cream",
+      "seed": 9881,
+      "house": "stress72",
+      "kit": 2
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "color": "sage",
+      "seed": 10018,
+      "house": "stress73",
+      "kit": 2
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": 1,
+      "color": "coral",
+      "seed": 10155,
+      "house": "stress74",
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 1,
+      "color": "azure",
+      "seed": 10292,
+      "house": "stress75",
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 2,
+      "color": "plum",
+      "seed": 10429,
+      "house": "stress76",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "color": "ochre",
+      "seed": 10566,
+      "house": "stress77",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 3,
+      "color": "cream",
+      "seed": 10703,
+      "house": "stress78",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 3,
+      "color": "sage",
+      "seed": 10840,
+      "house": "stress79",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 4,
+      "color": "coral",
+      "seed": 10977,
+      "house": "stress80",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 4,
+      "color": "azure",
+      "seed": 11114,
+      "house": "stress81",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 5,
+      "color": "plum",
+      "seed": 11251,
+      "house": "stress82",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 5,
+      "color": "ochre",
+      "seed": 11388,
+      "house": "stress83",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "color": "cream",
+      "seed": 11525,
+      "house": "stress84",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -7,
+      "color": "sage",
+      "seed": 11662,
+      "house": "stress85",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -6,
+      "color": "coral",
+      "seed": 11799,
+      "house": "stress86",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -6,
+      "color": "azure",
+      "seed": 11936,
+      "house": "stress87",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -5,
+      "color": "plum",
+      "seed": 12073,
+      "house": "stress88",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -5,
+      "color": "ochre",
+      "seed": 12210,
+      "house": "stress89",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -4,
+      "color": "cream",
+      "seed": 12347,
+      "house": "stress90",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -4,
+      "color": "sage",
+      "seed": 12484,
+      "house": "stress91",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": -3,
+      "color": "coral",
+      "seed": 12621,
+      "house": "stress92",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -3,
+      "color": "azure",
+      "seed": 12758,
+      "house": "stress93",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": -2,
+      "color": "plum",
+      "seed": 12895,
+      "house": "stress94",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": -2,
+      "color": "ochre",
+      "seed": 13032,
+      "house": "stress95",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": -1,
+      "color": "cream",
+      "seed": 13169,
+      "house": "stress96",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 13306,
+      "house": "stress97",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 13443,
+      "house": "stress98",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 13580,
+      "house": "stress99",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 13717,
+      "house": "stress100",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 1,
+      "color": "ochre",
+      "seed": 13854,
+      "house": "stress101",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": 2,
+      "color": "cream",
+      "seed": 13991,
+      "house": "stress102",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 2,
+      "color": "sage",
+      "seed": 14128,
+      "house": "stress103",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 3,
+      "color": "coral",
+      "seed": 14265,
+      "house": "stress104",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 3,
+      "color": "azure",
+      "seed": 14402,
+      "house": "stress105",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 4,
+      "color": "plum",
+      "seed": 14539,
+      "house": "stress106",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 4,
+      "color": "ochre",
+      "seed": 14676,
+      "house": "stress107",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 5,
+      "color": "cream",
+      "seed": 14813,
+      "house": "stress108",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 5,
+      "color": "sage",
+      "seed": 14950,
+      "house": "stress109",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 6,
+      "color": "coral",
+      "seed": 15087,
+      "house": "stress110",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 6,
+      "color": "azure",
+      "seed": 15224,
+      "house": "stress111",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 7,
+      "color": "plum",
+      "seed": 15361,
+      "house": "stress112",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -8,
+      "color": "ochre",
+      "seed": 15498,
+      "house": "stress113",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -7,
+      "color": "cream",
+      "seed": 15635,
+      "house": "stress114",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -7,
+      "color": "sage",
+      "seed": 15772,
+      "house": "stress115",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -6,
+      "color": "coral",
+      "seed": 15909,
+      "house": "stress116",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -6,
+      "color": "azure",
+      "seed": 16046,
+      "house": "stress117",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -5,
+      "color": "plum",
+      "seed": 16183,
+      "house": "stress118",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -5,
+      "color": "ochre",
+      "seed": 16320,
+      "house": "stress119",
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": -4,
+      "color": "cream",
+      "seed": 16457,
+      "house": "stress120",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -4,
+      "color": "sage",
+      "seed": 16594,
+      "house": "stress121",
+      "kit": 2
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": -3,
+      "color": "coral",
+      "seed": 16731,
+      "house": "stress122",
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": -3,
+      "color": "azure",
+      "seed": 16868,
+      "house": "stress123",
+      "kit": 2
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": -2,
+      "color": "plum",
+      "seed": 17005,
+      "house": "stress124",
+      "kit": 2
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": -2,
+      "color": "ochre",
+      "seed": 17142,
+      "house": "stress125",
+      "kit": 2
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": -1,
+      "color": "cream",
+      "seed": 17279,
+      "house": "stress126",
+      "kit": 2
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": -1,
+      "color": "sage",
+      "seed": 17416,
+      "house": "stress127",
+      "kit": 2
+    },
+    {
+      "x": -8,
+      "y": 0,
+      "z": 0,
+      "color": "coral",
+      "seed": 17553,
+      "house": "stress128",
+      "kit": 2
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "color": "azure",
+      "seed": 17690,
+      "house": "stress129",
+      "kit": 2
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": 1,
+      "color": "plum",
+      "seed": 17827,
+      "house": "stress130",
+      "kit": 2
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 1,
+      "color": "ochre",
+      "seed": 17964,
+      "house": "stress131",
+      "kit": 2
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": 2,
+      "color": "cream",
+      "seed": 18101,
+      "house": "stress132",
+      "kit": 2
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 2,
+      "color": "sage",
+      "seed": 18238,
+      "house": "stress133",
+      "kit": 2
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": 3,
+      "color": "coral",
+      "seed": 18375,
+      "house": "stress134",
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 3,
+      "color": "azure",
+      "seed": 18512,
+      "house": "stress135",
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 4,
+      "color": "plum",
+      "seed": 18649,
+      "house": "stress136",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 4,
+      "color": "ochre",
+      "seed": 18786,
+      "house": "stress137",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 5,
+      "color": "cream",
+      "seed": 18923,
+      "house": "stress138",
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 5,
+      "color": "sage",
+      "seed": 19060,
+      "house": "stress139",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 6,
+      "color": "coral",
+      "seed": 19197,
+      "house": "stress140",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 6,
+      "color": "azure",
+      "seed": 19334,
+      "house": "stress141",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 7,
+      "color": "plum",
+      "seed": 19471,
+      "house": "stress142",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 7,
+      "color": "ochre",
+      "seed": 19608,
+      "house": "stress143",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 8,
+      "color": "cream",
+      "seed": 19745,
+      "house": "stress144",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -9,
+      "color": "sage",
+      "seed": 19882,
+      "house": "stress145",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -8,
+      "color": "coral",
+      "seed": 20019,
+      "house": "stress146",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -8,
+      "color": "azure",
+      "seed": 20156,
+      "house": "stress147",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -7,
+      "color": "plum",
+      "seed": 20293,
+      "house": "stress148",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -7,
+      "color": "ochre",
+      "seed": 20430,
+      "house": "stress149",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -6,
+      "color": "cream",
+      "seed": 20567,
+      "house": "stress150",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": -6,
+      "color": "sage",
+      "seed": 20704,
+      "house": "stress151",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": -5,
+      "color": "coral",
+      "seed": 20841,
+      "house": "stress152",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -5,
+      "color": "azure",
+      "seed": 20978,
+      "house": "stress153",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": -4,
+      "color": "plum",
+      "seed": 21115,
+      "house": "stress154",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": -4,
+      "color": "ochre",
+      "seed": 21252,
+      "house": "stress155",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": -3,
+      "color": "cream",
+      "seed": 21389,
+      "house": "stress156",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": -3,
+      "color": "sage",
+      "seed": 21526,
+      "house": "stress157",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": -2,
+      "color": "coral",
+      "seed": 21663,
+      "house": "stress158",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": -2,
+      "color": "azure",
+      "seed": 21800,
+      "house": "stress159",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -8,
+      "y": 0,
+      "z": -1,
+      "color": "plum",
+      "seed": 21937,
+      "house": "stress160",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": -1,
+      "color": "ochre",
+      "seed": 22074,
+      "house": "stress161",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -9,
+      "y": 0,
+      "z": 0,
+      "color": "cream",
+      "seed": 22211,
+      "house": "stress162",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "z": 0,
+      "color": "sage",
+      "seed": 22348,
+      "house": "stress163",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -8,
+      "y": 0,
+      "z": 1,
+      "color": "coral",
+      "seed": 22485,
+      "house": "stress164",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 1,
+      "color": "azure",
+      "seed": 22622,
+      "house": "stress165",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -7,
+      "y": 0,
+      "z": 2,
+      "color": "plum",
+      "seed": 22759,
+      "house": "stress166",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 2,
+      "color": "ochre",
+      "seed": 22896,
+      "house": "stress167",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -6,
+      "y": 0,
+      "z": 3,
+      "color": "cream",
+      "seed": 23033,
+      "house": "stress168",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 3,
+      "color": "sage",
+      "seed": 23170,
+      "house": "stress169",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -5,
+      "y": 0,
+      "z": 4,
+      "color": "coral",
+      "seed": 23307,
+      "house": "stress170",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 4,
+      "color": "azure",
+      "seed": 23444,
+      "house": "stress171",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -4,
+      "y": 0,
+      "z": 5,
+      "color": "plum",
+      "seed": 23581,
+      "house": "stress172",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 5,
+      "color": "ochre",
+      "seed": 23718,
+      "house": "stress173",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": 6,
+      "color": "cream",
+      "seed": 23855,
+      "house": "stress174",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 6,
+      "color": "sage",
+      "seed": 23992,
+      "house": "stress175",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": 7,
+      "color": "coral",
+      "seed": 24129,
+      "house": "stress176",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 7,
+      "color": "azure",
+      "seed": 24266,
+      "house": "stress177",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": 8,
+      "color": "plum",
+      "seed": 24403,
+      "house": "stress178",
+      "kit": 2,
+      "kind": "fence"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 8,
+      "color": "ochre",
+      "seed": 24540,
+      "house": "stress179",
+      "kit": 2,
+      "kind": "path"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 9,
+      "color": "cream",
+      "seed": 24677,
+      "house": "stress180",
+      "kit": 2,
+      "kind": "garden"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": -10,
+      "color": "sage",
+      "seed": 24814,
+      "house": "stress181",
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "y": 0,
+      "z": -9,
+      "color": "coral",
+      "seed": 24951,
+      "house": "stress182",
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": -9,
+      "color": "azure",
+      "seed": 25088,
+      "house": "stress183",
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "y": 0,
+      "z": -8,
+      "color": "plum",
+      "seed": 25225,
+      "house": "stress184",
+      "kit": 2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": -8,
+      "color": "ochre",
+      "seed": 25362,
+      "house": "stress185",
+      "kit": 2
+    },
+    {
+      "x": -3,
+      "y": 0,
+      "z": -7,
+      "color": "cream",
+      "seed": 25499,
+      "house": "stress186",
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": -6,
+      "color": "azure",
+      "seed": 25910,
+      "house": "stress189",
+      "kit": 2,
+      "kind": "path"
+    }
+  ]
+}

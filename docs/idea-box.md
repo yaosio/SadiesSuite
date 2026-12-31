@@ -156,3 +156,10 @@ The owner wants eventually no arbitrary plot limit because a child's action only
 One continuous isometric zoom range is the visual goal: a close-up of a highly detailed toy object or furnished room, then zoom all the way out to a busy illustrated storybook city. The toy ground should feel continuous, not like a CAD grid; the invisible snap still keeps building sensible. Deliberate quarter turns avoid accidental orbiting. Detailed house recipes and future spatially streamed towns should use the same shared objects.
 
 The world could also build itself on request: a child chooses a region or a general theme, Sadie creates a coherent little neighborhood with paths, gardens and shops that respond to one another, and both the child and AI can edit the generated result. Keep generated proposals undoable and never replace the child's authored areas without their choice. This is an eventual idea, not another feature for the current room prototype.
+
+### Storybook city, visible-world optimization, and sensible interiors
+
+- An illustrated storybook simulator, with the playful density of seek-and-find books: tiny scenes and little stories everywhere. This is a direction, not a new simulation feature yet.
+- Isometric cameras make cached rendered images of distant neighborhoods plausible. Keep editable 3D nearby, use dirty spatial tiles and angle-specific caches for far-away views, and preserve smooth zoom. Test transitions and memory before committing to sprites.
+- A separate Fill test town makes it easy to compare large-town load and navigation on the owner's Samsung A36 without changing normal saves. Raise measured budgets rather than imposing plot counts unrelated to the build area.
+- Interiors should use continuous furniture positions, purposeful relationships and context-aware placement. Beds against walls, tables with surrounding chairs, furniture leaving doorways clear; generate coherent sets rather than disconnected pieces. Keep the internal room lattice only where structural connections need it. Touch controls should be sparse and contextual, not another permanent toolbar.

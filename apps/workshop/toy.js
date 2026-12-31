@@ -1,14 +1,15 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.5';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.6';
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.5';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.5';
-const $=id=>document.getElementById(id),canvas=$('town'),storage='sadies-toy-town-v1',backupKey='sadies-toy-town-previous-v1';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.6';
+import {loadStressPlan} from './stress-plan.js?v=0.9.6';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.6';
+const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
 let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,cutawayCache=null,outsideView=null;
 const mobile=matchMedia('(pointer:coarse)').matches;
-function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true})}
+function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
 function cutaway(){
  if(!focusRoom||!by(focusRoom.x,focusRoom.y,focusRoom.z)||by(focusRoom.x,focusRoom.y,focusRoom.z).kind)return null;
@@ -18,14 +19,15 @@ function cutaway(){
  cutawayCache={model:town.model,focus:focusRoom,yaw:view.yaw,ids};return ids;
 }
 function draw(){
-  const a=getAdapter();a.previewTranslation(dragPreview?.ids??[],dragPreview?.delta??[0,0,0]);a.draw(view,town.model,null,null,null,town.joins,cutaway());lastDrawn=town.model;
+  const a=getAdapter();a.draw(view,town.model,null,null,null,town.joins,cutaway(),dragPreview);lastDrawn=town.model;
+  const counts=a.viewportStats();canvas.dataset.totalPieces=String(counts.total);canvas.dataset.realizedPieces=String(counts.realized);
   if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
 }
 function refresh(){
  for(const m of ['build','reroll','erase','move'])$(m).setAttribute('aria-pressed',String(mode===m));
- $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;
+ $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;$('brand-name').textContent=stressMode?'Test Town':'Toy Town';$('fill-test').hidden=!stressMode;$('fill-test').disabled=busy;
  const rooms=town.cells.filter(c=>!c.kind).length,decor=town.cells.length-rooms;
- $('room-count').textContent=town.cells.length?town.cells.length+'/'+MAX_TOWN_CELLS:'';$('room-count').title=rooms+' rooms, '+decor+' outside';
+ $('room-count').textContent=town.cells.length?town.cells.length+' plots':'';$('room-count').title=rooms+' rooms, '+decor+' outside, '+town.model.pieces.length+' pieces';
  $('welcome-text').textContent=category==='garden'?'Tap the ground to grow a surprise garden.':category==='fence'?'Tap the ground to place a fence.':category==='path'?'Tap the ground to make a path.':category==='inside'?'Make a house first, then open it up.':'Tap the ground to make your first surprise house.';
  $('category-row').hidden=mode!=='build';
  for(const button of document.querySelectorAll('[data-category]'))button.setAttribute('aria-pressed',String(button.dataset.category===category));
@@ -49,26 +51,26 @@ function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(town.cells)
 let worker=null,requestId=0,pending=null;
 function workerUnavailable(){
  worker?.terminate();worker=null;
- if(pending){const p=pending;pending=null;afterPaint(()=>{try{const built=buildToyTown(p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
+ if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.5',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.6',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
 function afterPaint(fn){requestAnimationFrame(()=>requestAnimationFrame(fn))}
-function backgroundBuild(cells){
+function backgroundBuild(cells,stress=false){
  return new Promise((resolve,reject)=>{
-  const id=++requestId;pending={id,cells,resolve,reject};
-  if(worker){try{worker.postMessage({id,cells})}catch{workerUnavailable()}}else workerUnavailable();
+  const id=++requestId;pending={id,cells,stress,resolve,reject};
+  if(worker){try{worker.postMessage({id,cells,stress})}catch{workerUnavailable()}}else workerUnavailable();
  });
 }
-async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false}={}){
+async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false,stress=false}={}){
  if(busy)return false;
  const before=town.cells;busy=true;if(!moving)dragPreview=null;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
  $('building-status').textContent=label;$('building').style.left='50%';$('building').style.top='50%';refresh();
  try{
-  const result=await backgroundBuild(cells);
+  const result=await backgroundBuild(cells,stress);
   town={...result,model:loadDocument(result.model)};dragPreview=null;
   if(remember){history.push(before);if(history.length>40)history.shift()}
   if(persist)saveLocal();
@@ -209,6 +211,13 @@ for(const b of document.querySelectorAll('[data-category]'))b.onclick=()=>{
  category=b.dataset.category;if(category!=='inside')closeRoom();setMode('build');
  const list=$('category-carousel');list.scrollTo({left:b.offsetLeft-list.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});
 };
+$('fill-test').onclick=async()=>{
+ if(!stressMode||busy)return;
+ if(await replace([],{stress:true,label:'Sadie is building a test town'})){
+  view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh();
+  notice('Test town: '+town.model.pieces.length+' pieces, '+town.cells.length+' plots.');
+ }
+};
 $('new-town').onclick=async()=>{
  if(busy||!town.cells.length)return;
  try{localStorage.setItem(backupKey,JSON.stringify(town.cells))}catch{}
@@ -219,7 +228,7 @@ $('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});refresh()};
 $('home').onclick=()=>{closeRoom();category='room';view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'});setMode('build')};
 $('color').onclick=()=>{$('colors').hidden=!$('colors').hidden;$('color').setAttribute('aria-expanded',String(!$('colors').hidden))};
 for(const name of Object.keys(paints)){const b=document.createElement('button');b.dataset.color=name;b.style.background=paints[name];b.setAttribute('aria-label',name+' walls');b.onclick=()=>{color=name;$('colors').hidden=true;$('color').setAttribute('aria-expanded','false');refresh()};$('colors').append(b)}
-$('save').onclick=()=>{if(!town.cells.length||busy)return;downloadProjectFile(buildProjectFile('My Toy Town',town.model));notice('Saved editable Workshop file.')};
+$('save').onclick=()=>{if(!town.cells.length||busy)return;try{downloadProjectFile(buildProjectFile('My Toy Town',town.model));notice('Saved editable Workshop file.')}catch(error){notice(error.message+' Your town remains saved in this browser.')}};
 new ResizeObserver(schedule).observe(canvas);
 refresh();
 try{const raw=localStorage.getItem(storage);if(raw){const cells=JSON.parse(raw);if(cells.length)replace(cells,{remember:false,persist:false,label:'Sadie is opening your town'});else{const backup=localStorage.getItem(backupKey);if(backup){history.push(JSON.parse(backup));refresh()}}}}catch{notice('Your saved toy could not be opened.')}
