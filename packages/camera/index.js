@@ -4,13 +4,14 @@ export const ISOMETRIC_PITCH=Math.asin(1/Math.sqrt(3));
 export const TOY_ZOOM=Object.freeze({min:.15,max:8});
 export const GROWTH_ZOOM=Object.freeze({min:.06,max:8});
 export const DIRECT_ZOOM=Object.freeze({min:.015,max:8});
-export const DIRECT_REVEAL=Object.freeze({start:.55,full:1.25});
+export const DIRECT_REVEAL=Object.freeze({start:.32,full:.78});
 export function directRevealProgress(z){const t=Math.max(0,Math.min(1,(z-DIRECT_REVEAL.start)/(DIRECT_REVEAL.full-DIRECT_REVEAL.start)));return t*t*(3-2*t)}
 export const LIMITS=Object.freeze({minZoom:.5,maxZoom:3.4,minPitch:Math.PI/12,maxPitch:Math.PI*5/12,maxTarget:60});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const angle=y=>((y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
 const quarter=y=>angle(BASE+Math.round((y-BASE)/QUARTER)*QUARTER);
 const freeze=s=>Object.freeze({...s,target:Object.freeze([...s.target])});
+const focusHeightLimit=range=>range==='direct'?100:20;
 const targetLimit=range=>range==='direct'?256:LIMITS.maxTarget;
 const zoomRange=range=>range==='direct'?DIRECT_ZOOM:range==='growth'?GROWTH_ZOOM:range==='toy'?TOY_ZOOM:{min:LIMITS.minZoom,max:LIMITS.maxZoom};
 export function initialView(mode='restricted'){
@@ -42,7 +43,7 @@ export function viewCommand(s,c){
   }
   case 'focus':{
     const x=number(c.x),z=number(c.z),height=number(c.height),zoom=number(c.zoom);
-    if(zoom<=0||height<0||height>20)throw Error('Invalid focus');
+    if(zoom<=0||height<0||height>focusHeightLimit(c.range??s.range))throw Error('Invalid focus');
     if(c.range!==undefined&&!['toy','growth','direct'].includes(c.range))throw Error('Unknown zoom range');
     const range=c.range??s.range,limits=zoomRange(range);
     return freeze({...s,...(range?{range}:{}),target:[clamp(x,-targetLimit(range),targetLimit(range)),clamp(z,-targetLimit(range),targetLimit(range))],targetHeight:height,zoom:clamp(zoom,limits.min,limits.max)});
@@ -96,7 +97,7 @@ export function fitGrowthPoints(view,points,aspect){
  const projected=points.map(([x,y,z])=>{const depth=x*s+z*c;return [x*c-z*s,y*cp-depth*sp,depth]});
  const bounds=axis=>projected.reduce(([lo,hi],p)=>[Math.min(lo,p[axis]),Math.max(hi,p[axis])],[Infinity,-Infinity]);
  const middle=axis=>{const [lo,hi]=bounds(axis);return (lo+hi)/2};
- const right=middle(0),up=middle(1),depth=middle(2),height=clamp((up+depth*sp)/cp,0,20);
+ const right=middle(0),up=middle(1),depth=middle(2),height=clamp((up+depth*sp)/cp,0,focusHeightLimit(view.range));
  // If the ideal height is negative, shift depth instead of clipping the fit.
  const adjustedDepth=(height*cp-up)/sp;
  const range=view.range==='direct'?'direct':'growth',focused=viewCommand(view,{type:'focus',x:right*c+adjustedDepth*s,z:-right*s+adjustedDepth*c,height,zoom:1,range});

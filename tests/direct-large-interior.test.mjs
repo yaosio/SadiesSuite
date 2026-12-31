@@ -7,15 +7,22 @@ const exteriorSignature=d=>d.model.pieces.flatMap(p=>{const o=d.owners[p.id];if(
 test('the checked exterior-only recipe matches actual doors, facades and roofs of the detailed model',()=>{
  for(const shape of [[1,1],[3,2],[6,6]]){const p=house(...shape),shell=buildDirectAssetDetails(p,{exterior:true}),detailed=buildDirectAssetDetails(p,{furnished:true});assert.deepEqual(exteriorSignature(shell),exteriorSignature(detailed));assert.ok(shell.model.pieces.every(v=>!shell.owners[v.id].part.startsWith('furniture-')&&!shell.owners[v.id].part.startsWith('divider-')))}
 });
-test('128 room modules and eight supported storeys fit the real ordinary model budgets',()=>{
- const p=house(8,16);assert.equal(p.cells.length,DIRECT_LIMITS.maxRooms);const large=plan(p);assert.deepEqual(loadDirectPlan(large),large);
+test('128 rooms and the actual ordinary-model height envelope are valid',()=>{
+ const p=house(8,16);assert.equal(p.cells.length,128);assert.equal(DIRECT_LIMITS.maxRooms,DIRECT_LIMITS.maxRecords);const large=plan(p);assert.deepEqual(loadDirectPlan(large),large);
  const shell=buildDirectAssetDetails(p,{exterior:true}),furnished=buildDirectAssetDetails(p,{furnished:true});assert.ok(shell.model.pieces.length<3000&&furnished.model.pieces.length<3000);assert.ok(furnished.cells.some(c=>c.zones?.length));
- const tower={...house(1,1),upper:Array.from({length:DIRECT_LIMITS.maxFloors-1},(_,i)=>[0,0,i+1])};assert.equal(tower.upper.length,7);assert.deepEqual(plan(tower).places[0].upper,tower.upper);
- assert.throws(()=>plan({...tower,upper:[...tower.upper,[0,0,8]]}),/Invalid or overlapping town house/);
+ const tower={...house(1,1),upper:Array.from({length:DIRECT_LIMITS.maxFloors-1},(_,i)=>[0,0,i+1])};assert.equal(tower.upper.length,DIRECT_LIMITS.maxFloors-1);assert.deepEqual(plan(tower).places[0].upper,tower.upper);
+ assert.throws(()=>plan({...tower,upper:[...tower.upper,[0,0,DIRECT_LIMITS.maxFloors]]}),/Invalid or overlapping town house/);
 });
 test('visible growth keeps compatible old furniture programs without generating new furniture until requested',()=>{
  const p=house(3,2),old=buildDirectAssetDetails(p,{furnished:true}),newPlace={...p,cells:[...p.cells,[2,0]]},preview=buildDirectPreviewDetails(newPlace,old),full=buildDirectAssetDetails(newPlace,{furnished:true});
  const oldZones=new Set(old.cells.flatMap(c=>(c.zones??[]).map(v=>JSON.stringify([c.x,c.y,c.z,v])))),previewZones=preview.cells.flatMap(c=>(c.zones??[]).map(v=>JSON.stringify([c.x,c.y,c.z,v])));
  assert.ok(previewZones.length>0);for(const zone of previewZones)assert.ok(oldZones.has(zone));assert.equal(preview.cells.length,7);assert.equal(full.cells.length,7);
  assert.deepEqual(directDoor(newPlace).entry,preview.cells.filter(c=>typeof c.entry==='string').map(c=>({cell:[c.x,c.z],face:c.entry}))[0]);
+});
+
+test('room count is limited by actual checked geometry and town records, not an inherited 128-room cap',()=>{
+ const p=house(16,20),doc=plan(p);assert.equal(doc.places[0].cells.length,320);
+ const shell=buildDirectAssetDetails(p,{exterior:true}),interior=buildDirectAssetDetails(p,{furnished:true});assert.ok(shell.model.pieces.length<=3000&&interior.model.pieces.length<=3000);assert.ok(interior.cells.some(c=>c.zones?.length));
+ const long={...house(1,1),cells:Array.from({length:DIRECT_LIMITS.localCell+1},(_,i)=>[i,0])};assert.deepEqual(plan(long).places[0].cells,long.cells);
+ assert.throws(()=>plan({...long,cells:[...long.cells,[DIRECT_LIMITS.localCell+1,0]]}),/Invalid or overlapping town house/)
 });

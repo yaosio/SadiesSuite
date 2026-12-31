@@ -16,7 +16,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  const old={type:'direct-town',version:2,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]}]};
  await page.addInitScript(p=>{if(!localStorage.getItem('sadies-direct-test-v3'))localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p))},old);
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.15.8');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.15.9');
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))),canvas=page.locator('#town'),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const initialGeometry=Number(await canvas.getAttribute('data-geometry-cache'));assert.ok(initialGeometry>0);const migrated=await read();assert.deepEqual(migrated.places,old.places);assert.equal(migrated.version,3);
  async function tap(p){await touch('touchStart',[p]);await touch('touchEnd',[])}
@@ -48,7 +48,7 @@ try{
  let vis=JSON.parse(await canvas.getAttribute('data-view'));
  if(vis.zoom>.95){const m=(await projection()).point(directWorld(h,2.5,0),2.2),spread=100,end=spread*.85/vis.zoom;await touch('touchStart',[[m[0]-spread/2,m[1],1],[m[0]+spread/2,m[1],2]]);await touch('touchMove',[[m[0]-end/2,m[1],1],[m[0]+end/2,m[1],2]]);await touch('touchEnd',[])}
  const inside=(await projection()).point(directWorld(h,2.5,0),2.3),v=JSON.parse(await canvas.getAttribute('data-view')),target=Math.max(1.30,v.zoom*1.05),startSpread=50,endSpread=startSpread*target/v.zoom,pinch=spread=>[[inside[0]-spread/2,inside[1],1],[inside[0]+spread/2,inside[1],2]];
- await touch('touchStart',pinch(startSpread));await touch('touchMove',pinch(endSpread));await touch('touchEnd',[]);
+ await touch('touchStart',pinch(startSpread));await touch('touchMove',pinch(endSpread));await touch('touchEnd',[]);await page.locator('#roof-view').tap();
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95&&document.querySelector('#town').dataset.interiorReady==='true');assert.ok(JSON.parse(await canvas.getAttribute('data-view')).zoom<1.6);
  assert.equal(await page.locator('#brushes [data-brush=shape]').getAttribute('aria-pressed'),'true');
  await page.screenshot({path:resolve(root,'test-results/direct-shape-bent-interior.png'),timeout:90000});assert.deepEqual(await read(),bent);
@@ -57,7 +57,7 @@ try{
  const floor=(await projection()).point(directWorld(h,2.5,0),.16);await drag(floor,[floor[0]-25,floor[1]+15]);
  await page.waitForFunction(p=>Math.hypot(JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].anchor[0]-p[0],JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].anchor[1]-p[1])>.2,h.anchor);assert.ok(Number(await canvas.getAttribute('data-interior-fade'))>.8);
  await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')))===JSON.stringify(p),bent);
- await page.locator('#brushes [data-brush=building]').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
+ await page.locator('#roof-view').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);await page.locator('#brushes [data-brush=building]').tap();
  await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')))===JSON.stringify(p),stretched);
  await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')))===JSON.stringify(p),migrated);
  await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.geometryCache)<=n&&Number(document.querySelector('#town').dataset.templates)===1,initialGeometry);console.log('Dynamic geometry cache returns to initial size after Undo:',initialGeometry,await canvas.getAttribute('data-geometry-cache'));

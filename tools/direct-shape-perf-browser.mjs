@@ -27,7 +27,7 @@ try{
   const target=.48,mid=[195,422];
   await page.mouse.move(...mid);await page.mouse.wheel(0,-Math.log(target/v.zoom)/.0015);
   await page.waitForFunction(z=>Math.abs(JSON.parse(document.querySelector('#town').dataset.view).zoom-z)<.025,target);
-  if(inside){const before=JSON.parse((await stats()).view),point=directWorld(fixture.places[0],5,0),at=projectWorldPoint(before,rect,[point[0],2.3,point[1]]);await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.05/before.zoom)/.0015);await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.5&&document.querySelector('#town').dataset.interiorReady==='true')}
+  if(inside){const before=JSON.parse((await stats()).view),point=directWorld(fixture.places[0],5,0),at=projectWorldPoint(before,rect,[point[0],2.3,point[1]]);await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.05/before.zoom)/.0015);await page.locator('#roof-view').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.5&&document.querySelector('#town').dataset.interiorReady==='true')}
   await page.locator('#brushes [data-brush=shape]').tap();if(process.env.SHAPE_WARM_MS)await page.waitForTimeout(Number(process.env.SHAPE_WARM_MS));
   const vv=JSON.parse((await stats()).view),world=directWorld(fixture.places[0],8.7,0),a=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]]),b=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]+2.7]);
   assert.ok(a[0]>0&&a[0]<390&&a[1]>0&&a[1]<844,JSON.stringify({a,vv}));

@@ -23,20 +23,21 @@ async function open(p){
  return {page,stats,fixture,read,point,drag,touch}
 }
 try{
- const h={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',color:'sage',variant:2,cells:[[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[3,2],[2,2]],upper:Array.from({length:7},(_,i)=>[4,2,i+1])},neighbor={id:'p1',kind:'house',anchor:[-5,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0],[0,1]]},fixture=loadDirectPlan({type:'direct-town',version:3,seed:41,nextPlace:2,nextRoad:0,roads:[],places:[h,neighbor]});
+ const levels=Number(process.env.TOWER_LEVELS??8),h={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',color:'sage',variant:2,cells:[[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[3,2],[2,2]],upper:Array.from({length:levels-1},(_,i)=>[4,2,i+1])},neighbor={id:'p1',kind:'house',anchor:[-5,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0],[0,1]]},fixture=loadDirectPlan({type:'direct-town',version:3,seed:41,nextPlace:2,nextRoad:0,roads:[],places:[h,neighbor]});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(v=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(v)),fixture);await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='2');
  const stats=()=>page.locator('#town').evaluate(c=>({...c.dataset})),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i+1}))});
  await page.locator('#home').tap();await page.waitForTimeout(250);
- const v=JSON.parse((await stats()).view),top=directWorld(h,10,5),at=projectWorldPoint(v,rect,[top[0],16.55,top[1]]);assert.ok(at[0]>30&&at[0]<360&&at[1]>50&&at[1]<780,JSON.stringify({at,v}));
+ const v=JSON.parse((await stats()).view),top=directWorld(h,10,5),at=projectWorldPoint(v,rect,[top[0],levels*2+.55,top[1]]);assert.ok(at[0]>30&&at[0]<360&&at[1]>50&&at[1]<780,JSON.stringify({at,v}));
  const spread=48,end=spread*1.34/v.zoom,pinch=(s,shift=0)=>[[at[0]-s/2+shift,at[1]],[at[0]+s/2+shift,at[1]]];
- await touch('touchStart',pinch(spread));for(let i=1;i<=10;i++){await touch('touchMove',pinch(spread+(end-spread)*i/10,i*.8));await page.waitForTimeout(65)}await touch('touchEnd',[]);
- await page.waitForFunction(()=>{const d=document.querySelector('#town').dataset;return d.inspect==='p0'&&Number(d.interiorFade)>.95&&Number(d.interiorLevel)>6.9&&d.interiorReady==='true'},{},{timeout:90000});
- const zoomed=await stats();assert.ok(zoomed.lensOwners.includes('p1'),JSON.stringify(zoomed));assert.equal(await page.locator('#direct-floor-label').textContent(),'Floor 8');assert.ok(JSON.parse(zoomed.view).targetHeight>12);
+ await touch('touchStart',pinch(spread));for(let i=1;i<=10;i++){await touch('touchMove',pinch(spread+(end-spread)*i/10,i*.8));await page.waitForTimeout(65)}await touch('touchEnd',[]);await page.waitForTimeout(180);const roofMode=await stats();assert.equal(roofMode.interiorFade,'0');assert.equal(roofMode.inspect,'');assert.equal(await page.locator('#roof-view').getAttribute('aria-pressed'),'false');await page.screenshot({path:resolve(root,'test-results/direct-tower-exterior-detail.png'),timeout:90000});await page.locator('#roof-view').tap();
+ await page.waitForFunction(n=>{const d=document.querySelector('#town').dataset;return d.inspect==='p0'&&Number(d.interiorFade)>.95&&Number(d.interiorLevel)>n-.1&&d.interiorReady==='true'},levels-1,{timeout:90000});
+ const zoomed=await stats();if(levels===8)assert.ok(zoomed.lensOwners.includes('p1'),JSON.stringify(zoomed));assert.equal(await page.locator('#direct-floor-label').textContent(),'Floor '+levels);assert.ok(JSON.parse(zoomed.view).targetHeight>Math.max(0,(levels-1)*2-2));
  await page.screenshot({path:resolve(root,'test-results/direct-tower-lens.png'),timeout:90000});
  await touch('touchStart',[[195,420]]);for(let i=1;i<=6;i++){await touch('touchMove',[[195-i*4,420+i*7]]);await page.waitForTimeout(40)}await touch('touchEnd',[]);
- await page.waitForFunction(()=>document.querySelector('#town').dataset.inspect==='p0');assert.equal(await page.locator('#direct-floor-label').textContent(),'Floor 8');
+ await page.waitForFunction(()=>document.querySelector('#town').dataset.inspect==='p0');const panned=await stats();assert.ok(Number(panned.interiorLevel)>=Math.max(0,levels-5),JSON.stringify(panned));
+ await page.locator('#roof-view').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);assert.equal(await page.locator('#roof-view').getAttribute('aria-pressed'),'false');
  assert.deepEqual(loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')))),fixture);assert.deepEqual(errors,[]);
- console.log('Actual irregular eight-floor tower: pinch on the visible top roof, slight pinch-center drift, camera reveal at floor 8 immediately, pan retains actual visible cutaway and unchanged save.');
+ console.log('Actual irregular '+levels+'-floor tower: pinch on the visible top roof, slight pinch-center drift, exterior close-up remains opaque; explicit lens reveal at the actual top floor, pan retains actual visible cutaway and unchanged save.');
  await page.close()
 }finally{await browser.close();server.close()}

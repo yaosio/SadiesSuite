@@ -24,7 +24,7 @@ async function open(p){
 }
 try{
  const h={...house(5),upper:[[0,0,1],[1,0,1]]},a=await open(h),old=JSON.parse((await a.stats()).view),top=directWorld(h,0,0),at=projectWorldPoint(old,rect,[top[0],4.55,top[1]]);
- await a.page.mouse.move(...at);await a.page.mouse.wheel(0,-Math.log(1.35/old.zoom)/.0015);
+ await a.page.mouse.move(...at);await a.page.mouse.wheel(0,-Math.log(1.35/old.zoom)/.0015);await a.page.locator('#roof-view').tap();
  await a.page.waitForFunction(()=>document.querySelector('#town').dataset.interiorReady==='true'&&Number(document.querySelector('#town').dataset.interiorFade)>.995&&Number(document.querySelector('#town').dataset.interiorLevel)>.95);
  await a.page.waitForTimeout(300);const upper=await a.stats();assert.equal(upper.visibleRoofPieces,'0',JSON.stringify(upper));assert.equal(upper.solidTransparent,'0');assert.equal(await a.page.locator('#direct-floor-label').textContent(),'Floor 2');
  await a.page.screenshot({path:resolve(root,'test-results/direct-mixed-height-interior.png'),timeout:90000});

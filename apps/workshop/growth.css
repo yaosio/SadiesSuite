@@ -15,3 +15,5 @@
 #atlas-tag{position:absolute;left:12px;top:max(65px,calc(env(safe-area-inset-top) + 62px));padding:6px 10px;border-radius:12px;background:#fffaf0df;color:#536a55;font-size:11px;font-weight:700;pointer-events:none}
 
 #door-grab{position:absolute;transform:translate(-50%,-130%);padding:4px 7px;background:#fff8e9ed;border:1px solid #bfab87;border-radius:10px;box-shadow:0 2px 5px #405f4b33;color:#6b5540;font-size:11px;font-weight:750;pointer-events:none;white-space:nowrap}
+
+#roof-view{position:absolute;right:12px;top:max(64px,calc(env(safe-area-inset-top) + 60px));width:auto;height:39px;padding:0 11px;border-radius:14px;background:#fffaf0e8;box-shadow:0 3px 10px #4c604324;color:#52675c;font-size:12px;font-weight:750;white-space:nowrap}#roof-view[aria-pressed="true"]{background:#dcead2;color:#45654d}

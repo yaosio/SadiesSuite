@@ -15,7 +15,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.15.8');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.15.9');
  await page.evaluate(()=>{const c=document.querySelector('#town');window.peakAnimation=0;window.animationFrames=0;window.fadeFrames=[];new MutationObserver(()=>{const a=Number(c.dataset.animations);window.peakAnimation=Math.max(window.peakAnimation,a);if(a)window.animationFrames++;window.fadeFrames.push(Number(c.dataset.interiorFade))}).observe(c,{attributes:true,attributeFilter:['data-animations','data-interior-fade']})});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));
@@ -41,11 +41,11 @@ try{
  const grown=await read();assert.equal(grown.places.filter(p=>p.kind==='house').length,2);assert.equal(grown.places[0].cells.length,2);assert.equal(grown.places[0].link,h.link);assert.deepEqual(loadDirectPlan(grown),grown);
  // Pinch near the first house without tapping it. Observe intermediate
  // opacity and full interior at its original world position, then reverse.
- const mid=center.map((v,i)=>i===0?Math.max(115,Math.min(275,v)):v),pin=(spread)=>[[mid[0]-spread/2,mid[1],1],[mid[0]+spread/2,mid[1],2]];
- await touch('touchStart',pin(55));await touch('touchMove',pin(65));
+ const mid=center.map((v,i)=>i===0?Math.max(115,Math.min(275,v)):v);const prev=JSON.parse(await page.locator('#town').getAttribute('data-view'));await page.mouse.move(...mid);await page.mouse.wheel(0,Math.log(prev.zoom/.28)/.0015);await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#town').dataset.view).zoom-.28)<.02);await page.locator('#roof-view').tap();const pin=(spread)=>[[mid[0]-spread/2,mid[1],1],[mid[0]+spread/2,mid[1],2]];
+ await touch('touchStart',pin(55));await touch('touchMove',pin(95));
  await page.waitForFunction(()=>{const c=document.querySelector('#town');return !!c.dataset.inspect&&Number(c.dataset.interiorFade)>.08&&Number(c.dataset.interiorFade)<.9});
  await page.screenshot({path:resolve(root,'test-results/direct-interior-fade.png')});
- await touch('touchMove',pin(145));await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95);await touch('touchEnd',[]);
+ await touch('touchMove',pin(170));await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95);await touch('touchEnd',[]);
  assert.equal(await page.locator('#inside-controls').isVisible(),false);assert.equal(await page.locator('#town-controls').isVisible(),true);
  assert.deepEqual(await read(),grown);await page.screenshot({path:resolve(root,'test-results/direct-interior.png')});
  const seen=await page.evaluate(()=>window.fadeFrames);assert.ok(seen.some(a=>a>.05&&a<.9)&&seen.some(a=>a>.95),'intermediate and full reveal observed');
@@ -59,7 +59,7 @@ try{
  await touch('touchStart',[[125,440,1],[265,440,2]]);await touch('touchMove',[[105,457,1],[245,457,2]]);await touch('touchEnd',[]);
  const afterTwo=JSON.parse(await page.locator('#town').getAttribute('data-view'));assert.ok(Math.hypot(afterTwo.target[0]-afterPan.target[0],afterTwo.target[1]-afterPan.target[1])>.12);assert.deepEqual(await read(),grown);
 
- await touch('touchStart',pin(145));await touch('touchMove',pin(20));await touch('touchEnd',[]);await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
+ await touch('touchStart',pin(170));await touch('touchMove',pin(20));await touch('touchEnd',[]);await page.locator('#roof-view').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
  assert.deepEqual(await read(),grown);
  console.log('Actual pinch: intermediate transparency, full in-place interior, zoom-out back to opaque; no model mutation.');
  // Garden remains the direct brush; pinch while painting must keep it.
@@ -107,7 +107,7 @@ try{
  for(let level=0;level<2;level++){const spot=await roofSpot(2.6+2*level);await st('touchStart',[spot]);await st('touchEnd',[]);await stack.waitForFunction(n=>Number(document.querySelector('#town').dataset.rooms)===n,level+2);await ss()}
  const stacked=await sr();assert.deepEqual(stacked.places[0].upper,[[0,0,1],[0,0,2]]);assert.ok(await stack.locator('#direct-floors').isHidden());
  const roof=await roofSpot(6.6),pinch=spread=>[[roof[0]-spread/2,roof[1],1],[roof[0]+spread/2,roof[1],2]];
- await st('touchStart',pinch(50));await st('touchMove',pinch(145));await st('touchEnd',[]);
+ await st('touchStart',pinch(50));await st('touchMove',pinch(145));await st('touchEnd',[]);await stack.locator('#roof-view').tap();
  await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95);
  assert.equal(await stack.locator('#direct-floor-label').textContent(),'Floor 3');
  await stack.screenshot({path:resolve(root,'test-results/direct-upper-floor.png'),timeout:90000});
@@ -115,7 +115,7 @@ try{
  await stack.locator('#direct-floor-down').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorLevel)<.01);
  await stack.screenshot({path:resolve(root,'test-results/direct-ground-floor.png'),timeout:90000});
  assert.deepEqual(await sr(),stacked);
- await st('touchStart',[[60,420,1],[330,420,2]]);await st('touchMove',[[164,420,1],[226,420,2]]);await st('touchEnd',[]);await stack.locator('#brushes [data-brush=building]').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
+ await st('touchStart',[[60,420,1],[330,420,2]]);await st('touchMove',[[164,420,1],[226,420,2]]);await st('touchEnd',[]);await stack.locator('#roof-view').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
  await stack.locator('#brushes [data-brush=erase]').tap();const top=await roofSpot(6.6);await st('touchStart',[top]);await st('touchEnd',[]);await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.rooms)===2);
  assert.deepEqual((await sr()).places[0].upper,[[0,0,1]]);
  await stack.locator('#undo').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.rooms)===3);assert.deepEqual(await sr(),stacked);

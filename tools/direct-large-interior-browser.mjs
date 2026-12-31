@@ -11,20 +11,20 @@ const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIC
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true}),rect={left:0,top:0,width:390,height:844};
 try{
- const p={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',color:'sage',variant:2,cells:Array.from({length:128},(_,i)=>[i%8-4,Math.floor(i/8)-8])},tower={id:'p1',kind:'house',anchor:[18,0],yaw:0,style:'townhouse',color:'azure',variant:4,cells:[[0,0]],upper:Array.from({length:7},(_,i)=>[0,0,i+1])},plan=loadDirectPlan({type:'direct-town',version:3,seed:91,nextPlace:2,nextRoad:0,roads:[],places:[p,tower]});
+ const w=Number(process.env.BIG_WIDTH??8),h=Number(process.env.BIG_HEIGHT??16),p={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',color:'sage',variant:2,cells:Array.from({length:w*h},(_,i)=>[i%w-Math.floor(w/2),Math.floor(i/w)-Math.floor(h/2)])},tower={id:'p1',kind:'house',anchor:[Math.max(18,(w-Math.floor(w/2))*DIRECT_LIMITS.room+5),0],yaw:0,style:'townhouse',color:'azure',variant:4,cells:[[0,0]],upper:Array.from({length:7},(_,i)=>[0,0,i+1])},plan=loadDirectPlan({type:'direct-town',version:3,seed:91,nextPlace:2,nextRoad:0,roads:[],places:[p,tower]});
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(v=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(v)),plan);await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html?direct-test',{waitUntil:'load'});
  const canvas=page.locator('#town'),stats=()=>canvas.evaluate(c=>({...c.dataset}));
- await page.waitForFunction(()=>document.querySelector('#town').dataset.rooms==='136',{},{timeout:60000});
+ await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.rooms)===n,w*h+8,{timeout:90000});
  assert.equal(Number((await stats()).interiorZones),0);assert.equal((await stats()).interiorBusy,'false');assert.equal((await stats()).interiorWorker,'false');
  await page.locator('#home').tap();await page.waitForTimeout(250);await page.screenshot({path:resolve(root,'test-results/direct-big-house-exterior.png'),timeout:90000});
- const out=await stats(),v=JSON.parse(out.view),center=directWorld(p,-4*DIRECT_LIMITS.room,6*DIRECT_LIMITS.room),at=projectWorldPoint(v,rect,[center[0],2.3,center[1]]);
- await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.35/v.zoom)/.0015);
+ const out=await stats(),v=JSON.parse(out.view),center=directWorld(p,-Math.floor(w/2)*DIRECT_LIMITS.room,(Math.floor(h/2)-2)*DIRECT_LIMITS.room),at=projectWorldPoint(v,rect,[center[0],2.3,center[1]]);
+ await page.mouse.move(...at);await page.mouse.wheel(0,-Math.log(1.35/v.zoom)/.0015);await page.locator('#roof-view').tap();
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.1,{},{timeout:60000});
  const partial=await stats();await page.waitForFunction(()=>{const d=document.querySelector('#town').dataset;return Number(d.interiorProgress)>0&&Number(d.interiorProgress)<1},{},{timeout:90000});const wave=await stats();await page.screenshot({path:resolve(root,'test-results/direct-big-house-growing.png'),timeout:90000});assert.ok(Number(wave.interiorPieces)>0);
  await page.waitForFunction(()=>document.querySelector('#town').dataset.interiorReady==='true'&&Number(document.querySelector('#town').dataset.interiorFade)>.95,{},{timeout:90000});
  const inside=await stats(),after=projectWorldPoint(JSON.parse(inside.view),rect,[center[0],2.3,center[1]]);assert.ok(Math.hypot(after[0]-at[0],after[1]-at[1])<45,JSON.stringify({after,at}));assert.equal(inside.interiorWorker,'true');assert.ok(Number(inside.interiorZones)>0);
  await page.screenshot({path:resolve(root,'test-results/direct-big-house-interior.png'),timeout:90000});
  assert.deepEqual(loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')))),plan);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({rooms:p.cells.length,towerFloors:DIRECT_LIMITS.maxFloors,exteriorDrawMs:out.drawMs,initialReveal:partial.interiorReady,initialWaveProgress:wave.interiorProgress,initialWavePieces:wave.interiorPieces,workerBuildMs:inside.interiorBuildMs,interiorZones:inside.interiorZones,interiorDrawMs:inside.drawMs}));
+ console.log(JSON.stringify({rooms:p.cells.length,towerFloors:8,exteriorDrawMs:out.drawMs,initialReveal:partial.interiorReady,initialWaveProgress:wave.interiorProgress,initialWavePieces:wave.interiorPieces,workerBuildMs:inside.interiorBuildMs,interiorZones:inside.interiorZones,interiorDrawMs:inside.drawMs}));
 }finally{await browser.close();server.close()}

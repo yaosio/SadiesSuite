@@ -53,11 +53,11 @@ try{
  const chosen=[...plan.places].sort((a,b)=>Math.hypot(a.anchor[0]-mv.target[0],a.anchor[1]-mv.target[1])-Math.hypot(b.anchor[0]-mv.target[0],b.anchor[1]-mv.target[1]))[0];
  function project(p,y,v){const f=cameraFrame(v,390/844),c=Math.cos(v.yaw),s=Math.sin(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch);return [195+((p[0]-v.target[0])*c-(p[1]-v.target[1])*s)*844/f.verticalSpan,422-((y-(v.targetHeight??0))*cp-((p[0]-v.target[0])*s+(p[1]-v.target[1])*c)*sp)*844/f.verticalSpan]}
  let spot=project(chosen.anchor,0,mv);await page.locator('#brushes [data-brush=shape]').tap();
- await page.mouse.move(...spot);await page.mouse.wheel(0,-Math.log(1.35/mv.zoom)/.0015);await page.waitForFunction(()=>JSON.parse(document.querySelector('#town').dataset.view).zoom>1.25);
+ await page.mouse.move(...spot);await page.mouse.wheel(0,-Math.log(1.35/mv.zoom)/.0015);await page.locator('#roof-view').tap();await page.waitForFunction(()=>JSON.parse(document.querySelector('#town').dataset.view).zoom>1.25);
  // Shape now remains transparent on zoom-in. Close inspection for this
  // specific exterior roof-body move; the separate shape test exercises
  // moving the visible floor inside.
- await page.locator('#brushes [data-brush=building]').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);await page.locator('#brushes [data-brush=shape]').tap();
+ await page.locator('#roof-view').tap();await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);await page.locator('#brushes [data-brush=shape]').tap();
  mv=JSON.parse(await page.locator('#town').getAttribute('data-view'));spot=project(chosen.anchor,2.55,mv);assert.ok(spot[0]>30&&spot[0]<360&&spot[1]>80&&spot[1]<700,JSON.stringify(spot));
  await touch('touchStart',[[...spot,1]]);await touch('touchEnd',[]);await page.waitForFunction(id=>document.querySelector('#town').dataset.shapeSelected===id,chosen.id);
  await page.evaluate(()=>{window.chunkPeak=0;window.ownerPeak=0});
