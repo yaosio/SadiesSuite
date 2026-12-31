@@ -9,7 +9,8 @@
 #direct-floors{position:absolute;left:12px;top:max(64px,calc(env(safe-area-inset-top) + 60px));display:flex;gap:4px;align-items:center;padding:3px 5px;background:#fffaf0e8;border-radius:14px;box-shadow:0 3px 10px #4c604324}
 #direct-floors button{width:35px;height:35px;font-size:21px}#direct-floors small{font-size:12px;font-weight:750;color:#52675c;min-width:41px;text-align:center}
 
-#shape-grips{position:absolute;inset:0;pointer-events:none}
-#shape-grips button{position:absolute;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);width:35px;height:35px;border-radius:50%;background:#fff7dc;border:2px solid #6b9474;color:#415c4b;box-shadow:0 2px 7px #354a3b66;font-size:22px;cursor:grab}
-#shape-grips button:active{cursor:grabbing;background:#dbe9cf}
+#shape-mode{position:absolute;bottom:max(110px,calc(env(safe-area-inset-bottom) + 106px));left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:#fffaf0ef;border-radius:15px;box-shadow:0 3px 10px #4c604324}
+#shape-mode button{padding:0 13px;width:auto;height:31px;font-size:13px;border-radius:10px;color:#52675c}
+#shape-mode button[aria-pressed=true]{background:#dbe9cf;box-shadow:inset 0 0 0 1px #87aa77}
+#shape-mode:not([hidden])~#growth-note{bottom:158px}
 @media(max-width:360px){#brushes{gap:2px;padding:4px}#brushes button{width:54px}}

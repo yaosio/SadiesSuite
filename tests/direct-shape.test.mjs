@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directWorld,directLocal,directPlacement,directRoomRect,directDoor,directCellYaw,arcPoint,arcInverse,arcSafe,arcBounds,buildDirectAssetDetails} from '../packages/model/index.js';
-import {bendGeometry} from '../packages/view3d/direct-warp.js';
+import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directWorld,directLocal,directPlacement,directRoomRect,directDoor,directRoofCellAt,directCellYaw,arcPoint,arcInverse,arcSafe,arcBounds,buildDirectAssetDetails} from '../packages/model/index.js';
+import {bendGeometry,elasticPoint} from '../packages/view3d/direct-warp.js';
 import * as THREE from '../vendor/three.module.min.js';
 const stroke=(e,b,a,c,o={})=>{assert.ok(e.begin(b,a,o));if(c)e.extend(c);return e.end({tap:!c})};
 const house=(cells,bend=0)=>({kind:'house',id:'p0',anchor:[2,-3],yaw:.6,style:'cottage',color:'cream',variant:0,cells,...(bend?{bend}:{})});
@@ -21,7 +21,7 @@ test('connected pieces really bend to the next street tangent while keeping the 
  assert.equal(grown.places.length,1);assert.equal(p.cells.length,2);assert.ok(Math.abs(p.bend)>.03);assert.ok(Math.abs(directCellYaw(p,[-1,0])-directCellYaw(p,[0,0]))>.18);assert.equal(p.link,first.link);assert.ok(near(door.approach,directDoor(p).approach,.002));assert.deepEqual(loadDirectPlan(grown),grown);
  assert.ok(buildDirectAssetDetails(p,{furnished:true}).cells.length>=2);
 });
-test('edge grips stretch real cells, bend the continuous shape, then move a whole house without changing its other geometry',()=>{
+test('edge pulls stretch real cells, bend the continuous shape, then move a whole house without changing its other geometry',()=>{
  const e=createDirectEditor(emptyDirectPlan(4));let p=stroke(e,'building',[0,0]).places[0];p=stroke(e,'building',[0,0],[2.5,0],{houseId:p.id}).places[0];
  const first=e.snapshot(),start=directWorld(p,3.75,0),grown=stroke(e,'shape',start,[start[0]+5,start[1]],{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1}});
  p=grown.places[0];assert.equal(p.cells.length,4);assert.equal(p.id,first.places[0].id);assert.deepEqual(p.anchor,first.places[0].anchor);
@@ -56,4 +56,45 @@ test('local shape preview passes independent full replay at every accepted point
  }
  const final=e.end();assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(final.roads.filter(r=>!r.autoFor),prior.roads.filter(r=>!r.autoFor));
  e.replace(prior);const restored=e.snapshot();assert.equal(e.begin('shape',h.anchor,{houseId:h.id,shapeMode:'move'}),true);e.extend([h.anchor[0]+3,h.anchor[1]+6]);assert.equal(e.cancel(),restored);
+});
+
+test('elastic pull preview follows the finger between complete checked rooms without changing the saved room count',()=>{
+ const e=createDirectEditor(emptyDirectPlan(1)),p=stroke(e,'building',[0,0]).places[0],prior=e.snapshot();
+ assert.ok(e.begin('shape',[1.25,0],{houseId:p.id,shapeMode:'edge',shapeIntent:'stretch',edge:{axis:0,sign:1,cell:[0,0]}}));
+ const q=e.extend([1.95,0]),v=e.visualPreview();assert.equal(q.places[0].cells.length,1);assert.ok(Math.abs(v.residual-.7)<.06);assert.deepEqual(q,prior);
+ const grown=e.extend([2.85,0]),g=e.visualPreview();assert.equal(grown.places[0].cells.length,2);assert.ok(Math.abs(g.end+g.residual-2.85)<.06);assert.deepEqual(loadDirectPlan(grown),grown);
+ assert.equal(e.end().places[0].cells.length,2);assert.equal(e.visualPreview(),null);
+});
+test('a blocked next strip cannot elastically extend through another house; a recessed wall pulls its own exposed run',()=>{
+ const a={...house([[0,0]]),anchor:[0,0],yaw:0},b={...a,id:'p1',anchor:[3.5,0]},e=createDirectEditor(plan([a,b]));e.begin('shape',[1.25,0],{houseId:a.id,shapeMode:'edge',shapeIntent:'stretch',edge:{axis:0,sign:1,cell:[0,0]}});e.extend([2,0]);assert.equal(e.visualPreview().residual,0);assert.equal(e.end().places[0].cells.length,1);
+ const h={...house([[0,0],[1,0],[1,1]]),anchor:[0,0],yaw:0},x=createDirectEditor(plan([h]));const r=stroke(x,'shape',[1.25,2.5],[-1.25,2.5],{houseId:h.id,shapeMode:'edge',shapeIntent:'stretch',edge:{axis:0,sign:-1,cell:[1,1]}});assert.ok(r.places[0].cells.some(c=>c[0]===0&&c[1]===1));assert.ok(!r.places[0].cells.some(c=>c[0]===-1));
+});
+test('continuous roof click resolves actual touched column, not a shared roof mesh owner',()=>{
+ const p=house([[0,0],[1,0],[2,0]],.04);
+ for(const x of [0,2.5,5])assert.deepEqual(directRoofCellAt(p,[x,0],0),[x/2.5,0]);
+ const h={...p,upper:[[0,0,1]]};assert.deepEqual(directRoofCellAt(h,[4.8,.1],0),[2,0]);assert.deepEqual(directRoofCellAt(h,[.2,0],1),[0,0]);
+});
+test('elastic deformation fixes the inner seam, follows the pulled edge and stays monotone',()=>{
+ const visual={axis:0,sign:1,end:3.75,residual:1.1,crossMin:-1.25,crossMax:1.25,openMin:true,openMax:true};
+ assert.deepEqual(elasticPoint([1.25,1,0],[1,0,0],visual).position,[1.25,1,0]);
+ const outer=elasticPoint([3.75,1,0],[1,0,0],visual);assert.ok(Math.abs(outer.position[0]-4.85)<1e-8);
+ let previous=-Infinity;for(let i=0;i<=100;i++){const p=elasticPoint([1.25+i/40,1,.4],[1,0,0],{...visual,residual:-1.2}).position;assert.ok(p[0]>previous);previous=p[0]}
+});
+test('wall and explicit Build extension follow a feasible nearby road tangent; established frontage is explained',()=>{
+ const e=createDirectEditor(emptyDirectPlan(1));e.begin('path',[-8,0]);e.extend([0,0]);e.extend([5,1.5]);e.extend([10,5]);e.end();const h=stroke(e,'building',[-2,3]).places[0],point=directWorld(h,-1.24,0);
+ const r=stroke(e,'building',point,null,{houseId:h.id,cell:[0,0],face:{axis:0,sign:-1}});assert.equal(r.places.length,1);assert.equal(r.places[0].cells.length,2);assert.ok(Math.abs(r.places[0].bend)>.03);
+ const linked=r.places[0];e.begin('path',[-6,7]);e.extend([-2,6]);e.end();assert.equal(e.snapshot().places[0].link,linked.link);assert.ok(e.outcome()?.includes('already'));
+});
+test('a new path blocked by the neighboring house leaves geometry intact and reports why it cannot turn',()=>{
+ const a={...house([[0,0]]),anchor:[0,0],yaw:0},b={...a,id:'p1',anchor:[3.2,0]},e=createDirectEditor(plan([a,b]));
+ e.begin('path',[-3,-4]);e.extend([-3,1]);const p=e.end();assert.equal(p.places[0].yaw,0);assert.equal(p.places[0].link,undefined);assert.match(e.outcome()??'',/Not enough clear space/);
+});
+test('a deliberate pull from a linked frontage follows the next bend while keeping the actual doorway',()=>{
+ const e=createDirectEditor(emptyDirectPlan(1));e.begin('path',[-8,0]);e.extend([0,0]);e.extend([5,1.5]);e.extend([10,5]);e.end();const h=stroke(e,'building',[-2,3]).places[0],door=directDoor(h),a=directWorld(h,-1.25,0),b=directWorld(h,-3.75,0);
+ const r=stroke(e,'shape',a,b,{houseId:h.id,shapeMode:'edge',shapeIntent:'stretch',edge:{axis:0,sign:-1,cell:[0,0]}});assert.equal(r.places.length,1);assert.equal(r.places[0].cells.length,2);assert.equal(r.places[0].link,h.link);assert.ok(Math.abs(r.places[0].bend)>.03);assert.ok(near(door.approach,directDoor(r.places[0]).approach,.002));
+});
+test('drawing a path directly from a house and close to another doorway joins chosen houses without turning or populating the world',()=>{
+ const e=createDirectEditor(emptyDirectPlan(14));const a=stroke(e,'building',[0,0]).places[0],b=stroke(e,'building',[12,0]).places[1],ad=directDoor(a),bd=directDoor(b);assert.equal(e.snapshot().roads.length,0);
+ e.begin('path',a.anchor,{houseId:a.id});e.extend([bd.approach[0]-.2,bd.approach[1]+.2]);const r=e.end();
+ assert.equal(r.places.length,2);for(const p of r.places)assert.ok(p.link);assert.equal(r.places[0].yaw,a.yaw);assert.equal(r.places[1].yaw,b.yaw);assert.ok(r.roads.some(x=>near(x.a,ad.approach,.3)||near(x.b,ad.approach,.3)));assert.ok(r.roads.some(x=>near(x.a,bd.approach,.4)||near(x.b,bd.approach,.4)));
 });
