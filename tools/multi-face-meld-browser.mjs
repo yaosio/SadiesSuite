@@ -34,7 +34,7 @@ try{
   const page=await open(),rect=await page.locator('#workbench').boundingBox(),span=13*Math.max(1,1.05/(rect.width/rect.height)),pixels=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
   const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*pixels,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*pixels});
   const touch=await page.context().newCDPSession(page),saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')));
-  const state=()=>page.evaluate(async()=>{const {deriveJoinState}=await import('/packages/model/index.js?v=0.9.29');const d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return {masks:s.masks,hulls:Object.keys(s.hulls),components:s.components}});
+  const state=()=>page.evaluate(async()=>{const {deriveJoinState}=await import('/packages/model/index.js?v=0.9.30');const d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return {masks:s.masks,hulls:Object.keys(s.hulls),components:s.components}});
   async function place(point){
    await page.locator('#pieces-toggle').click();
    const tile=page.locator('[data-shape=slab]');
@@ -80,7 +80,7 @@ try{
  const page=await open(),rect=await page.locator('#workbench').boundingBox(),span=13*Math.max(1,1.05/(rect.width/rect.height)),pixels=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*pixels,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*pixels});
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')));
- const state=()=>page.evaluate(async()=>{const {deriveJoinState}=await import('/packages/model/index.js?v=0.9.29');const d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return s.components});
+ const state=()=>page.evaluate(async()=>{const {deriveJoinState}=await import('/packages/model/index.js?v=0.9.30');const d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return s.components});
  async function place(v){await page.locator('#pieces-toggle').click();await page.locator('[data-shape=slab]').tap();const p=screen(v);await page.touchscreen.tap(p.x,p.y)}
  await place([0,0,0]);await place([0,.125,.5]);await place([1,.125,0]);
  let doc=await saved();assert.equal(doc.pieces.length,3);assert.equal(Object.keys(await state()).length,3);assert.equal(new Set(Object.values(await state())).size,1);
@@ -88,7 +88,7 @@ try{
  await page.locator('#projects-toggle').click();await page.locator('#new-project').click();await page.locator('#close-projects').click();
  await place([0,0,0]);await place([1,.125,0]);await place([1,.125,.5]);
  doc=await saved();assert.equal(doc.pieces.length,3);assert.equal(Object.keys(await state()).length,3);
- const seam=await page.evaluate(async()=>{const {deriveJoinState,joinGeometry,pieceHull,localAxes}=await import('/packages/model/index.js?v=0.9.29'),d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return d.pieces.map(p=>{const q=[1,.25,.5].map((x,i)=>x-p.position[i]),v=localAxes(p).map((a,i)=>a.reduce((r,e,j)=>r+e*q[j],0)/p.size[i]);return Math.max(...pieceHull(joinGeometry(p,s)).planes.map(([x,y,z,b])=>x*v[0]+y*v[1]+z*v[2]-b))})});
+ const seam=await page.evaluate(async()=>{const {deriveJoinState,joinGeometry,pieceHull,localAxes}=await import('/packages/model/index.js?v=0.9.30'),d=JSON.parse(localStorage.getItem('sadies-suite-workshop-document-v3')),s=deriveJoinState(d);return d.pieces.map(p=>{const q=[1,.25,.5].map((x,i)=>x-p.position[i]),v=localAxes(p).map((a,i)=>a.reduce((r,e,j)=>r+e*q[j],0)/p.size[i]);return Math.max(...pieceHull(joinGeometry(p,s)).planes.map(([x,y,z,b])=>x*v[0]+y*v[1]+z*v[2]-b))})});
  assert.ok(seam.every(x=>x<=1e-6),JSON.stringify({seam,positions:doc.pieces.map(p=>p.position)}));
  await page.screenshot({path:resolve(root,'test-results/phone-slab-bridge-seam.png')});await page.close();
  assert.deepEqual(errors,[]);console.log('Phone: five straight default slabs connected by tap and direct tray drag; sixth right turn and tall resize keep all welds, undo works.');
