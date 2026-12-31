@@ -28,37 +28,46 @@ const validId=id=>typeof id==='string'&&/^p[1-9][0-9]*$/.test(id);
 // limits keep art replay and portable/cloud snapshots bounded.
 export const MAX_ART_SAMPLES=12000,MAX_ART_SEGMENTS=1200,MAX_ART_POINTS_PER_SEGMENT=2048;
 export const ART_COORD_MAX=1024,ART_WIDTH_MAX=256;
-const EMPTY_ART=Object.freeze([]);
-function validatedArtSegment(segment,budget){
- if(!segment||!Number.isInteger(segment.face)||segment.face<0||segment.face>5||
-    typeof segment.color!=='string'||!/^#[0-9a-f]{6}$/i.test(segment.color)||
-    !Number.isInteger(segment.width)||segment.width<1||segment.width>ART_WIDTH_MAX||
-    !Array.isArray(segment.points)||segment.points.length<1||segment.points.length>MAX_ART_POINTS_PER_SEGMENT)
-  throw Error('Invalid surface paint stroke.');
- budget.segments++;budget.samples+=segment.points.length;
+const EMPTY_ART=Object.freeze([]),knownSegments=new WeakMap(),knownArtwork=new WeakMap(),knownPieces=new WeakMap();
+function chargeArt(budget,count){
+ budget.segments+=count.segments;budget.samples+=count.samples;
  if(budget.segments>MAX_ART_SEGMENTS||budget.samples>MAX_ART_SAMPLES)throw Error('Surface painting limit reached. Clear some artwork first.');
- const color=segment.color.toLowerCase();
- let stable=Object.isFrozen(segment)&&Object.isFrozen(segment.points)&&color===segment.color&&Object.keys(segment).length===4;
- const points=Array.from(segment.points,p=>{
-  if(!Array.isArray(p)||p.length!==2||![p[0],p[1]].every(v=>Number.isInteger(v)&&v>=0&&v<=ART_COORD_MAX))throw Error('Invalid surface paint point.');
-  if(Object.isFrozen(p))return p;
-  stable=false;return Object.freeze([...p]);
+}
+function validatedArtSegment(segment,budget){
+ const known=knownSegments.get(segment);
+ if(known){chargeArt(budget,known);return segment}
+ const {face,color,width,points:rawPoints}=segment??{};
+ if(!Number.isInteger(face)||face<0||face>5||
+    typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||
+    !Number.isInteger(width)||width<1||width>ART_WIDTH_MAX||
+    !Array.isArray(rawPoints)||rawPoints.length<1||rawPoints.length>MAX_ART_POINTS_PER_SEGMENT)
+  throw Error('Invalid surface paint stroke.');
+ const points=Array.from(rawPoints,p=>{
+  if(!Array.isArray(p)||p.length!==2)throw Error('Invalid surface paint point.');
+  const [x,y]=p;if(![x,y].every(v=>Number.isInteger(v)&&v>=0&&v<=ART_COORD_MAX))throw Error('Invalid surface paint point.');
+  return Object.freeze([x,y]);
  });
- // Keeping unchanged canonical art references is useful to a renderer's
- // per-piece texture cache: moving an object never needlessly repaints it.
- if(stable)return segment;
- return Object.freeze({face:segment.face,color,width:segment.width,points:Object.freeze(points)});
+ const count={segments:1,samples:points.length};chargeArt(budget,count);
+ const result=Object.freeze({face,color:color.toLowerCase(),width,points:Object.freeze(points)});
+ knownSegments.set(result,count);return result;
 }
 function validatedArt(art,budget){
  if(art===undefined)return EMPTY_ART;
  if(!Array.isArray(art)||art.length>MAX_ART_SEGMENTS)throw Error('Invalid surface artwork.');
  if(!art.length)return EMPTY_ART;
- const segments=Array.from(art,segment=>validatedArtSegment(segment,budget));
- return Object.isFrozen(art)&&segments.every((segment,i)=>segment===art[i])?art:Object.freeze(segments);
+ const known=knownArtwork.get(art);if(known){chargeArt(budget,known);return art}
+ const before={...budget},result=Object.freeze(Array.from(art,segment=>validatedArtSegment(segment,budget)));
+ knownArtwork.set(result,{segments:budget.segments-before.segments,samples:budget.samples-before.samples});return result;
 }
+// Only our own canonical deeply frozen results are trusted by identity.
+// Never accept arbitrary caller-frozen objects. Budget charges are repeated
+// each time a piece appears in a rebuilt document, even on a cache hit.
 function validatedPiece(p,budget={segments:0,samples:0}){
- if(!p||!validId(p.id)||!Object.hasOwn(SHAPES,p.shape)||!PALETTE.includes(p.color))throw Error('Invalid piece');
- return Object.freeze({id:p.id,shape:p.shape,...finishFor(p.color,p.material,p.tint),position:vec(p.position,-maxPosition,maxPosition,'position'),size:vec(p.size,minSize,maxSize,'size'),rotation:rot(p.rotation),tilt:rot(p.tilt??0),art:validatedArt(p.art,budget)});
+ const known=knownPieces.get(p);if(known){chargeArt(budget,known);return p}
+ const {id,shape,color,material,tint,position,size,rotation,tilt,art}=p??{};
+ if(!validId(id)||!Object.hasOwn(SHAPES,shape)||!PALETTE.includes(color))throw Error('Invalid piece');
+ const before={...budget},result=Object.freeze({id,shape,...finishFor(color,material,tint),position:vec(position,-maxPosition,maxPosition,'position'),size:vec(size,minSize,maxSize,'size'),rotation:rot(rotation),tilt:rot(tilt??0),art:validatedArt(art,budget)});
+ knownPieces.set(result,{segments:budget.segments-before.segments,samples:budget.samples-before.samples});return result;
 }
 // Map a real local surface hit onto one of six normalized atlas islands.
 // Dominant normal ties are resolved in X,Y,Z order, and tangent coordinates
