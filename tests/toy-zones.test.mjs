@@ -24,3 +24,26 @@ test('group supports, collision, movement and pruning use the actual continuous 
  const reduced=pruneUnsupportedZones(added.filter(p=>p.x===1));assert.doesNotThrow(()=>buildToyTown(reduced));
  for(const k of ZONE_KINDS){const bp=zoneBlueprint(k,123);assert.ok(bp.pieces.length>=7);assert.throws(()=>{bp.pieces[0].size[0]=999},TypeError)}
 });
+
+test('connected floor shares one palette across different furniture groups, preserving all geometry',async()=>{
+ const {DECOR_THEMES,floorDecorTheme,floorRoomCells}=await import('../packages/model/index.js');
+ let town=buildToyTown(cells());
+ for(let i=0;i<4;i++){
+  const c=town.cells[i],zone=planInteriorZone(town,c,{point:[i*2.5,.16,0]},123+i);assert.ok(zone);
+  town=buildToyTown(town.cells.map(p=>p.x===c.x?{...p,decorTheme:1,zones:[zone]}:p));
+ }
+ const rugs=t=>t.model.pieces.filter(p=>t.owners[p.id].part.endsWith('-rug'));
+ assert.ok(rugs(town).length>=3);
+ assert.ok(rugs(town).every(p=>p.tint===DECOR_THEMES[1].primary.tint));
+ const visible=t=>t.model.pieces.map(({color,tint,material,...p})=>p);
+ const newTheme=buildToyTown(town.cells.map(c=>({...c,decorTheme:3})));
+ assert.deepEqual(visible(newTheme),visible(town),'redecorating must never move or replace furniture or its paint');
+ assert.ok(rugs(newTheme).every(p=>p.tint===DECOR_THEMES[3].primary.tint));
+ assert.equal(floorDecorTheme(floorRoomCells(newTheme.cells,newTheme.cells[2])),3);
+ const separate=buildToyTown([...newTheme.cells,{...cells(1)[0],z:5,furnishSeed:1,decorTheme:0}]);
+ const other=separate.model.pieces.find(p=>separate.owners[p.id].z===5&&separate.owners[p.id].part.endsWith('-rug'));
+ assert.equal(other.tint,DECOR_THEMES[0].primary.tint);
+ assert.deepEqual(buildToyTown(JSON.parse(JSON.stringify(newTheme.cells))).model,newTheme.model);
+ assert.throws(()=>buildToyTown([{...cells(1)[0],decorTheme:9}]),/theme/);
+ assert.throws(()=>buildToyTown([{...cells(1)[0],kind:'garden',decorTheme:0}]),/theme/);
+});

@@ -163,3 +163,8 @@ The world could also build itself on request: a child chooses a region or a gene
 - Isometric cameras make cached rendered images of distant neighborhoods plausible. Keep editable 3D nearby, use dirty spatial tiles and angle-specific caches for far-away views, and preserve smooth zoom. Test transitions and memory before committing to sprites.
 - A separate Fill test town makes it easy to compare large-town load and navigation on the owner's Samsung A36 without changing normal saves. Raise measured budgets rather than imposing plot counts unrelated to the build area.
 - Interiors should use continuous furniture positions, purposeful relationships and context-aware placement. Beds against walls, tables with surrounding chairs, furniture leaving doorways clear; generate coherent sets rather than disconnected pieces. Keep the internal room lattice only where structural connections need it. Touch controls should be sparse and contextual, not another permanent toolbar.
+
+### Interior themes and room boundaries
+
+- Shared, coordinated materials and colors should apply to a whole connected interior, not random independent furnishings. Keep the functional groups, and vary their palette and later their shapes.
+- A future divider/door tool could split a connected footprint into real separate rooms; room-level themes and an automatic furnishing planner would then follow those actual boundaries. One tap could furnish an entire room with clear doorways and appropriate uses, not a random pile.
