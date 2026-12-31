@@ -141,3 +141,25 @@ test('cached art is charged again for the complete document and untrusted frozen
  const moved=applyCommand(b,{type:'move',id:'p1',position:[-3,.5,0]});
  assert.equal(moved.pieces[0].art,b.pieces[0].art,'unchanged canonical artwork is retained');
 });
+
+test('incremental canonical add and art match the full rebuilt-document path at every step',()=>{
+ let fast=emptyDocument(),slow=emptyDocument();
+ const stroke={face:3,color:'#bf5d88',width:38,points:[[20,40],[400,880]]};
+ for(let i=0;i<120;i++){
+  const cmd={type:'add',shape:['block','slab','sphere','cylinder','wedge'][i%5],position:[(i%12)*2-11,1,Math.floor(i/12)*2-9],size:[.5,.5,.5],rotation:i%4,tilt:(i>>2)%4,art:i%7===0?[stroke]:[]};
+  const old=fast;fast=applyCommand(fast,cmd);slow=applyCommand(JSON.parse(JSON.stringify(slow)),cmd);
+  assert.deepEqual(fast,slow);assert.equal(old.pieces.length,i);
+  if(i%3===0){const draw={type:'draw-stroke',segments:[{...stroke,id:'p'+(i+1)}]};fast=applyCommand(fast,draw);slow=applyCommand(JSON.parse(JSON.stringify(slow)),draw);assert.deepEqual(fast,slow)}
+ }
+ const groups={type:'create-group',ids:['p1','p2']};fast=applyCommand(fast,groups);slow=applyCommand(JSON.parse(JSON.stringify(slow)),groups);
+ const addition={type:'add',shape:'sphere',position:[40,1,40]};assert.deepEqual(applyCommand(fast,addition),applyCommand(JSON.parse(JSON.stringify(slow)),addition));
+ const forged={...JSON.parse(JSON.stringify(fast)),nextId:1};assert.throws(()=>applyCommand(forged,addition),/Duplicate or invalid piece ID/);
+});
+test('incremental art budget refuses an addition or gesture crossing the combined limit atomically',()=>{
+ const stroke={face:0,color:'#123456',width:2,points:[[1,1]]};
+ const base=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,1,0],art:Array.from({length:MAX_ART_SEGMENTS},()=>stroke)});
+ const extra={type:'add',shape:'block',position:[3,1,0],art:[stroke]};
+ const gesture={type:'draw-stroke',segments:[{id:'p1',...stroke}]};
+ assert.throws(()=>applyCommand(base,extra),/painting limit/);assert.throws(()=>applyCommand(base,gesture));
+ assert.equal(base.pieces[0].art.length,MAX_ART_SEGMENTS);assert.equal(base.pieces.length,1);
+});
