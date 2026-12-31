@@ -61,3 +61,10 @@ header{z-index:3}.control,#home{z-index:3}
 @media(max-width:420px){.header-actions button{padding:6px 10px}}
 @media(max-width:620px){main:has(.category-row:not([hidden])):has(.mode-hint:not([hidden])) #home{bottom:max(222px,calc(env(safe-area-inset-bottom) + 210px))}}
 #fill-test{background:#f0d8ec;color:#815278;font-weight:800}
+/* Test-town only: local diagnostics are never part of the child's UI. */
+#profile-test:not([hidden]),#fill-test:not([hidden]){background:#eedcf4}
+#profile-panel{position:absolute;z-index:10;top:64px;left:50%;transform:translateX(-50%);width:min(350px,calc(100% - 24px));padding:12px;color:var(--ink);background:#f8fbffe8;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px;font-size:13px}
+#profile-report{width:100%;height:min(260px,36vh);font:11px monospace;resize:none;white-space:pre;border:1px solid var(--line);border-radius:8px;padding:8px;color:var(--ink);background:white}
+#profile-actions{display:flex;gap:6px;justify-content:center}#profile-actions button{padding:8px 12px;min-height:40px}
+main[data-profiling=true] .control,main[data-profiling=true] #home,main[data-profiling=true] .header-actions{pointer-events:none;opacity:.5}
+@media(max-width:400px){#profile-test:not([hidden])~#new-town span,#profile-test:not([hidden])~#save span{display:none}.header-actions{gap:4px}}

@@ -1,13 +1,14 @@
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents} from '../../packages/model/index.js?v=0.9.7';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders} from '../../packages/camera/index.js?v=0.9.7';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.7';
-import {loadStressPlan} from './stress-plan.js?v=0.9.7';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.7';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents} from '../../packages/model/index.js?v=0.9.8';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders} from '../../packages/camera/index.js?v=0.9.8';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.8';
+import {benchmarkPhase} from './toy-profiler.js?v=0.9.8';
+import {loadStressPlan} from './stress-plan.js?v=0.9.8';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.8';
 const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearchParams(location.search).get('test')==='1',storage=stressMode?'sadies-toy-town-test-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':'sadies-toy-town-previous-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
-let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null;
+let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false;
 const mobile=matchMedia('(pointer:coarse)').matches;
 function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
@@ -38,8 +39,10 @@ function draw(){
   if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
 }
 function refresh(){
+ $('profile-test').hidden=!stressMode;$('profile-test').disabled=busy||profiling;
+ document.querySelector('main').dataset.profiling=String(profiling);
  for(const m of ['build','reroll','erase','move'])$(m).setAttribute('aria-pressed',String(mode===m));
- $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;$('fill-test').hidden=!stressMode;$('fill-test').disabled=busy;
+ $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;$('new-town').disabled=busy||!town.cells.length;$('fill-test').hidden=!stressMode;$('fill-test').disabled=busy||profiling;
  const rooms=town.cells.filter(c=>!c.kind).length,decor=town.cells.length-rooms;
  $('room-count').textContent=town.cells.length?town.cells.length+' plots':'';$('room-count').title=rooms+' rooms, '+decor+' outside, '+town.model.pieces.length+' pieces';
  $('welcome-text').textContent=category==='garden'?'Tap the ground to grow a surprise garden.':category==='fence'?'Tap the ground to place a fence.':category==='path'?'Tap the ground to make a path.':category==='inside'?'Make a house first, then open it up.':'Tap the ground to make your first surprise house.';
@@ -68,28 +71,28 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.7',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.8',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
 function afterPaint(fn){requestAnimationFrame(()=>requestAnimationFrame(fn))}
-function backgroundBuild(cells,stress=false){
+function backgroundBuild(cells,stress=false,cold=false){
  return new Promise((resolve,reject)=>{
-  const id=++requestId;pending={id,cells,stress,resolve,reject};
-  if(worker){try{worker.postMessage({id,cells,stress})}catch{workerUnavailable()}}else workerUnavailable();
+  const id=++requestId;pending={id,cells,stress,cold,resolve,reject};
+  if(worker){try{worker.postMessage({id,cells,stress,cold})}catch{workerUnavailable()}}else workerUnavailable();
  });
 }
-async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false,stress=false}={}){
+async function replace(cells,{remember=true,persist=true,anchor=null,label='Sadie is building!',moving=false,stress=false,profile=null}={}){
  if(busy)return false;
  const before=town.cells;busy=true;if(!moving)dragPreview=null;workAnchor=anchor??(cells.length?[cells.reduce((s,c)=>s+c.x*TOWN_CELL,0)/cells.length,.2,cells.reduce((s,c)=>s+c.z*TOWN_CELL,0)/cells.length]:[0,.2,0]);
  $('building-status').textContent=label;$('building').style.left='50%';$('building').style.top='50%';refresh();
  try{
-  const result=await backgroundBuild(cells,stress);
-  town={...result,model:loadDocument(result.model)};dragPreview=null;
+  const start=performance.now(),result=await backgroundBuild(cells,stress,!!profile),received=performance.now();
+  town={...result,model:loadDocument(result.model)};if(profile)Object.assign(profile,{requestMs:received-start,mainValidationMs:performance.now()-received,workerBreakdown:result.profile??{worker:false}});dragPreview=null;
   if(remember){history.push(before);if(history.length>40)history.shift()}
   if(persist)saveLocal();
   // Keep the animated dust visible until the new model has rendered.
-  refresh();await new Promise(resolve=>afterPaint(resolve));return true;
+  refresh();await new Promise(resolve=>afterPaint(resolve));if(profile)profile.firstRenderedMs=performance.now()-start;return true;
  }catch(error){notice(error.message||'Could not build here.');return false}
  finally{busy=false;workAnchor=null;dragPreview=null;refresh()}
 }
@@ -191,7 +194,7 @@ function grabAt(x,y){
  if(!ids.length)return null;return {target,point,ids,plan:null};
 }
 canvas.addEventListener('pointerdown',e=>{
- if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);
+ if(e.button!==0||profiling)return;canvas.setPointerCapture(e.pointerId);
  const grab=mode==='move'&&!busy&&!pointers.size?grabAt(e.clientX,e.clientY):null;
  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false,grab});
  if(pointers.size===1)multi=false;
@@ -224,19 +227,46 @@ function end(e,cancelled){
  pointers.delete(e.pointerId);if(!pointers.size)multi=false;
 }
 canvas.addEventListener('pointerup',e=>end(e,false));canvas.addEventListener('pointercancel',e=>end(e,true));canvas.addEventListener('lostpointercapture',e=>end(e,true));
-canvas.addEventListener('wheel',e=>{e.preventDefault();view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015),range:'toy'});schedule()},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(profiling)return;view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015),range:'toy'});schedule()},{passive:false});
 for(const m of ['build','reroll','erase','move'])$(m).onclick=()=>setMode(m);
 for(const b of document.querySelectorAll('[data-category]'))b.onclick=()=>{
  category=b.dataset.category;if(category!=='inside')closeRoom();setMode('build');
  const list=$('category-carousel');list.scrollTo({left:b.offsetLeft-list.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});
 };
 $('fill-test').onclick=async()=>{
- if(!stressMode||busy)return;
+ if(!stressMode||busy||profiling)return;
  if(await replace([],{stress:true,label:'Sadie is building a test town'})){
   view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh();
   notice('Test town: '+town.model.pieces.length+' pieces, '+town.cells.length+' plots.');
  }
 };
+$('profile-test').onclick=async()=>{
+ if(!stressMode||busy||profiling)return;
+ profiling=true;closeRoom();category='room';mode='build';dragPreview=null;
+ const panel=$('profile-panel'),status=$('profile-status'),output=$('profile-report'),actions=$('profile-actions'),generation={};
+ panel.hidden=false;output.hidden=true;actions.hidden=true;status.textContent='Testing generation…';refresh();
+ try{
+  view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'});
+  if(!await replace([],{stress:true,profile:generation,label:'Sadie is preparing the benchmark'}))throw Error('Could not build the benchmark town.');
+  if(town.model.pieces.length!==3000)throw Error('Unexpected benchmark fixture size.');
+  const phases={},nextFrame=()=>new Promise((resolve,reject)=>requestAnimationFrame(t=>document.visibilityState==='hidden'?reject(Error('Keep this tab visible during the test.')):resolve(t)));
+  const focus=(x,z,zoom)=>view=viewCommand(initialView(),{type:'focus',x,z,height:0,zoom,range:'toy'});
+  const phase=async(name,frames,step)=>{
+   status.textContent='Testing '+name.replace(/-/g,' ')+'…';
+   phases[name]=await benchmarkPhase({frames,nextFrame,now:()=>performance.now(),step,render:draw,stats:()=>getAdapter().viewportStats()});
+  };
+  await phase('overview-static',14,()=>focus(0,0,.24));
+  await phase('overview-pan',24,t=>focus(-5+10*t,-3+6*t,.24));
+  await phase('close-pan',24,t=>focus(-5+10*t,-3+6*t,4));
+  await phase('wide-to-close',24,t=>focus(0,0,.24*Math.pow(4/.24,t)));
+  const report={version:'0.9.8',fixture:'188 plots / 3000 pieces',viewport:{cssWidth:canvas.clientWidth,cssHeight:canvas.clientHeight,canvasWidth:canvas.width,canvasHeight:canvas.height},generation,phases};
+  output.value=JSON.stringify(report,null,2);output.hidden=false;actions.hidden=false;status.textContent='Performance test complete. Copy or download the report.';
+ }catch(error){status.textContent=error.message;actions.hidden=false;$('copy-profile').hidden=true;$('download-profile').hidden=true}
+ finally{profiling=false;view=viewCommand(initialView(),{type:'zoom',factor:.45,range:'toy'});refresh()}
+};
+$('copy-profile').onclick=async()=>{try{await navigator.clipboard.writeText($('profile-report').value);$('profile-status').textContent='Report copied! Paste it into chat.'}catch{$('profile-report').focus();$('profile-report').select();$('profile-status').textContent='Select and copy the report.'}};
+$('download-profile').onclick=()=>{const url=URL.createObjectURL(new Blob([$('profile-report').value],{type:'text/plain'})),a=document.createElement('a');a.href=url;a.download='sadies-phone-performance.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('close-profile').onclick=()=>{$('profile-panel').hidden=true;$('copy-profile').hidden=false;$('download-profile').hidden=false};
 $('new-town').onclick=async()=>{
  if(busy||!town.cells.length)return;
  try{localStorage.setItem(backupKey,JSON.stringify(town.cells))}catch{}

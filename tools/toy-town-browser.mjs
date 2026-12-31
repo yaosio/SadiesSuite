@@ -14,7 +14,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
- assert.equal(await page.locator('#fill-test').isVisible(),false);
+ assert.equal(await page.locator('#fill-test').isVisible(),false);assert.equal(await page.locator('#profile-test').isVisible(),false);
  const rect=await page.locator('#town').boundingBox(),span=13/1.65*Math.max(1,1.05/(rect.width/rect.height)),u=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
  const tap=async p=>{const q=screen(p);await page.touchscreen.tap(q.x,q.y)};
@@ -114,7 +114,15 @@ try{
  assert.equal(await stress.locator('#brand-name').textContent(),'Test Town');await stress.locator('#fill-test').click();
  await stress.waitForFunction(()=>document.querySelector('#town').dataset.totalPieces==='3000'&&document.querySelector('#town').getAttribute('aria-busy')==='false',null,{timeout:90000});
  assert.equal(await stress.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-test-v1')).length),188);assert.deepEqual(await save(),normalBefore,'stress-test changes do not replace normal town');
- await stress.screenshot({path:resolve(root,'test-results/phone-toy-stress.png')});await stress.close();
+ await stress.screenshot({path:resolve(root,'test-results/phone-toy-stress.png')});
+ await stress.locator('#profile-test').click();await stress.locator('#profile-report').waitFor({state:'visible',timeout:120000});
+ const report=JSON.parse(await stress.locator('#profile-report').inputValue());assert.equal(report.fixture,'188 plots / 3000 pieces');assert.equal(report.generation.workerBreakdown.worker,true);
+ assert.ok(report.generation.workerBreakdown.modelBuildMs>0);
+ for(const name of ['overview-static','overview-pan','close-pan','wide-to-close']){assert.ok(report.phases[name].frameIntervalMs.n>0);assert.ok(report.phases[name].drawCalls.max>0);assert.ok(report.phases[name].triangles.max>0)}
+ assert.ok(report.phases['overview-pan'].visibleMeshes.max>report.phases['close-pan'].visibleMeshes.max);
+ console.log('Local browser benchmark report:',JSON.stringify(report));
+ const profileDownload=stress.waitForEvent('download');await stress.locator('#download-profile').click();assert.equal((await profileDownload).suggestedFilename(),'sadies-phone-performance.txt');
+ assert.deepEqual(await save(),normalBefore);await stress.close();
  
  const dragPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  dragPage.on('pageerror',e=>errors.push(e.message));
