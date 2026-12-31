@@ -55,18 +55,18 @@ export function fenceRecipe(c,add,hasFence,step){
   for(const y of [.28,.57])p('fence-rail','block',x?[len,.125,.125]:[.125,.125,len],x*(start+end)/2,y,z*(start+end)/2);
  }
 }
-export function pathRecipe(c,add,hasPath,step){
+export function pathRecipe(c,add,hasPath,step,hasEntrance=()=>false){
  const X=c.x*step,Z=c.z*step;
  const finish=[{color:'stone',material:'stone',tint:'#b8b6b0'},{color:'ochre',material:'stone',tint:'#d9c49e'},{color:'coral',material:'stone',tint:'#c6a49a'}][c.seed%3];
  const p=(size,x,z)=>add(c,'path','slab',size,[X+x,.0625,Z+z],finish);
- const neighbors=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>hasPath(c.x+dx,c.z+dz));
+ const neighbors=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>hasPath(c.x+dx,c.z+dz)||hasEntrance(dx,dz));
  const xConnected=neighbors.some(d=>d[0]!==0),zConnected=neighbors.some(d=>d[1]!==0);
  const width=.92,sx=!neighbors.length||xConnected&&!zConnected?1.5:width,sz=!neighbors.length||zConnected&&!xConnected?1.5:width;
  p([sx,.125,sz],0,0);
  // Uniform-width paving on straight runs and at junctions. Meet the
  // neighboring path exactly, keeping unconnected ends away from doors.
  for(const [dx,dz] of neighbors){
-  const core=(dx?sx:sz)/2,length=step/2-core,offset=core+length/2;
+  const core=(dx?sx:sz)/2,end=step/2-(hasEntrance(dx,dz) ? .22 : 0),length=end-core,offset=core+length/2;
   p(dx?[length,.125,width]:[width,.125,length],dx*offset,dz*offset);
  }
 }

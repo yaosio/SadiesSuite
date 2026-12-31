@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.25';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.25';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.26';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.26';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.25';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.25';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.25';
-import {validatedAccents} from './toy-interior.js?v=0.9.25';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.25';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.25';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.26';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.26';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.26';
+import {validatedAccents} from './toy-interior.js?v=0.9.26';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.26';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.26';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -50,7 +50,7 @@ export function townRecipe(input){
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
   const kind=c.kind??'room',kit=c.kit??1;
   if(c.furnishSeed!==undefined&&(kind!=='room'||!Number.isSafeInteger(c.furnishSeed)||c.furnishSeed<0||c.furnishSeed>4294967295))throw Error('Invalid room furnishings.');
-  if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||![1,2].includes(kit))throw Error('Invalid town category or style.');
+  if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||(![1,2].includes(kit)&&!(kind==='path'&&kit===3)))throw Error('Invalid town category or style.');
   const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');const walls={};
   if(c.walls!==undefined){
    if(kind!=='room')throw Error('Only houses have walls.');
@@ -70,7 +70,7 @@ export function townRecipe(input){
   if(c.style!==undefined&&(kind!=='room'||!HOUSE_STYLES.includes(c.style)))throw Error('Invalid house style.');
   if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit!==1?{kit}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
@@ -90,7 +90,14 @@ export function townRecipe(input){
  for(const c of cells){
   if(c.kind==='garden'){gardenRecipe(c,add,TOWN_CELL);continue}
   if(c.kind==='fence'){fenceRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='fence',TOWN_CELL);continue}
-  if(c.kind==='path'){pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL);continue}
+  if(c.kind==='path'){
+   const reachesDoor=(dx,dz)=>{
+    if(c.kit!==3)return false;
+    const face=entries.get(key(c.x+dx,0,c.z+dz));
+    return !!face&&(dx?face.axis===0&&face.sign===-dx:face.axis===2&&face.sign===-dz);
+   };
+   pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL,reachesDoor);continue;
+  }
   const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
   const wall={color:c.color,material:'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
