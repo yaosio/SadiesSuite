@@ -174,8 +174,8 @@ export function fitClosure(start,sign=1){
 // the physical joint certificate makes their floor edges coincide.
 export function jointOpenings(p,x,z,y=0){
  const j=p.joints;if(!j?.closed)return undefined;
- const ex=jointExtents(p,j.axis),c=[x,z],u=c[j.axis],sign=u===ex.lo?-1:u===ex.hi?1:0;if(!sign)return undefined;
- const mate=[...c];mate[j.axis]=sign<0?ex.hi:ex.lo;
+ const lo=j.turns[0][0],hi=j.turns.at(-1)[0],c=[x,z],u=c[j.axis],sign=u===lo?-1:u===hi?1:0;if(!sign)return undefined;
+ const mate=[...c];mate[j.axis]=sign<0?hi:lo;
  if(!p.cells.some(v=>v[0]===mate[0]&&v[1]===mate[1])||y>0&&!(p.upper??[]).some(v=>v[0]===mate[0]&&v[1]===mate[1]&&v[2]===y))return undefined;
  return {[j.axis*2+':'+sign]:mate}
 }

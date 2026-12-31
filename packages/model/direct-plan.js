@@ -682,7 +682,7 @@ export function createDirectEditorInternal(initial,validateHouse){
    const a=directLocal(p,stroke.start),[u,v]=axisCoords(axis,...a),low=(ext.lo-.5)*CELL,high=(ext.hi+.5)*CELL;
    if(ext.n<3)return false;
    const gripLocal=fromAxis(axis,clamp(u,low,high),clamp(v,ext.center-CELL/2,ext.center+CELL/2)),sign=u>(low+high)/2?1:-1,pivotLocal=fromAxis(axis,sign>0?low:high,ext.center),grip=flexPoint(p.flexNodes,...gripLocal),pivot=flexPoint(p.flexNodes,...pivotLocal);
-   const initial=p.joints??straightJoints(p,axis,bendOf(p)?0:ext.center,axis===0?bendOf(p)*CELL:0),fixed=world(p,...pivotLocal),origin=world(p,...gripLocal),ahead=world(p,...fromAxis(axis,(sign>0?low:high)+.01,ext.center)),first=world(p,...fromAxis(axis,(sign>0?low:high)-.01,ext.center)),heading=Math.atan2(first[1]-ahead[1],ahead[0]-first[0]);
+   const initial=p.joints??straightJoints(p,axis,bendOf(p)?0:ext.center,axis===0?bendOf(p)*CELL:0),fixed=world(p,...pivotLocal),origin=world(p,...gripLocal),heading=p.yaw+(p.joints?jointHeading(p.joints,pivot):axis===0?bendOf(p)*pivot[0]:-Math.PI/2);
    const terminal=Math.min(Math.abs(u-low),Math.abs(u-high))<CELL*.91;
    sh.jointControl={axis,ext,grip,pivot,fixed,origin,heading,initial,current:initial,sign,gripLocal,pivotLocal,limits:jointLimits(p,initial),base:p,terminal,along:0,alongSamples:0,lastTarget:origin}
 
@@ -690,7 +690,7 @@ export function createDirectEditorInternal(initial,validateHouse){
   const c=sh.jointControl,target=add(c.origin,sub(point,stroke.start));
   if(!c.grown&&norm(sub(point,stroke.start))<.045)return shapePreview(p);
   let result=solveJoints(c.current,c.grip,target,c.pivot,c.fixed,c.heading,c.limits);
-  if(!p.joints&&!c.grown){
+  if(!p.joints&&!p.flexNodes?.length&&!c.grown){
    const hint=smoothJointHint(c.initial,c.grip,target,c.pivot,c.fixed,c.heading,c.limits,c.current);
    // Favor a modest, distributed bend when it is nearly under the
    // held finger. It avoids an over-folded S-shape when a long strip
