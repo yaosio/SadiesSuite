@@ -48,7 +48,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  }
  const interiorCache=createWeightedCache({maxWeight:10000,maxEntries:8,weight:v=>v.model.pieces.length+(v.cells?.length??0)}),retiredFocuses=[];let interiorRequests=0;
  const owners=new Map(),chunks=new Map(),dirty=new Set(),broadGroups=new Map(),broadDirty=new Set(),moving=new Map(),templates=new Map(),focuses=new Map(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
- let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,cachedFocusTimer=null,workerIdleTimer=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,previousShapeOwner=null,shapeIndex=-1,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0,worldHeight=0,shadowHeight=0;
+ let nextWarm=null,focusPriority=null,warmPrepared=0,warmTotal=0,cachedFocus=null,cachedFocusTimer=null,workerIdleTimer=null,profile={},activeShape=null,warmJob=null,warmDone=null,interiorWorker=null,interiorJob=null,interiorSerial=0,lastInteriorBuildMs=0,lastInteriorWorker=false,previous=null,previousVisual="",previousVisualOwner=null,previousShapeOwner=null,previousShapeEpoch=null,shapeIndex=-1,lastCameraView=null,lastCameraFrame=null,width=0,height=0,lightTarget=[0,0],total=0,changedOwners=0,rebuiltChunks=0,broadRebuilt=0,settled=0,worldRadius=0,worldHeight=0,shadowHeight=0;
  const chunk=p=>Math.floor(p[0]/16)+':'+Math.floor(p[1]/16);
  const compose=(p,yaw=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(p[0],0,p[1]),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw),new THREE.Vector3(scale,scale,scale));
  const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
@@ -370,7 +370,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function promotePrivate(o){if(!o?.privateSettled)return;dropShapeGroup(o);if(o.static)dirty.add(o.chunk)}
  function settlePrivate(o){
   if(privateSettledOwner&&privateSettledOwner!==o.id)promotePrivate(owners.get(privateSettledOwner));
-  o.privateSettled=true;privateSettledOwner=o.id;for(const m of o.shapeGroup.children)m.castShadow=m.userData.shapeBaseCast??true;
+  o.privateSettled=true;privateSettledOwner=o.id;updateShapeGroup(o);for(const m of o.shapeGroup.children)m.castShadow=m.userData.shapeBaseCast??true;
   // Keep the exact private instance buffer already uploaded during the
   // gesture. A quiet release must not destroy and rebuild that entire
   // curved owner just to change which collection owns the buffer.
@@ -432,9 +432,9 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   updateShapeGroup(o,deform);
   shadowDirty=overviewDirty=true;return true
  }
- function reconcile(plan,animateEdits,now,visual=null,shapeOwner=null){
-  changedOwners=0;const vk=visualKey(visual),continuing=!!shapeOwner&&shapeOwner===previousShapeOwner;
-  if(!continuing)shapeIndex=shapeOwner?plan.places.findIndex(p=>p.id===shapeOwner):-1;previousShapeOwner=shapeOwner;
+ function reconcile(plan,animateEdits,now,visual=null,shapeOwner=null,shapeEpoch=null){
+  changedOwners=0;const vk=visualKey(visual),continuing=!!shapeOwner&&shapeOwner===previousShapeOwner&&shapeEpoch!==null&&shapeEpoch===previousShapeEpoch;
+  if(!continuing)shapeIndex=shapeOwner?plan.places.findIndex(p=>p.id===shapeOwner):-1;previousShapeOwner=shapeOwner;previousShapeEpoch=shapeEpoch;
   const localPreview=continuing&&previous?.places.length===plan.places.length&&shapeIndex>=0&&previous.places[shapeIndex]?.id===shapeOwner&&plan.places[shapeIndex]?.id===shapeOwner;
   if(previous===plan&&previousVisual===vk)return;
   // A continuing checked Shape transaction has exactly one place owner.
@@ -842,7 +842,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}
   camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.4+100);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();lastCameraView=view;lastCameraFrame=fr;return fr}
  function pruneUnusedGeometry(){if(geometryDirty){const used=new Set();for(const t of templates.values())for(const k of t.geometryKeys)used.add(k);for(const f of focuses.values())for(const k of f.geometryKeys)used.add(k);if(cachedFocus)for(const k of cachedFocus.geometryKeys)used.add(k);for(const f of retiredFocuses)for(const k of f.geometryKeys)used.add(k);if(nextWarm)for(const k of nextWarm.geometryKeys)used.add(k);library.pruneGeometry(used);geometryDirty=false}}
- function draw(view,plan,{animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,focusLevelOwner=null,focusScreen=null,allowInterior=true,focusOwner=null,shapeOwner=null,shapePulse=0,shapeMotion=null,visual=null,skipRender=false}={}){
+ function draw(view,plan,{animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,focusLevelOwner=null,focusScreen=null,allowInterior=true,focusOwner=null,shapeOwner=null,shapeEpoch=null,shapePulse=0,shapeMotion=null,visual=null,skipRender=false}={}){
   const now=performance.now(),wasSkipped=renderSkipped;profile={reusedSources:0,reusedFocusSources:0};broadRebuilt=0;
   renderSkipped=!!skipRender;
   if(renderSkipped){
@@ -853,7 +853,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    if(allowCapture&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());if(retiredFocuses.length)invalidate()}pruneUnusedGeometry();
    changedOwners=rebuiltChunks=0;overviewActive=coarseActive=false;Object.assign(profile,{reconcile:0,focus:0,flush:0});return
   }
-  const cameraChanged=lastCameraView!==view,fr=setupCamera(view);setViewFrustum();changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(total>=400&&view.zoom<.56&&!focuses.size);flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
+  const cameraChanged=lastCameraView!==view,fr=setupCamera(view);setViewFrustum();changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner,shapeEpoch);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(total>=400&&view.zoom<.56&&!focuses.size);flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
   pruneUnusedGeometry()
   const span=worldRadius>125?2000:width<height?480:320,distant=total>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);
   const margin=8+worldHeight*.8+fr.verticalSpan*.12;
