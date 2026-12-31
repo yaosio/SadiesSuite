@@ -3,7 +3,7 @@
 const key=c=>[c.x,c.y,c.z].join(',');
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 const faceKey=(axis,sign)=>axis+':'+sign;
-export const ROOM_USES=Object.freeze(['common','bedroom','bathroom']);
+export const ROOM_USES=Object.freeze(['common','bedroom','bathroom','kitchen']);
 export function dividerBetween(a,b){
  if(!a||!b||a.y!==b.y)return undefined;
  if(a.z===b.z&&Math.abs(a.x-b.x)===1)return (a.x<b.x?a:b).dividers?.x;

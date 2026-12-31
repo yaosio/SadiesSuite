@@ -2,7 +2,7 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.3
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.4
 
 Choose one of four brushes (Building, Path, Garden, Erase). Tap to place a building piece; nearby buildings follow the local angle of a street, and dragging from a house deliberately extends it in its own straight local frame. Tap a roof to add a floor. Paint continuous paths and gardens directly under your finger. New and reoriented objects spring into place. Pinch closer to a house to gradually fade its roof and front walls, revealing the real rooms in the same world. Furniture now follows room purpose, walls, clear doorways and connected circulation instead of arbitrary item placement. Use the contextual floor arrows when looking inside a multi-storey house. Erase removes individual building pieces (top first), paths and garden objects. Undo reverses the whole gesture. Previous direct towns migrate in place. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 

@@ -15,7 +15,7 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.12.3');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.12.4');
  await page.evaluate(()=>{const c=document.querySelector('#town');window.peakAnimation=0;window.animationFrames=0;window.fadeFrames=[];new MutationObserver(()=>{const a=Number(c.dataset.animations);window.peakAnimation=Math.max(window.peakAnimation,a);if(a)window.animationFrames++;window.fadeFrames.push(Number(c.dataset.interiorFade))}).observe(c,{attributes:true,attributeFilter:['data-animations','data-interior-fade']})});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v2')));
@@ -49,6 +49,16 @@ try{
  assert.equal(await page.locator('#inside-controls').isVisible(),false);assert.equal(await page.locator('#town-controls').isVisible(),true);
  assert.deepEqual(await read(),grown);await page.screenshot({path:resolve(root,'test-results/direct-interior.png')});
  const seen=await page.evaluate(()=>window.fadeFrames);assert.ok(seen.some(a=>a>.05&&a<.9)&&seen.some(a=>a>.95),'intermediate and full reveal observed');
+ // A one-finger interior drag pans instead of trying to place another room.
+ const beforePan=JSON.parse(await page.locator('#town').getAttribute('data-view'));
+ await swipe([[195,455],[215,455],[235,455],[255,455]]);
+ await page.waitForFunction(v=>Math.hypot(JSON.parse(document.querySelector('#town').dataset.view).target[0]-v.target[0],JSON.parse(document.querySelector('#town').dataset.view).target[1]-v.target[1])>.2,beforePan);
+ const afterPan=JSON.parse(await page.locator('#town').getAttribute('data-view'));assert.equal(afterPan.zoom,beforePan.zoom);assert.deepEqual(await read(),grown);
+ // Translate both fingers by the same distance, including the native
+ // sequential pointer updates. No pinch recenter should cancel the pan.
+ await touch('touchStart',[[125,440,1],[265,440,2]]);await touch('touchMove',[[105,457,1],[245,457,2]]);await touch('touchEnd',[]);
+ const afterTwo=JSON.parse(await page.locator('#town').getAttribute('data-view'));assert.ok(Math.hypot(afterTwo.target[0]-afterPan.target[0],afterTwo.target[1]-afterPan.target[1])>.12);assert.deepEqual(await read(),grown);
+
  await touch('touchStart',pin(145));await touch('touchMove',pin(55));await touch('touchEnd',[]);await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
  assert.deepEqual(await read(),grown);
  console.log('Actual pinch: intermediate transparency, full in-place interior, zoom-out back to opaque; no model mutation.');

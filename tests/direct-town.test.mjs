@@ -89,3 +89,9 @@ test('a curved street guides separate pieces while an explicit extension preserv
  const a=homes[0],t=directPlacement(a),target=a.anchor.map((v,i)=>v+t.right[i]*-2.5);
  const extended=stroke(e,'building',a.anchor,target,{houseId:a.id});assert.equal(extended.places.length,3);assert.equal(extended.places[0].cells.length,2);assert.equal(extended.places[0].yaw,a.yaw);
 });
+
+test('an actual side wall tap and a touch near an occupied cell edge add one connected room',()=>{
+ const e=createDirectEditor(emptyDirectPlan(1)),first=tap(e,'building',[0,0]),p=first.places[0];
+ const a=stroke(e,'building',[1.24,0],null,{houseId:p.id,cell:[0,0],face:{axis:0,sign:1}});assert.equal(a.places[0].cells.length,2);assert.equal(a.places.length,1);
+ e.replace(first);const b=tap(e,'building',[1.20,0]);assert.equal(b.places[0].cells.length,2);assert.equal(b.places.length,1);
+});

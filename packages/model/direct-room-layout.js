@@ -55,12 +55,13 @@ function groundProgram(group,entry){
   const options=remaining.filter(c=>c!==root).map(c=>({c,core:remaining.filter(v=>v!==c)})).filter(({c,core})=>connected(core)&&touches([c],core)&&privateRooms.every(r=>touches(r.cells,core)));
   // Bedrooms prefer quiet back rooms; bathroom prefers an exterior leaf
   // near the rest of the home but cannot become the only route to a bed.
-  options.sort((a,b)=>use==='bathroom'?distance(a.c)-distance(b.c)||a.c.z-b.c.z||a.c.x-b.c.x:distance(b.c)-distance(a.c)||a.c.z-b.c.z||a.c.x-b.c.x);
+  options.sort((a,b)=>use!=='bedroom'?distance(a.c)-distance(b.c)||a.c.z-b.c.z||a.c.x-b.c.x:distance(b.c)-distance(a.c)||a.c.z-b.c.z||a.c.x-b.c.x);
   if(!options.length)return false;
   const {c,core}=options[0];remaining.splice(0,remaining.length,...core);privateRooms.push({use,cells:[c]});return true;
  }
  if(n>=2)take('bedroom');
- if(n>=4)take('bathroom');
+ if(n>=4)take('kitchen');
+ if(n>=5)take('bathroom');
  if(n>=6)take('bedroom');
  if(n>=10)take('bedroom');
  const groups=[{use:'common',cells:remaining},...privateRooms],membership=new Map();

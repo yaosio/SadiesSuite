@@ -1,11 +1,11 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.10.4';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
 import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
 import {HOUSE_STYLES} from './house-styles.js?v=0.10.4';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.3';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
 import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.10.4';
 import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.10.4';
@@ -91,6 +91,7 @@ export function townRecipe(input){
  const roofs=[{color:'azure',material:'paint',tint:'#3f878c'},{color:'coral',material:'paint',tint:'#b75f50'},{color:'plum',material:'paint',tint:'#8973a3'},{color:'sage',material:'paint',tint:'#62936d'}];
  const roomFloor=(c,legacy)=>c.kit!==5?legacy:
    c.roomUse==='bathroom'?{color:'azure',material:'mosaic',tint:'#c3dce0'}:
+   c.roomUse==='kitchen'?{color:'cream',material:'tile',tint:'#e9dbc0'}:
    c.roomUse==='bedroom'?{color:'cream',material:'timber',tint:'#d8c5b1'}:
    {color:'wood',material:'timber',tint:'#d6ad83'};
  const trim={color:'wood',material:'timber',tint:'#b88d60'},glass={color:'azure',material:'paint',tint:'#82c6db'},door={color:'azure',material:'paint',tint:'#427982'};

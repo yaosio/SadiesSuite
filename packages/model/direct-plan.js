@@ -2,7 +2,7 @@
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
 import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.12.1';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.12.3';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.12.4';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:36,maxFloors:5,maxRecords:4000});
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
@@ -223,21 +223,31 @@ export function createDirectEditorInternal(initial,validateHouse){
   return false;
  }
  function stampHouse(point){
-  if(!validPoint(point)||s.houseAt(point))return false;
-  const candidates=[],near=s.nearestPath(point,NEAR_PATH,true),desired=near?pathYaw(point,near):null,explicit=stroke.house&&dist(stroke.start,point)>.25;
+  if(!validPoint(point))return false;
+  const candidates=[],near=s.nearestPath(point,NEAR_PATH,true),desired=near?pathYaw(point,near):null,explicit=stroke.house&&dist(stroke.start,point)>.25,occupied=s.houseAt(point);
   for(const p of s.nearHouses(point,4)){
-   const local=directLocal(p,point),c=local.map(v=>Math.round(v/CELL)),d=dist(local,mul(c,CELL)),keys=s.houseCells.get(p.id);
-   if(d<=1.05&&cellOK(c)&&!keys.has(key(c))&&delta4.some(v=>keys.has(key(add(v,c)))))candidates.push({p,c,d});
+   const local=directLocal(p,point),keys=s.houseCells.get(p.id),seen=new Set();
+   for(const own of p.cells)for(const delta of delta4){
+    const c=add(own,delta),k=key(c);if(seen.has(k)||keys.has(k)||!cellOK(c))continue;seen.add(k);
+    const d=dist(local,mul(c,CELL));
+    // A touch just outside a wall may round into the existing room.
+    // Search the actual neighboring cells instead of the one rounded slot.
+    if(d<=1.62&&(!occupied||occupied===p.id))candidates.push({p,c,d});
+   }
   }
   candidates.sort((a,b)=>Number(b.p.id===stroke.house)-Number(a.p.id===stroke.house)||a.d-b.d);
   const angle=(p,y)=>Math.abs(Math.atan2(Math.sin(p.yaw-y),Math.cos(p.yaw-y)));
-  // A deliberate extension from a house retains its local frame. Along
-  // a curve prefer a separate piece aligned to the current path tangent.
   for(const {p,c} of candidates)if((explicit&&p.id===stroke.house||!explicit&&(desired===null||angle(p,desired)<.24))&&s.extendHouse(p.id,c))return true;
-  if(explicit)return false;
+  if(explicit||occupied)return false;
   if(newHouse(point,dist(stroke.start,stroke.last)>.2?sub(stroke.last,stroke.start):null))return true;
-  for(const {p,c,d} of candidates)if(d<.45&&(desired===null||angle(p,desired)<.24)&&s.extendHouse(p.id,c))return true;
+  for(const {p,c,d} of candidates)if(d<.85&&(desired===null||angle(p,desired)<.24)&&s.extendHouse(p.id,c))return true;
   return false;
+ }
+ function tapWall(hit){
+  const p=s.byId.get(hit?.houseId),f=hit?.face;
+  if(!p||p.kind!=='house'||!f||![0,2].includes(f.axis)||![-1,1].includes(f.sign))return false;
+  const next=add(hit.cell,f.axis===0?[f.sign,0]:[0,f.sign]);
+  return !!s.extendHouse(p.id,next);
  }
  function connectNearbyHouses(newRoads){
   if(!newRoads.length)return;
@@ -322,10 +332,10 @@ export function createDirectEditorInternal(initial,validateHouse){
  const spacing=()=>stroke?.brush==='garden'?1.35:stroke?.brush==='path'?1.55:stroke?.brush==='erase'?.72:.85;
  return Object.freeze({
   snapshot:()=>plan,
-  begin(brush,point,{houseId=null,cell=null,roof=false}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
+  begin(brush,point,{houseId=null,cell=null,face=null,roof=false}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
    const requested=s.byId.get(houseId),requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
-   stroke={brush,hit:houseId&&cellOK(cell)?{houseId,cell,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
+   stroke={brush,hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
   extend(point){if(!stroke||!validPoint(point))return plan;if(stroke.brush==='building'){stroke.last=[...point];return plan}let a=stroke.last,delta=sub(point,a),length=norm(delta);
@@ -333,7 +343,7 @@ export function createDirectEditorInternal(initial,validateHouse){
    stroke.remaining=Math.max(EPS,stroke.remaining-length);stroke.last=[...point];return sync()
   },
   end({tap=false}={}){if(stroke){
-   if(stroke.brush==='building'){if(tap&&stroke.hit?.roof&&s.byId.get(stroke.hit.houseId)?.kind==='house')s.addFloor(stroke.hit.houseId,stroke.hit.cell);else stampHouse(stroke.last)}
+   if(stroke.brush==='building'){if(tap&&stroke.hit?.roof&&s.byId.get(stroke.hit.houseId)?.kind==='house')s.addFloor(stroke.hit.houseId,stroke.hit.cell);else if(!(tap&&stroke.hit?.face&&tapWall(stroke.hit)))stampHouse(stroke.last)}
    else{
     const moved=dist(stroke.sample,stroke.last);
     if(moved>=.36)step(q(stroke.sample),q(stroke.last));
