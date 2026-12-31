@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.30: exact mesh reuse across procedural town edits.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.31: a shareable editable storybook village sample.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -45,3 +45,5 @@ This is an independent project. The original Sadie's Clubhouse is untouched.
 Each asset is a separate versioned JSON descriptor in [content/household/](content/household/). It specifies local parts, material roles, artwork and actual horizontal support spots. Run `npm run assets:build` after changing or adding a descriptor; `npm run check` rejects a stale generated catalog or invalid assets. The shared model API `buildHouseholdObject(id, finishes)` instantiates an ordinary, editable Workshop document and returns the object's support surfaces. Toy Room recipes compose these same assets; future apps can consume the API without importing the toy UI.
 
 More reusable content examples: [Sadie's bathroom](content/examples/sadies-bathroom.sadie.txt) is an ordinary Workshop project assembled from bathtub, toilet, vanity, standing mirror and bath-mat catalog objects. The tub is a genuine hollow assembly. It is an asset example, not yet an automatically generated Toy bathroom.
+
+**[Explore the storybook village example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=storybook)** — a separate editable sample town with linked streets, houses, gardens and furnished rooms. It has independent browser saves and never replaces the normal Toy Town. The source layout and editable Workshop file are in content/examples; regenerate with tools/build-storybook-village.mjs.

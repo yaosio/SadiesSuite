@@ -1,0 +1,979 @@
+{
+  "version": 1,
+  "cells": [
+    {
+      "x": 0,
+      "z": -7,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305397760_0_-6_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -6,
+      "y": 0,
+      "color": "sage",
+      "seed": 305405679,
+      "house": "street305397760_0_-6_h0",
+      "style": "townhouse",
+      "roomUse": "common",
+      "entry": "0:1",
+      "decorTheme": 3,
+      "zones": [
+        {
+          "kind": "living",
+          "x": -0.302,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 17484442
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": -6,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305397760_0_-6_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": -6,
+      "y": 0,
+      "color": "cream",
+      "seed": 305413598,
+      "house": "street305397760_0_-6_h1",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "0:-1",
+      "decorTheme": 0,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.288,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 1233459809
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -5,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 305415391,
+      "house": "street305399553_-5_-4_h1",
+      "style": "cottage",
+      "roomUse": "common",
+      "entry": "2:1",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.247,
+          "z": -0.287,
+          "turn": 3,
+          "seed": 3947238922
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 305415388,
+      "house": "street305399553_-5_-4_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -5,
+      "y": 0,
+      "color": "sage",
+      "seed": 305405677,
+      "house": "street305397760_0_-6_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305397760_0_-6_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 305413596,
+      "house": "street305397760_0_-6_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 5,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414879,
+      "house": "street305399041_5_-4_h1",
+      "style": "townhouse",
+      "roomUse": "common",
+      "entry": "2:1",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.247,
+          "z": -0.287,
+          "turn": 3,
+          "seed": 2056045578
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 6,
+      "z": -5,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414876,
+      "house": "street305399041_5_-4_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -6,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399553_-5_-4_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -5,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399553_-5_-4_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -4,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399553_-5_-4_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -3,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_-3_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -2,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_-2_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_-1_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398016_0_-3_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_1_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 2,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_2_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 3,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_3_-4",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 4,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399041_5_-4_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 5,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399041_5_-4_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 6,
+      "z": -4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305399041_5_-4_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -5,
+      "z": -3,
+      "y": 0,
+      "color": "coral",
+      "seed": 305407472,
+      "house": "street305399553_-5_-4_h0",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "2:-1",
+      "decorTheme": 2,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.247,
+          "z": 0.302,
+          "turn": 3,
+          "seed": 2731263555
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -4,
+      "z": -3,
+      "y": 0,
+      "color": "coral",
+      "seed": 305407473,
+      "house": "street305399553_-5_-4_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -3,
+      "y": 0,
+      "color": "cream",
+      "seed": 305405935,
+      "house": "street305398016_0_-3_h0",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "0:1",
+      "decorTheme": 3,
+      "zones": [
+        {
+          "kind": "living",
+          "x": -0.302,
+          "z": 0.248,
+          "turn": 2,
+          "seed": 963081114
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": -3,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398016_0_-3_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": -3,
+      "y": 0,
+      "color": "sage",
+      "seed": 305413854,
+      "house": "street305398016_0_-3_h1",
+      "style": "cottage",
+      "roomUse": "common",
+      "entry": "0:-1",
+      "decorTheme": 0,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.288,
+          "z": 0.248,
+          "turn": 2,
+          "seed": 2179056481
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "z": -3,
+      "y": 0,
+      "color": "azure",
+      "seed": 305406960,
+      "house": "street305399041_5_-4_h0",
+      "style": "cottage",
+      "roomUse": "common",
+      "entry": "2:-1",
+      "decorTheme": 2,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.247,
+          "z": 0.302,
+          "turn": 3,
+          "seed": 840070211
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 6,
+      "z": -3,
+      "y": 0,
+      "color": "azure",
+      "seed": 305406961,
+      "house": "street305399041_5_-4_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -2,
+      "y": 0,
+      "color": "cream",
+      "seed": 305405933,
+      "house": "street305398016_0_-3_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": -2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398016_0_-3_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": -2,
+      "y": 0,
+      "color": "sage",
+      "seed": 305413852,
+      "house": "street305398016_0_-3_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": -1,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398272_0_0_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 2,
+      "z": -1,
+      "y": 0,
+      "color": "sage",
+      "seed": 3,
+      "house": "park_2_-1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -2,
+      "z": 0,
+      "y": 0,
+      "color": "sage",
+      "seed": 2,
+      "house": "park_-2_0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": 0,
+      "y": 0,
+      "color": "azure",
+      "seed": 305406191,
+      "house": "street305398272_0_0_h0",
+      "style": "cottage",
+      "roomUse": "common",
+      "entry": "0:1",
+      "decorTheme": 3,
+      "zones": [
+        {
+          "kind": "living",
+          "x": -0.302,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 1908677786
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": 0,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398272_0_0_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 0,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414110,
+      "house": "street305398272_0_0_h1",
+      "style": "townhouse",
+      "roomUse": "common",
+      "entry": "0:-1",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.288,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 3124653153
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 3,
+      "z": 0,
+      "y": 0,
+      "color": "plum",
+      "seed": 118493474,
+      "house": "villa_square",
+      "style": "villa",
+      "roomUse": "bathroom",
+      "entry": null,
+      "dividers": {
+        "x": "door",
+        "z": "wall"
+      },
+      "decorTheme": 1,
+      "zones": [
+        {
+          "kind": "bathroom",
+          "x": 0,
+          "z": 0.037,
+          "turn": 1,
+          "seed": 1097859653
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "z": 0,
+      "y": 0,
+      "color": "plum",
+      "seed": 118493474,
+      "house": "villa_square",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": null,
+      "decorTheme": 0,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.228,
+          "z": 0,
+          "turn": 2,
+          "seed": 1831498943
+        },
+        {
+          "kind": "kitchen",
+          "x": 0,
+          "z": 1.635,
+          "turn": 0,
+          "seed": 415365906
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "z": 1,
+      "y": 0,
+      "color": "azure",
+      "seed": 305406189,
+      "house": "street305398272_0_0_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": 1,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398272_0_0_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 1,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414108,
+      "house": "street305398272_0_0_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 3,
+      "z": 1,
+      "y": 0,
+      "color": "plum",
+      "seed": 118493474,
+      "house": "villa_square",
+      "style": "villa",
+      "roomUse": "bedroom",
+      "entry": null,
+      "dividers": {
+        "x": "door"
+      },
+      "decorTheme": 1,
+      "zones": [
+        {
+          "kind": "bedroom",
+          "x": -0.212,
+          "z": 0,
+          "turn": 1,
+          "seed": 3030699107
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 4,
+      "z": 1,
+      "y": 0,
+      "color": "plum",
+      "seed": 118493474,
+      "house": "villa_square",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "2:1",
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": 2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398528_0_3_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_1_2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 2,
+      "z": 2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_2_2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 3,
+      "z": 2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_3_2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 4,
+      "z": 2,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "road_4_2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": 3,
+      "y": 0,
+      "color": "coral",
+      "seed": 305406447,
+      "house": "street305398528_0_3_h0",
+      "style": "townhouse",
+      "roomUse": "common",
+      "entry": "0:1",
+      "decorTheme": 2,
+      "zones": [
+        {
+          "kind": "living",
+          "x": -0.302,
+          "z": 0.248,
+          "turn": 2,
+          "seed": 2854274458
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": 3,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398528_0_3_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 3,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414366,
+      "house": "street305398528_0_3_h1",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "0:-1",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.288,
+          "z": 0.248,
+          "turn": 2,
+          "seed": 4070249825
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -2,
+      "z": 4,
+      "y": 0,
+      "color": "sage",
+      "seed": 1,
+      "house": "park_-2_4",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": 4,
+      "y": 0,
+      "color": "coral",
+      "seed": 305406445,
+      "house": "street305398528_0_3_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": 4,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398528_0_3_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 4,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414364,
+      "house": "street305398528_0_3_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 2,
+      "z": 4,
+      "y": 0,
+      "color": "sage",
+      "seed": 0,
+      "house": "park_2_4",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": 5,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398784_0_6_p0",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": 6,
+      "y": 0,
+      "color": "ochre",
+      "seed": 305406703,
+      "house": "street305398784_0_6_h0",
+      "style": "villa",
+      "roomUse": "common",
+      "entry": "0:1",
+      "decorTheme": 2,
+      "zones": [
+        {
+          "kind": "living",
+          "x": -0.302,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 3799871130
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 0,
+      "z": 6,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398784_0_6_p1",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 6,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414622,
+      "house": "street305398784_0_6_h1",
+      "style": "cottage",
+      "roomUse": "common",
+      "entry": "0:-1",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "living",
+          "x": 0.288,
+          "z": 0.247,
+          "turn": 2,
+          "seed": 720879201
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "z": 7,
+      "y": 0,
+      "color": "ochre",
+      "seed": 305406701,
+      "house": "street305398784_0_6_g0",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": 0,
+      "z": 7,
+      "y": 0,
+      "color": "cream",
+      "seed": 0,
+      "house": "street305398784_0_6_p2",
+      "kind": "path",
+      "kit": 3
+    },
+    {
+      "x": 1,
+      "z": 7,
+      "y": 0,
+      "color": "cream",
+      "seed": 305414620,
+      "house": "street305398784_0_6_g1",
+      "kind": "garden",
+      "kit": 3
+    },
+    {
+      "x": -1,
+      "z": -6,
+      "y": 1,
+      "color": "sage",
+      "seed": 305405679,
+      "house": "street305397760_0_-6_h0",
+      "style": "townhouse",
+      "roomUse": "bedroom",
+      "decorTheme": 3,
+      "zones": [
+        {
+          "kind": "bedroom",
+          "x": 0,
+          "z": 0,
+          "turn": 0,
+          "seed": 17484442
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 5,
+      "z": -5,
+      "y": 1,
+      "color": "cream",
+      "seed": 305414879,
+      "house": "street305399041_5_-4_h1",
+      "style": "townhouse",
+      "roomUse": "bedroom",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "bedroom",
+          "x": 0,
+          "z": 0,
+          "turn": 0,
+          "seed": 2056045578
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": 1,
+      "z": 0,
+      "y": 1,
+      "color": "cream",
+      "seed": 305414110,
+      "house": "street305398272_0_0_h1",
+      "style": "townhouse",
+      "roomUse": "bedroom",
+      "decorTheme": 4,
+      "zones": [
+        {
+          "kind": "bedroom",
+          "x": 0,
+          "z": 0,
+          "turn": 3,
+          "seed": 3124653153
+        }
+      ],
+      "kit": 2
+    },
+    {
+      "x": -1,
+      "z": 3,
+      "y": 1,
+      "color": "coral",
+      "seed": 305406447,
+      "house": "street305398528_0_3_h0",
+      "style": "townhouse",
+      "roomUse": "bedroom",
+      "decorTheme": 2,
+      "zones": [
+        {
+          "kind": "bedroom",
+          "x": 0,
+          "z": 0,
+          "turn": 0,
+          "seed": 2854274458
+        }
+      ],
+      "kit": 2
+    }
+  ]
+}
