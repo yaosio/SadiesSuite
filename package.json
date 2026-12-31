@@ -19,7 +19,8 @@
     "check:direct-scale": "node tools/direct-scale-browser.mjs",
     "example:direct-town": "node tools/build-direct-town.mjs",
     "check:direct-furnishing": "node tools/direct-furnishing-browser.mjs",
-    "check:direct-shape": "node tools/direct-shape-browser.mjs"
+    "check:direct-shape": "node tools/direct-shape-browser.mjs",
+    "check:direct-midzoom": "node tools/direct-midzoom-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

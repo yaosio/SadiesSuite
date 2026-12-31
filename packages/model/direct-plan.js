@@ -34,6 +34,10 @@ export function emptyDirectPlan(seed=1){
 }
 export function directRoomRect(p,c,clearance=false){const k=bendOf(p),[x,z]=mul(c,CELL),[hx,hz]=clearance?[1.5,1.72]:[CELL/2,CELL/2];return warpedRect(p,x-hx,x+hx,z-hz,z+hz,k*x)}
 export const directTop=(p,c)=>Math.max(0,...(p.upper??[]).filter(v=>v[0]===c[0]&&v[1]===c[1]).map(v=>v[2]));
+export function directRoofCellAt(p,point,level){
+ const cells=p.cells.filter(c=>directTop(p,c)===level),choices=cells.length?cells:p.cells;
+ return choices.reduce((a,b)=>dist(mul(a,CELL),point)<=dist(mul(b,CELL),point)?a:b)
+}
 export const directLevels=p=>p.kind==='house'?1+Math.max(0,...(p.upper??[]).map(c=>c[2])):0;
 export function directPlacement(p){
  const {right,front}=basis(p.yaw);
@@ -167,7 +171,7 @@ export function loadDirectPlanInternal(input,validateHouse){return checkedDirect
 // A local house can only grow from its actual connected footprint; another
 // house never gets absorbed just because its neighbor was brushed.
 export function createDirectEditorInternal(initial,validateHouse){
- let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records;
+ let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records,lastOutcome=null;
  const rebuild=next=>{s=checkedDirectState(next,validateHouse);plan=s.snapshot();syncedRecords=s.budget.records;stroke=null;return plan};
  function sync(){if(s.budget.records!==syncedRecords){plan=s.snapshot();syncedRecords=s.budget.records}return plan}
  function along(point,heading){
@@ -192,6 +196,7 @@ export function createDirectEditorInternal(initial,validateHouse){
    if(fresh&&n.distance<2.15)candidate.anchor=q(sub(n.point,mul(toward,2.15)));
    const door=directDoor(candidate),direction=norm(sub(n.point,directPlacement(candidate).center))>EPS?normalizeYaw(candidate.yaw+Math.atan2(toward[0],toward[1])-Math.atan2(door.front[0],door.front[1])):candidate.yaw;
    candidate.yaw=direction;
+   if(!fresh){const shifted=directPlacement(candidate).center;candidate.anchor=q(add(candidate.anchor,sub(reference,shifted)))}
   }
   if(fresh&&!s.canHouse(candidate))return false;
   const door=directDoor(candidate),target=closest(door.approach,n.road.a,n.road.b).point,delta=sub(target,door.approach),length=norm(delta);
@@ -235,16 +240,26 @@ export function createDirectEditorInternal(initial,validateHouse){
   k=round(k);const fixed=world(p,pivot[0],pivot[1]),yaw=normalizeYaw(p.yaw+(bendOf(p)-k)*pivot[0]),{bend,...base}=p,v={...base,yaw,anchor:[0,0],...(Math.abs(k)>1e-6?{bend:k}:{})};
   v.anchor=q(sub(fixed,world(v,pivot[0],pivot[1])));return v;
  }
- function extendTowardPath(p,c,desired,point){
-  const cells=sortedCells([...p.cells,c]),delta=normalizeYaw(desired-directCellYaw(p,c));
-  if(Math.abs(delta)<.07)return !!s.extendHouse(p.id,c);
+ function curveToFrontage(p,cells,c,desired,point){
+  const delta=normalizeYaw(desired-directCellYaw(p,c));
+  if(Math.abs(delta)<.07)return {...p,cells};
   const door=p.link?directDoor(p):null,pivot=door?directLocal(p,door.approach):[0,0],lever=c[0]*CELL-pivot[0];
-  if(Math.abs(lever)<1.2)return false;
-  const k=bendOf(p)+delta/lever;if(!arcSafe(cells,k))return false;
+  if(Math.abs(lever)<1.2)return null;
+  const k=bendOf(p)+delta/lever;if(!arcSafe(cells,k))return null;
   const next={...reshapeFrame(p,k,pivot),cells};
-  if(door){const updated=directDoor(next);next.anchor=q(add(next.anchor,sub(door.approach,updated.approach)))}
-  if(!arcSafe(cells,bendOf(next))||dist(world(next,c[0]*CELL,c[1]*CELL),point)>1.9||Math.abs(normalizeYaw(directCellYaw(next,c)-desired))>.09)return false;
+  if(door&&entryExposed(next)){const updated=directDoor(next);next.anchor=q(add(next.anchor,sub(door.approach,updated.approach)))}
+  if(!arcSafe(cells,bendOf(next))||dist(world(next,c[0]*CELL,c[1]*CELL),point)>1.9||Math.abs(normalizeYaw(directCellYaw(next,c)-desired))>.09)return null;
+  return next;
+ }
+ function extendTowardPath(p,c,desired,point){
+  const cells=sortedCells([...p.cells,c]),next=curveToFrontage(p,cells,c,desired,point);if(!next)return false;
+  if(bendOf(next)===bendOf(p)&&next.yaw===p.yaw)return !!s.extendHouse(p.id,c);
   return commitCandidate(withPlace(s.snapshot(),next));
+ }
+ function guidedExtension(p,c){
+  const point=world(p,c[0]*CELL,c[1]*CELL),n=s.nearestPath(point,NEAR_PATH,true);
+  if(n&&extendTowardPath(p,c,pathYaw(point,n),point))return true;
+  if(s.extendHouse(p.id,c)){if(n&&Math.abs(normalizeYaw(pathYaw(point,n)-directCellYaw(p,c)))>.12)lastOutcome='Kept straight: the curved piece would not fit.';return true}return false
  }
  function stampHouse(point){
   if(!validPoint(point))return false;
@@ -260,9 +275,10 @@ export function createDirectEditorInternal(initial,validateHouse){
    }
   }
   candidates.sort((a,b)=>Number(b.p.id===stroke.house)-Number(a.p.id===stroke.house)||a.d-b.d);
-  for(const {p,c} of candidates){
-   if(explicit&&p.id===stroke.house){if(s.extendHouse(p.id,c))return true;continue}
+  for(const {p,c,d} of candidates){
+   if(explicit&&p.id===stroke.house){if(guidedExtension(p,c))return true;continue}
    if(!explicit&&(desired===null?s.extendHouse(p.id,c):extendTowardPath(p,c,desired,point)))return true;
+   if(!explicit&&desired!==null&&p.link&&d<.6&&s.extendHouse(p.id,c)){lastOutcome='Kept straight: the curved piece would not fit.';return true}
   }
   if(explicit||occupied)return false;
   if(newHouse(point,dist(stroke.start,stroke.last)>.2?sub(stroke.last,stroke.start):null))return true;
@@ -273,20 +289,23 @@ export function createDirectEditorInternal(initial,validateHouse){
   const p=s.byId.get(hit?.houseId),f=hit?.face;
   if(!p||p.kind!=='house'||!f||![0,2].includes(f.axis)||![-1,1].includes(f.sign))return false;
   const next=add(hit.cell,f.axis===0?[f.sign,0]:[0,f.sign]);
-  return !!s.extendHouse(p.id,next);
+  return guidedExtension(p,next);
  }
  function connectNearbyHouses(newRoads){
   if(!newRoads.length)return;
-  const eligible=s.housesNearRoads(newRoads).map(p=>p.id);
-  for(const id of eligible){const p=s.byId.get(id);if(!p||p.link)continue;
-   // Earlier direct-version houses can already face a road despite not
-   // having a saved binding. Preserve that choice, and if space permits
-   // finish its missing approach rather than turning toward a new road.
+  const eligible=s.housesNearRoads(newRoads).map(p=>p.id),messages=[];
+  for(const id of eligible){const p=s.byId.get(id);if(!p)continue;
+   const centers=p.cells.map(c=>world(p,c[0]*CELL,c[1]*CELL)),nearby=centers.map(c=>pathNear(c,newRoads)).filter(Boolean).sort((a,b)=>a.distance-b.distance),n=nearby[0];if(!n)continue;
+   const close=centers.some(c=>dist(stroke.last,c)<4.5);
+   if(p.link){if(close&&stroke.pathHouse!==id)messages.push('That house already has a path.');continue}
    const previous=alignedPath(p,stroke.prior.roads),base=s.snapshot();
-   if(previous){if(previous.distance>.65)attachPath(base,p,previous,{turn:false});continue}
-   const n=pathNear(directPlacement(p).center,newRoads);if(!n)continue;
-   if(!attachPath(base,p,n))attachPath(base,p,n,{turn:false});
+   if(previous){if(attachPath(base,p,previous,{turn:false})){if(close)messages.push('Connected at its existing entrance.');continue}}
+   const atDoor=alignedPath(p,newRoads);if(atDoor&&atDoor.distance<=.65&&attachPath(base,p,atDoor,{turn:false}))continue;
+   if(attachPath(base,p,n))continue;
+   if(attachPath(base,p,n,{turn:false})){if(close)messages.push('Connected at its existing angle.');continue}
+   if(close)messages.push('Not enough clear space to turn and connect.');
   }
+  if(messages.length)lastOutcome=messages.at(-1);
  }
  function connectedComponents(cells){
   const map=new Map(cells.map(c=>[key(c),c])),seen=new Set(),parts=[];
@@ -356,42 +375,53 @@ export function createDirectEditorInternal(initial,validateHouse){
    sh.detached={base:{...candidate,roads:Object.freeze(candidate.roads.map(r=>Object.isFrozen(r)?r:freezeRoad(r)))},excluded,local}
   }return sh.detached
  }
- function acceptShape(next,detached=false){
+ function acceptShape(next,detached=false,dry=false){
   const sh=stroke.shape,{base,excluded,local}=shapeBase(detached),original=sh.house;
   if(detached)next=clearLink(next);
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
-  if(current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
+  if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
   if(!upperOK(v)||!arcSafe(v.cells,bendOf(v))||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canHouse(v,excluded)||!validateHouse(v))return false;
   if(v.link){const r=s.roadIds.get(v.link);if(!r||excluded?.has(v.link)||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
   const proposed={...base,places:Object.freeze(places)};
-  if(local){plan=Object.freeze(proposed);return true}
+  if(local){if(!dry)plan=Object.freeze(proposed);return true}
   // Exceptional dependency changes use the complete validator, but even
   // then retain the original committed index until the gesture ends.
-  try{plan=checkedDirectState(proposed,validateHouse).snapshot();return true}
+  try{const checked=checkedDirectState(proposed,validateHouse).snapshot();if(!dry)plan=checked;return true}
   catch(e){if(/Invalid town path|Invalid or overlapping town house|Invalid or overlapping garden|Linked house entrance/.test(e.message))return false;throw e}
  }
- function shapePreview(next){
+ function shapePreview(next,dry=false){
   const original=stroke.shape.house;
   if(!arcSafe(next.cells,bendOf(next))||next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms||!connected(next.cells)||!next.cells.every(cellOK)||!validPoint(next.anchor))return false;
   if(original.link){
    const r=s.roadIds.get(original.link),d=entryExposed(next)?directDoor(next):null;
-   if(!d||!r||closest(d.approach,r.a,r.b).distance>.65+EPS)return acceptShape(next,true);
+   if(!d||!r||closest(d.approach,r.a,r.b).distance>.65+EPS)return acceptShape(next,true,dry);
   }
-  if(acceptShape(next))return true;
+  if(acceptShape(next,false,dry))return true;
   // A still-near old automatic approach may itself obstruct the move.
-  if(original.link&&next.link)return acceptShape(next,true);
+  if(original.link&&next.link)return acceptShape(next,true,dry);
   return false;
  }
+ function pullStrip(p,edge){
+  const a=edge.axis,b=1-a,sign=edge.sign,keys=new Set(p.cells.map(key)),boundary=edge.cell?.[a]??sign*Math.max(...p.cells.map(c=>c[a]*sign));
+  const exposed=p.cells.filter(c=>c[a]===boundary&&!keys.has(key(c.map((v,i)=>i===a?v+sign:v))));
+  if(!edge.cell)return {boundary,strip:exposed};
+  if(!exposed.some(c=>key(c)===key(edge.cell)))return null;
+  const map=new Map(exposed.map(c=>[c[b],c])),strip=[edge.cell];
+  for(const d of [-1,1])for(let i=edge.cell[b]+d;map.has(i);i+=d)strip.push(map.get(i));
+  return {boundary,strip};
+ }
  function stretchHouse(p,edge,count){
-  const axis=edge.axis,sign=edge.sign,cells=p.cells.map(c=>[...c]);let upper=[...(p.upper??[])];
-  if(count>0)for(let i=0;i<count;i++){
-   const extreme=sign*Math.max(...cells.map(c=>c[axis]*sign)),strip=cells.filter(c=>c[axis]===extreme);
-   for(const c of strip){const v=[...c];v[axis]+=sign;if(!cellOK(v))return null;cells.push(v)}
+  const axis=edge.axis,sign=edge.sign,cells=p.cells.map(c=>[...c]),run=pullStrip(p,edge);let upper=[...(p.upper??[])];
+  if(!run||!run.strip.length)return null;
+  const {boundary,strip}=run;
+
+  if(count>0)for(let i=1;i<=count;i++){
+   const keys=new Set(cells.map(key));for(const c of strip){const v=[...c];v[axis]+=sign*i;if(!cellOK(v)||keys.has(key(v)))return null;cells.push(v)}
    if(cells.length+upper.length>DIRECT_LIMITS.maxRooms)return null;
   }else for(let i=0;i< -count;i++){
-   if(cells.length<=1)return null;const extreme=sign*Math.max(...cells.map(c=>c[axis]*sign)),keep=cells.filter(c=>c[axis]!==extreme);if(!keep.length||!connected(keep))return null;cells.splice(0,cells.length,...keep);
+   if(cells.length<=1)return null;const kill=new Set(strip.map(c=>key(c.map((v,j)=>j===axis?v-sign*i:v)))),keep=cells.filter(c=>!kill.has(key(c)));if(!keep.length||keep.length===cells.length||!connected(keep))return null;cells.splice(0,cells.length,...keep);
    const keys=new Set(cells.map(key));upper=upper.filter(c=>keys.has(key(c.slice(0,2))));
   }
   let v={...p,cells:sortedCells(cells),upper};if(p.entry&&!entryExposed(v))v=clearLink(v);return v
@@ -418,18 +448,41 @@ export function createDirectEditorInternal(initial,validateHouse){
    const next=reshapeFrame(p,oldK+(k-oldK)*t,pivot);if(shapePreview(next))return true;
   }return false
  }
+ function guidedStretch(p,edge,n,dry=false){
+  const next=stretchHouse(p,edge,n);if(!next)return false;let blockedCurve=false;
+  if(n>0&&edge.axis===0){
+   const strip=pullStrip(p,edge)?.strip??[],pointCell=strip[Math.floor(strip.length/2)]?.map((v,i)=>i===0?v+edge.sign*n:v);
+   if(pointCell){const point=world(p,pointCell[0]*CELL,pointCell[1]*CELL),road=s.nearestPath(point,NEAR_PATH,true);
+    if(road){const desired=pathYaw(point,road),curved=curveToFrontage(p,next.cells,pointCell,desired,point);if(curved&&shapePreview({...curved,upper:next.upper},dry)){if(!dry)lastOutcome=null;return true}blockedCurve=Math.abs(normalizeYaw(desired-directCellYaw(p,pointCell)))>.12}}
+  }
+  const ok=shapePreview(next,dry);if(ok&&!dry)lastOutcome=blockedCurve?'Kept straight: the curved piece would not fit.':null;return ok
+ }
  function updateShape(point){
   const sh=stroke.shape;if(!sh)return false;const p=sh.house,delta=sub(point,stroke.start);
-  if(sh.mode==='move'){
-   const next={...p,anchor:q(add(p.anchor,delta))};return shapePreview(next);
-  }
+  if(sh.mode==='move'){sh.visual=null;return shapePreview({...p,anchor:q(add(p.anchor,delta))})}
   const edge=sh.edge,a=directLocal(p,stroke.start),b=directLocal(p,point),d=sub(b,a);
   if(!sh.intent&&norm(delta)>.15)sh.intent=edge.axis===0&&Math.abs(d[1])>Math.abs(d[0])*1.05?'bend':'stretch';
-  if(sh.intent==='bend')return bendFromGrip(p,edge,point);
-  const n=clamp(Math.round(d[edge.axis]*edge.sign/CELL),-12,12),sg=Math.sign(n);
-  for(let amount=n;;amount-=sg){
-   const next=stretchHouse(p,edge,amount);if(next&&shapePreview(next))return true;if(amount===0)break;
-  }return false
+  if(sh.intent==='bend'){sh.visual=null;return bendFromGrip(p,edge,point)}
+  const requested=d[edge.axis]*edge.sign,n=clamp(Math.round(requested/CELL),-12,12),sg=Math.sign(n),run=pullStrip(p,edge);
+  if(!run)return false;
+  let accepted=null;
+  for(let amount=n;;amount-=sg){if(guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
+  if(accepted===null){sh.visual=null;return false}
+  let residual=clamp(requested-accepted*CELL,-CELL*.49,CELL*.49);
+  // Positive elastic growth must lie within the next checked strip. Cache
+  // this yes/no test for the current discrete extent; no unchecked saved
+  // geometry, no stretching through another house or road.
+  if(residual>0){
+   if(!sh.visualCheck||sh.visualCheck.count!==accepted){
+    // Test the next strip in the *current* curved frame, not an eventual
+    // different road-guided bend. That encloses the elastic preview.
+    const current=plan.places[sh.index],shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},next=stretchHouse(current,shifted,1);
+    sh.visualCheck={count:accepted,ok:!!next&&shapePreview(next,true)}
+   }if(!sh.visualCheck.ok)residual=0
+  }
+  const cross=1-edge.axis,coords=run.strip.map(c=>c[cross]*CELL),all=p.cells.map(c=>c[cross]*CELL);
+  sh.visual=Object.freeze({id:p.id,axis:edge.axis,sign:edge.sign,end:(run.boundary+edge.sign*accepted+edge.sign*.5)*CELL,residual:Math.round(residual*20)/20,crossMin:Math.min(...coords)-CELL/2,crossMax:Math.max(...coords)+CELL/2,openMin:Math.min(...coords)===Math.min(...all),openMax:Math.max(...coords)===Math.max(...all)});
+  return true
  }
  function brushGarden(point){
   const h=hash(plan.seed,s.nextPlace()),n=s.nearestPath(point,2.3),nearHome=s.nearbyHouse(point,3.8);
@@ -437,20 +490,28 @@ export function createDirectEditorInternal(initial,validateHouse){
   const p={id:'p'+s.nextPlace(),kind:'garden',anchor:q(point),yaw:along(point,null),asset,scale:.88+(h%3)*.08};
   if(!s.appendGarden(p)&&asset!=='flower-pot')s.appendGarden({...p,asset:'flower-pot',scale:1});
  }
+ function nearestDoor(point,r=.95){
+  let best=null;for(const p of s.nearHouses(point,r+2)){
+   const door=directDoor(p),d=door?dist(point,door.approach):Infinity;
+   if(d<=r&&(!best||d<best.distance))best={p,door,distance:d}
+  }return best
+ }
  function brushPath(from,to){
-  if(dist(from,to)<.32)return;
+  if(dist(from,to)<.32)return false;
   const n=s.nearestPath(from,.35),a=n?q(n.point):q(from),r={id:'r'+s.nextRoad(),a,b:q(to)};
-  s.appendRoad(r);
+  return !!s.appendRoad(r);
  }
  function step(a,b){if(stroke.brush==='building')return;else if(stroke.brush==='erase'){if(!stroke.started){eraseAt(stroke.start,stroke.hit);stroke.started=true}eraseAt(b)}else if(stroke.brush==='garden'){if(!stroke.started){brushGarden(stroke.start);stroke.started=true}brushGarden(b)}else brushPath(a,b)}
  const spacing=()=>stroke?.brush==='garden'?1.35:stroke?.brush==='path'?1.55:stroke?.brush==='erase'?.72:.85;
  return Object.freeze({
   snapshot:()=>plan,
-  begin(brush,point,{houseId=null,cell=null,face=null,roof=false,shapeMode='move',edge=null}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
-   const requested=s.byId.get(houseId),requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
+  visualPreview:()=>stroke?.shape?.visual??null,
+  outcome:()=>lastOutcome,
+  begin(brush,point,{houseId=null,cell=null,face=null,roof=false,shapeMode='move',edge=null,shapeIntent=null}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
+   const requested=s.byId.get(houseId),pathStart=brush==='path'&&requested?.kind==='house'?directDoor(requested):null;if(pathStart&&validPoint(pathStart.approach))point=pathStart.approach;const requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):brush==='shape'&&requested?.kind==='house'?houseId:null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
-   if(brush==='shape'&&(!p||!['move','edge'].includes(shapeMode)||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign))))return false;
-   stroke={brush,...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,intent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
+   if(brush==='shape'&&(!p||!['move','edge'].includes(shapeMode)||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign)||edge.cell!==undefined&&(!cellOK(edge.cell)||!p.cells.some(c=>key(c)===key(edge.cell))))))return false;
+   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,intent:['bend','stretch'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
   extend(point){if(!stroke||!validPoint(point))return plan;if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];updateShape(point);return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
@@ -466,9 +527,13 @@ export function createDirectEditorInternal(initial,validateHouse){
    }else if(stroke.brush==='building'){if(tap&&stroke.hit?.roof&&s.byId.get(stroke.hit.houseId)?.kind==='house')s.addFloor(stroke.hit.houseId,stroke.hit.cell);else if(!(tap&&stroke.hit?.face&&tapWall(stroke.hit)))stampHouse(stroke.last)}
    else{
     const moved=dist(stroke.sample,stroke.last);
-    if(moved>=.36)step(q(stroke.sample),q(stroke.last));
-    else if(tap&&!stroke.started){if(stroke.brush==='erase')eraseAt(stroke.start,stroke.hit);else if(stroke.brush==='garden')brushGarden(stroke.start);else brushPath(add(stroke.start,[-.18,0]),add(stroke.start,[.18,0]))}
-    if(stroke.brush==='path')connectNearbyHouses(s.roads.slice(stroke.prior.roads.length));
+    if(stroke.brush==='path'){
+     if(tap&&stroke.pathHouse){const p=s.byId.get(stroke.pathHouse),door=p&&directDoor(p);if(door&&!p.link)brushPath(door.approach,add(door.approach,mul(door.front,.9)))}
+     else if(tap&&!stroke.started)brushPath(add(stroke.start,[-.18,0]),add(stroke.start,[.18,0]));
+     else{const target=nearestDoor(stroke.last);if(!target||!brushPath(stroke.sample,target.door.approach)){if(moved>=.36)brushPath(q(stroke.sample),q(stroke.last))}}
+     connectNearbyHouses(s.roads.slice(stroke.prior.roads.length));
+    }else if(moved>=.36)step(q(stroke.sample),q(stroke.last));
+    else if(tap&&!stroke.started){if(stroke.brush==='erase')eraseAt(stroke.start,stroke.hit);else if(stroke.brush==='garden')brushGarden(stroke.start)}
    }
    stroke=null}return sync()},
   cancel(){if(!stroke)return plan;const prior=stroke.prior,shape=stroke.brush==='shape';stroke=null;if(shape){plan=prior;return plan}return prior===plan?plan:rebuild(prior)},

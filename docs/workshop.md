@@ -5,8 +5,8 @@ A child should make a surprising, beautiful little world with almost no instruct
 ## Little Town
 
 - **Build:** tap ground for one piece; tap a side/nearby exposed edge or drag from a house to extend it. A tap on a visible roof adds a supported room above. Buildings face roads, and connected pieces can bend along the street.
-- **Path / Garden:** draw under your finger. Nearby unlinked houses can turn and connect through a real checked doorstep. Gardens place reusable plants and furniture.
-- **Shape:** grab the house to move; pull contextual edge grips to add/remove room strips; pull an end sideways to bend the connected geometry. Invalid placements cannot overlap other houses or paving.
+- **Path / Garden:** draw under your finger. Start a path at a house or draw toward its nearby doorway to snap deliberately. Nearby unlinked houses can turn and connect through a real checked doorstep. Gardens place reusable plants and furniture.
+- **Shape:** grab a roof or floor to move; grab an exposed wall or floor rim and pull to grow/shrink that actual room strip. The mesh stretches elastically between real checked room additions and settles on release. Choose Bend in the contextual shape control and pull either end to curve it. No floating edge handles. Invalid placements cannot overlap other houses or paving.
 - **Erase:** remove roof/room pieces top-first, paving or garden objects. Untouched shapes and user-drawn paving remain; Undo reverses one whole gesture.
 - **Explore:** pinch/scroll toward a house to reveal interiors gradually from a wider view. Drag to pan inside, tap Build to close, and choose another floor through the contextual floor arrows. Two-finger navigation, Turn and Home remain available.
 - Purposeful interiors: real linked entry, common circulation, separate kitchen/bedroom/bathroom when usable, furniture against appropriate walls, clear door approaches and a house-wide palette.
