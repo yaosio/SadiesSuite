@@ -115,3 +115,29 @@ test('old documents with enclosed pieces remain recoverable, without bypassing n
  e.dispatch({type:'move',id:'p2',position:[2,.5,0]});assert.deepEqual(e.snapshot().pieces[1].position,[2,.5,0]);
  e.undo();assert.deepEqual(e.snapshot().pieces[1].position,[0,1.5,0]);
 });
+
+test('canonical immutable piece reuse does not trust caller-frozen input',()=>{
+ const a=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,.5,0]});
+ const b=applyCommand(a,{type:'add',shape:'block',position:[2,.5,0]});
+ assert.equal(a.pieces[0],b.pieces[0],'unchanged validated identity is retained');
+ assert.equal(Object.isFrozen(b.pieces[0].size),true);
+ const c=applyCommand(b,{type:'move',id:'p1',position:[-2,.5,0]});
+ assert.notEqual(c.pieces[0],a.pieces[0]);assert.equal(c.pieces[1],b.pieces[1]);
+ const forged=Object.freeze({...a.pieces[0],size:Object.freeze([-1,1,1])});
+ assert.throws(()=>loadDocument({...a,pieces:[forged]}),/Invalid size/);
+ assert.throws(()=>loadDocument({...a,pieces:[a.pieces[0],a.pieces[0]]}),/Duplicate/);
+ assert.throws(()=>loadDocument({...a,nextId:1}),/Duplicate/);
+});
+test('cached art is charged again for the complete document and untrusted frozen art is checked',()=>{
+ const stroke={face:5,color:'#abcdef',width:8,points:[[100,100]]};
+ const art=Array.from({length:601},()=>stroke);
+ const a=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,.5,0],art});
+ assert.throws(()=>applyCommand(a,{type:'add',shape:'block',position:[3,.5,0],art}),/painting limit/);
+ const long={...stroke,points:Array.from({length:2048},()=>[100,100])},longArt=[long,long,long];
+ const b=applyCommand(emptyDocument(),{type:'add',shape:'block',position:[0,.5,0],art:longArt});
+ assert.throws(()=>applyCommand(b,{type:'add',shape:'block',position:[3,.5,0],art:b.pieces[0].art}),/painting limit/);
+ const forged=Object.freeze({...b.pieces[0],art:Object.freeze([Object.freeze({...stroke,points:Object.freeze([Object.freeze([-1,0])])})])});
+ assert.throws(()=>loadDocument({...b,pieces:[forged]}),/Invalid surface paint point/);
+ const moved=applyCommand(b,{type:'move',id:'p1',position:[-3,.5,0]});
+ assert.equal(moved.pieces[0].art,b.pieces[0].art,'unchanged canonical artwork is retained');
+});

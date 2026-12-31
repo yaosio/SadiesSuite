@@ -1,35 +1,44 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=18;
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.3';
+export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=32;
 const T=.16,COLORS=['cream','coral','sage','azure','plum','ochre'];
 export function townRecipe(input){
  if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
  const cells=input.map(c=>{
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
+  const kind=c.kind??'room',kit=c.kit??1;
+  if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||![1,2].includes(kit))throw Error('Invalid town category or style.');
   const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');const walls={};
   if(c.walls!==undefined){
+   if(kind!=='room')throw Error('Only houses have walls.');
    if(!c.walls||typeof c.walls!=='object'||Array.isArray(c.walls))throw Error('Invalid wall choices.');
    for(const [k,v] of Object.entries(c.walls)){
     if(!['0:-1','0:1','2:-1','2:1'].includes(k)||!v||!COLORS.includes(v.color)||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295)throw Error('Invalid wall choice.');
-    walls[k]={color:v.color,seed:v.seed};
+    if(v.kit!==undefined&&![1,2].includes(v.kit))throw Error('Invalid wall style.');
+    walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
- if(by.size!==cells.length)throw Error('A room already exists there.');
- for(const c of cells)if(c.y>0&&!by.has(key(c.x,c.y-1,c.z)))throw Error('A room needs something below it.');
- const has=(x,y,z)=>by.has(key(x,y,z)),commands=[],owners={};let next=1;
+ if(by.size!==cells.length)throw Error('Something already exists there.');
+ const roomCells=cells.filter(c=>!c.kind),has=(x,y,z)=>!!by.get(key(x,y,z))&&!by.get(key(x,y,z)).kind;
+ for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
+ const commands=[],owners={};let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
- const add=(c,part,shape,size,position,finish,face=null)=>{
-  const id='p'+next++;commands.push({type:'add',shape,size,position,rotation:0,tilt:0,...finish});
-  owners[id]={x:c.x,y:c.y,z:c.z,house:c.house,part,face};return id;
+ const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
+  const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...finish});
+  owners[id]={x:c.x,y:c.y,z:c.z,house:c.house,part,face,...(c.kind?{kind:c.kind}:{})};return id;
  };
  const paint=(id,face,points,color,width)=>commands.push({type:'draw-stroke',segments:[{id,face,points,color,width}]});
  const roofs=[{color:'azure',material:'paint',tint:'#3f878c'},{color:'coral',material:'paint',tint:'#b75f50'},{color:'plum',material:'paint',tint:'#8973a3'},{color:'sage',material:'paint',tint:'#62936d'}];
  const trim={color:'wood',material:'timber',tint:'#b88d60'},glass={color:'azure',material:'paint',tint:'#82c6db'},door={color:'azure',material:'paint',tint:'#427982'};
  for(const c of cells){
+  if(c.kind==='garden'){gardenRecipe(c,add,TOWN_CELL);continue}
+  if(c.kind==='fence'){fenceRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='fence',TOWN_CELL);continue}
+  if(c.kind==='path'){pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL);continue}
   const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
   const wall={color:c.color,material:'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
@@ -67,22 +76,22 @@ export function townRecipe(input){
     // A neighboring lower roof can rise through the normal window/sill
     // zone. Keep that wall plain rather than embed a decorative object.
     if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
-    const ww=.8+.1*((wallSeed>>>7)%4),wh=.70+.04*((wallSeed>>>10)%4);const windowId=part('window',ww,wh,.125,center,T+1.02,sign*(R+.0625),glass);
-    // White trim and panes are normal local artwork; no special renderer.
-    const f=n*2+(sign===1?1:0),ink='#eaf4e6';
-    // Atlas tangents are in ascending axis order. For X faces the first
-    // tangent is vertical, for Z faces it is horizontal.
-    const xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
-    paint(windowId,f,xy([[110,110],[910,110],[910,910],[110,910],[110,110]]),ink,44);
-    paint(windowId,f,xy([[512,110],[512,910]]),ink,39);
-    paint(windowId,f,xy([[110,512],[910,512]]),ink,39);
-    part('sill',ww+.14,.125,.24,center,T+1.02-wh/2-.0625,sign*(R+.12),trim,'slab');
+    const newer=(choice?.kit??c.kit)===2,count=newer?1+((wallSeed>>>13)%3):1;
+    const ww=count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
+    for(let i=0;i<count;i++){
+     const cx=center+(i-(count-1)/2)*spacing,windowId=part('window',ww,wh,.125,cx,T+1.02,sign*(R+.0625),glass);
+     const f=n*2+(sign===1?1:0),ink='#eaf4e6',xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
+     paint(windowId,f,xy([[110,110],[910,110],[910,910],[110,910],[110,110]]),ink,44);
+     if(!newer||(wallSeed>>>17)%3!==1)paint(windowId,f,xy([[512,110],[512,910]]),ink,39);
+     if(!newer||(wallSeed>>>17)%3!==2)paint(windowId,f,xy([[110,512],[910,512]]),ink,39);
+     part('sill',ww+.14,.125,.24,cx,T+1.02-wh/2-.0625,sign*(R+.12),trim,'slab');
+    }
    }
   }
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.
- const tops=cells.filter(c=>!has(c.x,c.y+1,c.z)),remaining=new Set(tops.map(c=>key(c.x,c.y,c.z)));
+ const tops=roomCells.filter(c=>!has(c.x,c.y+1,c.z)),remaining=new Set(tops.map(c=>key(c.x,c.y,c.z)));
  for(const a of tops){
   const k=key(a.x,a.y,a.z);if(!remaining.has(k))continue;
   let last=a.x;
@@ -90,7 +99,15 @@ export function townRecipe(input){
   for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
   const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
   add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],trim);
-  const roof=roofs[(a.seed>>>1)%roofs.length],rh=.55+.13*((a.seed>>>5)%5);if((a.seed>>>12)%4===3){add(a,'roof','slab',[w,.28,TOWN_CELL],[X,Y+.18+.14,Z],roof);add(a,'roof','slab',[w-.32,.18,TOWN_CELL-.32],[X,Y+.46+.09,Z],roof)}else add(a,'roof','wedge',[w,rh,TOWN_CELL],[X,Y+.18+rh/2,Z],roof);
+  const roof=roofs[(a.seed>>>1)%roofs.length],rh=.55+.13*((a.seed>>>5)%5);
+  const roofVariant=a.kit===2?(a.seed>>>12)%4:-1;
+  if((a.seed>>>12)%4===3){
+   add(a,'roof','slab',[w,.28,TOWN_CELL],[X,Y+.18+.14,Z],roof);
+   add(a,'roof','slab',[w-.32,.18,TOWN_CELL-.32],[X,Y+.46+.09,Z],roof);
+   if(a.kit===2&&(a.seed>>>16)%2===0)add(a,'roof','block',[.3,.52,.35],[X+w/2-.50,Y+.64+.26,Z-.58],{color:'coral',material:'plaster',tint:'#b67862'});
+  }else if(roofVariant===0||roofVariant===2){
+   add(a,'roof','wedge',[TOWN_CELL,rh,w],[X,Y+.18+rh/2,Z],roof,null,1);
+  }else add(a,'roof','wedge',[w,rh,TOWN_CELL],[X,Y+.18+rh/2,Z],roof);
  }
  // A connected toy building exports as a reusable assembly; the user
  // can still edit individual pieces inside Workshop.
@@ -100,7 +117,7 @@ export function townRecipe(input){
   const stack=[first],ids=[];visited.add(k);
   while(stack.length){const c=stack.pop(),ck=key(c.x,c.y,c.z);ids.push(...(ownerByCell.get(ck)??[]));
    for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]]){
-    const k=key(c.x+dx,c.y+dy,c.z+dz);if(by.has(k)&&!visited.has(k)){visited.add(k);stack.push(by.get(k))}
+    const k=key(c.x+dx,c.y+dy,c.z+dz);if(!c.kind&&has(c.x+dx,c.y+dy,c.z+dz)&&!visited.has(k)){visited.add(k);stack.push(by.get(k))}
    }
   }
   if(ids.length>1)commands.push({type:'create-group',ids});

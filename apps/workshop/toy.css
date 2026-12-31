@@ -35,3 +35,19 @@
 #new-town{background:#f9e6bf;color:#7f6538}
 header{z-index:3}.control,#home{z-index:3}
 @media(max-width:350px){.header-actions button span{display:none}.header-actions{gap:4px}.brand small{display:none}}
+
+/* A swipeable illustrated toy box: choose the category, not a mesh. */
+.category-row{pointer-events:auto;display:flex;align-items:center;max-width:100%;width:min(322px,calc(100vw - 20px));padding:3px;background:#fffbf2ee;border:1px solid #d8c7bc;border-radius:18px;box-shadow:0 3px 0 #a99ba728,0 6px 16px #62566a18}
+.category-carousel{position:relative;display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;width:100%;overscroll-behavior-x:contain;touch-action:pan-x}
+.category-carousel::-webkit-scrollbar{display:none}
+.category-carousel button{flex:0 0 111px;min-height:61px;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 6px;border-radius:13px;background:#f6ece2;border:1px solid #e2d0c3;color:#66556b;scroll-snap-align:center;font-weight:780;font-size:12px}
+.category-carousel button svg{width:39px;height:35px;stroke-width:1.5;filter:drop-shadow(0 2px 1px #725d6230)}
+.category-carousel button[aria-pressed=true]{background:#deeee5;border-color:#85b99f;color:#356b60;box-shadow:inset 0 -2px 0 #85b99f66}
+.category-carousel button[data-category=garden]:not([aria-pressed=true]){background:#eaf0d7}
+.category-carousel button[data-category=fence]:not([aria-pressed=true]){background:#f4e4d0}
+@media(max-width:620px){main:has(.category-row:not([hidden])) #home{bottom:max(155px,calc(env(safe-area-inset-bottom) + 145px))}}
+@media(max-height:420px) and (orientation:landscape){.category-row{width:290px}.category-carousel button{min-height:46px;flex-basis:101px}.category-carousel button svg{width:30px;height:28px}}
+.category-carousel button[data-category=path]:not([aria-pressed=true]){background:#e8e7e3}
+.brand{white-space:nowrap;gap:5px;flex-shrink:0}
+.brand small{font-variant-numeric:tabular-nums;font-size:10px;background:#ecdfd9;padding:3px 5px;border-radius:8px;color:#755f73}
+@media(max-width:375px){.header-actions button span{display:none}.header-actions{gap:3px}.brand{padding:7px 8px}}
