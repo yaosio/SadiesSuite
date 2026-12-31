@@ -2,7 +2,7 @@
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
 import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.4';
-export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=64;
+export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=128;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
 // Same connected-room definition as export grouping. Outdoor objects stay

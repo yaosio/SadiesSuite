@@ -1007,18 +1007,47 @@ export function verticalMoveDelta(range,delta,snap=true,step=.125){
  return clamp(snap?Math.round(delta/step)*step:delta,range.min,range.max);
 }
 
-// The same validated editor API used by ordinary Workshop pieces authors
-// every part of the smart town. It also produces a portable regular v3 model.
-export function buildToyTown(cells){
+// The same validated commands used by ordinary Workshop author every part
+// of the smart town. Budget preflight is only a quick rejection.
+function checkedTownRecipe(cells){
  const recipe=townRecipe(cells);let pieces=0,segments=0,samples=0;
- // The recipe only adds pieces/art/groups. Reject already-known budget
- // overruns before replaying hundreds of commands; actual validation stays.
  for(const cmd of recipe.commands){
   if(cmd.type==='add')pieces++;
   if(cmd.type==='draw-stroke')for(const stroke of cmd.segments){segments++;samples+=stroke.points.length}
  }
  if(pieces>maxPieces||segments>MAX_ART_SEGMENTS||samples>MAX_ART_SAMPLES)throw Error('This town is very detailed. Remove a few toys or save and start a new town.');
- const editor=createEditor();
- for(const command of recipe.commands)editor.dispatch(command);
- return Object.freeze({model:editor.snapshot(),owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
+ return recipe;
+}
+function townResult(recipe,model){
+ return Object.freeze({model,owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
+}
+export function buildToyTown(cells){
+ const recipe=checkedTownRecipe(cells);let model=emptyDocument();
+ for(const command of recipe.commands)model=applyCommand(model,command);
+ return townResult(recipe,model);
+}
+// Retain bounded, immutable checkpoints from ONLY the previous successful
+// deterministic recipe. An exact matching command prefix has the exact
+// same intermediate model. All changed commands replay normally, with
+// all ordinary validation; failures never overwrite the last good cache.
+export function createToyTownBuilder(){
+ const stride=32;
+ let previousKeys=[],previousCheckpoints=[{index:0,model:emptyDocument()}],lastStats=Object.freeze({total:0,replayed:0});
+ return Object.freeze({
+  build(cells){
+   const recipe=checkedTownRecipe(cells),keys=recipe.commands.map(c=>JSON.stringify(c));
+   let prefix=0;while(prefix<keys.length&&prefix<previousKeys.length&&keys[prefix]===previousKeys[prefix])prefix++;
+   let cp=previousCheckpoints.length-1;while(previousCheckpoints[cp].index>prefix)cp--;const checkpoint=previousCheckpoints[cp];
+   let model=checkpoint.model;
+   const checkpoints=previousCheckpoints.filter(c=>c.index<=checkpoint.index);
+   for(let i=checkpoint.index;i<recipe.commands.length;i++){
+    model=applyCommand(model,recipe.commands[i]);
+    if((i+1)%stride===0||i+1===recipe.commands.length)checkpoints.push({index:i+1,model});
+   }
+   previousKeys=keys;previousCheckpoints=checkpoints;
+   lastStats=Object.freeze({total:keys.length,replayed:keys.length-checkpoint.index});
+   return townResult(recipe,model);
+  },
+  stats:()=>lastStats
+ });
 }

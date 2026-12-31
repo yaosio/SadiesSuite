@@ -148,3 +148,7 @@ This is the brainstorm list, not a demand to implement all of it. The child-faci
 - Keep optimizing beyond the first working prototype. Measure exact generation and browser rendering separately. Prefer skipping provably unnecessary work and sharing immutable resources over downgrading the look. A Samsung A36 is a real user test device. Increase world size cautiously with measurements, not an arbitrary promise of unlimited plots.
 
 *The list is deliberately open to ideas. Ship small, independently tested slices; preserve old saves and keep the actual game/Clubhouse project untouched.*
+
+## Scaling toward a whole town without arbitrary size limits
+
+The owner wants eventually no arbitrary plot limit because a child's action only changes a small area. Ideas to investigate: cache validated unchanged build checkpoints as a safe intermediate speedup; identify semantic stable part IDs and reuse rendered meshes; partition the logical town into small spatial neighborhoods with explicit boundary/connection rules, so walls, roofs, paths and fences update only locally; keep nearby visible chunks loaded and unload or simplify distant ones. At that stage apply measured per-chunk and active-render budgets rather than one ever-growing monolithic scene. Exporting very large towns as reusable object/chunk records rather than one huge Workshop document is a future map-editor concern. Do not claim infinite memory or remove validation limits just because the user wants an expansive world.
