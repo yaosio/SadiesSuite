@@ -1,3 +1,4 @@
+import {accentSpecs,roomFrame} from './toy-interior.js?v=0.9.12';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.
@@ -10,10 +11,11 @@ const timber={color:'wood',material:'timber',tint:'#b79067'},
  gold={color:'ochre',material:'paint',tint:'#e6c17b'};
 const fabrics=[sage,blue,coral,plum,gold];
 export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight){
- const X=c.x*cellSize,Y=c.y*story+floorHeight,Z=c.z*cellSize,rotation=entrance?.axis===0?(entrance.sign===1?1:3):entrance?.sign===-1?2:0;
- const cos=[1,0,-1,0][rotation],sin=[0,1,0,-1][rotation];
- const fabric=fabrics[(c.furnishSeed>>>3)%fabrics.length],mirror=rotation===1||rotation===2?-1:1;
- const p=(part,shape,size,x,y,z,finish)=>add(c,'furniture-'+part,shape,size,[X+mirror*x*cos+z*sin,Y+y,Z-mirror*x*sin+z*cos],finish,null,rotation);
+ const X=c.x*cellSize,Y=c.y*story+floorHeight,Z=c.z*cellSize,{rotation,cos,sin,mirror}=roomFrame(entrance);
+ const fabric=fabrics[(c.furnishSeed>>>3)%fabrics.length],anchors=new Map();
+ const p=(part,shape,size,x,y,z,finish)=>{
+  anchors.set(part,{size,x,y,z});return add(c,'furniture-'+part,shape,size,[X+mirror*x*cos+z*sin,Y+y,Z-mirror*x*sin+z*cos],finish,null,rotation);
+ };
  function lamp(x,z,baseY){
   p('lamp-base','cylinder',[.22,.125,.22],x,baseY+.0625,z,timber);
   p('lamp-stem','cylinder',[.125,.25,.125],x,baseY+.25,z,gold);
@@ -66,4 +68,27 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
    p('stool-seat','slab',[.39,.125,.39],.67,.3825,.42,fabric);
   }
  }
+ for(const [i,a] of (c.accents??[]).entries()){
+  const spec=accentSpecs[a.kind],parent=a.anchor==='floor'?{size:[2.18,.16,2.18],x:0,y:-.08,z:0}:anchors.get(a.anchor);
+  if(!parent)throw Error('This decoration needs its original furniture.');
+  const [hx,hz]=spec.foot.map(n=>n/2),base=parent.y+parent.size[1]/2;
+  if(Math.abs(a.x-parent.x)+hx>parent.size[0]/2+1e-6||Math.abs(a.z-parent.z)+hz>parent.size[2]/2+1e-6)throw Error('Decoration does not fit on its support.');
+  if(a.anchor==='floor'&&entrance&&a.x+hx>-.45&&a.x-hx<.45&&a.z+hz>.40)throw Error('Leave a clear doorway.');
+  const accent=(name,shape,size,y,finish)=>p('accent-'+i+'-'+name,shape,size,a.x,base+y,a.z,finish),hue=fabrics[a.seed%fabrics.length];
+  if(a.kind==='plant'){
+   accent('pot','cylinder',[.26,.22,.26],.11,coral);
+   accent('leaves','sphere',[.34,.28,.34],.36,sage);
+  }else if(a.kind==='stool'){
+   accent('leg','cylinder',[.25,.28,.25],.14,timber);
+   accent('seat','slab',[.38,.125,.38],.3425,hue);
+  }else if(a.kind==='cup'){
+   const mug=accent('cup','cylinder',[.16,.18,.16],.09,hue);
+   paint(mug,3,[[240,500],[280,320],[500,240],[720,320],[780,500],[720,700],[500,780],[280,700],[240,500]],'#f7eedb',68);
+  }else if(a.kind==='book'){
+   const book=accent('book','slab',[.22,.125,.28],.0625,hue);
+   paint(book,3,[[120,160],[900,160],[900,860],[120,860],[120,160]],'#efe3c8',32);
+   paint(book,3,[[270,410],[750,410]],'#efe3c8',45);
+  }else if(a.kind==='cushion')accent('cushion','block',[.28,.15,.25],.075,hue);
+ }
+
 }
