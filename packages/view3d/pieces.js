@@ -192,5 +192,5 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   for(const texture of textures.values())texture.dispose();
   materials.clear();componentMaterials.clear();textures.clear();joined.clear();dynamicGeometries.clear();
  }
- return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,stats:()=>({dynamicGeometries:dynamicGeometries.size,joinedGeometries:joined.size,baseGeometries:Object.keys(geometries).length}),dispose});
 }

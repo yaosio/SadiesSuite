@@ -46,5 +46,21 @@ try{
  const updated=JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v3')));assert.deepEqual(updated.places.slice(0,200),plan.places);assert.deepEqual(loadDirectPlan(updated),updated);
  console.log('Local edit in 200-house world:',peak,'one changed owner, only affected chunk.');
 
+ // Move one existing house in the same large town using real touch.
+ // Local-preview optimization must not invalidate 199 other owners.
+ await page.locator('#home').tap();await page.waitForFunction(()=>document.querySelector('#town').dataset.cachedOverview==='true',{},{timeout:40000});
+ let mv=JSON.parse(await page.locator('#town').getAttribute('data-view'));
+ const chosen=[...plan.places].sort((a,b)=>Math.hypot(a.anchor[0]-mv.target[0],a.anchor[1]-mv.target[1])-Math.hypot(b.anchor[0]-mv.target[0],b.anchor[1]-mv.target[1]))[0];
+ function project(p,y,v){const f=cameraFrame(v,390/844),c=Math.cos(v.yaw),s=Math.sin(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch);return [195+((p[0]-v.target[0])*c-(p[1]-v.target[1])*s)*844/f.verticalSpan,422-((y-(v.targetHeight??0))*cp-((p[0]-v.target[0])*s+(p[1]-v.target[1])*c)*sp)*844/f.verticalSpan]}
+ let spot=project(chosen.anchor,0,mv);await page.locator('#brushes [data-brush=shape]').tap();
+ await page.mouse.move(...spot);await page.mouse.wheel(0,-Math.log(1.35/mv.zoom)/.0015);await page.waitForFunction(()=>JSON.parse(document.querySelector('#town').dataset.view).zoom>1.25);
+ mv=JSON.parse(await page.locator('#town').getAttribute('data-view'));spot=project(chosen.anchor,2.55,mv);assert.ok(spot[0]>30&&spot[0]<360&&spot[1]>80&&spot[1]<700,JSON.stringify(spot));
+ await touch('touchStart',[[...spot,1]]);await touch('touchEnd',[]);await page.waitForFunction(id=>document.querySelector('#town').dataset.shapeSelected===id,chosen.id);
+ await page.evaluate(()=>{window.chunkPeak=0;window.ownerPeak=0});
+ await touch('touchStart',[[...spot,1]]);for(let i=1;i<=8;i++){await touch('touchMove',[[spot[0]+i*5,spot[1]+i*2,1]]);await page.waitForTimeout(25)}await touch('touchEnd',[]);
+ await page.waitForFunction(p=>{const h=JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places.find(v=>v.id===p.id);return Math.hypot(h.anchor[0]-p.anchor[0],h.anchor[1]-p.anchor[1])>.3},chosen);
+ const moved=JSON.parse(await page.evaluate(()=>localStorage.getItem('sadies-direct-test-v3'))),movePeak=await page.evaluate(()=>({chunks:window.chunkPeak,owners:window.ownerPeak}));
+ for(const p of updated.places)if(p.id!==chosen.id)assert.deepEqual(moved.places.find(v=>v.id===p.id),p);
+ assert.deepEqual(loadDirectPlan(moved),moved);assert.ok(movePeak.owners===1&&movePeak.chunks<=2,JSON.stringify(movePeak));console.log('Actual shape move in 200-house world:',movePeak,'all other owners unchanged.');
  assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close()}

@@ -16,9 +16,9 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  const old={type:'direct-town',version:2,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]}]};
  await page.addInitScript(p=>{if(!localStorage.getItem('sadies-direct-test-v3'))localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p))},old);
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.13.0');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.13.1');
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))),canvas=page.locator('#town'),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
- const migrated=await read();assert.deepEqual(migrated.places,old.places);assert.equal(migrated.version,3);
+ const initialGeometry=Number(await canvas.getAttribute('data-geometry-cache'));assert.ok(initialGeometry>0);const migrated=await read();assert.deepEqual(migrated.places,old.places);assert.equal(migrated.version,3);
  async function tap(p){await touch('touchStart',[p]);await touch('touchEnd',[])}
  async function drag(a,b){await touch('touchStart',[a]);for(let i=1;i<=8;i++){await touch('touchMove',[[a[0]+(b[0]-a[0])*i/8,a[1]+(b[1]-a[1])*i/8]]);await page.waitForTimeout(35)}await touch('touchEnd',[])}
  async function projection(){const v=JSON.parse(await canvas.getAttribute('data-view')),fr=cameraFrame(v,390/844),c=Math.cos(v.yaw),s=Math.sin(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch),scale=844/fr.verticalSpan;return {point:([x,z],h=0)=>[195+((x-v.target[0])*c-(z-v.target[1])*s)*scale,422-((h-(v.targetHeight??0))*cp-((x-v.target[0])*s+(z-v.target[1])*c)*sp)*scale],delta:([x,z])=>[(x*c-z*s)*scale,(x*s+z*c)*sp*scale]}}
@@ -48,6 +48,7 @@ try{
 
  await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')))===JSON.stringify(p),stretched);
  await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v3')))===JSON.stringify(p),migrated);
+ await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.geometryCache)<=n&&Number(document.querySelector('#town').dataset.templates)===1,initialGeometry);console.log('Dynamic geometry cache returns to initial size after Undo:',initialGeometry,await canvas.getAttribute('data-geometry-cache'));
  assert.deepEqual(errors,[]);console.log('Real mobile grips: stretch 1→3 rooms, continuous bend and fixed opposite edge, whole-house move, three independent undos, v2→v3 safe.');
  await page.close();
  // An actual finger tap beside a road-linked house, not a synthetic

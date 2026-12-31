@@ -1,7 +1,7 @@
 import {touchAction} from './touch-action.js?v=0.12.2';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.13.0';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress} from '../../packages/camera/index.js?v=0.13.0';
-import {createDirectView} from '../../packages/view3d/index.js?v=0.13.0';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directTop,directLevels,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.13.1';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.13.1';
+import {createDirectView} from '../../packages/view3d/index.js?v=0.13.1';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),showcase=params.get('example')==='little-town',diagnostic=params.has('direct-test'),storage=diagnostic?'sadies-direct-test-v3':showcase?'sadies-direct-showcase-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
@@ -19,7 +19,7 @@ function draw(){
  const s=adapter.stats(),g=editor.statistics(),houses=p.places.filter(v=>v.kind==='house'),rooms=houses.reduce((n,h)=>n+h.cells.length+(h.upper?.length??0),0);
  updateShapeGrips(p);
  Object.assign(canvas.dataset,{inspect:s.focus??'',interiorFade:s.interiorFade??0,interiorLevel:s.interiorLevel??0,brush,roads:p.roads.length,places:p.places.length,houses:houses.length,rooms,instances:s.instances,drawCalls:s.drawCalls,animations:s.animations,settled:s.settled,chunks:s.chunks,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,queries:g.queries});
- if(diagnostic)Object.assign(canvas.dataset,{shapeSelected:shapeSelected??'',view:JSON.stringify(view),drawMs:(performance.now()-started).toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,lastBakeCalls:s.lastBakeCalls,coarseChunks:s.coarseChunks,frame:++frameId});
+ if(diagnostic)Object.assign(canvas.dataset,{shapeSelected:shapeSelected??'',view:JSON.stringify(view),drawMs:(performance.now()-started).toFixed(3),triangles:s.triangles,cachedOverview:String(s.cachedOverview),overviewBakes:s.overviewBakes,lastBakeCalls:s.lastBakeCalls,coarseChunks:s.coarseChunks,geometryCache:s.dynamicGeometries,templates:s.templates,frame:++frameId});
  const focused=houses.find(v=>v.id===s.focus),level=Math.round(focusLevel??s.interiorLevel??0);
  $('hint').textContent=brush==='building'&&s.interiorFade>.25?'Drag to look around · Tap Build to close':brush==='shape'&&shapeSelected?'Pull ends to stretch · Sideways to bend':hints[brush];
  const showFloors=!!(focused&&directLevels(focused)>1&&s.interiorFade>.2);
@@ -36,10 +36,7 @@ $('brushes').hidden=false;choose('building');$('welcome').querySelector('span').
 if(showcase)document.querySelector('.brand b').textContent='Build & play';
 function pan(dx,dy,keepFloor=false){focusHint=null;floorTween=null;if(!keepFloor)focusLevel=null;const u=cameraFrame(view,canvas.clientWidth/Math.max(1,canvas.clientHeight)).verticalSpan/canvas.clientHeight;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});schedule()}
 function center(){const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
-function planeAt(state,x,y,height=0){
- const r=canvas.getBoundingClientRect(),fr=cameraFrame(state,r.width/Math.max(1,r.height)),u=fr.verticalSpan/r.height,right=(x-r.x-r.width/2)*u,up=(r.y+r.height/2-y)*u,back=((height-(state.targetHeight??0))*Math.cos(state.pitch)-up)/Math.sin(state.pitch),c=Math.cos(state.yaw),s=Math.sin(state.yaw);
- return [state.target[0]+right*c+back*s,state.target[1]-right*s+back*c];
-}
+const planeAt=(state,x,y,height=0)=>screenPlanePoint(state,canvas.getBoundingClientRect(),x,y,height);
 const groundAt=(state,x,y)=>planeAt(state,x,y,0);
 function roomCenter(p,x,z){return directWorld(p,x*DIRECT_LIMITS.room,z*DIRECT_LIMITS.room)}
 function roomNear(point,radius=2.8){
@@ -56,14 +53,13 @@ function zoomAt(factor,x,y){
   zoomRoom=hit?.cell?{houseId:hit.place.id,point:roomCenter(hit.place,...hit.cell),center:directPlacement(hit.place).center,level:directTop(hit.place,hit.cell)}:roomNear(groundAt(old,x,y));
   if(zoomRoom){inspectionEnabled=true;focusHint=zoomRoom.point;if(inside===zoomRoom.houseId&&focusLevel!==null)zoomRoom.level=focusLevel;else focusLevel=zoomRoom.level}
  }
- const floorHeight=oldBlend>.15?(old.targetHeight??0):0,before=planeAt(old,x,y,floorHeight);
+ const floorHeight=oldBlend>.15?(old.targetHeight??0):0;
  view=viewCommand(old,{type:'zoom',factor,range:'direct'});
  const nextBlend=zoomBlend(view.zoom);
  // Lower the camera as we leave an interior, holding the same screen
  // anchor instead of leaving a ground camera floating on an upper floor.
  if(factor<1&&oldBlend>0&&nextBlend<oldBlend)view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:(old.targetHeight??0)*nextBlend/oldBlend,zoom:view.zoom,range:'direct'});
- const after=planeAt(view,x,y,floorHeight),dx=before[0]-after[0],dz=before[1]-after[1],c=Math.cos(view.yaw),s=Math.sin(view.yaw);
- view=viewCommand(view,{type:'pan',right:dx*c-dz*s,back:dx*s+dz*c});
+ view=preserveScreenAnchor(old,view,canvas.getBoundingClientRect(),x,y,floorHeight);
  // Apply only the increment in focus progress. The old absolute blend
  // was reapplied on every pinch event, fighting the user's pan.
  if(zoomRoom&&factor>1&&nextBlend>oldBlend&&oldBlend<.999){
@@ -73,10 +69,7 @@ function zoomAt(factor,x,y){
  else if(!zoomRoom)focusHint=null;
  schedule()
 }
-function projectPoint([x,z],height=0){
- const rect=canvas.getBoundingClientRect(),fr=cameraFrame(view,rect.width/rect.height),scale=rect.height/fr.verticalSpan,c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch),dx=x-view.target[0],dz=z-view.target[1];
- return [rect.left+rect.width/2+(dx*c-dz*s)*scale,rect.top+rect.height/2-((height-(view.targetHeight??0))*cp-(dx*s+dz*c)*sp)*scale];
-}
+const projectPoint=([x,z],height=0)=>projectWorldPoint(view,canvas.getBoundingClientRect(),[x,height,z]);
 function gripPoint(h,axis,sign,offset=0){
  const xs=h.cells.map(c=>c[0]*DIRECT_LIMITS.room),zs=h.cells.map(c=>c[1]*DIRECT_LIMITS.room),lo=[Math.min(...xs),Math.min(...zs)],hi=[Math.max(...xs),Math.max(...zs)],p=lo.map((v,i)=>(v+hi[i])/2);
  p[axis]=(sign>0?hi[axis]:lo[axis])+sign*(DIRECT_LIMITS.room/2+offset);return directWorld(h,p[0],p[1]);

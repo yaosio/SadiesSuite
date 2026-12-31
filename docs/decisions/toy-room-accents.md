@@ -1,7 +1,0 @@
-# Context-aware room accents (0.9.12)
-
-A furnished room is not a second CAD grid. In close view, Furnish is the same single tap: the surface you touch suggests an appropriate small item (a cup or book on a table/counter, a cushion on a sofa), while a clear bit of floor can get a plant or stool matched to the room. Existing items influence the next choice and occupy their actual geometry. No separate menu or arbitrary object-selection dialog.
-
-The planner transforms actual visible support and obstacle bounds to the shared entrance-relative room frame. It chooses a nearby continuous footprint center from the exact free-space rectangle boundaries and touch point, rather than a predetermined grid. The nearest-point search is conservative by a physical margin; the actual model still validates every primitive collision. Entry aisle is kept clear. Chosen room accents name their semantic support and store continuous room-local positions and style seed. They remain with a moved house and rotate with the doorway-relative furniture composition. A deliberately rerolled room replaces its furnishings and accents; undo restores them. Looking or navigating floors never edits.
-
-Initial shared assets: tinted ceramic cup, painted book, soft cushion, potted plant and small stool; all built from existing validated editable primitives. The space is not yet a complete decorator or furniture editor. New object recipes can extend the same rule-driven system gradually.

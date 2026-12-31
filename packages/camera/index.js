@@ -65,6 +65,25 @@ export function cameraFrame(s,aspect){
   target:Object.freeze([s.target[0],targetHeight,s.target[1]]),aspect,distance});
 }
 
+// All app gestures use these same orthographic projection equations;
+// the viewport includes its actual screen origin and the chosen plane
+// height so camera motion never depends on a stale rendered frame.
+function viewportInfo(view,r){if(view.mode!=='restricted')throw Error('Orthographic view required');if(!r||!Number.isFinite(r.width)||!Number.isFinite(r.height)||r.width<=0||r.height<=0)throw Error('Positive viewport required');const left=r.left??r.x??0,top=r.top??r.y??0;return {left,top,w:r.width,h:r.height,u:cameraFrame(view,r.width/r.height).verticalSpan/r.height}}
+export function projectWorldPoint(view,viewport,[x,y,z]){
+ if(![x,y,z].every(Number.isFinite))throw Error('Finite world point required');
+ const {left,top,w,h,u}=viewportInfo(view,viewport),dx=x-view.target[0],dz=z-view.target[1],c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
+ return [left+w/2+(dx*c-dz*s)/u,top+h/2-((y-(view.targetHeight??0))*cp-(dx*s+dz*c)*sp)/u];
+}
+export function screenPlanePoint(view,viewport,x,y,height=0){
+ if(![x,y,height].every(Number.isFinite))throw Error('Finite screen point required');
+ const {left,top,w,h,u}=viewportInfo(view,viewport),right=(x-left-w/2)*u,up=(top+h/2-y)*u,back=((height-(view.targetHeight??0))*Math.cos(view.pitch)-up)/Math.sin(view.pitch),c=Math.cos(view.yaw),s=Math.sin(view.yaw);
+ return [view.target[0]+right*c+back*s,view.target[1]-right*s+back*c];
+}
+export function preserveScreenAnchor(before,after,viewport,x,y,height=0){
+ const a=screenPlanePoint(before,viewport,x,y,height),b=screenPlanePoint(after,viewport,x,y,height),dx=a[0]-b[0],dz=a[1]-b[1],c=Math.cos(after.yaw),s=Math.sin(after.yaw);
+ return viewCommand(after,{type:'pan',right:dx*c-dz*s,back:dx*s+dz*c});
+}
+
 // Continuous town fit: use the actual projected conservative bounds and
 // recompute the span after target/height clamping, so the same guarantee
 // holds near the world edges and for narrow portrait screens.

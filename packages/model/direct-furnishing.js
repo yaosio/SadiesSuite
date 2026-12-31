@@ -93,7 +93,7 @@ export function furnishDirectRooms(cells,seed,theme,build){
  const roomKeys=new Set(),rooms=[];
  for(const c of cells){if(roomKeys.has(key(c)))continue;const space=floorSpace(cells,c);for(const v of space.rooms)roomKeys.add(key(v));rooms.push({initial:c,space})}
  rooms.sort((a,b)=>a.initial.y-b.initial.y||Number(!a.space.rooms.some(c=>typeof c.entry==='string'))-Number(!b.space.rooms.some(c=>typeof c.entry==='string'))||a.initial.z-b.initial.z||a.initial.x-b.initial.x);
- let local=cells.map(c=>({...c,decorTheme:theme})),common=0;const commonCount=rooms.filter(r=>r.initial.y===0&&r.initial.roomUse==='common').length,used=new Set();
+ let local=cells.map(c=>({...c,decorTheme:theme})),common=0;const used=new Set();
  for(const {initial,space} of rooms){
   if(!space.rooms.length)continue;
   const grid=navigationGrid(space),area=space.rects.reduce((n,[a,b,c,d])=>n+(b-a)*(d-c),0),privateRoom=initial.roomUse==='bedroom',bath=initial.roomUse==='bathroom',kitchen=initial.roomUse==='kitchen';

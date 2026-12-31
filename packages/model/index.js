@@ -1291,10 +1291,10 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
 export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directTop,directLevels} from './direct-plan.js?v=0.13.0';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.13.0';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directTop,directLevels} from './direct-plan.js?v=0.13.1';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.13.1';
 import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms} from './direct-room-layout.js?v=0.13.0';
-import {furnishDirectRooms} from './direct-furnishing.js?v=0.13.0';
+import {furnishDirectRooms} from './direct-furnishing.js?v=0.13.1';
 const directAssetModels=new Map(),directFurnishedModels=new Map();
 export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false}={}){

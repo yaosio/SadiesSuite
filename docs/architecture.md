@@ -1,55 +1,36 @@
-# Architecture and enforceable constraints
+# Architecture
 
-The goal is to let content grow without growing the engine or forcing every change to retest the entire game. The current fast gate enforces dependency boundaries and entry points, pinned vendor hashes and banned escape hatches. Model tests cover the applicable contracts; some future features below are not yet implemented.
+Sadie's Suite is a static browser application with a child-facing Little Town and an independent Advanced Workshop. The original Sadie's Clubhouse repository is not part of this project. No Map Editor, Activity Editor or first-person game exists here yet.
 
-## Proposed boundaries
+## Boundaries
 
-One repository, independent apps, shared small packages. Create a directory only when work actually starts there.
-
-- `apps/workshop/` — advanced authoring and the child-facing Little Town, with separate entry points and saves.
-- `apps/map-editor/` — later, world placement UI.
-- `apps/activity-editor/` — later, declarative gameplay configuration.
-- `apps/clubhouse/` — later, runtime/playing.
-- `packages/model/` — plain, versioned data and edit commands; no browser, renderer or app imports.
-- `packages/assets/` — validated asset import/export and canonical asset registry, only when needed.
-- `packages/view3d/` — shared rendering adapter when actually needed, never the authority on saved data or rules.
-- `content/` — asset definitions, models and example documents; data, never executable scripts.
-- `docs/` — concise design, decisions and constraints.
-
-Dependencies go downward from an app to allowed packages, never between apps; the domain/model layer cannot import a renderer or browser. Do not add empty frameworks or abstraction merely because a future app *might* need it.
-
-## One source of truth
-
-The project is serializable, versioned data: asset references, node IDs, transforms, material settings, typed local attachments and future behavior/room metadata. The rendering layer derives the visual scene from that data. The UI and future AI adapter both call the same validated edit-command interface. No direct edits to the scene graph as a substitute for editing the model. Imported files are untrusted data, never executable code.
-
-Commands are deterministic, validated before commit, atomic, and undoable. IDs and references must be valid; numbers finite; units explicit; scale positive; no orphan references or unsupported versions. Snapping resolves a preview transform and applies the same checked transform on commit. Free placement is an explicit operation, not a validation bypass.
-
-## Constraints and automatic evidence
-
-| Rule | Check to establish when first applicable |
+| Directory | Responsibility |
 |---|---|
-| App modules never import other apps; core model has no DOM/WebGL/Three dependency | Dependency-graph test using parsed imports, including dynamic imports and reexports. Restrict allowed dependencies; run in CI. |
-| All authored edits use the model-command boundary | Public API exposes validated commands and read-only snapshots; forbid internal model imports from adapters/UI, test rejected commands preserve state. |
-| Saved documents use a versioned schema | Schema validator and positive/negative fixtures; save/load round trips, reject malformed and unsupported documents. |
-| Snapping is independent of camera and has no hidden state | Pure geometry tests for grid, face alignment, rotation, invalid targets, repeated application and undo. |
-| Assets are data; no imported executable scripts or remote resource execution | Import validation and rejection fixtures; budget checks on size/geometry; reject external references by default. |
-| One feature can be developed without retesting unrelated apps | Fast package tests and changed-component tests, dependency-aware selection, a small cross-component compatibility suite. Full checks on relevant contract changes or periodic CI, not a mandatory whole-game browser tour for each model. |
-| No hidden check exemptions | A single documented check entry point; no skipped/disabled checks in production paths; checker self-tests with known forbidden examples. CI must fail for violations; review changes to rules, tests, build and CI together. |
+| `apps/workshop/` | Input, controls, persistence adapters and application wiring; separate advanced, direct-town and reference entry points |
+| `packages/model/` | Pure serializable documents, checked commands, semantic room/street plans, collision, asset and furnishing recipes |
+| `packages/camera/` | Pure camera commands, projection/inverse projection, zoom anchoring and conservative fit |
+| `packages/view3d/` | Derived Three.js scenes, resource ownership, picking, animation, cutaways, instancing and overview cache |
+| `content/` | Editable household descriptors, materials and reproducible example documents |
+| `architecture/`, `tests/`, `tools/` | Dependency policy, correctness checks and actual browser/benchmark entry points |
 
-### Enforcement, not paperwork
-Before shipping the first feature, implement the few applicable rules and a CI check that actually fails on deliberate violations. Use branch protection with the check required where GitHub allows it. Record intentional changes to architecture constraints in a decision log and show the owner the reason; do not silently relax validation, add exception lists, or edit checks merely to get a green result. Anyone with repository admin access can change the rules, so this is reviewable enforcement rather than a claim of absolute tamper-proofing. Avoid creating dozens of checks that do not prevent a real failure.
+Apps may import shared public package entries, not internal model modules or other apps. Model and camera have no browser, renderer, clock or random dependencies. Content is data, not executable code. The renderer cannot authorize an edit. Both user and future AI tools use the checked model boundary.
 
-## Content pipeline
-Workshop's edit format is separate from runtime-ready render assets (e.g. GLB plus validated metadata). A created object may be placed many times, with geometry and material reuse. Edits to ordinary assets do not modify the engine. Later Map and Activity editors consume the same IDs and compatible contracts. Do not prematurely implement those editors; demonstrate the Workshop first.
+`tools/check-architecture.mjs` parses imports, reexports, permitted worker and HTML entry points, approved literal release cache keys, pinned vendor hashes and forbidden escape hatches. The protected GitHub verification workflow runs the fast checks. Changes to validation or dependency rules require an explicit design decision; a red test is not a reason to weaken a check.
 
-## Continuous growth boundary
+## Model and rendering
 
-Little Town uses a separate versioned semantic plan in the shared model: streets, frontage references, editable asset identities and transforms. Import and growth commands use the same checked continuous footprint, access and street predicates. World positions are continuous; a spatial hash is only an acceleration structure. A growth house is a validated ordinary Workshop document, rigidly transformed as a whole in the renderer; no direct arbitrary-yaw editing of individual legacy solids. The renderer handles instancing and paving visualization but cannot authorize a placement. See [continuous growth](decisions/continuous-growth.md) and [storybook growth](decisions/storybook-growth.md). Version 2 retains a checked seed/frame and stable source IDs for a latent street-and-lot scaffold. Assets only instantiate for revealed records; a contextual repaint preserves source reservations and invalidates append-only lineage if an existing placement changes.
+The ordinary Workshop document contains editable primitives with finite sizes/transforms, stable IDs, materials, surface artwork, flat groups and strict support/collision constraints. Canonical validated output is deeply immutable. Optimizations only reuse proven canonical records, exact command prefixes, or mathematically valid broad-phase separation. [Model contracts](model.md) describes the checks and standard asset recipe.
 
-The default Toy entry uses one explicitly allowlisted static module router for direct, storybook and free-growth modes; the legacy prototype remains separately allowlisted. All dependency and geometry checks remain in force. Keep architecture policy changes deliberate and documented.
+Little Town's default direct plan is a different, versioned semantic document: continuous world anchors and yaw, connected local room cells, supported upper cells, bounded curvature, garden assets, road segments and doorstep references. It is not a global grid. A house recipe generates the same ordinary checked local 3D model; the injective circular-strip map deforms its connected geometry consistently. The spatial index checks conservative oriented envelopes of the actual curved footprint. Shape previews read the unchanged start index, validate the changed owner against surviving roads and other owners, and replay the complete loader once on commit. A rejected proposal leaves committed geometry untouched. See [direct-town specification](decisions/direct-brush.md).
 
-## Direct creative brush
+Ownership is explicit. Undo restores a whole gesture; deletion retains unrelated IDs and user-drawn paths. A linked house's entrance and doorstep must agree geometrically. Roads are a ground-surface union, not solid room meshes. Furnishings use room-purpose and support checks; door clearances, wall orientation and conservative circulation are checked before the ordinary builder accepts the resulting model.
 
-The direct model stores continuous house anchors and yaw plus checked local connected room footprints and vertically supported upper rooms, independently placed paving segments and explicit garden asset references. It reuses shared continuous-shape predicates and the ordinary Workshop room/furnishing builder. Connected local cells are a house recipe, not a world lattice. All imports and each new or extended home pass geometry checks. Paving is a ground-surface union, not intersecting solid room geometry. The renderer uses chunk-local static instance batches, transient animated rigid assembly display transforms, and a shared exact-scene GPU overview. Stable sparse identities and auto-path ownership preserve independent edits during erase and footprint splitting. Direct-only interior planning maintains a connected common area with private rooms opening onto it, and validates wall-oriented furniture proposals and sampled circulation through the ordinary geometry builder. Legacy generic zone recipes retain their original versions. Ownership and collision remain in the model. See [direct brush](decisions/direct-brush.md).
+The renderer derives static owner templates/instances by spatial chunk. Transient spring transforms do not modify authored data. Bent templates reuse tessellated sections and combine compatible material meshes. Resource references control disposal; inactive dynamic join geometry is pruned after chunk reconciliation. Close-up inspection substitutes checked furnished geometry and fades occluders without moving it to a separate scene. Distant settled views reuse the exact rendered overview where resolution and coverage permit.
 
-Linked direct houses persist a validated real exterior entrance and the path record that reaches it. Reorientation plus approach creation is an atomic proposal through the exact world geometry boundary, not an unvalidated render move. Zoom cutaways replace only the selected visible assembly with its checked furnished shell at the same transform; fading materials have no effect on authored geometry or collision.
+## Persistence and scope
+
+The advanced project/file format, optional authorized cloud storage, direct-town v3 local save, and older reference modes have independent keys. Older direct saves migrate without deleting their original keys. See [saving](saving.md) and [reference modes](legacy.md). Do not claim portable runtime export, stairs, multiplayer, unlimited city size or first-person traversal: those are not implemented.
+
+## Verification and performance
+
+Use `npm run check` for the fast model/catalog/architecture suite. Test a changed interaction through its actual browser entry point; choose relevant browser regressions rather than repeatedly running unrelated apps. Verify a protected PR's exact head and deployed runtime bytes. Keep cache keys current through transitive imports. See [performance](performance.md) for reproducible workloads, timings and limitations.

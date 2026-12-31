@@ -46,3 +46,14 @@ test('warped real triangle meshes share the boundary between adjacent floors and
  const seam=geo=>{const p=geo.getAttribute('position'),set=new Set();for(let i=0;i<p.count;i++){const [x,z]=arcInverse(.12,p.getX(i),p.getZ(i));if(Math.abs(x-1.25)<1e-5)set.add([p.getX(i),p.getY(i),p.getZ(i)].map(v=>v.toFixed(6)).join(','));assert.ok(Number.isFinite(p.getX(i))&&Number.isFinite(p.getZ(i)))}return set};
  assert.deepEqual(seam(a),seam(b));assert.ok(seam(a).size>=4);for(const geo of [a,b]){const n=geo.getAttribute('normal');assert.equal(n.count,geo.getAttribute('uv').count);for(let i=0;i<n.count;i++)assert.ok(Math.abs(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))-1)<1e-5);geo.dispose()}g.dispose();
 });
+test('local shape preview passes independent full replay at every accepted point, keeps other owner records immutable, and commits once',()=>{
+ const e=createDirectEditor(emptyDirectPlan(91));stroke(e,'path',[-10,0],[10,0]);const h=stroke(e,'building',[0,4]).places[0];stroke(e,'building',[12,8]);stroke(e,'garden',[9,-4]);const prior=e.snapshot(),other=prior.places.filter(p=>p.id!==h.id);
+ assert.ok(h.link);assert.ok(e.begin('shape',h.anchor,{houseId:h.id,shapeMode:'move'}));
+ for(let i=1;i<=24;i++){
+  const q=e.extend([h.anchor[0]+i*.22,h.anchor[1]+i*.13]);assert.deepEqual(loadDirectPlan(q),q,'full validator agrees with localized preview');
+  for(const p of other)assert.equal(q.places.find(v=>v.id===p.id),p,'unchanged owners keep reference identity');
+  const n=q.roads.length+q.places.reduce((s,p)=>s+(p.kind==='house'?p.cells.length+(p.upper?.length??0):1),0);assert.equal(e.statistics().records,n);
+ }
+ const final=e.end();assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(final.roads.filter(r=>!r.autoFor),prior.roads.filter(r=>!r.autoFor));
+ e.replace(prior);const restored=e.snapshot();assert.equal(e.begin('shape',h.anchor,{houseId:h.id,shapeMode:'move'}),true);e.extend([h.anchor[0]+3,h.anchor[1]+6]);assert.equal(e.cancel(),restored);
+});

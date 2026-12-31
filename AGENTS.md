@@ -8,3 +8,5 @@ Read [docs/architecture.md](docs/architecture.md) and [docs/workshop.md](docs/wo
 - Neither circumvent constraints nor weaken checks to make a failing change pass. A deliberate exception or contract change requires an explicit documented decision and owner awareness.
 - Demonstrate a feature through the actual user-facing browser entry point; be honest about unverified behavior and performance.
 - Avoid bespoke code for individual assets: content is editable data, and reusable geometry is loaded by a shared tool.
+
+- Keep active documentation a concise description of the current contracts and workflow; prior experiments belong in Git history, not an ever-growing changelog. Record current reproducible performance evidence separately.

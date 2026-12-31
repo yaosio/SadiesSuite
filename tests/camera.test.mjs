@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialView,viewCommand,cameraFrame,ISOMETRIC_PITCH,LIMITS} from '../packages/camera/index.js';
+import {initialView,viewCommand,cameraFrame,ISOMETRIC_PITCH,LIMITS,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../packages/camera/index.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test('restricted camera is isometric orthographic and four turns restore direction',()=>{
  const start=initialView();let v=start;for(let i=0;i<4;i++)v=viewCommand(v,{type:'turn',steps:1});
@@ -53,4 +53,18 @@ test('continuous growth home fit contains every conservative city corner in all 
  }
  const old=viewCommand(initialView(),{type:'zoom',factor:.0001,range:'toy'});assert.equal(old.zoom,.15,'legacy untouched');
  assert.equal(viewCommand(initialView(),{type:'zoom',factor:.0001}).zoom,.5,'advanced untouched');
+});
+
+
+test('gesture projection and inverse agree across viewport offsets, floor heights and turns; anchor survives zoom and camera-height change',()=>{
+ const rect={left:13,top:29,width:390,height:844},v0=viewCommand(initialView(),{type:'focus',x:2,z:-3,height:2.8,zoom:1.7,range:'direct'});
+ for(let turn=0;turn<4;turn++){
+  let v=viewCommand(v0,{type:'turn',steps:turn});
+  for(const h of [0,.8,2.8,6.8])for(const [x,z] of [[0,0],[4,-2],[-3,-7]]){
+   const screen=projectWorldPoint(v,rect,[x,h,z]),actual=screenPlanePoint(v,rect,...screen,h);
+   assert.ok(Math.hypot(actual[0]-x,actual[1]-z)<1e-9);
+   const zoomed=viewCommand(v,{type:'focus',x:v.target[0],z:v.target[1],height:.8,zoom:.8,range:'direct'}),preserved=preserveScreenAnchor(v,zoomed,rect,...screen,h);
+   assert.ok(Math.hypot(...projectWorldPoint(preserved,rect,[x,h,z]).map((n,i)=>n-screen[i]))<1e-8);
+  }
+ }
 });

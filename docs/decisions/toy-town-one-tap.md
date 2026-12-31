@@ -1,5 +1,0 @@
-# One tap, no confirmation popup
-
-The owner tested the explicit preview controls and preferred to remove their popup. Build now infers the action directly: empty ground makes a house, a neighboring ground cell or exposed wall grows a room, and a roof adds a floor. Surprise changes a wall if the child touches that wall, or changes a whole house when touching its roof. Remove is an explicit tool; the color swatch selects the pigment for subsequent building or wall variation. One-finger drags pan without modifying the creation. All model changes remain validated and reversible.
-
-New Town clears the layout in one undoable operation and keeps a local backup of the prior layout. If the page is reopened immediately after clearing, Undo restores the previous layout. It does not disturb advanced Workshop saves. The construction indicator is an animated Sadie/dust sprite projected from the actual site in world coordinates; it follows the camera without a popup card or modal and uses an accessible live status.
