@@ -3,7 +3,7 @@ import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.10.4';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.0';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
 import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
@@ -71,9 +71,10 @@ export function townRecipe(input){
    for(const [axis,type] of Object.entries(c.dividers)){if(!['x','z'].includes(axis)||!['wall','door'].includes(type))throw Error('Invalid interior partition.');dividers[axis]=type}
   }
   if(c.style!==undefined&&(kind!=='room'||!HOUSE_STYLES.includes(c.style)))throw Error('Invalid house style.');
+  if(c.appearance!==undefined&&(kind!=='room'||kit!==5||!Number.isInteger(c.appearance)||!houseAppearance(c.style,c.appearance)))throw Error('Invalid house appearance.');
   if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit!==1?{kit}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.style!==undefined?{style:c.style}:{}),...(c.appearance!==undefined?{appearance:c.appearance}:{}),...(c.roomUse!==undefined?{roomUse:c.roomUse}:{}),...(c.entry!==undefined?{entry:c.entry}:{}),...(Object.keys(dividers).length?{dividers}:{}),...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit!==1?{kit}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
@@ -107,7 +108,8 @@ export function townRecipe(input){
    pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL,reachesDoor);continue;
   }
   const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
-  const wall={color:c.color,material:'plaster',tint:tint[c.color]};
+  const appearance=houseAppearance(c.style,c.appearance),accent=appearance?.accent??trim;
+  const wall={color:c.color,material:appearance?.wall??'plaster',tint:tint[c.color]};
   const neighbors=[{axis:0,sign:-1,dx:-1,dz:0},{axis:0,sign:1,dx:1,dz:0},{axis:2,sign:-1,dx:0,dz:-1},{axis:2,sign:1,dx:0,dz:1}];
   const exposed=neighbors.filter(f=>!has(c.x+f.dx,c.y,c.z+f.dz));
   const chosen=entries.get(key(c.x,c.y,c.z)),entrance=chosen?exposed.find(f=>f.axis===chosen.axis&&f.sign===chosen.sign):null;
@@ -115,7 +117,7 @@ export function townRecipe(input){
   for(const face of exposed){
    const {axis:n,sign}=face,u=2-n,base=[X,Y,Z],h=TOWN_STORY-T;
    const choice=c.walls?.[n+':'+sign],wallColor=choice?.color??c.color,wallSeed=choice?.seed??c.seed;
-   const finishWall={color:wallColor,material:'plaster',tint:tint[wallColor]};
+   const finishWall={color:wallColor,material:appearance?.wall??'plaster',tint:tint[wallColor]};
    // X walls span the cell; Z walls leave precisely the room's exposed
    // perpendicular walls. Shared faces are omitted rather than buried.
    let lo=-R,hi=R;
@@ -132,35 +134,90 @@ export function townRecipe(input){
     for(const side of [-1,1])part('wall',j,h,T,center+side*(dw/2+j/2),T+h/2,wallN,finishWall);
     part('lintel',dw,h-dh,T,center,T+dh+(h-dh)/2,wallN,finishWall);
     // An open leaf on the inside edge: it is actual editable solid geometry.
-    part('door',.125,dh,dw,center-dw/2+.0625,T+dh/2,sign*(R-T-dw/2),door);
+    part('door',.125,dh,dw,center-dw/2+.0625,T+dh/2,sign*(R-T-dw/2),appearance?{...door,color:appearance.roof.finish.color,tint:appearance.roof.finish.tint}:door);
     part('step',1.04,.125,.22,center,.0625,sign*(R+.11),trim,'slab');
-    const stripes=3+(wallSeed%2),awning=roofs[(wallSeed>>>3)%roofs.length];
-    if(c.style==='townhouse')part('awning',1.06,.20,.24,center,T+dh+.12,sign*(R+.12),trim,'slab');
-    else if(c.style==='villa')part('awning',1.22,.16,.40,center,T+dh+.14,sign*(R+.20),{color:'cream',material:'paint',tint:'#fff1d4'},'slab');
-    else for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
-    part('planter',.30,.25,.30,center+Math.min(.85,length/2-.2),.125,sign*(R+.18),{color:'coral',material:'paint',tint:'#bd7157'},'cylinder');
-    part('plant',.28,.32,.28,center+Math.min(.85,length/2-.2),.41,sign*(R+.18),{color:'sage',material:'paint',tint:'#78a965'},'sphere');
+    const stripes=3+(wallSeed%2),awning=appearance?.roof.finish??roofs[(wallSeed>>>3)%roofs.length];
+    if(appearance){
+     const depth=n===0?.24:.40,porch=appearance.awning==='canopy'&&(c.style==='cottage'&&c.appearance===1||c.style==='villa'&&[0,4].includes(c.appearance)),lantern=c.style==='townhouse'&&[1,3,4].includes(c.appearance)||c.style==='villa'&&[1,3,5].includes(c.appearance);
+     if(appearance.awning==='striped')for(let i=0;i<4;i++)part('awning',.28,.15,depth,center+(i-1.5)*.28,T+dh+.14,sign*(R+depth/2),i%2?accent:awning,'slab');
+     else part('awning',porch?1.38:1.22,.16,depth,center,T+dh+.14,sign*(R+depth/2),accent,'slab');
+     if(porch){
+      const height=T+dh+.06;
+      for(const side of [-1,1])part('porch-post',.125,height,.125,center+side*.60,height/2,sign*(R+depth-.0625),accent)
+     }
+     if(lantern){
+      const lx=center+.82,ly=T+dh+.06,metal={color:'stone',material:'paint',tint:'#5d645d'};
+      part('entry-lantern',.18,.22,.17,lx,ly,sign*(R+.095),{color:'ochre',material:'ceramic',tint:'#e7bf75'});
+      part('entry-lantern-cap',.22,.125,.21,lx,ly+.1725,sign*(R+.105),metal,'slab')
+     }
+     const planterSize=n===0?.22:.30,offset=n===0?.12:.18;
+     const potX=center+Math.min(.85,length/2-.2),pot={color:appearance.roof.finish.color,material:'ceramic',tint:appearance.roof.finish.tint},plantColor={color:'sage',material:'paint',tint:['#78a965','#608e68','#85a95f'][c.appearance%3]};
+     part('planter',planterSize,.25,planterSize,potX,.125,sign*(R+offset),pot,c.appearance===4?'block':'cylinder');
+     part('plant',planterSize,.32,planterSize,potX,.41,sign*(R+offset),plantColor,c.appearance===1||c.appearance===5?'cone':'sphere');
+     if(c.appearance===2||c.appearance===3)part('planter-flower',.15,.15,.15,potX,.645,sign*(R+offset),{color:'coral',material:'paint',tint:c.appearance===2?'#f2bf74':'#e4a3bd'},'sphere');
+    }else{
+     if(c.style==='townhouse')part('awning',1.06,.20,.24,center,T+dh+.12,sign*(R+.12),trim,'slab');
+     else if(c.style==='villa')part('awning',1.22,.16,.40,center,T+dh+.14,sign*(R+.20),{color:'cream',material:'paint',tint:'#fff1d4'},'slab');
+     else for(let i=0;i<stripes;i++)part('awning',.28,.15,.43,center+(i-(stripes-1)/2)*.28,T+dh+.14,sign*(R+.215),i%2?{color:'cream',material:'paint',tint:'#fff1d4'}:awning,'slab');
+     part('planter',.30,.25,.30,center+Math.min(.85,length/2-.2),.125,sign*(R+.18),{color:'coral',material:'paint',tint:'#bd7157'},'cylinder');
+     part('plant',.28,.32,.28,center+Math.min(.85,length/2-.2),.41,sign*(R+.18),{color:'sage',material:'paint',tint:'#78a965'},'sphere');
+    }
 
    }else{
     part('wall',length,h,T,center,T+h/2,wallN,finishWall);
     // A neighboring lower roof can rise through the normal window/sill
     // zone. Keep that wall plain rather than embed a decorative object.
     if(c.y>0&&has(c.x+face.dx,c.y-1,c.z+face.dz))continue;
-    const newer=[2,4,5].includes(choice?.kit??c.kit),style=c.style,count=c.style==='cottage'?1:c.style==='townhouse'?2:c.style==='villa'?3:newer?1+((wallSeed>>>13)%3):1;
-    const ww=style==='cottage'?.82:style==='townhouse'?.54:count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=style==='townhouse'?1.06:style==='villa'?.88:.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
+    const newer=[2,4,5].includes(choice?.kit??c.kit),style=c.style,count=appearance?.windows??(c.style==='cottage'?1:c.style==='townhouse'?2:c.style==='villa'?3:newer?1+((wallSeed>>>13)%3):1);
+    const ww=appearance?(count===1?appearance.detail==='shutters'?.90:1.18:count===2?.57:.42):style==='cottage'?.82:style==='townhouse'?.54:count===1?.8+.1*((wallSeed>>>7)%4):count===2?.64:.42,wh=appearance?style==='townhouse'?1.02:appearance.detail==='box'?.82:.88:style==='townhouse'?1.06:style==='villa'?.88:.70+.04*((wallSeed>>>10)%4),spacing=count===2?.88:.60;
+    if(appearance?.detail==='band')part('base-trim',length,.17,.125,center,.27,sign*(R+.0625),accent,'slab');
+    // Edge pilasters emphasize only selected facade styles, staying out
+    // of glazing, sill, entry and adjacent roof space.
+    if(appearance&&(c.style==='villa'&&[1,3].includes(c.appearance)||c.style==='townhouse'&&c.appearance===1))
+     for(const side of [-1,1])part('pilaster',.125,1.40,.125,center+side*(length/2-.075),1.13,sign*(R+.0625),accent);
     for(let i=0;i<count;i++){
      const cx=center+(i-(count-1)/2)*spacing,windowId=part('window',ww,wh,.125,cx,T+1.02,sign*(R+.0625),glass);
      const f=n*2+(sign===1?1:0),ink='#eaf4e6',xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
      paint(windowId,f,xy([[110,110],[910,110],[910,910],[110,910],[110,110]]),ink,44);
+     if(appearance&&count===1&&appearance.detail==='box')part('arched-transom',ww,.25,.125,cx,T+1.02+wh/2+.125,sign*(R+.0625),glass,'dome');
      if(!newer||(wallSeed>>>17)%3!==1)paint(windowId,f,xy([[512,110],[512,910]]),ink,39);
      if(!newer||(wallSeed>>>17)%3!==2)paint(windowId,f,xy([[110,512],[910,512]]),ink,39);
-     part('sill',ww+.14,.125,.24,cx,T+1.02-wh/2-.0625,sign*(R+.12),trim,'slab');
-     if(style==='cottage'){
-      const shutter={color:'sage',material:'timber',tint:'#739b83'};
+     part('sill',ww+.14,.125,.24,cx,T+1.02-wh/2-.0625,sign*(R+.12),accent,'slab');
+     if(appearance?.detail==='shutters'||!appearance&&style==='cottage'){
+      const shutter=appearance?accent:{color:'sage',material:'timber',tint:'#739b83'};
       for(const side of [-1,1])part('shutter',.22,wh,.125,cx+side*(ww/2+.11),T+1.02,sign*(R+.0625),shutter,'slab');
-     }else if(style==='townhouse'){
-      part('window-cap',ww+.18,.125,.18,cx,T+1.02+wh/2+.0625,sign*(R+.09),{color:'cream',material:'paint',tint:'#f7e9cf'},'slab');
+     }else if(appearance?.detail==='caps'||!appearance&&style==='townhouse'){
+      part('window-cap',ww+.18,.125,.18,cx,T+1.02+wh/2+.0625,sign*(R+.09),appearance?accent:{color:'cream',material:'paint',tint:'#f7e9cf'},'slab');
+     }else if(appearance?.detail==='box'){
+      const boxY=T+1.02-wh/2-.125-.09-.02,boxDepth=n===2?.43:.21;
+      const boxId=part('window-box',ww+.08,.18,boxDepth,cx,boxY,sign*(R+boxDepth/2+.01),accent,'slab');
+      if(n===2){
+       // Real small flowering plants on the deeper front box, out in
+       // front of the sill. The side facade has less reserved depth.
+       const top=boxY+.09;
+       for(const [i,dx] of [-.20,0,.20].entries()){
+        part('flower-stem',.125,.14,.125,cx+dx,top+.07,sign*(R+.34),{color:'sage',material:'paint',tint:'#698d60'},'cylinder');
+        part('flower',.16,.16,.16,cx+dx,top+.14+.08,sign*(R+.34),{color:'coral',material:'paint',tint:['#e9a2aa','#f2ce76','#fff0cf'][(i+c.appearance)%3]},'sphere');
+       }
+      }else{
+       const front=n*2+(sign===1?1:0),xy=pts=>n===0?pts.map(p=>[p[1],p[0]]):pts;
+       for(const x of [256,512,768])paint(boxId,front,xy([[x-45,350],[x,650],[x+45,350]]),'#edf4d5',60)
+      }
      }
+    }
+    // Selected ground-level walls get a little stone/wood seat, tucked
+    // against the building and inside its already reserved frontage.
+    if(appearance&&c.y===0&&n===2&&sign===-1&&(c.style==='villa'&&[1,3].includes(c.appearance)||c.style==='townhouse'&&c.appearance===2)){
+     for(const side of [-1,1])part('outside-seat-leg',.20,.25,.25,center+side*.45,.125,sign*(R+.31),accent);
+     part('outside-seat',1.30,.16,.28,center,.33,sign*(R+.31),accent,'slab');
+    }
+    // Shallow Juliet balconies on selected taller facades. Only a
+    // freely exposed upper wall receives one: no rail through a roof.
+    if(appearance&&c.y>0&&n===2&&sign===1&&c.style==='townhouse'&&[1,4].includes(c.appearance)){
+     const bottom=T+1.02-wh/2-.125-.17,depth=.43,w=1.62,y=bottom+.07,front=R+.36;
+     part('balcony-base',w,.14,depth,center,y,sign*(R+depth/2),accent,'slab');
+     for(const side of [-1,1])part('balcony-post',.125,.36,.125,center+side*(w/2-.075),bottom+.14+.18,sign*front,accent);
+     part('balcony-rail',w,.125,.125,center,bottom+.14+.36+.0625,sign*front,accent,'slab');
     }
    }
   }
@@ -202,13 +259,43 @@ export function townRecipe(input){
  for(const a of tops){
   const k=key(a.x,a.y,a.z);if(!remaining.has(k))continue;
   let last=a.x;
-  while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z))&&by.get(key(last+1,a.y,a.z)).style===a.style)last++;
+  while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z))&&by.get(key(last+1,a.y,a.z)).style===a.style&&by.get(key(last+1,a.y,a.z)).appearance===a.appearance)last++;
   for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
   const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
-  add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],trim);
+  const appearance=houseAppearance(a.style,a.appearance);
+  add(a,'roof','slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],appearance?.accent??trim);
   const roofBase=roofs[(a.seed>>>1)%roofs.length],roof=[4,5].includes(a.kit)?{...roofBase,material:'tile'}:roofBase,rh=.55+.13*((a.seed>>>5)%5);
   const roofVariant=[2,4,5].includes(a.kit)?(a.seed>>>12)%4:-1;
-  if(a.style==='cottage'){
+  if(appearance){
+   const {form,height,finish,detail}=appearance.roof,accent=appearance.accent,addRoof=(shape,size,position,color=finish,rotation=0)=>add(a,'roof',shape,size,position,color,null,rotation);
+   // Roof solids stay inside the actual row footprint and the existing
+   // 1.6-unit roof allowance, even next to a higher supported room.
+   if(form==='classic'||form==='ridge'||form==='hip'){
+    if(form==='hip'||form==='classic'&&w===TOWN_CELL)addRoof('pyramid',[w,height,TOWN_CELL],[X,Y+.18+height/2,Z]);
+    else addRoof('wedge',[TOWN_CELL,height,w],[X,Y+.18+height/2,Z],finish,1);
+   }else if(form==='barrel')addRoof('dome',[w,height,TOWN_CELL],[X,Y+.18+height/2,Z]);
+   else if(form==='terrace'){
+    const d=.16;addRoof('slab',[w,.20,TOWN_CELL],[X,Y+.28,Z]);
+    for(const sign of [-1,1]){addRoof('block',[w,height,d],[X,Y+.38+height/2,Z+sign*(TOWN_CELL-d)/2],accent);addRoof('block',[d,height,TOWN_CELL-2*d],[X+sign*(w-d)/2,Y+.38+height/2,Z],accent)}
+    if(detail==='tower'){
+     addRoof('block',[.64,.57,.65],[X,Y+.38+.285,Z],accent);
+     addRoof('pyramid',[.77,.37,.78],[X,Y+.95+.185,Z]);
+    }
+   }else if(form==='tiered'){
+    addRoof('slab',[w,.22,TOWN_CELL],[X,Y+.29,Z]);
+    addRoof('slab',[w-.32,height-.22,TOWN_CELL-.32],[X,Y+.40+(height-.22)/2,Z],accent);
+    if(detail==='chimney'){
+     const top=Y+.18+height;addRoof('block',[.32,.43,.34],[X+w/2-.53,top+.215,Z-.54],{color:'coral',material:'stone',tint:'#987165'});
+     addRoof('slab',[.42,.13,.44],[X+w/2-.53,top+.43+.065,Z-.54],finish);
+    }
+   }else if(form==='cupola'||form==='dome'){
+    addRoof('slab',[w,.20,TOWN_CELL],[X,Y+.28,Z]);
+    addRoof('slab',[w-.32,.16,TOWN_CELL-.32],[X,Y+.46,Z],accent);
+    const top=Y+.54,wide=form==='dome'?Math.min(w-.4,1.7):.70;
+    addRoof('cylinder',[wide,.22,wide],[X,top+.11,Z],accent);
+    addRoof('dome',[wide+.12,height,wide+.12],[X,top+.22+height/2,Z]);
+   }
+  }else if(a.style==='cottage'){
    // Taller pitched roof and painted wooden shutters give a distinct silhouette.
    const height=.92+.10*((a.seed>>>5)%3);
    if([4,5].includes(a.kit)&&w===TOWN_CELL&&(a.seed>>>5)%2===0)
