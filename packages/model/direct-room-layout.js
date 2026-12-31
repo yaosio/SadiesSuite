@@ -11,7 +11,7 @@ function connected(cells){
 }
 export function subdivideDirectRooms(input){
  const result=input.map(c=>({...c,dividers:{...c.dividers}}));
- for(let pass=0;pass<8;pass++){
+ for(let pass=0;pass<Math.max(8,Math.ceil(result.length/2));pass++){
   const visited=new Set(),rooms=[];
   for(const c of result){if(visited.has(key(c)))continue;const room=interiorRoomCells(result,c);for(const v of room)visited.add(key(v));if(c.roomUse==='common'&&room.length>4)rooms.push(room)}
   let best=null;
@@ -21,7 +21,7 @@ export function subdivideDirectRooms(input){
     const left=room.filter(c=>c[axis]<=cut),right=room.filter(c=>c[axis]>cut);
     if(left.length<2||right.length<2||!connected(left)||!connected(right))continue;
     const other=new Set(right.map(key)),edges=left.filter(c=>c[axis]===cut&&other.has((c.x+(axis==='x'?1:0))+','+c.y+','+(c.z+(axis==='z'?1:0))));
-    if(!edges.length)continue;const score=Math.max(left.length,right.length)+edges.length*.1;
+    if(!edges.length)continue;const score=-room.length*2+Math.max(left.length,right.length)+edges.length*.1;
     if(!best||score<best.score)best={edges,axis,score};
    }
   }
@@ -111,7 +111,20 @@ const entryCache=new Map();
 export function directEntry(p){
  if(p.entry)return p.entry;
  const key=JSON.stringify([p.style,p.variant,p.cells]);if(entryCache.has(key))return entryCache.get(key);
- const c=directHomeRooms({...p,upper:[]}).find(c=>typeof c.entry==='string'),entry=c?Object.freeze({cell:Object.freeze([c.x,c.z]),face:c.entry}):null;
+ const raw=p.cells.map(([x,z])=>({x,y:0,z})),by=new Map(raw.map(c=>[c.x+','+c.z,c])),group=raw.length?[raw[0]]:[],seen=new Set(group.map(c=>c.x+','+c.z));
+ for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+(c.z+dz);if(by.has(k)&&!seen.has(k)){seen.add(k);group.push(by.get(k))}}
+ const c=planNewHome(group).find(c=>typeof c.entry==='string'),entry=c?Object.freeze({cell:Object.freeze([c.x,c.z]),face:c.entry}):null;
  entryCache.set(key,entry);if(entryCache.size>256)entryCache.delete(entryCache.keys().next().value);
  return entry
+}
+
+
+// Exterior shell is the checked structure a player actually sees while
+// building. Room programs, dividers, furnishings and their validation
+// are derived only when the player deliberately inspects the interior.
+export function directExteriorRooms(p){
+ const seed=[0,2,4,6,32,35][p.variant],door=directEntry(p);
+ if(p.entry&&!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
+ const make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house',roomUse:y?'bedroom':'common',...(y===0?{entry:door&&door.cell[0]===x&&door.cell[1]===z?door.face:null}:{})});
+ return [...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))]
 }
