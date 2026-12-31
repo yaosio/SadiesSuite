@@ -23,7 +23,8 @@
     "check:direct-midzoom": "node tools/direct-midzoom-browser.mjs",
     "check:direct-atlas": "node tools/direct-atlas-browser.mjs",
     "check:direct-shape-perf": "node tools/direct-shape-perf-browser.mjs",
-    "check:direct-appearance": "node tools/direct-appearance-browser.mjs"
+    "check:direct-appearance": "node tools/direct-appearance-browser.mjs",
+    "check:direct-extrude-perf": "node tools/direct-extrude-perf-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

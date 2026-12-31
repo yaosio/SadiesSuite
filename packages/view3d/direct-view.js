@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.0';
-import {buildDirectAssetDetails,directAssetKey,directPlacement,directLocal,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.0';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.0';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.0';
+import {cameraFrame,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.1';
+import {buildDirectAssetDetails,directAssetKey,directPlacement,directLocal,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.1';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.1';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.1';
 import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
@@ -67,50 +67,114 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    if(job.cursor===tasks.length){warmDone=key;warmJob=null}else job.handle=requestIdleCallback(step)
   };job.handle=requestIdleCallback(step);
  }
+ // With zero canonical curvature, only the terminal elastic strip
+ // actually deforms. Keep all other real pieces in their existing rigid
+ // source geometry and instance pose, rather than tessellating a house
+ // full of stationary rooms merely because one wall is being pulled.
+ function needsWarp(mesh,k,visual){
+  if(k)return true;if(!visual)return false;
+  const source=mesh.userData.warpSource;mesh.updateMatrix();const geometry=source?.geometry??mesh.geometry,matrix=source?.matrix??mesh.matrix;
+  if(!geometry.boundingBox)geometry.computeBoundingBox();
+  const box=geometry.boundingBox.clone().applyMatrix4(matrix),axis=visual.axis===0?'x':'z',cross=visual.axis===0?'z':'x';
+  return !(visual.sign>0?box.max[axis]<=visual.end-2.5:box.min[axis]>=visual.end+2.5)&&
+    (visual.openMin||box.max[cross]>visual.crossMin)&&(visual.openMax||box.min[cross]<visual.crossMax)
+ }
  function warpMesh(mesh,k,owned,visual=null){
-  if(!k&&!visual)return;mesh.updateMatrix();const matrix=mesh.matrix.clone(),original=mesh.geometry,geometry=bendGeometry(original,matrix,k,visual);mesh.userData.warpSource={geometry:original,matrix};mesh.geometry=geometry;owned.push(geometry);
+  if(!needsWarp(mesh,k,visual)){mesh.userData.noWarpTopo=visualTopo(visual);return}
+  mesh.updateMatrix();const matrix=mesh.matrix.clone(),original=mesh.geometry,geometry=bendGeometry(original,matrix,k,visual);mesh.userData.warpSource={geometry:original,matrix};mesh.geometry=geometry;owned.push(geometry);
   for(const child of mesh.children){child.updateMatrix();const transform=new THREE.Matrix4().multiplyMatrices(matrix,child.matrix),source=child.geometry,g=bendGeometry(source,transform,k,visual);child.userData.warpSource={geometry:source,matrix:transform};child.geometry=g;owned.push(g);child.position.set(0,0,0);child.quaternion.identity();child.scale.setScalar(1);child.updateMatrix()}
   mesh.position.set(0,0,0);mesh.quaternion.identity();mesh.scale.setScalar(1);mesh.updateMatrix();mesh.updateMatrixWorld(true);
  }
+ function unwarpMesh(mesh,visual){
+  const source=mesh.userData.warpSource,inv=source.matrix.clone().invert();
+  for(const child of mesh.children){const original=child.userData.warpSource,matrix=new THREE.Matrix4().multiplyMatrices(inv,original.matrix);child.geometry=original.geometry;matrix.decompose(child.position,child.quaternion,child.scale);child.updateMatrix();delete child.userData.warpSource}
+  mesh.geometry=source.geometry;source.matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);mesh.updateMatrix();mesh.updateMatrixWorld(true);delete mesh.userData.warpSource;mesh.userData.noWarpTopo=visualTopo(visual)
+ }
  function refreshMesh(mesh,k,visual){
+  if(!mesh.userData.warpSource)return !k&&mesh.userData.noWarpTopo===visualTopo(visual);
   for(const m of [mesh,...mesh.children]){const source=m.userData.warpSource;if(!source||!updateBentGeometry(m.geometry,source.geometry,source.matrix,k,visual))return false}return true
+ }
+ // Rigid source meshes retain original vertices and their local matrix
+ // for picking. Batch their transformed vertices with the moving strip
+ // once; thereafter upload only the curved/elastic source ranges.
+ function batchBounds(e){if(!e.geometry.boundingBox)e.geometry.computeBoundingBox();return e.warped?e.geometry.boundingBox:e.geometry.boundingBox.clone().applyMatrix4(e.matrix)}
+ function copyBatchAttribute(array,offset,e,name){
+  const src=e.geometry.getAttribute(name);
+  if(e.warped||name==='uv'){array.set(src.array,offset);return}
+  const v=new THREE.Vector3(),normal=name==='normal'?new THREE.Matrix3().getNormalMatrix(e.matrix):null;
+  for(let i=0;i<src.count;i++){v.fromBufferAttribute(src,i);if(normal)v.applyNormalMatrix(normal);else v.applyMatrix4(e.matrix);v.toArray(array,offset+i*3)}
  }
  function refreshTemplate(t,k,visual){
   if(!t.sources.every(mesh=>refreshMesh(mesh,k,visual)))return false;
   for(const part of t.parts)if(part.mergeSources){
-   for(const name of ['position','normal']){const attr=part.geometry.getAttribute(name);let offset=0;for(const g of part.mergeSources){const a=g.getAttribute(name).array;attr.array.set(a,offset);offset+=a.length}attr.needsUpdate=true}
-   part.geometry.boundingBox.makeEmpty();for(const g of part.mergeSources)part.geometry.boundingBox.union(g.boundingBox);boundsFromBox(part.geometry);
+   let positionChanged=false;
+   for(const name of ['position','normal']){
+    const attr=part.geometry.getAttribute(name),versions=part.mergeVersions[name];let offset=0,changed=false;
+    for(let i=0;i<part.mergeSources.length;i++){
+     const entry=part.mergeSources[i],src=entry.geometry.getAttribute(name),a=src.array;
+     if(versions[i]!==src.version){copyBatchAttribute(attr.array,offset,entry,name);versions[i]=src.version;attr.addUpdateRange(offset,a.length);changed=true}offset+=a.length
+    }
+    if(changed){if(attr.updateRanges.length>64){attr.clearUpdateRanges();attr.addUpdateRange(0,attr.array.length)}attr.needsUpdate=true;if(name==='position')positionChanged=true}
+   }
+   if(positionChanged){part.geometry.boundingBox.makeEmpty();for(const e of part.mergeSources)part.geometry.boundingBox.union(batchBounds(e));boundsFromBox(part.geometry)}
   }t.visualKey=visualKey(visual);return true
  }
  function mergeBentParts(parts,owned){
-  const by=new Map();for(const part of parts){const k=[part.material.uuid,part.cast,part.order].join(':'),list=by.get(k)??[];list.push(part);by.set(k,list)}
-  const out=[];
+  const by=new Map(),out=[];for(const part of parts){const k=[part.material.uuid,part.cast,part.order].join(':'),list=by.get(k)??[];list.push(part);by.set(k,list)}
   for(const list of by.values()){
    if(list.length===1){out.push(list[0]);continue}
    const g=new THREE.BufferGeometry(),attrs=['position','normal','uv'];
-   for(const name of attrs){const n=list[0].geometry.getAttribute(name).itemSize,total=list.reduce((sum,p)=>sum+p.geometry.getAttribute(name).array.length,0),array=new Float32Array(total);let offset=0;for(const p of list){const a=p.geometry.getAttribute(name).array;array.set(a,offset);offset+=a.length}g.setAttribute(name,new THREE.BufferAttribute(array,n).setUsage(name==='uv'?THREE.StaticDrawUsage:THREE.DynamicDrawUsage))}
-   // All warped source geometry has exact indexed tessellation. Offset
-   // each index by its own vertex base when joining material batches.
-   const vertexCount=g.getAttribute('position').count,indexCount=list.reduce((sum,p)=>sum+p.geometry.index.count,0),indices=new (vertexCount>65535?Uint32Array:Uint16Array)(indexCount);let vertexBase=0,indexOffset=0;
-   for(const p of list){const source=p.geometry.index.array;for(let i=0;i<source.length;i++)indices[indexOffset+i]=source[i]+vertexBase;indexOffset+=source.length;vertexBase+=p.geometry.getAttribute('position').count}
+   for(const name of attrs){
+    const n=list[0].geometry.getAttribute(name).itemSize,total=list.reduce((sum,p)=>sum+p.geometry.getAttribute(name).array.length,0),array=new Float32Array(total);let offset=0;
+    for(const e of list){copyBatchAttribute(array,offset,e,name);offset+=e.geometry.getAttribute(name).array.length}
+    g.setAttribute(name,new THREE.BufferAttribute(array,n).setUsage(name==='uv'?THREE.StaticDrawUsage:THREE.DynamicDrawUsage))
+   }
+   const vertexCount=g.getAttribute('position').count,indexCount=list.reduce((sum,p)=>sum+(p.geometry.index?.count??p.geometry.getAttribute('position').count),0),indices=new (vertexCount>65535?Uint32Array:Uint16Array)(indexCount);let vertexBase=0,indexOffset=0;
+   for(const p of list){
+    const source=p.geometry.index?.array,n=source?.length??p.geometry.getAttribute('position').count;
+    for(let i=0;i<n;i++)indices[indexOffset+i]=(source?source[i]:i)+vertexBase;indexOffset+=n;vertexBase+=p.geometry.getAttribute('position').count
+   }
    g.setIndex(new THREE.BufferAttribute(indices,1));
-   g.boundingBox=new THREE.Box3();for(const p of list)g.boundingBox.union(p.geometry.boundingBox);boundsFromBox(g);owned.push(g);out.push({...list[0],geometry:g,matrix:new THREE.Matrix4(),mergeSources:list.map(p=>p.geometry)});
+   g.boundingBox=new THREE.Box3();for(const p of list)g.boundingBox.union(batchBounds(p));boundsFromBox(g);owned.push(g);
+   out.push({...list[0],geometry:g,matrix:new THREE.Matrix4(),mergeSources:list,mergeVersions:Object.fromEntries(['position','normal'].map(name=>[name,list.map(p=>p.geometry.getAttribute(name).version)]))});
   }return out
  }
+ // A changed room count does not invalidate every local piece. Match
+ // exact source geometry, finish, transform and paint (never the mutable
+ // piece ID). Exclusive active meshes can transfer to the next template.
+ const sourceKey=p=>JSON.stringify([p.shape,p.size,p.position,p.rotation,p.tilt,p.color,p.material,p.tint,p.joinMask,p.joinHull?.key??null,p.art]);
+ function sourcePool(meshes){const pool=new Map();for(const m of meshes){const key=m.userData.directSourceKey,list=pool.get(key)??[];list.push(m);pool.set(key,list)}return pool}
+ function reusableMesh(pool,key,k,visual,owned,transferred){
+  const list=pool?.get(key);if(!list?.length)return null;
+  const mesh=list.pop(),isWarped=!!mesh.userData.warpSource,wantsWarp=needsWarp(mesh,k,visual);
+  if(isWarped){
+   if(!wantsWarp)unwarpMesh(mesh,visual);
+   else{if(!refreshMesh(mesh,k,visual))return null;
+    for(const m of [mesh,...mesh.children]){owned.push(m.geometry);transferred.add(m.geometry)}}
+  }else warpMesh(mesh,k,owned,visual);
+  return mesh
+ }
+ function freshMesh(renderPiece,piece,k,visual,owned,key){
+  const mesh=library.meshFor(renderPiece);mesh.updateMatrix();mesh.updateMatrixWorld(true);painter.update(mesh,piece.art);warpMesh(mesh,k,owned,visual);mesh.userData.directSourceKey=key;return mesh
+ }
  const templateKey=(p,visual)=>directAssetKey(p)+':bend:'+bendOf(p)+':elastic:'+visualTopo(visual);
- function acquire(p,visual=null){
+ function acquire(p,visual=null,reuse=null){
   const key=templateKey(p,visual);let t=templates.get(key);
-  if(!t){const details=buildDirectAssetDetails(p),model=details.model,joins=deriveJoinState(model),parts=[],sources=[],warped=[],geometryKeys=new Set();
-   for(const piece of model.pieces){const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const mesh=library.meshFor(renderPiece);mesh.updateMatrix();mesh.updateMatrixWorld(true);mesh.userData.directPieceOwner=details.owners?.[piece.id];painter.update(mesh,piece.art);warpMesh(mesh,bendOf(p),warped,visual);sources.push(mesh);parts.push(entry(mesh.geometry,mesh.material,mesh.matrix.clone()));
-    if(mesh.children.length){const overlay=mesh.children[0];parts.push(entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1))}}
-   t={key,parts:bendOf(p)||visual?mergeBentParts(parts,warped):parts,sources,warped,geometryKeys,visualKey:visualKey(visual),refs:0};templates.set(key,t);
+  if(!t){const details=buildDirectAssetDetails(p),model=details.model,joins=deriveJoinState(model),parts=[],sources=[],warped=[],geometryKeys=new Set(),pool=reuse?.refs===1?sourcePool(reuse.sources):null,transferred=new Set(),retained=new Set(),k=bendOf(p);
+   for(const piece of model.pieces){
+    const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred);
+    if(mesh)retained.add(mesh);else mesh=freshMesh(renderPiece,piece,k,visual,warped,signature);
+    mesh.userData.directPieceOwner=details.owners?.[piece.id];sources.push(mesh);parts.push({...entry(mesh.geometry,mesh.material,mesh.matrix.clone()),warped:!!mesh.userData.warpSource});
+    if(mesh.children.length){const overlay=mesh.children[0];parts.push({...entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1),warped:!!overlay.userData.warpSource})}}
+   if(pool){reuse.sources=reuse.sources.filter(m=>!retained.has(m));reuse.warped=reuse.warped.filter(g=>!transferred.has(g));profile.reusedSources=(profile.reusedSources??0)+retained.size}
+   t={key,parts:k||visual?mergeBentParts(parts,warped):parts,sources,warped,geometryKeys,visualKey:visualKey(visual),refs:0};templates.set(key,t);
   }else if(visual&&t.visualKey!==visualKey(visual)){if(!refreshTemplate(t,bendOf(p),visual))throw Error('Elastic template topology changed unexpectedly.')}t.refs++;return t;
  }
  function release(t){if(!t)return;if(--t.refs>0)return;for(const mesh of t.sources)painter.remove(mesh);for(const g of t.warped)g.dispose();templates.delete(t.key);geometryDirty=true}
- function ownerFor(p,visual=null){
+ function ownerFor(p,visual=null,reuse=null){
   const path=p.id[0]==='r';let t,parts,origin,yaw=0,scale=1,center,pivot=[0,0];
   if(path){center=origin=[(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2];parts=pathEntries(p,center)}
-  else{const place=directPlacement(p);t=acquire(p,visual);parts=t.parts;origin=place.origin;center=place.center;yaw=place.yaw;scale=place.scale;pivot=place.localCenter??[0,0]}
+  else{const place=directPlacement(p);t=acquire(p,visual,reuse);parts=t.parts;origin=place.origin;center=place.center;yaw=place.yaw;scale=place.scale;pivot=place.localCenter??[0,0]}
   const world=compose(origin,yaw,scale),staticEntries=parts.map(v=>({...v,matrix:new THREE.Matrix4().multiplyMatrices(world,v.matrix)}));
   worldRadius=Math.max(worldRadius,Math.abs(center[0]),Math.abs(center[1]));return {id:p.id,record:p,signature:JSON.stringify(p),visual,visualKey:visualKey(visual),path,center,pivot,origin,yaw,scale,parts,staticEntries,template:t,chunk:chunk(center),animation:null,static:false};
  }
@@ -190,8 +254,13 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    }
    if(old&&id===shapeOwner&&refreshOwner(old,p,v)){changedOwners++;continue}
    // Acquire new shared paint/template before releasing old resources.
-   const priorFocus=focuses.get(id),o=ownerFor(p,v);if(priorFocus)o.focusSeed={alpha:priorFocus.alpha,level:priorFocus.level};if(old)releaseOwner(old);owners.set(id,o);total+=o.parts.length;changedOwners++;
+   const priorFocus=focuses.get(id),localShape=!!old&&id===shapeOwner&&!animateEdits,o=ownerFor(p,v,localShape?old.template:null);
+   if(priorFocus)o.focusSeed={alpha:priorFocus.alpha,level:priorFocus.level};
+   const keepFocus=localShape&&priorFocus;if(keepFocus)focuses.delete(id);
+   if(old)releaseOwner(old);owners.set(id,o);total+=o.parts.length;changedOwners++;
    if(animations&&animateEdits)animate(o,!!old,now,old);else settle(o);
+   if(keepFocus)openFocus(o,now,priorFocus.level,priorFocus);
+
   }
   worldRadius=0;for(const o of owners.values())worldRadius=Math.max(worldRadius,Math.abs(o.center[0]),Math.abs(o.center[1]));
   previous=plan;previousVisual=vk;overviewDirty=shadowDirty=true;
@@ -250,21 +319,30 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(!best&&hint)return focusCandidate(view,plan,null,level);
   return best?{p:best,level:Math.max(0,Math.min(directLevels(best)-1,level??directTop(best,bestCell))),alpha:directRevealProgress(view.zoom)}:null;
  }
- function openFocus(o,now,level){
+ function openFocus(o,now,level,reuse=null){
   if(o.animation)return null;
   const p=o.record;let d;try{d=buildDirectAssetDetails(p,{furnished:true})}catch(e){if(!/overlap|enclose|budget|bounds|detailed|supported floor|envelope/i.test(e.message))throw e;d=buildDirectAssetDetails(p)}
   dropShapeGroup(o);if(o.static){chunks.get(o.chunk)?.owners.delete(o.id);dirty.add(o.chunk);o.static=false}
-  const joins=deriveJoinState(d.model),group=new THREE.Group(),meshes=[],materials=new Map(),warped=[],geometryKeys=new Set();
-  group.position.set(p.anchor[0],0,p.anchor[1]);group.rotation.y=p.yaw;focusRoot.add(group);
-  function clone(material,mask){const key=material.uuid+':'+mask;let v=materials.get(key);if(!v){v={material:material.clone(),base:material.opacity,depth:material.depthWrite,mask};v.material.transparent=true;if(Object.hasOwn(material.userData,'textureOrigin'))configureContinuousMaterial(v.material,material.userData.textureOrigin?.toArray()??null);materials.set(key,v)}return v.material}
+  const joins=deriveJoinState(d.model),group=reuse?.group??new THREE.Group(),meshes=[],materials=reuse?.materials??new Map(),warped=[],geometryKeys=new Set(),pool=reuse?sourcePool(reuse.meshes.map(v=>v.mesh)):null,retained=new Set(),transferred=new Set(),usedMaterials=new Set(),k=bendOf(p);
+  if(reuse)group.clear();else focusRoot.add(group);group.position.set(p.anchor[0],0,p.anchor[1]);group.rotation.y=p.yaw;
+  function clone(material,mask){const key=material.uuid+':'+mask;let v=materials.get(key);if(!v){v={material:material.clone(),base:material.opacity,depth:material.depthWrite,mask};v.material.transparent=true;if(Object.hasOwn(material.userData,'textureOrigin'))configureContinuousMaterial(v.material,material.userData.textureOrigin?.toArray()??null);materials.set(key,v)}usedMaterials.add(key);return v.material}
   for(const piece of d.model.pieces){
    const owner=d.owners[piece.id];if(!owner)continue;
-   const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const mesh=library.meshFor(renderPiece);painter.update(mesh,piece.art);warpMesh(mesh,bendOf(p),warped,o.visual);mesh.userData.directPieceOwner=owner;mesh.castShadow=true;mesh.receiveShadow=true;
-   const part=owner.part==='roof'||owner.part==='divider-upper'?'roof':owner.face&&owner.part!=='step'?owner.face.axis+':'+owner.face.sign:'solid',mask=owner.y+'|'+part+'|'+(bendOf(p)?owner.x*DIRECT_LIMITS.room:0);
-   mesh.material=clone(mesh.material,mask);for(const child of mesh.children)child.material=clone(child.material,mask);
+   const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);
+   const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,o.visual,warped,transferred);
+   if(mesh)retained.add(mesh);else{mesh=freshMesh(renderPiece,piece,k,o.visual,warped,signature);for(const m of [mesh,...mesh.children])m.userData.directBaseMaterial=m.material}
+   mesh.userData.directPieceOwner=owner;mesh.castShadow=true;mesh.receiveShadow=true;
+   const part=owner.part==='roof'||owner.part==='divider-upper'?'roof':owner.face&&owner.part!=='step'?owner.face.axis+':'+owner.face.sign:'solid',mask=owner.y+'|'+part+'|'+(k?owner.x*DIRECT_LIMITS.room:0);
+   for(const m of [mesh,...mesh.children])m.material=clone(m.userData.directBaseMaterial,mask);
    group.add(mesh);meshes.push({mesh,mask});
   }
-  const f={o,group,meshes,materials,warped,geometryKeys,alpha:o.focusSeed?.alpha??0,level:Math.min(directLevels(p)-1,o.focusSeed?.level??level),last:now};focuses.set(o.id,f);shadowDirty=overviewDirty=true;return f
+  if(reuse){
+   for(const {mesh} of reuse.meshes)if(!retained.has(mesh))painter.remove(mesh);
+   for(const g of reuse.warped)if(!transferred.has(g))g.dispose();
+   for(const [key,v] of materials)if(!usedMaterials.has(key)){v.material.dispose();materials.delete(key)}
+   geometryDirty=true;profile.reusedFocusSources=(profile.reusedFocusSources??0)+retained.size
+  }
+  const f={o,group,meshes,materials,warped,geometryKeys,alpha:reuse?.alpha??o.focusSeed?.alpha??0,level:Math.min(directLevels(p)-1,reuse?.level??o.focusSeed?.level??level),last:now};focuses.set(o.id,f);shadowDirty=overviewDirty=true;return f
  }
  function closeFocus(f,restore=true){
   focusRoot.remove(f.group);for(const {mesh} of f.meshes)painter.remove(mesh);
@@ -302,7 +380,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}
   camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.4+100);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();return fr}
  function draw(view,plan,{animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,allowInterior=true,focusOwner=null,shapeOwner=null,visual=null,skipRender=false}={}){
-  const fr=setupCamera(view);const now=performance.now();changeShapeOwner(shapeOwner);reconcile(plan,animateEdits,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner);if(activeShape)attachShapeGroup(owners.get(activeShape));const afterFocus=performance.now();flush();const afterFlush=performance.now();profile={reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus};
+  const fr=setupCamera(view);const now=performance.now();profile={reusedSources:0,reusedFocusSources:0};changeShapeOwner(shapeOwner);reconcile(plan,animateEdits,now,visual,shapeOwner);const afterReconcile=performance.now();tick(now);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner);if(activeShape)attachShapeGroup(owners.get(activeShape));const afterFocus=performance.now();flush();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
   if(geometryDirty){const used=new Set();for(const t of templates.values())for(const k of t.geometryKeys)used.add(k);for(const f of focuses.values())for(const k of f.geometryKeys)used.add(k);library.pruneGeometry(used);geometryDirty=false}
   renderSkipped=!!skipRender;if(renderSkipped){overviewActive=false;coarseActive=false;return}
   const span=worldRadius>125?2000:width<height?480:320,distant=total>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);

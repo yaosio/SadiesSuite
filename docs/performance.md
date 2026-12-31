@@ -18,7 +18,7 @@ Reproduce the current workload with `node tools/benchmark-direct-shape.mjs`. To 
 
 ## Renderer / interaction
 
-The actual mobile-sized Chromium scale fixture has 200 houses across 437 × 432 units, including 7,789 ordinary instances. Home fits the portrait viewport. A settled wide-pan render uses one exact cached draw, with 64 coarse capture groups versus 200 fine scene chunks; the capture itself used 2,179 draw calls. An actual local garden edit changes one owner and rebuilds its affected chunk. A grabbed Shape owner now has an independent render group: unchanged neighbors are not rebatch-built during same-topology movement, and the owner returns to its static chunk on release. The actual stretch/bend/move/inspect/undo sequence returns dynamic join geometry cache count from its initial 6 back to 6. Bent pieces batch by compatible material, and dynamic join geometry is pruned when no current template or focus owns it.
+The actual mobile-sized Chromium scale fixture has 200 houses across 437 × 432 units, including 8,629 ordinary instances. Home fits the portrait viewport. A settled wide-pan render uses one exact cached draw, with 64 coarse capture groups versus 200 fine scene chunks; the capture itself used 3,058 draw calls. An actual local garden edit changes one owner and rebuilds its affected chunk. A grabbed Shape owner now has an independent render group: unchanged neighbors are not rebatch-built during same-topology movement, and the owner returns to its static chunk on release. The actual stretch/bend/move/inspect/undo sequence returns dynamic join geometry cache count from its initial 6 back to 6. Bent pieces batch by compatible material, and dynamic join geometry is pruned when no current template or focus owns it.
 
 Relevant current browser commands: `npm run check:direct-shape`, `check:direct-town`, `check:direct-furnishing`, `check:direct-scale`. They exercise actual gestures, model persistence, Undo, curved rendering and reveal through the normal entry point. The [dated benchmark reports](benchmarks/) contain earlier prototype/device evidence, not current A36-frame-rate claims. Re-measure on the physical A36 before claiming equivalent real-device timings.
 
@@ -28,12 +28,26 @@ Actual 390 × 844 touch-browser benchmark: bend a four-room house through positi
 
 | Changed frame (local software Chromium) | Before | Current (1 s idle preparation) |
 |---|---:|---:|
-| Exterior median | 67.1 ms | 2.9 ms |
-| Furnished cutaway median | 713.6 ms | 10.5 ms |
-| Exterior p95 | 173.7 ms | 6.7 ms |
-| Furnished cutaway p95 | 1285.4 ms | 28.8 ms |
+| Exterior median | 67.1 ms | 3.6 ms |
+| Furnished cutaway median | 713.6 ms | 12.1 ms |
+| Exterior p95 | 173.7 ms | 31.7 ms |
+| Furnished cutaway p95 | 1285.4 ms | 43.6 ms |
 
-The first changed frame still has one-time geometry and render preparation (22.7 ms exterior, 140.1 ms cutaway in this warmed trial); an immediate cold gesture may take longer. Model preview median was about 0.4 ms in the current trial. No physical phone FPS claim is made. Reproduce the immediate-input benchmark with `npm run check:direct-shape-perf`, or set `SHAPE_WARM_MS=1000` for the idle-prepared case. Timing is observational, not a device-independent pass/fail threshold.
+The first changed frame still has one-time geometry and render preparation (83 ms exterior, 117.3 ms cutaway in this warmed trial); an immediate cold gesture may take longer. Model preview median was 0.4–0.6 ms in the current terminal-grip trial. No physical phone FPS claim is made. Reproduce the immediate-input benchmark with `npm run check:direct-shape-perf`, or set `SHAPE_WARM_MS=1000` for the idle-prepared case. Timing is observational, not a device-independent pass/fail threshold.
+
+## Elastic extrusion and furnishing
+
+The actual 390 × 844 warm touch drag grows a two-room cottage into four rooms, then reverses, finishing with the same independently checked plan. Matching exact source meshes across a discrete room-count change retains both exterior and furnished cutaway resources, and stationary pieces stay rigid while the terminal strip deforms. Both share material batches; only changed position/normal ranges are updated. Reproduce with `SHAPE_WARM_MS=1000 npm run check:direct-extrude-perf`.
+
+| Local changed frame | Before | Current |
+|---|---:|---:|
+| Exterior median | 11.9 ms | 3.2 ms |
+| Furnished interior median | 17.8 ms | 10.4 ms |
+| Exterior p95 | 137.2 ms | 39.4 ms |
+| Furnished interior p95 | 160.6 ms | 105.3 ms |
+| Maximum sampled outside / inside | 300.8 / 420.6 ms | 173.9 / 207.4 ms |
+
+The brief topology transitions still require one-time checked geometry changes; timings on software Chromium vary. No physical phone FPS claim. In the current run 21–28 exterior and 31–38 cutaway sources transferred at room-count changes, with the same 16 median exterior draws, not a trade for extra calls. The pure furnishing proposal benchmark uses 18 mixed footprints; alternating 12 warmed runs per implementation gave 75.47→62.20 ms median total and byte-identical proposed room/furniture data (SHA256 48ef28a9cf04a2f2992aca0da98ac05126b8ba28f948947099a584ff4dfb8004). Its conservative sampled-grid topology is indexed once per room, with unchanged connectivity/access predicates. Reproduce with `node tools/benchmark-direct-furnishing.mjs`.
 
 ## Middle-distance panning and overview
 
