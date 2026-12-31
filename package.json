@@ -38,7 +38,11 @@
     "check:direct-tower-depth": "node tools/direct-tower-depth-browser.mjs",
     "benchmark:direct-joints": "node tools/benchmark-direct-joints.mjs",
     "check:direct-quick-clay": "node tools/direct-quick-clay-browser.mjs",
-    "benchmark:direct-planning": "node tools/benchmark-direct-planning.mjs"
+    "benchmark:direct-planning": "node tools/benchmark-direct-planning.mjs",
+    "check:direct-string-anchor": "node tools/direct-string-anchor-browser.mjs",
+    "check:direct-idle-interior": "node tools/direct-idle-interior-browser.mjs",
+    "check:direct-large-shape": "node tools/direct-large-shape-browser.mjs",
+    "benchmark:direct-large-shape": "node tools/benchmark-direct-large-shape.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

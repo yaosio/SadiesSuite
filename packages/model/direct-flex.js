@@ -4,7 +4,7 @@
 // two Jacobian columns have length <= .54 and ||D displacement|| < .764.
 // Identity + displacement is globally injective and has a unique
 // contraction inverse. All geometry uses this same mapping.
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.2';
 const CELL=DIRECT_LIMITS.room,MAX=DIRECT_LIMITS.localCell+3,MIN=-MAX,MAX_NODES=DIRECT_LIMITS.maxFlexNodes,MAX_DIFF=.36*CELL,EPS=1e-8;
 const gridIndex=(field,x,z)=>((z-field.minZ+1)*field.width+x-field.minX+1)*2;
 const key=(x,z)=>x+','+z;
@@ -63,10 +63,10 @@ export function flexAffects(nodes,xmin,xmax,zmin,zmax){const f=flexField(nodes);
 // Local grip adds a compact radial displacement field relative to the
 // immutable start of the gesture. The caller backs off rejected
 // proposals and runs the ordinary collision/entrance/shape checks.
-export function pullFlex(nodes,grip,delta,radius=5.5,fraction=1){
- const by=new Map((nodes??[]).map(n=>[key(n[0],n[1]),[...n]])),[gx,gz]=grip,[dx,dz]=delta;
+export function pullFlex(nodes,grip,delta,radius=5.5,fraction=1,fixedPoints=[],divider=null){
+ const by=new Map((nodes??[]).map(n=>[key(n[0],n[1]),[...n]])),[gx,gz]=grip,[dx,dz]=delta,pinned=new Set();for(const [x,z] of fixedPoints){const i=Math.floor(x/CELL+.5),j=Math.floor(z/CELL+.5);for(const a of [0,1])for(const b of [0,1])pinned.add(key(i+a,j+b))}
  for(let j=Math.max(MIN,Math.ceil((gz-radius)/CELL+.5));j<=Math.min(MAX,Math.floor((gz+radius)/CELL+.5));j++)for(let i=Math.max(MIN,Math.ceil((gx-radius)/CELL+.5));i<=Math.min(MAX,Math.floor((gx+radius)/CELL+.5));i++){
-  const t=Math.max(0,1-Math.hypot((i-.5)*CELL-gx,(j-.5)*CELL-gz)/radius),w=t*t*(3-2*t);if(w<=0)continue;
+  if(pinned.has(key(i,j)))continue;if(divider){const [dx,dz]=divider.direction,[px,pz]=divider.point,centerX=(i-.5)*CELL,centerZ=(j-.5)*CELL;if((centerX-px)*dx+(centerZ-pz)*dz<CELL*(Math.abs(dx)+Math.abs(dz)))continue;}const t=Math.max(0,1-Math.hypot((i-.5)*CELL-gx,(j-.5)*CELL-gz)/radius),w=t*t*(3-2*t);if(w<=0)continue;
   const k=key(i,j),old=by.get(k)??[i,j,0,0];old[2]=round(old[2]+dx*w*fraction);old[3]=round(old[3]+dz*w*fraction);if(Math.hypot(old[2],old[3])<.0001)by.delete(k);else by.set(k,old)
  }
  const next=[...by.values()].sort((a,b)=>a[1]-b[1]||a[0]-b[0]);return next.length?next:undefined

@@ -1,4 +1,4 @@
-import {interiorRoomCells} from './floor-space.js?v=0.16.1';
+import {interiorRoomCells} from './floor-space.js?v=0.16.2';
 // A drawn footprint can contain generous shared space rather than a long
 // unfurnished hallway. Split only oversized connected common rooms along
 // real shared module edges; all resulting rooms have a doorway, and the
@@ -17,7 +17,7 @@ function logicalComponents(cells){
 // All candidate cuts along one axis share the same connectivity graph.
 // Activate coordinate bands in each direction with disjoint-set union,
 // obtaining the exact component count and size for EVERY prefix/suffix.
-function axisCuts(room,axis){
+function axisCutOptions(room,axis,minSide=1){
  const by=new Map(room.map((c,i)=>[key(c),i])),groups=new Map();for(let i=0;i<room.length;i++){const v=room[i][axis],a=groups.get(v)??[];a.push(i);groups.set(v,a)}
  const values=[...groups.keys()].sort((a,b)=>a-b),neighbors=room.map(c=>dirs.map(([dx,dz])=>by.get((c.x+dx)+','+c.y+','+(c.z+dz))).filter(i=>i!==undefined));
  function accumulate(order){
@@ -27,12 +27,12 @@ function axisCuts(room,axis){
   for(const v of order){for(const i of groups.get(v)){parent[i]=i;sizes[i]=1;parts++;total++}for(const i of groups.get(v))for(const n of neighbors[i])if(parent[n]>=0)join(i,n);stats.set(v,{parts,total})}return stats
  }
  const left=accumulate(values),right=accumulate([...values].reverse()),out=[];
- for(let i=0;i<values.length-1;i++){const cut=values[i],a=left.get(cut),b=right.get(values[i+1]);if(a.total<2||b.total<2||a.parts!==1||b.parts!==1)continue;
+ for(let i=0;i<values.length-1;i++){const cut=values[i],a=left.get(cut),b=right.get(values[i+1]);if(a.total<minSide||b.total<minSide||a.parts!==1||b.parts!==1)continue;
   const edges=groups.get(cut).map(i=>room[i]).filter(c=>by.has((c.x+(axis==='x'?1:0))+','+c.y+','+(c.z+(axis==='z'?1:0))));
-  if(edges.length)out.push({edges,axis,score:-room.length*2+Math.max(a.total,b.total)+edges.length*.1})
+  if(edges.length)out.push({edges,axis,cut,leftCount:a.total,rightCount:b.total})
  }return out
 }
-function bestCut(room){if(room[0].roomUse!=='common'||room.length<=4)return null;let best=null;for(const axis of ['x','z'])for(const c of axisCuts(room,axis))if(!best||c.score<best.score)best=c;return best}
+function bestCut(room){if(room[0].roomUse!=='common'||room.length<=4)return null;let best=null;for(const axis of ['x','z'])for(const c of axisCutOptions(room,axis,2)){const score=-room.length*2+Math.max(c.leftCount,c.rightCount)+c.edges.length*.1;if(!best||score<best.score)best={...c,score}}return best}
 export function subdivideDirectRooms(input){
  const result=input.map(c=>({...c,dividers:{...c.dividers}})),rank=new Map(result.map((c,i)=>[key(c),i]));
  const record=room=>({room,rank:Math.min(...room.map(c=>rank.get(key(c)))),cut:bestCut(room)}),work=logicalComponents(result).map(record);
@@ -50,8 +50,8 @@ export function subdivideDirectRooms(input){
 // A linked house retains its actual entrance even when room expansion
 // changes the best interior partition. The linked doorway must remain on
 // an exterior edge; the same data drives the door mesh and path endpoint.
-import {planNewHome,dividerBetween} from './room-layout.js?v=0.16.1';
-import {jointOpenings} from './direct-joints.js?v=0.16.1';
+import {planNewHome,dividerBetween,exposedFaces} from './room-layout.js?v=0.16.2';
+import {jointOpenings} from './direct-joints.js?v=0.16.2';
 export function entryExposed(p){
  if(!p.entry)return false;const [x,z]=p.entry.cell??[],[axis,sign]=String(p.entry.face).split(':').map(Number);
  if(![0,2].includes(axis)||![-1,1].includes(sign)||!p.cells.some(c=>c[0]===x&&c[1]===z))return false;
@@ -139,7 +139,11 @@ export function directEntry(p){
  const key=JSON.stringify([p.style,p.variant,p.cells,p.joints?.closed?p.joints.axis:null]);if(entryCache.has(key))return entryCache.get(key);
  const raw=p.cells.map(([x,z])=>({x,y:0,z})),by=new Map(raw.map(c=>[c.x+','+c.z,c])),group=raw.length?[raw[0]]:[],seen=new Set(group.map(c=>c.x+','+c.z));
  for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+(c.z+dz);if(by.has(k)&&!seen.has(k)){seen.add(k);group.push(by.get(k))}}
- const c=planNewHome(group).find(c=>typeof c.entry==='string');let entry=c?{cell:[c.x,c.z],face:c.entry}:null;
+ let split=null;for(const axis of ['x','z'])for(const c of axisCutOptions(group,axis)){const smaller=Math.min(c.leftCount,c.rightCount),cost=Math.abs(smaller-Math.min(2,Math.floor(group.length/2)))+.1*c.edges.length;if(!split||cost<split.cost)split={...c,cost}}
+ const isCommon=c=>!split||(split.leftCount<=split.rightCount?c[split.axis]>split.cut:c[split.axis]<=split.cut),has=(x,y,z)=>by.has(x+','+z),options=[];
+ for(const c of group){if(!isCommon(c))continue;const faces=exposedFaces(c,has),face=faces.find(f=>f.axis===2&&f.sign===1)??faces[0];if(face)options.push({c,face})}
+ options.sort((a,b)=>Number(b.face.axis===2&&b.face.sign===1)-Number(a.face.axis===2&&a.face.sign===1)||b.c.z-a.c.z||a.c.x-b.c.x);
+ const chosen=options[0];let entry=chosen?{cell:[chosen.c.x,chosen.c.z],face:chosen.face.axis+':'+chosen.face.sign}:null;
  if(entry&&jointOpenings(p,...entry.cell)?.[entry.face]){const candidates=p.cells.flatMap(cell=>['2:1','0:1','0:-1','2:-1'].map(face=>({cell,face})));entry=candidates.find(entry=>entryExposed({...p,entry}))??null}
  if(entry)entry=Object.freeze({cell:Object.freeze([...entry.cell]),face:entry.face});
  entryCache.set(key,entry);if(entryCache.size>256)entryCache.delete(entryCache.keys().next().value);

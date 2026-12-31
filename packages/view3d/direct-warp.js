@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,jointField,jointSample} from '../model/index.js?v=0.16.1';
+import {flexField,flexSample,flexAffects,jointField,jointSample} from '../model/index.js?v=0.16.2';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
