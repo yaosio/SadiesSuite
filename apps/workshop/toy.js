@@ -17,7 +17,7 @@ function activeRoom(){
  if(focusRoom&&view.zoom<focusExitZoom){focusRoom=null;outsideView=null;floorPinned=false}
  if(focusRoom&&by(focusRoom.x,focusRoom.y,focusRoom.z)&&!by(focusRoom.x,focusRoom.y,focusRoom.z).kind)return focusRoom;
  const fit=autoFocus?floorFrame(floorRoomCells(town.cells,autoFocus),view,canvas.clientWidth/Math.max(1,canvas.clientHeight)):null;
- autoFocus=centralRoom(town.cells,view,autoFocus,{cellSize:TOWN_CELL,story:TOWN_STORY,exit:fit?Math.min(2.6,fit.zoom*.78):2.6});return autoFocus;
+ autoFocus=centralRoom(town.cells,view,autoFocus,{cellSize:TOWN_CELL,story:TOWN_STORY,exit:fit&&fit.zoom<initialZoom()?Math.min(2.6,fit.zoom*.78):2.6});return autoFocus;
 }
 function cutaway(focus){
  if(!focus)return null;
