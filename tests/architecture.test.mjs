@@ -53,3 +53,12 @@ test('model and rendering remain separate for the first building kit',()=>{
  assert.match(checkSource('packages/model/index.js',"import '../view3d/index.js?v=0.2.0';",paths).join(),/forbidden dependency/);
  assert.match(checkSource('packages/model/index.js',"document.createElement('div');",paths).join(),/forbidden identifier document/);
 });
+
+test('workers must use a registered same-origin module entry',()=>{
+ const paths=new Set([...known,'apps/workshop/toy.js','apps/workshop/toy-worker.js']);
+ const src="new Worker(new URL('./toy-worker.js?v=0.9.1',import.meta.url),{type:'module'})";
+ assert.deepEqual(checkSource('apps/workshop/toy.js',src,paths),[]);
+ for(const s of ["new Worker('https://other.example/worker.js')","new Worker(new URL(name,import.meta.url),{type:'module'})","new Worker(new URL('./toy-worker.js',import.meta.url),{type:'classic'})","new Worker(new URL('./main.js',import.meta.url),{type:'module'})","new globalThis.Worker(foo)","new globalThis['Worker'](foo)","new SharedWorker(foo)"])
+  assert.notEqual(checkSource('apps/workshop/toy.js',s,paths).length,0,s);
+ assert.notEqual(checkSource('apps/workshop/main.js',src,paths).length,0);
+});

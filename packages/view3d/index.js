@@ -1,13 +1,13 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.0';
-import {createPieceLibrary} from './pieces.js?v=0.9.0';
-import {createSurfacePainter} from './surface-paint.js?v=0.9.0';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.1';
+import {createPieceLibrary} from './pieces.js?v=0.9.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.9.1';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
-export function createWorkbench(canvas,{invalidate=()=>{}}={}){
+export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false}={}){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',alpha:false});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));
  renderer.setClearColor(0xe5eaf0);
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -23,7 +23,7 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
  const platform=new THREE.Mesh(new THREE.BoxGeometry(20,.24,20),new THREE.MeshStandardMaterial({color:0xe5eef8,roughness:1}));
  platform.position.y=-.13;platform.receiveShadow=true;scene.add(platform);
  scene.add(new THREE.HemisphereLight(0xffffff,0xb5c3d2,1.8));
- const light=new THREE.DirectionalLight(0xffedda,2.6);light.position.set(-7,14,9);light.castShadow=true;light.shadow.mapSize.set(1024,1024);Object.assign(light.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:40});light.shadow.normalBias=.017;scene.add(light);
+ const light=new THREE.DirectionalLight(0xffedda,2.6);light.position.set(-7,14,9);light.castShadow=true;light.shadow.mapSize.set(shadowSize,shadowSize);Object.assign(light.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:40});light.shadow.normalBias=.017;scene.add(light);
  const grid=new THREE.GridHelper(20,20,0x7e92a8,0xa9b6c5);grid.position.y=.003;grid.material.transparent=true;grid.material.opacity=.65;scene.add(grid);
  const major=new THREE.GridHelper(20,4,0x67819f,0x8ba2b9);major.position.y=.006;major.material.transparent=true;major.material.opacity=.65;scene.add(major);
  const frameGeo=new THREE.EdgesGeometry(new THREE.BoxGeometry(20,.24,20));
@@ -251,8 +251,10 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   });
  }
  let oldWidth=0,oldHeight=0;
+ let lastSelected=null,lastGhost=null,lastGuide=null;
  function draw(state,snapshot,selected=null,ghost=null,guide=null){
-  if(snapshot)sync(snapshot,selected,ghost,guide);
+  if(snapshot&&(!stableInputs||previous!==snapshot||lastSelected!==selected||lastGhost!==ghost||lastGuide!==guide))sync(snapshot,selected,ghost,guide);
+  lastSelected=selected;lastGhost=ghost;lastGuide=guide;
   const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));
   if(w!==oldWidth||h!==oldHeight){renderer.setSize(w,h,false);oldWidth=w;oldHeight=h}
   const f=cameraFrame(state,w/h);let camera;

@@ -36,10 +36,24 @@ export function checkSource(path,source,known){
   if(target.startsWith(layer.prefix))return;
   if(!layer.allowedImports.includes(target))report(n,'forbidden dependency '+target);
  }
- const globals=new Set([...rules.forbiddenAll,...layer.forbidGlobals]);
+ const globals=new Set([...rules.forbiddenAll,...layer.forbidGlobals]),workerCallees=new Set();
+ // Workers execute another script, just like HTML entry points. Require
+ // a named, local module entry, never a computed URL or unlisted script.
+ function checkWorker(n){
+  const [url,opts]=n.arguments,base=url?.arguments?.[1];
+  const spec=url?.arguments?.[0]?.value,clean=cleanSpecifier(spec);
+  const moduleType=opts?.type==='ObjectExpression'&&opts.properties.length===1&&!opts.properties[0].computed&&opts.properties[0].kind==='init'&&opts.properties[0].key?.name==='type'&&opts.properties[0].value?.value==='module';
+  const importBase=base?.type==='MemberExpression'&&!base.computed&&base.property.name==='url'&&base.object.type==='MetaProperty'&&base.object.meta.name==='import'&&base.object.property.name==='meta';
+  const target=clean&&posix.normalize(posix.join(posix.dirname(path),clean));
+  if(n.arguments.length!==2||url?.type!=='NewExpression'||url.callee.name!=='URL'||url.arguments.length!==2||!importBase||!moduleType||!target||!known.has(target)||!rules.workers?.[path]?.includes(target)){report(n,'unapproved worker module entry');return}
+  workerCallees.add(n.callee);checkImport(n,spec);
+ }
  walk(ast,n=>{
   if(n.type==='ImportDeclaration'||((n.type==='ExportNamedDeclaration'||n.type==='ExportAllDeclaration')&&n.source))checkImport(n,n.source.value);
   if(n.type==='ImportExpression'){if(n.source.type!=='Literal'||typeof n.source.value!=='string')report(n,'computed dynamic import is forbidden');else checkImport(n,n.source.value)}
+  if(n.type==='NewExpression'&&n.callee.type==='Identifier'&&n.callee.name==='Worker')checkWorker(n);
+  if(n.type==='Identifier'&&n.name==='Worker'&&!workerCallees.has(n))report(n,'worker must use an explicitly approved local module entry');
+  if(n.type==='MemberExpression'&&n.computed&&n.property.type==='Literal'&&n.property.value==='Worker')report(n,'unapproved computed worker constructor');
   if(n.type==='Identifier'&&globals.has(n.name))report(n,'forbidden identifier '+n.name);
   if(n.type==='MemberExpression'&&n.computed&&n.property.type==='Literal'&&globals.has(n.property.value))report(n,'forbidden computed property '+n.property.value);
   if(n.type==='MemberExpression'&&n.object.type==='Identifier'){
@@ -111,6 +125,7 @@ export async function checkRepository(){
  }
  for(const path of Object.keys(rules.vendor))if(!known.has(path))errors.push(path+': missing pinned vendor file');
  for(const path of Object.keys(rules.pages))if(!known.has(path))errors.push(path+': missing entry page');
+ for(const [owner,targets] of Object.entries(rules.workers??{})){if(!known.has(owner))errors.push(owner+': missing worker owner');for(const path of targets)if(!known.has(path))errors.push(path+': missing worker entry');}
  for(const layer of rules.layers)if(!known.has(layer.publicEntry))errors.push(layer.publicEntry+': missing public entry');
  return errors;
 }

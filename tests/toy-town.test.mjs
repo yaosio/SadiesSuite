@@ -38,3 +38,14 @@ test('upper-room windows never protrude into a neighboring lower roof',()=>{
   assert.ok(!Object.values(t.owners).some(o=>o.y===1&&o.part==='sill'&&o.face?.axis===2&&o.face.sign===1));
  }
 });
+test('one wall can change appearance without changing its neighbors, layout or roof',()=>{
+ const original=buildToyTown([cell()]),different=buildToyTown([{...cell(),walls:{'0:1':{color:'coral',seed:256}}}]);
+ assert.equal(different.cells.length,1);
+ const parts=(t,key)=>t.model.pieces.filter(p=>key(t.owners[p.id])).map(({id,...p})=>p);
+ const chosen=o=>o.face?.axis===0&&o.face.sign===1;
+ assert.deepEqual(parts(original,o=>!chosen(o)),parts(different,o=>!chosen(o)));
+ assert.notDeepEqual(parts(original,chosen),parts(different,chosen));
+ assert.ok(parts(different,chosen).some(p=>p.color==='coral'));
+ assert.throws(()=>buildToyTown([{...cell(),walls:{bad:{color:'coral',seed:0}}}]));
+ assert.throws(()=>buildToyTown([{...cell(),walls:{'0:1':{color:'nope',seed:0}}}]));
+});

@@ -134,6 +134,12 @@
   "forbiddenAll": [
     "eval",
     "Function",
-    "require"
-  ]
+    "require",
+    "SharedWorker"
+  ],
+  "workers": {
+    "apps/workshop/toy.js": [
+      "apps/workshop/toy-worker.js"
+    ]
+  }
 }
