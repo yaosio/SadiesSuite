@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.36';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.37';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -27,6 +27,7 @@ const SURFACES = Object.freeze({
  grass:{roughness:.94,bump:.016},
  paving:{roughness:.83,bump:.024},
  tile:{roughness:.79,bump:.021},
+ mosaic:{roughness:.51,bump:.007},
 });
 
 // Canonical convex triangulation for rounded blocks and the wedge.

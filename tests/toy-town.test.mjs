@@ -227,3 +227,19 @@ test('new cottage roof kit uses actual shared pyramid geometry and roof tile fin
   assert.doesNotThrow(()=>buildToyTown([{...cell(0,0,0,seed),style,kit:4},{...cell(1),style:'townhouse',kit:2},{...cell(0,0,1),style,kit:4}]));
  }
 });
+
+test('new planned floors express room purpose with reusable finishes but preserve legacy solids',async()=>{
+ const {planNewHome}=await import('../packages/model/index.js');
+ const old=planNewHome(Array.from({length:4},(_,i)=>({...cell(i%2,0,i>>1,1),style:'villa',kit:4})));
+ const updated=old.map(c=>({...c,kit:5})),a=buildToyTown(old),b=buildToyTown(updated);
+ const pieces=t=>t.model.pieces.map(p=>{const {color,material,tint,...geometry}=p;return t.owners[p.id].part==='floor'?geometry:p});
+ assert.deepEqual(pieces(a),pieces(b),'the art change must not replace or move any solid');
+ for(const p of b.model.pieces.filter(p=>b.owners[p.id].part==='floor')){
+  const o=b.owners[p.id],room=b.cells.find(c=>c.x===o.x&&c.z===o.z&&c.y===o.y);
+  assert.equal(p.material,room.roomUse==='bathroom'?'mosaic':'timber');
+  if(room.roomUse==='bathroom')assert.equal(p.tint,'#c3dce0');
+ }
+ assert.ok(a.model.pieces.filter(p=>a.owners[p.id].part==='floor').every(p=>p.material==='timber'&&p.tint==='#b88d60'));
+ assert.deepEqual(buildToyTown(JSON.parse(JSON.stringify(b.cells))),b);
+ assert.throws(()=>buildToyTown([{...cell(),kind:'garden',kit:5}]),/category or style/);
+});

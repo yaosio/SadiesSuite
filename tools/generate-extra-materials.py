@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic seamless ceramic, woven fabric, grass, paving and roof tile texture maps."""
+"""Deterministic seamless ceramic, woven fabric, grass, paving roof tile and porcelain mosaic texture maps."""
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -32,6 +32,12 @@ lip=.10+.14*(1-(2*u-1)**2)
 seam=np.exp(-((v-lip)/.04)**2)
 side=np.exp(-(np.minimum(u,1-u)/.035)**2)
 tile=244-20*seam-13*side+3*np.cos(2*np.pi*(u-.5))+1.7*np.cos(2*np.pi*(3*x+2*y))+grain
-for name,data in [('ceramic',ceramic),('fabric',fabric),('grass',grass),('paving',paving),('tile',tile)]:
+# Square porcelain floor tiles with very soft bevels and contrasting
+# grout; a neutral periodic checker that accepts any palette pigment.
+mx=(x*4)%1; my=(y*4)%1
+medge=np.minimum.reduce([mx,1-mx,my,1-my])
+checker=(np.floor(x*4)+np.floor(y*4))%2
+mosaic=246-12*checker-31*np.exp(-(medge/.035)**2)-3*np.exp(-((medge-.055)/.027)**2)+grain
+for name,data in [('mosaic',mosaic),('ceramic',ceramic),('fabric',fabric),('grass',grass),('paving',paving),('tile',tile)]:
  im=Image.fromarray(np.repeat(np.clip(data,0,255).astype('uint8')[...,None],3,axis=2),'RGB')
  im.save(out/(name+'.jpg'),quality=92,subsampling=0,optimize=True)

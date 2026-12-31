@@ -37,6 +37,7 @@ try{
  if(await page.locator('#paint-tool').getAttribute('aria-expanded')!=='true')await page.locator('#paint-tool').click();
  if(await page.locator('#textures-toggle').getAttribute('aria-expanded')!=='true')await page.locator('#textures-toggle').click();
  await page.locator('[data-material=tile]').click();assert.equal((await save()).pieces.find(p=>p.shape==='pyramid').material,'tile');
+ await page.locator('[data-material=mosaic]').click();assert.equal((await save()).pieces.find(p=>p.shape==='pyramid').material,'mosaic');
  assert.deepEqual(errors,[]);await page.screenshot({path:resolve(root,'test-results/new-primitives.png')});
- console.log('Cone/dome/pyramid placed using actual touch UI; ceramic/fabric/tile saved correctly.');
+ console.log('Cone/dome/pyramid placed using actual touch UI; ceramic/fabric/tile/mosaic saved correctly.');
 }finally{await browser.close();server.close()}
