@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "id": "bath-mat",
+  "foot": [
+    0.65,
+    0.38
+  ],
+  "height": 0.125,
+  "parts": [
+    {
+      "name": "bath-mat",
+      "shape": "slab",
+      "size": [
+        0.65,
+        0.125,
+        0.38
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "textile"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          100,
+          100
+        ],
+        [
+          924,
+          100
+        ],
+        [
+          924,
+          924
+        ],
+        [
+          100,
+          924
+        ],
+        [
+          100,
+          100
+        ]
+      ],
+      "color": "#f0e8dc",
+      "width": 48
+    },
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          170,
+          350
+        ],
+        [
+          854,
+          350
+        ]
+      ],
+      "color": "#f0e8dc",
+      "width": 34
+    },
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          170,
+          650
+        ],
+        [
+          854,
+          650
+        ]
+      ],
+      "color": "#f0e8dc",
+      "width": 34
+    }
+  ],
+  "spots": {}
+}

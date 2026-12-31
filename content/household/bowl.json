@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "bowl",
+  "foot": [
+    0.23,
+    0.23
+  ],
+  "height": 0.16,
+  "parts": [
+    {
+      "name": "bowl",
+      "shape": "cylinder",
+      "size": [
+        0.23,
+        0.16,
+        0.23
+      ],
+      "position": [
+        0,
+        0.08,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

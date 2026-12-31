@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "id": "toilet",
+  "foot": [
+    0.48,
+    1.0
+  ],
+  "height": 0.84,
+  "parts": [
+    {
+      "name": "toilet-pedestal",
+      "shape": "cylinder",
+      "size": [
+        0.3,
+        0.35,
+        0.4
+      ],
+      "position": [
+        0,
+        0.175,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "toilet-bowl",
+      "shape": "cylinder",
+      "size": [
+        0.48,
+        0.24,
+        0.58
+      ],
+      "position": [
+        0,
+        0.47,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "toilet-tank-support",
+      "shape": "block",
+      "size": [
+        0.24,
+        0.4,
+        0.2
+      ],
+      "position": [
+        0,
+        0.2,
+        -0.4
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "toilet-tank",
+      "shape": "block",
+      "size": [
+        0.45,
+        0.44,
+        0.2
+      ],
+      "position": [
+        0,
+        0.62,
+        -0.4
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "flush-handle",
+      "shape": "block",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        0.14,
+        0.67,
+        -0.2375
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 3,
+      "points": [
+        [
+          240,
+          500
+        ],
+        [
+          280,
+          320
+        ],
+        [
+          500,
+          240
+        ],
+        [
+          720,
+          320
+        ],
+        [
+          780,
+          500
+        ],
+        [
+          720,
+          700
+        ],
+        [
+          500,
+          780
+        ],
+        [
+          280,
+          700
+        ],
+        [
+          240,
+          500
+        ]
+      ],
+      "color": "#8eabb1",
+      "width": 88
+    },
+    {
+      "part": 1,
+      "face": 3,
+      "points": [
+        [
+          350,
+          500
+        ],
+        [
+          400,
+          390
+        ],
+        [
+          600,
+          390
+        ],
+        [
+          650,
+          500
+        ],
+        [
+          600,
+          610
+        ],
+        [
+          400,
+          610
+        ],
+        [
+          350,
+          500
+        ]
+      ],
+      "color": "#c1d6d7",
+      "width": 50
+    }
+  ],
+  "spots": {}
+}

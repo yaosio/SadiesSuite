@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "id": "bath-vanity",
+  "foot": [
+    0.75,
+    0.52
+  ],
+  "height": 1.0,
+  "parts": [
+    {
+      "name": "vanity-cabinet",
+      "shape": "block",
+      "size": [
+        0.7,
+        0.55,
+        0.48
+      ],
+      "position": [
+        0,
+        0.275,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "vanity-top",
+      "shape": "slab",
+      "size": [
+        0.75,
+        0.125,
+        0.52
+      ],
+      "position": [
+        0,
+        0.6125,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "vanity-sink",
+      "shape": "slab",
+      "size": [
+        0.35,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.7375,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "vanity-tap",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.22,
+        0.125
+      ],
+      "position": [
+        0.25,
+        0.785,
+        -0.13
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          80,
+          100
+        ],
+        [
+          944,
+          100
+        ],
+        [
+          944,
+          924
+        ],
+        [
+          80,
+          924
+        ],
+        [
+          80,
+          100
+        ]
+      ],
+      "color": "#e9d9bf",
+      "width": 39
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          512,
+          100
+        ],
+        [
+          512,
+          924
+        ]
+      ],
+      "color": "#e9d9bf",
+      "width": 24
+    },
+    {
+      "part": 2,
+      "face": 3,
+      "points": [
+        [
+          240,
+          500
+        ],
+        [
+          280,
+          320
+        ],
+        [
+          500,
+          240
+        ],
+        [
+          720,
+          320
+        ],
+        [
+          780,
+          500
+        ],
+        [
+          720,
+          700
+        ],
+        [
+          500,
+          780
+        ],
+        [
+          280,
+          700
+        ],
+        [
+          240,
+          500
+        ]
+      ],
+      "color": "#9fbcc2",
+      "width": 55
+    }
+  ],
+  "spots": {}
+}

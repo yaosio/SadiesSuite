@@ -184,3 +184,9 @@ The world could also build itself on request: a child chooses a region or a gene
 
 - Each object has its own versioned JSON file under content/household/. Parts, local transforms, material roles, paint strokes and typed support spots are data. A deterministic generated catalog keeps browser startup simple while CI rejects a stale bundle.
 - The shared model exposes a single validated asset instantiation API. Workshop can use the same object document as a future map editor or Clubhouse. No need to reimplement bed, sofa, cup or fridge per app. Current primitive shapes still use shared canonical geometry; adding a new convex primitive is a distinct geometry feature.
+
+### Bathroom and dining assets
+
+- Sink/vanity, toilet, bath mat, mirror and a genuinely hollow bathtub are independently authored JSON objects with ceramic/fabric finishes and detailed paint strokes. A bathroom example is built entirely by composing them into an ordinary Workshop document. They are not scattered into existing open-plan living rooms.
+- Dining table, small stool, rug, plate and bowl now have their own reusable object files; the existing dining group composes them and places plates/bowl on the actual declared tabletop surface. No asset-specific renderer code.
+- Future real bathroom generation: designate a private room first (with a real doorway and appropriate entrance clearance), then use the same validated placement rules and fixtures; stairs should have a real floor opening and landing before pretending to connect levels.

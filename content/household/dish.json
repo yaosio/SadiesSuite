@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "dish",
+  "foot": [
+    0.16,
+    0.16
+  ],
+  "height": 0.125,
+  "parts": [
+    {
+      "name": "dish",
+      "shape": "cylinder",
+      "size": [
+        0.16,
+        0.125,
+        0.16
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

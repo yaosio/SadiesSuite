@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "standing-mirror",
+  "foot": [
+    0.52,
+    0.39
+  ],
+  "height": 0.78,
+  "parts": [
+    {
+      "name": "mirror-base",
+      "shape": "slab",
+      "size": [
+        0.52,
+        0.125,
+        0.32
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "mirror-frame",
+      "shape": "block",
+      "size": [
+        0.46,
+        0.65,
+        0.14
+      ],
+      "position": [
+        0,
+        0.45,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "mirror-glass",
+      "shape": "slab",
+      "size": [
+        0.34,
+        0.53,
+        0.125
+      ],
+      "position": [
+        0,
+        0.45,
+        0.1325
+      ],
+      "finish": "blue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "dining-table",
+  "foot": [
+    1.02,
+    0.56
+  ],
+  "height": 0.625,
+  "parts": [
+    {
+      "name": "table-leg",
+      "shape": "cylinder",
+      "size": [
+        0.32,
+        0.5,
+        0.32
+      ],
+      "position": [
+        0,
+        0.25,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "table-top",
+      "shape": "slab",
+      "size": [
+        1.02,
+        0.125,
+        0.56
+      ],
+      "position": [
+        0,
+        0.5625,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 3,
+      "points": [
+        [
+          130,
+          200
+        ],
+        [
+          420,
+          200
+        ],
+        [
+          420,
+          824
+        ],
+        [
+          130,
+          824
+        ],
+        [
+          130,
+          200
+        ]
+      ],
+      "color": "#c3a986",
+      "width": 24
+    },
+    {
+      "part": 1,
+      "face": 3,
+      "points": [
+        [
+          600,
+          200
+        ],
+        [
+          890,
+          200
+        ],
+        [
+          890,
+          824
+        ],
+        [
+          600,
+          824
+        ],
+        [
+          600,
+          200
+        ]
+      ],
+      "color": "#c3a986",
+      "width": 24
+    }
+  ],
+  "spots": {
+    "top": {
+      "part": 1,
+      "allows": [
+        "dish",
+        "bowl",
+        "cup",
+        "book"
+      ]
+    }
+  }
+}
