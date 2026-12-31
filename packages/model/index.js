@@ -1,7 +1,7 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.7';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.7';
-import {contactPlane,collar} from './curved-join.js?v=0.8.7';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.7';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.8';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.8';
+import {contactPlane,collar} from './curved-join.js?v=0.8.8';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.8';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -346,24 +346,24 @@ function partialFaceAllowed(a,b,tangents){
  const area=e=>tangents.reduce((v,i)=>v*1.7*e.h[i],1);
  return widths.every((w,k)=>w>=.15*Math.min(a.h[tangents[k]],b.h[tangents[k]]))&&widths[0]*widths[1]>=.05*Math.min(area(a),area(b));
 }
-function projectedSilhouette(piece,tangents){
- const axes=localAxes(piece),size=piece.size,base=primitiveHull(piece.shape);
+function projectedSilhouette(piece,tangents,mask=0){
+ const axes=localAxes(piece),size=piece.size,base=primitiveHull(piece.shape,mask);
  return hull2(base.vertices.map(v=>tangents.map(i=>piece.position[i]+axes.reduce((sum,axis,j)=>sum+axis[i]*size[j]*v[j],0))));
 }
 const polygonArea=p=>Math.abs(p.reduce((sum,v,i)=>{const q=p[(i+1)%p.length];return sum+v[0]*q[1]-v[1]*q[0]},0))/2;
-function commonPatch(a,b,axis,plane){
- const tangents=[0,1,2].filter(i=>i!==axis),A=projectedSilhouette(a,tangents),B=projectedSilhouette(b,tangents),shared=intersect2(A,B);
+function commonPatch(a,b,axis,plane,maskA=0,maskB=0){
+ const tangents=[0,1,2].filter(i=>i!==axis),A=projectedSilhouette(a,tangents,maskA),B=projectedSilhouette(b,tangents,maskB),shared=intersect2(A,B);
  if(shared.length<3)return null;
  const width=(poly,k)=>Math.max(...poly.map(v=>v[k]))-Math.min(...poly.map(v=>v[k]));
  return {world:shared.map(v=>[0,1,2].map(i=>i===axis?plane:v[tangents.indexOf(i)])),ratio:polygonArea(shared)/Math.min(polygonArea(A),polygonArea(B)),wide:[0,1].every(k=>width(shared,k)>=.075*Math.min(width(A,k),width(B,k)))};
 }
 function localPatch(piece,points){const axes=localAxes(piece);return points.map(v=>axes.map((a,i)=>dot(a,v.map((x,j)=>x-piece.position[j]))/piece.size[i]))}
 const patchCache=new Map(),patchCacheLimit=1800;
-function normalizedPairPatch(a,b,axis,plane){
+function normalizedPairPatch(a,b,axis,plane,maskA=0,maskB=0){
  const relative=b.position.map((v,i)=>Math.round((v-a.position[i])*1e7)/1e7),relativePlane=Math.round((plane-a.position[axis])*1e7)/1e7;
- const key=[...a.size,a.rotation,a.tilt,...b.size,b.rotation,b.tilt,axis,relativePlane,...relative].join('|');
+ const key=[...a.size,a.rotation,a.tilt,...b.size,b.rotation,b.tilt,axis,relativePlane,...relative,maskA,maskB].join('|');
  if(patchCache.has(key)){const p=patchCache.get(key);patchCache.delete(key);patchCache.set(key,p);return p}
- const first={...a,position:[0,0,0]},second={...b,position:relative},patch=commonPatch(first,second,axis,relativePlane);
+ const first={...a,position:[0,0,0]},second={...b,position:relative},patch=commonPatch(first,second,axis,relativePlane,maskA,maskB);
  // A sub-micron snapped gap can put the common visual plane just
  // outside one normalized box. Use each actual supporting face for its
  // own cap; the tiny authored separation is never enlarged or hidden.
@@ -487,7 +487,7 @@ export function deriveJoinState(input){
  function acceptFlat(e){patches[e.p.id]=e.pa;hulls[e.p.id]=e.hull}
  const safeFlat=[],otherFlat=[];
  for(const pair of dynamic){
-  const {a,b,axis,plane}=pair,patch=normalizedPairPatch(a,b,axis,plane);if(!patch)continue;
+  const {a,b,axis,plane}=pair,patch=normalizedPairPatch(a,b,axis,plane,masks[a.id]??0,masks[b.id]??0);if(!patch)continue;
   const entry={...pair,patch};
   if(!neighbors.get(a.id).length&&!neighbors.get(b.id).length)safeFlat.push(entry);else otherFlat.push(entry);
  }
