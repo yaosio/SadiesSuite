@@ -32,16 +32,16 @@ try{
   const vv=JSON.parse((await stats()).view),world=directWorld(fixture.places[0],8.7,0),a=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]]),b=projectWorldPoint(vv,rect,[world[0],inside?.16:1.05,world[1]+2.7]);
   assert.ok(a[0]>0&&a[0]<390&&a[1]>0&&a[1]<844,JSON.stringify({a,vv}));
   const cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y])=>({x,y,id:1}))});
-  await touch('touchStart',[a]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='true');
+  await touch('touchStart',[a]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='clay');
   const samples=[];let prior=await stats();
   for(let i=1;i<=32;i++){
    const f=.3+.7*Math.sin(i/32*Math.PI*2),pt=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
    await touch('touchMove',[pt]);await page.waitForTimeout(65);const now=await stats();
-   if(now.shapeBend!==prior.shapeBend&&Number(now.frame)>Number(prior.frame))samples.push({bend:Number(now.shapeBend),draw:Number(now.drawMs),model:Number(now.shapeModelMs),...JSON.parse(now.shapeProfile),rebuilt:Number(now.rebuiltChunks),calls:Number(now.drawCalls)});
+   if(now.shapeFlex!==prior.shapeFlex&&Number(now.frame)>Number(prior.frame))samples.push({flex:JSON.parse(now.shapeFlex).length,draw:Number(now.drawMs),model:Number(now.shapeModelMs),...JSON.parse(now.shapeProfile),rebuilt:Number(now.rebuiltChunks),calls:Number(now.drawCalls)});
    prior=now;
   }
   await touch('touchEnd',[]);await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeDragging==='false');
-  const final=loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))));assert.ok(samples.length>=12,JSON.stringify(samples));assert.ok(Math.abs(final.places[0].bend??0)>.005);assert.deepEqual(final.places[0].cells,fixture.places[0].cells);assert.deepEqual(errors,[]);
+  const final=loadDirectPlan(await page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))));assert.ok(samples.length>=12,JSON.stringify(samples));assert.ok(final.places[0].flexNodes?.length>0);assert.deepEqual(final.places[0].cells,fixture.places[0].cells);assert.deepEqual(errors,[]);
   const summary={inside,warmMs:Number(process.env.SHAPE_WARM_MS??0),samples:samples.length,firstChangedDrawMs:samples[0].draw,final:final.places[0],metrics:Object.fromEntries(['draw','model','reconcile','focus','flush','rebuilt','calls'].map(k=>[k,{median:quant(samples.map(s=>s[k]),.5),p95:quant(samples.map(s=>s[k]),.95),max:Math.max(...samples.map(s=>s[k]))}]))};console.log(JSON.stringify(summary));await page.close();
  }
 }finally{await browser.close();server.close()}

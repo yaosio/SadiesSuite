@@ -24,16 +24,7 @@ Relevant current browser commands: `npm run check:direct-shape`, `check:direct-t
 
 ## Shape render latency
 
-Actual 390 × 844 touch-browser benchmark: bend a four-room house through positive and negative curvature, with and without the furnished cutaway. The same input produces the same independently validated final plan. Before retaining templates, a changed sample rebuilt the curved exterior and, when focused, its furnished cutaway. Indexed sections, reusable dynamic buffers, stable cutaway materials, and a temporary owner group eliminate that repeated work. Input samples and display updates share one animation frame. The nearest visible Shape house can warm exact subdivision data in short idle slices; this stops on touch and does not precompute the town.
-
-| Changed frame (local software Chromium) | Before | Current (1 s idle preparation) |
-|---|---:|---:|
-| Exterior median | 67.1 ms | 3.6 ms |
-| Furnished cutaway median | 713.6 ms | 12.1 ms |
-| Exterior p95 | 173.7 ms | 31.7 ms |
-| Furnished cutaway p95 | 1285.4 ms | 43.6 ms |
-
-The first changed frame still has one-time geometry and render preparation (83 ms exterior, 117.3 ms cutaway in this warmed trial); an immediate cold gesture may take longer. Model preview median was 0.4–0.6 ms in the current terminal-grip trial. No physical phone FPS claim is made. Reproduce the immediate-input benchmark with `npm run check:direct-shape-perf`, or set `SHAPE_WARM_MS=1000` for the idle-prepared case. Timing is observational, not a device-independent pass/fail threshold.
+An explicit 235 ms hold arms local clay bending; ordinary pulls grow rooms instead. The selected object and camera-near room surfaces can prepare a bounded number of distinct two-axis tessellations in idle slices, cancelled by movement. The active owner retains exclusive render buffers and separate static-chunk ownership. Reproduce actual held-clay touch movement through the normal entry point with `npm run check:direct-shape-perf` (optional `SHAPE_WARM_MS=1000` for additional idle preparation). No timing threshold substitutes for actual model, touch and visual checks.
 
 ## Elastic extrusion and furnishing
 
@@ -69,3 +60,17 @@ The far map is a deliberate readable cartographic view, not a degraded 3D screen
 ## Combined atlas / overview measurement
 
 A matched actual 200-house sequence kept the map crossfade enabled and compared the overview cache on/off: add a garden, pinch to 0.075 (~39% map opacity), pan, pinch to the fully opaque map, edit it, then pinch back to the live 3D town. Both outcomes had 202 places and byte-identical checked saved plans. At partial opacity the cached pan submitted 1 world draw plus the Canvas2D map (median local app draw 1.4 ms), versus 2,105 world draws and 14.7 ms without the overview. Both rendered zero world draws at full opacity and restored the actual edited 3D scene on return (1,102 draws). First release-to-ready wall times include browser protocol and software GPU queue delays and are not phone input latency; the cold partial frame was far costlier without the cache in this local run. Keep the cached overview during partial crossfade, not during the fully opaque map. Reproduce with `npm run check:direct-combined-overview` (diagnostic isolated saves).
+
+## Large-house cutaway and camera motion
+
+A matched 128-ground-module villa plus an eight-storey tower, 390 × 844 software Chromium: `npm run check:direct-large-pan` enters the cutaway, waits for the room waves, pans inside, exits, pans outside and reopens the same checked interior. Authored saves remain byte-identical. Large houses use exact spatial instance batches at fine/transition tiers, a bounded-time near-camera furnishing queue, and a single retained off-scene interior. Distant window, flower and rounded roof details use fewer triangles without changing checked or picked geometry.
+
+| Sampled workload | Previous | Revised |
+|---|---:|---:|
+| Zoom-out median app draw | 21.85 ms | 10.95 ms |
+| Zoom-out median draw submissions | 296.5 | 167.5 |
+| Settled interior pan median draw submissions | 104.5 | 70.5 |
+| Exterior pan median submitted triangles | 195,314 | 80,158 |
+| Exterior pan median app draw | 2.2 ms | 1.55 ms |
+
+The observed staged preparation slice maximum was 4.4 ms in the sampled trial, and the checked 128-module interior produced 38 furnishing zones. The two cutaway batch tiers share geometry and materials; wider transition batches save draw calls and fine batches cull narrow close-up views. The interior fades/pops in room by room; no background furnishing runs when closed. Lower-detail ornamental geometry is a rendering approximation for distance and does not change the saved model or exact picking. Results are local software-browser observations, not physical-device FPS.
