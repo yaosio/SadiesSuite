@@ -3,7 +3,7 @@ import {emitHousehold,assetOnSurface,householdSurface} from './household-objects
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
 import {furnitureRecipe} from './toy-furniture.js?v=0.10.4';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.10.4';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.16.0';
 import {nearestClearPoint} from './toy-interior.js?v=0.10.4';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
 export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact','washroom-wall','bathroom-wall','bedroom-simple']);

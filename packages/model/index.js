@@ -6,8 +6,8 @@ import {aabbGridSeparated,visitGridPairs} from './aabb-certificate.js?v=0.10.4';
 import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.10.4';
 import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.13.0';
 import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.10.4';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.15.9';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.15.9';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.16.0';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.16.0';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -1168,14 +1168,14 @@ export function createToyTownBuilder({certificate=true}={}){
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.10.4';
+export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.16.0';
 
 export function planInteriorZone(town,cell,hit,seed,options){return planZone(town,cell,hit,seed,halfExtents,options)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
 export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.10.4';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.15.9';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.16.0';
 
 export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.11.0';
 
@@ -1209,8 +1209,8 @@ export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.15.9';
-import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.10.4';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.16.0';
+import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.16.0';
 import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.10.4';
 export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=false}={}){
  if(!['home','cafe','school'].includes(purpose))throw Error('Invalid room furnishing purpose.');
@@ -1329,14 +1329,15 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.15.9';
+export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.0';
 export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.15.9';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.15.9';
-import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.15.9';
-import {furnishDirectRooms} from './direct-furnishing.js?v=0.15.9';
+export {jointField,jointSample,jointPoint,jointInverse,jointBounds,jointClosureExact,jointOpenings} from './direct-joints.js?v=0.16.0';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.16.0';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.16.0';
+import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.16.0';
+import {furnishDirectRooms} from './direct-furnishing.js?v=0.16.0';
 const directAssetModels=new Map(),directFurnishedModels=new Map(),directExteriorModels=new Map();
-export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null]):p.asset;
+export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null,p.joints?.closed?p.joints.axis:null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false,exterior=false}={}){
  if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
  const cache=exterior?directExteriorModels:furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
@@ -1397,7 +1398,7 @@ export function buildDirectAssetDetails(p,{furnished=false,exterior=false}={}){
  cache.set(key,result);if(cache.size>(furnished?32:128))cache.delete(cache.keys().next().value);return result;
 }
 function checkDirectEnvelope(p,result){
- const t=directTransform({...p,bend:0,flexNodes:undefined});
+ const t=directTransform({...p,bend:0,flexNodes:undefined,joints:undefined});
  for(const piece of result.model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0]-t.localCenter[0])+h[0]>t.half[0]+1e-6||Math.abs(piece.position[2]-t.localCenter[1])+h[2]>t.half[1]+1e-6||piece.position[1]+h[1]>t.height+1e-6)throw Error('Direct house exceeds its reserved envelope.')}
 }
 export function buildDirectAsset(p){return buildDirectAssetDetails(p).model}

@@ -1,6 +1,6 @@
 // The exact ordinary checked model and join builder run only when an
 // interior is being viewed. Nothing here changes an authored town.
-import {buildDirectAssetDetails,deriveJoinState} from '../model/index.js?v=0.15.9';
+import {buildDirectAssetDetails,deriveJoinState} from '../model/index.js?v=0.16.0';
 self.onmessage=({data})=>{
  const {id,house}=data;
  try{

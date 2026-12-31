@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three.module.min.js';
+import {loadDirectPlan,createDirectEditor,buildDirectAssetDetails,directWorld,directLocal,directDoor,directRoomRect,jointClosureExact} from '../packages/model/index.js';
+import {straightJoints,loopJoints,jointPoint,jointField,jointHeading,jointInverse,jointBounds,jointSample,fitClosure} from '../packages/model/direct-joints.js';
+import {bendGeometry,updateBentGeometry} from '../packages/view3d/direct-warp.js';
+const house=(n,axis=0)=>({id:'p0',kind:'house',style:'cottage',color:'sage',variant:0,anchor:[0,0],yaw:0,cells:Array.from({length:n},(_,i)=>axis?[0,i]:[i,0])});
+const doc=p=>loadDirectPlan({type:'direct-town',version:3,seed:1,nextRoad:0,nextPlace:1,roads:[],places:[p]});
+test('articulated field round trips both axes, bounds samples, preserves seams and normal transforms',()=>{
+ for(const axis of [0,1]){
+  const p=house(16,axis),j=straightJoints(p,axis,0,.2);j.turns=j.turns.map(([i,t])=>[i,t+.05*Math.sin(i)]);const f=jointField(j);
+  for(const c of p.cells)for(const u of [-1,-.25,0,.25,1])for(const v of [-1.1,0,1.1]){
+   const x=c[0]*2.5+(axis?v:u),z=c[1]*2.5+(axis?u:v),q=jointPoint(j,x,z),r=jointInverse(j,...q);assert.ok(Math.hypot(x-r[0],z-r[1])<1e-6);
+   const b=jointBounds(j,x-.1,x+.1,z-.1,z+.1);assert.ok(q[0]>=b[0]-1e-7&&q[0]<=b[1]+1e-7&&q[1]>=b[2]-1e-7&&q[1]<=b[3]+1e-7);
+   const out=jointSample(f,x,z,new Float64Array(6));assert.ok(out[2]*out[5]-out[3]*out[4]>.35); 
+  }
+  const source=new THREE.BoxGeometry(2.5,2,2.5),next={...j,turns:j.turns.map(([i,t])=>[i,-t])};for(const shift of [0,2.5,10,15]){const matrix=new THREE.Matrix4().makeTranslation(axis?0:shift,1,axis?shift:0),g=bendGeometry(source,matrix,0,{joints:j});assert.ok(updateBentGeometry(g,source,matrix,0,{joints:next}));const fresh=bendGeometry(source,matrix,0,{joints:next,scalarJoint:true});assert.deepEqual(g.attributes.position.array,fresh.attributes.position.array);assert.deepEqual(g.attributes.normal.array,fresh.attributes.normal.array)}
+ }
+});
+test('a true ring joins exact supported room faces, clears the passage and preserves world positions after erase',()=>{
+ const p=house(16);p.joints=loopJoints(p,0);const checked=doc(p).places[0],shell=buildDirectAssetDetails(checked,{exterior:true}),detail=buildDirectAssetDetails(checked,{furnished:true});
+ assert.ok(jointClosureExact(checked.joints));for(const z of [-1.25,0,1.25]){const a=directWorld(checked,-1.25,z),b=directWorld(checked,38.75,z);assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<1e-6)}
+ assert.deepEqual(shell.cells.find(c=>c.x===0).joined,{'0:-1':[15,0]});assert.deepEqual(detail.cells.find(c=>c.x===15).joined,{'0:1':[0,0]});
+ for(const d of [shell,detail])assert.ok(!Object.values(d.owners).some(v=>v.x===0&&v.face?.axis===0&&v.face?.sign===-1||v.x===15&&v.face?.axis===0&&v.face?.sign===1));
+ assert.ok(directDoor(checked));assert.throws(()=>doc({...p,joints:{...p.joints,turns:p.joints.turns.map(([i,t])=>[i,t*.95])}}),/Invalid or overlapping/);
+ const editor=createDirectEditor(doc(p)),c=p.cells[7],at=directWorld(p,c[0]*2.5,0);editor.begin('erase',at,{houseId:p.id,cell:c});const opened=editor.end({tap:true});assert.equal(opened.places.length,1);assert.equal(opened.places[0].cells.length,15);assert.ok(!opened.places[0].joints.closed);
+ const original=p.cells.filter(v=>v[0]!==7).map(c=>directWorld(p,c[0]*2.5,0));for(const c of opened.places[0].cells){const at=directWorld(opened.places[0],c[0]*2.5,0);assert.ok(original.some(v=>Math.hypot(v[0]-at[0],v[1]-at[1])<.001))}
+});
+test('held terminal arc can complete a ring without extra rooms, then deliberate tangent pulls extend a separate bend',()=>{
+ const p=house(16),e=createDirectEditor(doc(p)),ref=[38.75,0];e.begin('shape',ref,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[15,0]}});
+ for(let i=1;i<=65;i++){const q=jointPoint(straightJoints(p,0,0,2*Math.PI/16*i/65),...ref),v=e.extend(q,{clay:true});assert.equal(v.places[0].cells.length,16)}
+ const ring=e.end();assert.ok(ring.places[0].joints.closed);assert.deepEqual(doc(ring.places[0]),ring);
+ const b=house(8),ed=createDirectEditor(doc(b)),tip=[18.75,0];ed.begin('shape',tip,{houseId:b.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[7,0]}});
+ for(let i=1;i<=15;i++)assert.equal(ed.extend(jointPoint(straightJoints(b,0,0,.15*i/15),...tip),{clay:true}).places[0].cells.length,8);
+ const cur=ed.snapshot().places[0],at=directWorld(cur,...tip),yaw=cur.yaw+jointHeading(cur.joints,tip);
+ for(let i=1;i<=18;i++)ed.extend([at[0]+Math.cos(yaw)*i*.25,at[1]-Math.sin(yaw)*i*.25],{clay:true});
+ const grown=ed.end();assert.equal(grown.places[0].cells.length,9);assert.equal(grown.places[0].joints.turns.length,9);assert.deepEqual(doc(grown.places[0]),grown);
+});

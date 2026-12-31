@@ -1,4 +1,4 @@
-import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.10.4';
+import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.16.0';
 // Logical rooms share one continuous floor whenever their horizontal faces
 // connect. This is independent of vertical house assembly and visual camera.
 const key=(x,y,z)=>[x,y,z].join(','),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -19,14 +19,14 @@ function indexedFloorSpace({all,entrances},target,{size=2.5,wall=.16}={}){
  for(const c of rooms){
   const x=c.x*size,z=c.z*size;
   const neighbor=(dx,dz)=>all.get(key(c.x+dx,c.y,c.z+dz));
-  const inset=(dx,dz)=>{const n=neighbor(dx,dz);return !n?wall:dividerBetween(c,n)?wall/2:0};
+  const joined=(dx,dz)=>!!c.joined?.[(dx?0:2)+':'+(dx||dz)];const inset=(dx,dz)=>{const n=neighbor(dx,dz);return !n?joined(dx,dz)?0:wall:dividerBetween(c,n)?wall/2:0};
   rects.push([x-r+inset(-1,0),x+r-inset(1,0),z-r+inset(0,-1),z+r-inset(0,1)]);
   const e=entrances.get(key(c.x,c.y,c.z));
   for(const [dx,dz] of dirs){
    const interior=dividerBetween(c,neighbor(dx,dz))==='door',exterior=e&&(e.axis===0?dx===e.sign&&dz===0:dz===e.sign&&dx===0);
-   if(!interior&&!exterior)continue;
-   if(dx)doors.push([x+Math.min(dx*r,dx*.40),x+Math.max(dx*r,dx*.40),z-.53,z+.53]);
-   else doors.push([x-.53,x+.53,z+Math.min(dz*r,dz*.40),z+Math.max(dz*r,dz*.40)]);
+   const seam=joined(dx,dz);if(!interior&&!exterior&&!seam)continue;
+   if(dx)doors.push([x+Math.min(dx*r,dx*.40),x+Math.max(dx*r,dx*.40),z-(seam?r:.53),z+(seam?r:.53)]);
+   else doors.push([x-(seam?r:.53),x+(seam?r:.53),z+Math.min(dz*r,dz*.40),z+Math.max(dz*r,dz*.40)]);
   }
  }
  return {rooms,rects,doors};

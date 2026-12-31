@@ -1,6 +1,6 @@
 // One modest street composition, using the same house/path/garden recipes.
 // Building is bounded, deterministic, and never replaces existing plots.
-import {planNewHome} from './room-layout.js?v=0.10.4';
+import {planNewHome} from './room-layout.js?v=0.16.0';
 import {HOUSE_STYLES} from './house-styles.js?v=0.10.4';
 import {MAX_TOWN_CELLS} from './toy-town.js?v=0.10.4';
 const key=c=>[c.x,c.y,c.z].join(',');

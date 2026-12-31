@@ -1,4 +1,4 @@
-import {interiorRoomCells} from './floor-space.js?v=0.10.4';
+import {interiorRoomCells} from './floor-space.js?v=0.16.0';
 // A drawn footprint can contain generous shared space rather than a long
 // unfurnished hallway. Split only oversized connected common rooms along
 // real shared module edges; all resulting rooms have a doorway, and the
@@ -35,11 +35,12 @@ export function subdivideDirectRooms(input){
 // A linked house retains its actual entrance even when room expansion
 // changes the best interior partition. The linked doorway must remain on
 // an exterior edge; the same data drives the door mesh and path endpoint.
-import {planNewHome} from './room-layout.js?v=0.10.4';
+import {planNewHome} from './room-layout.js?v=0.16.0';
+import {jointOpenings} from './direct-joints.js?v=0.16.0';
 export function entryExposed(p){
  if(!p.entry)return false;const [x,z]=p.entry.cell??[],[axis,sign]=String(p.entry.face).split(':').map(Number);
  if(![0,2].includes(axis)||![-1,1].includes(sign)||!p.cells.some(c=>c[0]===x&&c[1]===z))return false;
- return !p.cells.some(c=>c[0]===x+(axis===0?sign:0)&&c[1]===z+(axis===2?sign:0));
+ return !jointOpenings(p,x,z)?.[p.entry.face]&&!p.cells.some(c=>c[0]===x+(axis===0?sign:0)&&c[1]===z+(axis===2?sign:0));
 }
 // Ground-floor circulation starts at the real exterior door. Peel off
 // private rooms only while the common space stays connected and every
@@ -52,7 +53,7 @@ function groundProgram(group,entry){
  const distance=c=>Math.abs(c.x-root.x)+Math.abs(c.z-root.z),minCommon=Math.max(1,Math.ceil(n*.43));
  function take(use){
   if(remaining.length<=minCommon)return false;
-  const options=remaining.filter(c=>c!==root).map(c=>({c,core:remaining.filter(v=>v!==c)})).filter(({c,core})=>connected(core)&&touches([c],core)&&privateRooms.every(r=>touches(r.cells,core)));
+  const options=remaining.filter(c=>c!==root&&!c.joined).map(c=>({c,core:remaining.filter(v=>v!==c)})).filter(({c,core})=>connected(core)&&touches([c],core)&&privateRooms.every(r=>touches(r.cells,core)));
   // Bedrooms prefer quiet back rooms; bathroom prefers an exterior leaf
   // near the rest of the home but cannot become the only route to a bed.
   options.sort((a,b)=>use!=='bedroom'?distance(a.c)-distance(b.c)||a.c.z-b.c.z||a.c.x-b.c.x:distance(b.c)-distance(a.c)||a.c.z-b.c.z||a.c.x-b.c.x);
@@ -77,12 +78,12 @@ function groundProgram(group,entry){
  return [...by.values()];
 }
 export function directHomeRooms(p){
- const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
+ const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house',...(jointOpenings(p,x,z,y)?{joined:jointOpenings(p,x,z,y)}:{})}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
  const unvisited=new Set(raw.map(key)),by=new Map(raw.map(c=>[key(c),c])),cells=[];
  if(p.entry&&!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
  for(const initial of raw){if(!unvisited.has(key(initial)))continue;const group=[initial];unvisited.delete(key(initial));for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+c.y+','+(c.z+dz);if(unvisited.has(k)){unvisited.delete(k);group.push(by.get(k))}}
   const planned=planNewHome(group);
-  if(initial.y===0){const preferred=planned.find(c=>typeof c.entry==='string'),entry=p.entry??(preferred?{cell:[preferred.x,preferred.z],face:preferred.entry}:null);cells.push(...(entry?groundProgram(group,entry):planned))}
+  if(initial.y===0){const preferred=planned.find(c=>typeof c.entry==='string'),entry=p.joints?.closed?directEntry(p):p.entry??(preferred?{cell:[preferred.x,preferred.z],face:preferred.entry}:null);cells.push(...(entry?groundProgram(group,entry):planned))}
   else cells.push(...planned)
  }
  return cells;
@@ -90,12 +91,13 @@ export function directHomeRooms(p){
 // A valid earlier footprint must never become unreadable merely because
 // a new interior partition cannot pass the exact solid checks.
 export function legacyDirectHomeRooms(p){
- const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,seed,color:p.color,house:'direct-house'}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
+ const seed=[0,2,4,6,32,35][p.variant],make=(x,y,z)=>({x,y,z,kit:5,style:p.style,seed,color:p.color,house:'direct-house',...(jointOpenings(p,x,z,y)?{joined:jointOpenings(p,x,z,y)}:{})}),raw=[...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))];
  const unvisited=new Set(raw.map(key)),by=new Map(raw.map(c=>[key(c),c])),cells=[];
  // Disconnected upper footprints remain separate usable room groups on
  // their supported storey; they are never treated as one fictitious floor.
  for(const initial of raw){if(!unvisited.has(key(initial)))continue;const group=[initial];unvisited.delete(key(initial));for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+c.y+','+(c.z+dz);if(unvisited.has(k)){unvisited.delete(k);group.push(by.get(k))}}cells.push(...planNewHome(group))}
- if(!p.entry)return cells;
+ if(!p.entry&&!p.joints?.closed)return cells;
+ if(!p.entry)p={...p,entry:directEntry(p)};
  if(!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
  const target=cells.find(c=>c.y===0&&c.x===p.entry.cell[0]&&c.z===p.entry.cell[1]);
  const common=new Set(interiorRoomCells(cells,target).map(key));
@@ -110,10 +112,12 @@ export function legacyDirectHomeRooms(p){
 const entryCache=new Map();
 export function directEntry(p){
  if(p.entry)return p.entry;
- const key=JSON.stringify([p.style,p.variant,p.cells]);if(entryCache.has(key))return entryCache.get(key);
+ const key=JSON.stringify([p.style,p.variant,p.cells,p.joints?.closed?p.joints.axis:null]);if(entryCache.has(key))return entryCache.get(key);
  const raw=p.cells.map(([x,z])=>({x,y:0,z})),by=new Map(raw.map(c=>[c.x+','+c.z,c])),group=raw.length?[raw[0]]:[],seen=new Set(group.map(c=>c.x+','+c.z));
  for(const c of group)for(const [dx,dz] of dirs){const k=(c.x+dx)+','+(c.z+dz);if(by.has(k)&&!seen.has(k)){seen.add(k);group.push(by.get(k))}}
- const c=planNewHome(group).find(c=>typeof c.entry==='string'),entry=c?Object.freeze({cell:Object.freeze([c.x,c.z]),face:c.entry}):null;
+ const c=planNewHome(group).find(c=>typeof c.entry==='string');let entry=c?{cell:[c.x,c.z],face:c.entry}:null;
+ if(entry&&jointOpenings(p,...entry.cell)?.[entry.face]){const candidates=p.cells.flatMap(cell=>['2:1','0:1','0:-1','2:-1'].map(face=>({cell,face})));entry=candidates.find(entry=>entryExposed({...p,entry}))??null}
+ if(entry)entry=Object.freeze({cell:Object.freeze([...entry.cell]),face:entry.face});
  entryCache.set(key,entry);if(entryCache.size>256)entryCache.delete(entryCache.keys().next().value);
  return entry
 }
@@ -125,6 +129,6 @@ export function directEntry(p){
 export function directExteriorRooms(p){
  const seed=[0,2,4,6,32,35][p.variant],door=directEntry(p);
  if(p.entry&&!entryExposed(p))throw Error('Linked house entrance must remain exterior.');
- const make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house',roomUse:y?'bedroom':'common',...(y===0?{entry:door&&door.cell[0]===x&&door.cell[1]===z?door.face:null}:{})});
+ const make=(x,y,z)=>({x,y,z,kit:5,style:p.style,appearance:p.variant,seed,color:p.color,house:'direct-house',roomUse:y?'bedroom':'common',...(jointOpenings(p,x,z,y)?{joined:jointOpenings(p,x,z,y)}:{}),...(y===0?{entry:door&&door.cell[0]===x&&door.cell[1]===z?door.face:null}:{})});
  return [...p.cells.map(([x,z])=>make(x,0,z)),...(p.upper??[]).map(([x,z,y])=>make(x,y,z))]
 }

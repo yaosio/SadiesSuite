@@ -18,7 +18,7 @@ function connected(cells){
  return seen.size===cells.length;
 }
 export function exposedFaces(c,has){
- return [{axis:0,sign:-1},{axis:0,sign:1},{axis:2,sign:-1},{axis:2,sign:1}].filter(({axis,sign})=>!has(c.x+(axis===0?sign:0),c.y,c.z+(axis===2?sign:0)));
+ return [{axis:0,sign:-1},{axis:0,sign:1},{axis:2,sign:-1},{axis:2,sign:1}].filter(({axis,sign})=>!has(c.x+(axis===0?sign:0),c.y,c.z+(axis===2?sign:0))&&!c.joined?.[axis+':'+sign]);
 }
 const preferred=faces=>faces.find(f=>f.axis===2&&f.sign===1)??faces[0];
 export function exteriorEntrances(cells){

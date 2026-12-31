@@ -33,7 +33,10 @@
     "check:direct-flex": "node tools/direct-flex-browser.mjs",
     "check:direct-large-pan": "node tools/direct-large-pan-browser.mjs",
     "check:direct-mixed-cutaway": "node tools/direct-mixed-cutaway-browser.mjs",
-    "check:direct-tower-lens": "node tools/direct-tower-lens-browser.mjs"
+    "check:direct-tower-lens": "node tools/direct-tower-lens-browser.mjs",
+    "check:direct-joints": "node tools/direct-joints-browser.mjs",
+    "check:direct-tower-depth": "node tools/direct-tower-depth-browser.mjs",
+    "benchmark:direct-joints": "node tools/benchmark-direct-joints.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
