@@ -16,7 +16,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  const old={type:'direct-town',version:2,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]}]};
  await page.addInitScript(p=>{if(!localStorage.getItem('sadies-direct-test-v3'))localStorage.setItem('sadies-direct-test-v2',JSON.stringify(p))},old);
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.16.3');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');assert.equal(await page.locator('#app-version').textContent(),'v0.16.4');
  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3'))),canvas=page.locator('#town'),cdp=await page.context().newCDPSession(page),touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
  const initialGeometry=Number(await canvas.getAttribute('data-geometry-cache'));assert.ok(Number.isInteger(initialGeometry)&&initialGeometry>=0);const migrated=await read();assert.deepEqual(migrated.places,old.places);assert.equal(migrated.version,3);
  async function tap(p){await touch('touchStart',[p]);await touch('touchEnd',[])}

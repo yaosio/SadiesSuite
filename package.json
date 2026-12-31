@@ -49,7 +49,8 @@
     "check:direct-release-burst": "node tools/direct-release-burst-browser.mjs",
     "check:direct-coil": "node tools/direct-coil-browser.mjs",
     "check:direct-wing": "node tools/direct-wing-browser.mjs",
-    "benchmark:direct-history": "node --expose-gc tools/benchmark-direct-history.mjs"
+    "benchmark:direct-history": "node --expose-gc tools/benchmark-direct-history.mjs",
+    "check:direct-profile": "node tools/direct-profile-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
