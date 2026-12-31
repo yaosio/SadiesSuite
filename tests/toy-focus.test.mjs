@@ -26,3 +26,9 @@ test('short house surrounded by four towers is chosen without seeing it first; o
  }
  assert.equal(JSON.stringify(town.model),original);
 });
+test('panning to the projected upper room reveals it even if the ground center is elsewhere',()=>{
+ const cells=[cell(0,0,0),cell(0,1,0),cell(0,2,0)],v=view(-4.8,-4.8,4);
+ // At isometric 45°, an upper room center y=4.8 projects to this
+ // screen center even though the ground anchor is outside this house.
+ assert.equal(centralRoom(cells,v).y,2);
+});

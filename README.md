@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.10: faster invariant-preserving town generation and cached distant isometric imagery.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.11: intuitive multi-floor interior reveal and floor navigation.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).

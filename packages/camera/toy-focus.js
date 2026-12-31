@@ -2,14 +2,18 @@
 // anchor, even if several floors project over it. No model mutation.
 export function centralRoom(cells,view,previous=null,{cellSize=2.5,story=2,enter=3.15,exit=2.6}={}){
  if(view.zoom<(previous?exit:enter))return null;
- const [x,z]=view.target,level=view.targetHeight??0;
- const distance=c=>Math.hypot(c.x*cellSize-x,c.z*cellSize-z);
- const candidates=cells.filter(c=>!c.kind&&distance(c)<=cellSize*.82);
- if(!candidates.length)return null;
- const levelDistance=c=>Math.abs(c.y*story-level);
- candidates.sort((a,b)=>distance(a)-distance(b)||levelDistance(a)-levelDistance(b)||a.y-b.y||a.x-b.x||a.z-b.z);
- const best=candidates[0],last=previous&&candidates.find(c=>c.x===previous.x&&c.y===previous.y&&c.z===previous.z);
- return last&&distance(last)<=distance(best)+.18&&levelDistance(last)<=levelDistance(best)+.5?last:best;
+ const [x,z]=view.target,level=view.targetHeight??0,s=Math.sin(view.yaw),c=Math.cos(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
+ const ground=c=>Math.hypot(c.x*cellSize-x,c.z*cellSize-z);
+ const projection=p=>{const dx=p.x*cellSize-x,dz=p.z*cellSize-z,dy=p.y*story+.8-level;return Math.hypot(dx*c-dz*s,-dx*s*sp+dy*cp-dz*c*sp)};
+ const levelDistance=c=>Math.abs(c.y*story-level),rooms=cells.filter(c=>!c.kind);
+ // A center anchor directly inside a ground footprint gets priority, even
+ // if that small house is obscured by its taller neighbors.
+ const direct=rooms.filter(c=>ground(c)<=cellSize*.57&&projection(c)<=cellSize*.75).sort((a,b)=>ground(a)-ground(b)||levelDistance(a)-levelDistance(b)||a.y-b.y||a.x-b.x||a.z-b.z);
+ const projected=rooms.filter(c=>projection(c)<=cellSize*.82).sort((a,b)=>projection(a)-projection(b)||ground(a)-ground(b)||levelDistance(a)-levelDistance(b)||a.y-b.y);
+ const candidates=direct.length?direct:projected,best=candidates[0];if(!best)return null;
+ const last=previous&&candidates.find(c=>c.x===previous.x&&c.y===previous.y&&c.z===previous.z);
+ if(last){if(direct.length&&ground(last)<=ground(best)+.18&&levelDistance(last)<=levelDistance(best)+.5)return last;if(!direct.length&&projection(last)<=projection(best)+.18)return last}
+ return best;
 }
 // Orthographic broad-phase in screen right/up and camera-facing depth.
 // Ignore unrelated objects unless their bounds intersect the selected room's
