@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.10.1';
-import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.1';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.1';
-import {createSurfacePainter} from './surface-paint.js?v=0.10.1';
+import {cameraFrame} from '../camera/index.js?v=0.10.2';
+import {buildGrowthAsset,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS} from '../model/index.js?v=0.10.2';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.2';
+import {createSurfacePainter} from './surface-paint.js?v=0.10.2';
 
 // One immutable validated asset template, many arbitrary rigid placements.
 // Spatially batched instancing appends only changed objects; an undo/load
@@ -15,7 +15,7 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1}={}){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:invalidate}),painter=createSurfacePainter();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material;
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.015;ground.receiveShadow=true;scene.add(ground);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.015;ground.receiveShadow=true;scene.add(ground);
  scene.add(new THREE.HemisphereLight(0xffffff,0xa6b7ba,1.9));
  const light=new THREE.DirectionalLight(0xfff0de,2.7);light.position.set(-12,23,12);light.castShadow=true;light.shadow.mapSize.set(pixelRatioCap<=1?512:1024,pixelRatioCap<=1?512:1024);Object.assign(light.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:.1,far:100});light.shadow.normalBias=.018;scene.add(light,light.target);
  const paving=library.meshFor({shape:'slab',position:[0,0,0],size:[1,1,1],color:'cream',material:'paving',tint:'#d2bd9f'}).material.clone();
@@ -80,7 +80,7 @@ export function createGrowthView(canvas,{invalidate=()=>{},pixelRatioCap=1}={}){
  }
  function draw(view,plan){
   sync(plan);const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight),fr=cameraFrame(view,w/h);
-  if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  if(width!==w||height!==h){width=w;height=h;renderer.setSize(w,h,false)}camera.left=-fr.verticalSpan*w/h/2;camera.right=-camera.left;camera.top=fr.verticalSpan/2;camera.bottom=-camera.top;camera.far=Math.max(220,fr.distance+fr.verticalSpan*1.3+20);camera.position.set(...fr.position);camera.lookAt(...fr.target);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   if(Math.hypot(view.target[0]-lightTarget[0],view.target[1]-lightTarget[1])>9){lightTarget=[...view.target];light.position.set(lightTarget[0]-12,23,lightTarget[1]+12);light.target.position.set(lightTarget[0],0,lightTarget[1]);shadowDirty=true}
   if(shadowDirty){renderer.shadowMap.needsUpdate=true;shadowDirty=false}
   renderer.render(scene,camera);

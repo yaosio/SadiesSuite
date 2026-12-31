@@ -9,7 +9,8 @@
     "check:browser": "node tools/smoke-browser.mjs && node tools/selection-regression.mjs && node tools/snap-feedback-browser.mjs && node tools/meld-browser.mjs && node tools/vertical-browser.mjs && node tools/continuous-material-browser.mjs && node tools/partial-meld-browser.mjs && node tools/curved-meld-browser.mjs && node tools/multi-face-meld-browser.mjs && node tools/look-slide-browser.mjs && node tools/toy-town-browser.mjs && node tools/dirty-cache-browser.mjs",
     "assets:build": "node tools/build-household-catalog.mjs",
     "check:primitives": "node tools/primitive-library-browser.mjs",
-    "check:growth": "node tools/growth-browser.mjs"
+    "check:growth": "node tools/growth-browser.mjs",
+    "check:growth-scale": "node tools/growth-scale-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
