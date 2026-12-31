@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.8.3';
+import {primitiveHull} from '../model/index.js?v=0.8.4';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -82,11 +82,43 @@ function roundedCylinder(){
 
 function roundedWedge(){return hullGeometry('wedge',false)}
 
+// Three texture samples in a common physical frame. Mirrored repetition
+// makes even the original bitmap tiles continuous at repeat boundaries.
+// Reuse the sampled height for bump derivatives (no additional texture reads).
+export function configureContinuousMaterial(material,componentOrigin=null){
+ const origin=componentOrigin?new THREE.Vector3(...componentOrigin):null;
+ material.customProgramCacheKey=()=>origin?'sadie-triplanar-component-v1':'sadie-triplanar-local-v1';
+ material.userData.textureOrigin=origin;
+ material.onBeforeCompile=shader=>{
+  if(origin)shader.uniforms.sadieTextureAnchor={value:origin};
+  shader.vertexShader=('varying vec3 vSadieTexturePosition;\n'+(origin?'uniform vec3 sadieTextureAnchor;\n':'')+shader.vertexShader).replace(
+   '#include <worldpos_vertex>', '#include <worldpos_vertex>\n vSadieTexturePosition=(modelMatrix * vec4(transformed, 1.0)).xyz - '+(origin?'sadieTextureAnchor':'modelMatrix[3].xyz')+';');
+  shader.fragmentShader=('varying vec3 vSadieTexturePosition;\n'+shader.fragmentShader).replace('#include <map_fragment>',`
+   #ifdef USE_MAP
+    vec3 sadieCoord = vSadieTexturePosition * 0.85;
+    vec3 sadieN = abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
+    vec3 sadieWeights = pow(sadieN,vec3(4.0));
+    sadieWeights /= max(0.0001,dot(sadieWeights,vec3(1.0)));
+    vec4 sampledDiffuseColor = texture2D(map,sadieCoord.zy)*sadieWeights.x
+      + texture2D(map,sadieCoord.xz)*sadieWeights.y
+      + texture2D(map,sadieCoord.xy)*sadieWeights.z;
+    diffuseColor *= sampledDiffuseColor;
+    #ifdef USE_BUMPMAP
+     float sadieHeight = bumpScale * sampledDiffuseColor.r;
+    #endif
+   #endif
+  `).replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replace(
+   'normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd(), faceDirection );',
+   '#ifdef USE_MAP\n normal = perturbNormalArb( -vViewPosition,normal,vec2(dFdx(sadieHeight),dFdy(sadieHeight)),faceDirection );\n #else\n normal = perturbNormalArb( -vViewPosition,normal,dHdxy_fwd(),faceDirection );\n #endif'));
+ };
+ return material;
+}
+
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const block=roundedBlock();
  const geometries={block,slab:block,cylinder:roundedCylinder(),
   sphere:new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge()};
- const materials=new Map(),textures=new Map(),joined=new Map();
+ const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map();
  function geometryFor(piece){
   if(piece.joinMask&&(piece.shape==='block'||piece.shape==='slab')){
    if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
@@ -100,29 +132,32 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   if(!textures.has(key)){
    const texture=loader.load(new URL('../../content/materials/'+key+'.jpg',import.meta.url).href,()=>onMaterialReady());
    texture.colorSpace=THREE.SRGBColorSpace;
-   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+   texture.wrapS=texture.wrapT=THREE.MirroredRepeatWrapping;
    texture.anisotropy=4;
    textures.set(key,texture);
   }
   return textures.get(key);
  };
- function materialFor(key,surfaceOverride,tintOverride){
+ function materialFor(key,surfaceOverride,tintOverride,component=null){
   if(!Object.hasOwn(PALETTE,key))throw Error('Unknown piece color: '+key);
   const preset=PALETTE[key],surface=surfaceOverride??preset.surface;
   if(!Object.hasOwn(SURFACES,surface))throw Error('Unknown piece material: '+surface);
   if(tintOverride!=null&&(typeof tintOverride!=='string'||!/^#[0-9a-f]{6}$/i.test(tintOverride)))
    throw Error('Piece tint must be #rrggbb or null');
   const tint=tintOverride?.toLowerCase()??null;
-  const cacheKey=[key,surface,tint??'preset'].join(':');
-  if(!materials.has(cacheKey)){
+  const cacheKey=[key,surface,tint??'preset',component?.id??'local'].join(':');
+  const cache=component?componentMaterials:materials;
+  if(!cache.has(cacheKey)){
    const style=surface===preset.surface?preset:SURFACES[surface];
    const texture=textureFor(surface);
-   materials.set(cacheKey,new THREE.MeshStandardMaterial({
+   cache.set(cacheKey,configureContinuousMaterial(new THREE.MeshStandardMaterial({
     color:tint??preset.color,roughness:style.roughness,metalness:0,
     map:texture,bumpMap:texture,bumpScale:style.bump,
-   }));
+   }),component?.origin));
   }
-  return materials.get(cacheKey);
+  const mat=cache.get(cacheKey);mat.userData.cacheKey=cacheKey;
+  if(component){mat.userData.textureOrigin.set(...component.origin);mat.userData.joinMaterialKey=cacheKey}
+  return mat;
  }
  function meshFor(piece){
   const geometry=geometryFor(piece);
@@ -134,15 +169,17 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   mesh.castShadow=true;mesh.receiveShadow=true;
   return mesh;
  }
- function setColor(mesh,paletteKey,material,tint){
-  mesh.material=materialFor(paletteKey,material,tint);
+ function setColor(mesh,paletteKey,material,tint,component=null){
+  mesh.material=materialFor(paletteKey,material,tint,component);
   return mesh;
  }
+ function pruneComponents(used){for(const [key,material] of componentMaterials)if(!used.has(key)){material.dispose();componentMaterials.delete(key)}}
+ function pruneMaterials(used){pruneComponents(used);for(const [key,material] of materials)if(!used.has(key)){material.dispose();materials.delete(key)}}
  function dispose(){
   for(const geometry of new Set([...Object.values(geometries),...joined.values()]))geometry.dispose();
-  for(const material of materials.values())material.dispose();
+  for(const material of [...materials.values(),...componentMaterials.values()])material.dispose();
   for(const texture of textures.values())texture.dispose();
-  materials.clear();textures.clear();joined.clear();
+  materials.clear();componentMaterials.clear();textures.clear();joined.clear();
  }
- return Object.freeze({meshFor,geometryFor,setColor,dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,dispose});
 }
