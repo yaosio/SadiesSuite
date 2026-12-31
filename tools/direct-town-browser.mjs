@@ -15,10 +15,10 @@ try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=12345,a)});
- await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.12.1');
+ await page.goto(url,{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');assert.equal(await page.locator('#app-version').textContent(),'v0.12.2');
  await page.evaluate(()=>{const c=document.querySelector('#town');window.peakAnimation=0;window.animationFrames=0;window.fadeFrames=[];new MutationObserver(()=>{const a=Number(c.dataset.animations);window.peakAnimation=Math.max(window.peakAnimation,a);if(a)window.animationFrames++;window.fadeFrames.push(Number(c.dataset.interiorFade))}).observe(c,{attributes:true,attributeFilter:['data-animations','data-interior-fade']})});
  const cdp=await page.context().newCDPSession(page),touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
- const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v1')));
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v2')));
  const swipe=async points=>{await touch('touchStart',[points[0]]);for(const p of points.slice(1)){await touch('touchMove',[p]);await page.waitForTimeout(20)}await touch('touchEnd',[])};
  const tap=async p=>{await touch('touchStart',[p]);await page.waitForTimeout(40);await touch('touchEnd',[])};
  const settle=()=>page.waitForFunction(()=>document.querySelector('#town').dataset.animations==='0');
@@ -58,16 +58,24 @@ try{
  await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.places)>n,garden.places.length);
  const before=Number(await page.locator('#town').getAttribute('data-places'));await touch('touchStart',[[270,565,1],[150,560,2]]);
  const committed=await read();assert.ok(committed.places.length>=before);await touch('touchMove',[[300,565,1],[100,560,2]]);await touch('touchEnd',[]);assert.deepEqual(await read(),committed);
- await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v1')))===JSON.stringify(p),garden);assert.deepEqual(await read(),garden);
+ await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v2')))===JSON.stringify(p),garden);assert.deepEqual(await read(),garden);
  await page.reload();await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.places)===n,garden.places.length);assert.deepEqual(await read(),garden);
- await page.locator('#home').tap();await page.waitForTimeout(250);await page.screenshot({path:resolve(root,'test-results/direct-phone.png')});await page.close();
- console.log('Garden brush still direct, pinch/one undo/reload exact.');
+ await page.locator('#home').tap();await page.waitForTimeout(250);await page.screenshot({path:resolve(root,'test-results/direct-phone.png')});
+ const ev=JSON.parse(await page.locator('#town').getAttribute('data-view')),ef=cameraFrame(ev,390/844),es=Math.sin(ev.yaw),ec=Math.cos(ev.yaw),esp=Math.sin(ev.pitch),ecp=Math.cos(ev.pitch);
+ const ep=([x,y,z])=>[195+((x-ev.target[0])*ec-(z-ev.target[1])*es)*844/ef.verticalSpan,422-((y-(ev.targetHeight??0))*ecp-((x-ev.target[0])*es+(z-ev.target[1])*ec)*esp)*844/ef.verticalSpan];
+ const plant=garden.places.find(p=>p.kind==='garden'&&p.asset==='oak-tree')??garden.places.find(p=>p.kind==='garden');
+ await page.locator('#brushes [data-brush=erase]').tap();await tap(ep([plant.anchor[0],.15,plant.anchor[1]]));await page.waitForFunction(id=>!JSON.parse(localStorage.getItem('sadies-direct-test-v2')).places.some(p=>p.id===id),plant.id);
+ await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v2')))===JSON.stringify(p),garden);
+ const road=garden.roads.find(r=>!r.autoFor),midpoint=[(road.a[0]+road.b[0])/2,0,(road.a[1]+road.b[1])/2];
+ await tap(ep(midpoint));await page.waitForFunction(id=>!JSON.parse(localStorage.getItem('sadies-direct-test-v2')).roads.some(r=>r.id===id),road.id);
+ await page.locator('#undo').tap();await page.waitForFunction(p=>JSON.stringify(JSON.parse(localStorage.getItem('sadies-direct-test-v2')))===JSON.stringify(p),garden);await page.close();
+ console.log('Garden brush still direct, pinch/one undo/reload exact; actual plant/path erase and Undo.');
  // Direct user gestures also handle a house placed before its road.
  const late=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  late.on('pageerror',e=>errors.push(e.message));await late.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=54321,a)});
  await late.goto(url,{waitUntil:'load'});await late.waitForFunction(()=>document.querySelector('#town').dataset.houses==='0');
  const lateCDP=await late.context().newCDPSession(late),lt=async(type,points)=>lateCDP.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y,id=1])=>({x,y,id}))});
- const lread=()=>late.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v1')));
+ const lread=()=>late.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v2')));
  await lt('touchStart',[[195,420]]);await lt('touchEnd',[]);await late.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
  const detached=await lread();assert.equal(detached.roads.length,0);assert.equal(detached.places[0].link,undefined);
  await late.locator('#brushes [data-brush=path]').tap();
@@ -76,9 +84,35 @@ try{
  await verticalRoad(60);const later=await lread();assert.deepEqual(later.places[0],connected.places[0]);assert.deepEqual(loadDirectPlan(later),later);await late.close();
  console.log('Actual late path turns and connects an existing house once, later path preserves its binding.');
 
+ // Multi-floor gestures on a fresh phone page, plus v1 migration in
+ // the actual browser. Project the roof center using the live camera.
+ const stack=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ stack.on('pageerror',e=>errors.push(e.message));
+ const v1={type:'direct-town',version:1,seed:42,roads:[],places:[{id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]}]};
+ await stack.addInitScript(p=>{if(!localStorage.getItem('sadies-direct-test-v2'))localStorage.setItem('sadies-direct-test-v1',JSON.stringify(p))},v1);
+ await stack.goto(url,{waitUntil:'load'});await stack.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
+ const sr=()=>stack.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v2'))),ss=()=>stack.waitForFunction(()=>document.querySelector('#town').dataset.animations==='0'),scdp=await stack.context().newCDPSession(stack),st=async(type,pts)=>scdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y,id=1])=>({x,y,id}))});
+ const migrated=await sr();assert.equal(migrated.version,2);assert.deepEqual(migrated.places,v1.places);
+ async function roofSpot(y){const v=JSON.parse(await stack.locator('#town').getAttribute('data-view')),f=cameraFrame(v,390/844),s=Math.sin(v.yaw),c=Math.cos(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch);return [195+(-v.target[0]*c+v.target[1]*s)*844/f.verticalSpan,422-((y-(v.targetHeight??0))*cp+(v.target[0]*s+v.target[1]*c)*sp)*844/f.verticalSpan]}
+ for(let level=0;level<2;level++){const spot=await roofSpot(2.6+2*level);await st('touchStart',[spot]);await st('touchEnd',[]);await stack.waitForFunction(n=>Number(document.querySelector('#town').dataset.rooms)===n,level+2);await ss()}
+ const stacked=await sr();assert.deepEqual(stacked.places[0].upper,[[0,0,1],[0,0,2]]);assert.ok(await stack.locator('#direct-floors').isHidden());
+ const roof=await roofSpot(6.6),pinch=spread=>[[roof[0]-spread/2,roof[1],1],[roof[0]+spread/2,roof[1],2]];
+ await st('touchStart',pinch(50));await st('touchMove',pinch(145));await st('touchEnd',[]);
+ await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95);
+ assert.equal(await stack.locator('#direct-floor-label').textContent(),'Floor 3');
+ await stack.screenshot({path:resolve(root,'test-results/direct-upper-floor.png'),timeout:90000});
+ await stack.locator('#direct-floor-down').tap();await stack.waitForFunction(()=>Math.abs(Number(document.querySelector('#town').dataset.interiorLevel)-1)<.01);assert.equal(await stack.locator('#direct-floor-label').textContent(),'Floor 2');
+ await stack.locator('#direct-floor-down').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorLevel)<.01);
+ await stack.screenshot({path:resolve(root,'test-results/direct-ground-floor.png'),timeout:90000});
+ assert.deepEqual(await sr(),stacked);
+ await st('touchStart',[[60,420,1],[330,420,2]]);await st('touchMove',[[150,420,1],[240,420,2]]);await st('touchEnd',[]);await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)===0);
+ await stack.locator('#brushes [data-brush=erase]').tap();const top=await roofSpot(6.6);await st('touchStart',[top]);await st('touchEnd',[]);await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.rooms)===2);
+ assert.deepEqual((await sr()).places[0].upper,[[0,0,1]]);
+ await stack.locator('#undo').tap();await stack.waitForFunction(()=>Number(document.querySelector('#town').dataset.rooms)===3);assert.deepEqual(await sr(),stacked);
+ await stack.close();console.log('Actual v1 migration, two first-try roof taps, pinch floor 3, down twice, erase one supported upper piece and Undo.');
  const desktop=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:1});desktop.on('pageerror',e=>errors.push(e.message));await desktop.goto(base+'?example=little-town',{waitUntil:'load'});await desktop.waitForFunction(()=>Number(document.querySelector('#town').dataset.houses)>=6);
  await desktop.waitForTimeout(700);await desktop.screenshot({path:resolve(root,'test-results/direct-showcase.png')});
- const saved=await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v1')));assert.deepEqual(loadDirectPlan(saved),saved);assert.ok(saved.places.filter(p=>p.kind==='house').every(p=>p.link));
+ const saved=await desktop.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-showcase-v2')));assert.deepEqual(loadDirectPlan(saved),saved);assert.ok(saved.places.filter(p=>p.kind==='house').every(p=>p.link));
  console.log('All showcase buildings linked:',saved.roads.length,saved.places.length);await desktop.close();
  assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close()}

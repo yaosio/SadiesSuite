@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directPlacement,directDoor,DIRECT_LIMITS,buildDirectAssetDetails} from '../packages/model/index.js';
+import {createDirectEditor,emptyDirectPlan,loadDirectPlan,directPlacement,directDoor,DIRECT_LIMITS,directLevels,directTop,buildDirectAssetDetails} from '../packages/model/index.js';
 import {initialView,viewCommand,fitGrowthPoints,cameraFrame} from '../packages/camera/index.js';
 const stroke=(e,brush,a,b,opts)=>{assert.ok(e.begin(brush,a,opts));if(b)e.extend(b);return e.end({tap:!b})};
 const tap=(e,brush,p)=>stroke(e,brush,p,null);
@@ -57,4 +57,35 @@ test('direct world is geographically larger and portrait Home fits distant house
  const v=fitGrowthPoints(viewCommand(initialView(),{type:'zoom',factor:1,range:'direct'}),pts,390/844),fr=cameraFrame(v,390/844),c=Math.cos(v.yaw),s=Math.sin(v.yaw),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch);
  for(const [x,y,z] of pts){const right=(x-v.target[0])*c-(z-v.target[1])*s,up=(y-v.targetHeight)*cp-((x-v.target[0])*s+(z-v.target[1])*c)*sp;assert.ok(Math.abs(right)<=fr.verticalSpan*fr.aspect/2);assert.ok(Math.abs(up)<=fr.verticalSpan/2)}
  assert.equal(viewCommand(v,{type:'pan',right:1000,back:0}).range,'direct');
+});
+
+test('roof pieces are supported, independent columns stack, and erase removes the top before the ground',()=>{
+ const e=createDirectEditor(emptyDirectPlan(42)),original=tap(e,'building',[0,0]),p=original.places[0];
+ const roof=()=>stroke(e,'building',[0,0],null,{houseId:p.id,cell:[0,0],roof:true});
+ for(let i=1;i<DIRECT_LIMITS.maxFloors;i++){const q=roof();assert.equal(directLevels(q.places[0]),i+1);assert.equal(directTop(q.places[0],[0,0]),i);assert.deepEqual(loadDirectPlan(q),q)}
+ const full=e.snapshot();assert.equal(roof(),full);
+ const d=buildDirectAssetDetails(full.places[0],{furnished:true});assert.ok(new Set(d.cells.map(c=>c.y??c.iy??c.cell?.[1])).size>=2);
+ assert.throws(()=>loadDirectPlan({...original,places:[{...p,upper:[[0,0,2]]}]}),/Invalid or overlapping town house/);
+ for(let i=DIRECT_LIMITS.maxFloors-1;i>0;i--){const q=stroke(e,'erase',[0,0],null,{houseId:p.id,cell:[0,0]});assert.equal(directLevels(q.places[0]),i)}
+ assert.deepEqual(tap(e,'erase',[0,0]).places,[]);assert.equal(e.snapshot().nextPlace,1);assert.equal(tap(e,'building',[0,0]).places[0].id,'p1');
+});
+test('erase splits a straight home without reusing identities and retains supported floors',()=>{
+ const e=createDirectEditor(emptyDirectPlan(3));tap(e,'building',[0,0]);stroke(e,'building',[0,0],[2.5,0],{houseId:'p0'});stroke(e,'building',[2.5,0],[5,0],{houseId:'p0'});
+ const three=stroke(e,'building',[5,0],null,{houseId:'p0',cell:[2,0],roof:true});assert.equal(three.places[0].cells.length,3);
+ const split=tap(e,'erase',[2.5,0]);assert.equal(split.places.length,2);assert.deepEqual(split.places.map(p=>p.id),['p0','p1']);assert.deepEqual(split.places[1].anchor,[5,0]);assert.equal(directLevels(split.places[1]),2);assert.deepEqual(loadDirectPlan(split),split);
+ e.replace(three);assert.deepEqual(e.snapshot(),three);
+ const sweep=stroke(e,'erase',[0,0],[5,0]);assert.equal(sweep.places.length,1);assert.equal(sweep.places[0].cells.length,1);assert.deepEqual(sweep.places[0].anchor,[5,0]);assert.equal(directLevels(sweep.places[0]),1,'one deletion per world column even after reanchor');
+});
+test('automatic approaches clean up without deleting drawn street; v1 migration preserves legacy records',()=>{
+ const e=createDirectEditor(emptyDirectPlan(1)),street=stroke(e,'path',[-8,0],[8,0]),linked=tap(e,'building',[0,4]);assert.ok(linked.places[0].link&&linked.roads.some(r=>r.autoFor));
+ const erased=tap(e,'erase',linked.places[0].anchor);assert.deepEqual(erased.roads,street.roads);assert.equal(erased.places.length,0);assert.ok(erased.nextRoad>street.nextRoad);
+ const old={type:'direct-town',version:1,seed:street.seed,roads:street.roads,places:[]},migrated=loadDirectPlan(old);assert.equal(migrated.version,2);assert.deepEqual(migrated.roads,old.roads);assert.equal(migrated.nextRoad,street.roads.length);
+ const g=tap(e,'garden',[8,8]);assert.equal(g.places.length,1);assert.equal(tap(e,'erase',[8,8]).places.length,0);assert.ok(tap(e,'erase',[-7,0]).roads.length<street.roads.length);
+});
+test('a curved street guides separate pieces while an explicit extension preserves the local frame',()=>{
+ const e=createDirectEditor(emptyDirectPlan(19));e.begin('path',[-12,0]);for(const p of [[0,0],[6,3],[10,9],[10,16]])e.extend(p);e.end();
+ for(const p of [[-7,-3.5],[5,-1.4],[13,9.5]])tap(e,'building',p);
+ const homes=e.snapshot().places;assert.equal(homes.length,3);assert.ok(homes.every(p=>p.link));assert.ok(Math.abs(homes[0].yaw-homes[1].yaw)>.3);assert.ok(Math.abs(homes[1].yaw-homes[2].yaw)>.3);
+ const a=homes[0],t=directPlacement(a),target=a.anchor.map((v,i)=>v+t.right[i]*-2.5);
+ const extended=stroke(e,'building',a.anchor,target,{houseId:a.id});assert.equal(extended.places.length,3);assert.equal(extended.places[0].cells.length,2);assert.equal(extended.places[0].yaw,a.yaw);
 });

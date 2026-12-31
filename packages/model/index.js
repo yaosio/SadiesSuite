@@ -1290,22 +1290,26 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect,directDoor} from './direct-plan.js?v=0.12.1';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.1';
-import {subdivideDirectRooms,directHomeRooms} from './direct-room-layout.js?v=0.12.1';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect,directDoor,directTop,directLevels} from './direct-plan.js?v=0.12.2';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.2';
+import {subdivideDirectRooms,directHomeRooms} from './direct-room-layout.js?v=0.12.2';
 const directAssetModels=new Map(),directFurnishedModels=new Map();
-export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.entry??null]):p.asset;
+export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells,p.upper??[],p.entry??null]):p.asset;
 export function buildDirectAssetDetails(p,{furnished=false}={}){
  if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
  const cache=furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
  if(cache.has(key)){const old=cache.get(key);cache.delete(key);cache.set(key,old);return old}
  const basic=directHomeRooms(p);
- let cells=p.cells.length>6?subdivideDirectRooms(basic):basic,result;
+ let cells=basic.length>6?subdivideDirectRooms(basic):basic,result;
  // Extra partitions are a proposal, not an exception to the ordinary
  // Workshop shape validator. If an unusual footprint cannot accept them,
  // retain its original valid room plan.
  try{result=buildToyTown(cells)}catch(e){if(cells===basic||!/overlap|enclose|budget|bounds|detailed/i.test(e.message))throw e;cells=basic;result=buildToyTown(cells)}
- if(furnished){try{cells=furnishPlannedFloor(cells,cells[0],393+p.variant,{spread:true});result=buildToyTown(cells)}catch(e){if(!/No clear place to furnish/.test(e.message))throw e}}
+ if(furnished){
+  for(const y of [...new Set(cells.map(c=>c.y))]){
+   const target=cells.find(c=>c.y===y);try{cells=furnishPlannedFloor(cells,target,393+p.variant+y*31,{spread:true})}catch(e){if(!/No clear place to furnish/.test(e.message))throw e}
+  }result=buildToyTown(cells);
+ }
  const t=directTransform(p);
  for(const piece of result.model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0]-t.localCenter[0])+h[0]>t.half[0]+1e-6||Math.abs(piece.position[2]-t.localCenter[1])+h[2]>t.half[1]+1e-6||piece.position[1]+h[1]>t.height+1e-6)throw Error('Direct house exceeds its reserved envelope.')}
  cache.set(key,result);if(cache.size>(furnished?32:128))cache.delete(cache.keys().next().value);return result;
