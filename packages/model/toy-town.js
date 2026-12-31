@@ -1,10 +1,11 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.17';
-import {validatedAccents} from './toy-interior.js?v=0.9.17';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.17';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.17';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.18';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.18';
+import {validatedAccents} from './toy-interior.js?v=0.9.18';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.18';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.18';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -57,17 +58,18 @@ export function townRecipe(input){
     walls[k]={color:v.color,seed:v.seed,...(v.kit===2?{kit:2}:{})};
    }
   }
+  if(c.decorTheme!==undefined&&(kind!=='room'||!isDecorTheme(c.decorTheme)))throw Error('Invalid interior theme.');
   const accents=validatedAccents(c),zones=validatedZones(c);
-  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
+  return {x:c.x,z:c.z,y:c.y,color:c.color,seed,house,...(c.decorTheme!==undefined?{decorTheme:c.decorTheme}:{}),...(accents.length?{accents}:{}),...(zones.length?{zones}:{}),...(kind!=='room'?{kind}:{}),...(kit===2?{kit:2}:{}),...(c.furnishSeed!==undefined?{furnishSeed:c.furnishSeed}:{}),...(Object.keys(walls).length?{walls}: {})};
  }).sort((a,b)=>a.y-b.y||a.z-b.z||a.x-b.x);
  const key=(x,y,z)=>x+','+y+','+z,by=new Map(cells.map(c=>[key(c.x,c.y,c.z),c]));
  if(by.size!==cells.length)throw Error('Something already exists there.');
  const roomCells=cells.filter(c=>!c.kind),has=(x,y,z)=>!!by.get(key(x,y,z))&&!by.get(key(x,y,z)).kind;
  for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
- const commands=[],owners={};let next=1;
+ const commands=[],owners={},themes=decorThemeMap(cells);let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
  const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
-  const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...finish});
+  const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...themedFinish(part,finish,themes.get(key(c.x,c.y,c.z)))});
   owners[id]={x:c.x,y:c.y,z:c.z,house:c.house,part,face,...(c.kind?{kind:c.kind}:{})};return id;
  };
  const paint=(id,face,points,color,width)=>commands.push({type:'draw-stroke',segments:[{id,face,points,color,width}]});
