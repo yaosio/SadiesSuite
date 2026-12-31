@@ -1,15 +1,15 @@
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.6';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.7';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.6';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.6';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.7';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.7';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.6';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.7';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.6';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.6';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.6';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.7';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.7';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.7';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -145,9 +145,17 @@ function stateFrom(plan,validateHouse){
  const roads=[],places=[],byId=new Map(),placePositions=new Map(),roadIds=new Map(),roomIndex=spatial(),gardenIndex=spatial(),pathIndex=spatial(),houseCells=new Map(),roomHandles=new Map(),stats={queries:0,candidates:0},budget={records:0};
  function query(index,box){stats.queries++;const a=index.query(box);stats.candidates+=a.length;return a}
  function roomRects(p,c){if(!checkedPlaces.has(p))return {edge:directRoomRect(p,c,true),physical:directRoomRect(p,c,false)};let by=checkedRoomRects.get(p);if(!by){by=new Map();checkedRoomRects.set(p,by)}const k=key(c);let v=by.get(k);if(!v){v={edge:directRoomRect(p,c,true),physical:directRoomRect(p,c,false)};by.set(k,v)}return v}
- function roomFits(p,c,excludedRoads=null){
+ function roomFits(p,c,excludedRoads=null,contact=null){
   const {edge,physical}=roomRects(p,c);
   if(!edge.corners.every(validPoint))return false;
+  if(contact){
+   const room=query(roomIndex,pad(edge.box,MARGIN)).find(v=>v.owner!==p.id&&rectOverlap(edge,v.edge,MARGIN));
+   if(room){Object.assign(contact,{kind:'room',cell:c,rect:room.edge});return false}
+   const garden=query(gardenIndex,pad(edge.box,MARGIN)).find(v=>rectOverlap(edge,v.rect,MARGIN));
+   if(garden){Object.assign(contact,{kind:'garden',cell:c,rect:garden.rect});return false}
+   const road=query(pathIndex,pad(physical.box,W+MARGIN)).find(r=>!excludedRoads?.has(r.id)&&roadRectDistance(r,physical)<W+.015-EPS);
+   if(road){Object.assign(contact,{kind:'road',cell:c,road});return false}return true
+  }
   return query(roomIndex,pad(edge.box,MARGIN)).every(v=>v.owner===p.id||!rectOverlap(edge,v.edge,MARGIN))&&
    query(gardenIndex,pad(edge.box,MARGIN)).every(v=>!rectOverlap(edge,v.rect,MARGIN))&&
    query(pathIndex,pad(physical.box,W+MARGIN)).every(r=>excludedRoads?.has(r.id)||roadRectDistance(r,physical)>=W+.015-EPS);
@@ -167,19 +175,19 @@ function stateFrom(plan,validateHouse){
   if(query(pathIndex,roadBox(r,W)).some(v=>retraced(r,v)))return null;
   return storeRoad(r)
  }
- function canHouse(p,excludedRoads=null){return p.cells.every(c=>roomFits(p,c,excludedRoads))}
+ function canHouse(p,excludedRoads=null,contact=null){return p.cells.every(c=>roomFits(p,c,excludedRoads,contact))}
  // The immutable start world already certified all its other rooms.
  // An unchanged pose, joint/arc and exact zero differential displacement
  // over a surviving room's entire reserve proves its world bounds and
  // collision predicates cannot have changed. Only additions or rooms
  // influenced by changed control nodes need a new spatial query.
- function canShape(p,original,excludedRoads=null){
-  if(p.anchor[0]!==original.anchor[0]||p.anchor[1]!==original.anchor[1]||p.yaw!==original.yaw||bendOf(p)!==bendOf(original)||JSON.stringify(p.joints??null)!==JSON.stringify(original.joints??null))return canHouse(p,excludedRoads);
+ function canShape(p,original,excludedRoads=null,contact=null){
+  if(p.anchor[0]!==original.anchor[0]||p.anchor[1]!==original.anchor[1]||p.yaw!==original.yaw||bendOf(p)!==bendOf(original)||JSON.stringify(p.joints??null)!==JSON.stringify(original.joints??null))return canHouse(p,excludedRoads,contact);
   const old=new Map((original.flexNodes??[]).map(n=>[key(n.slice(0,2)),n])),changed=[];
   for(const n of p.flexNodes??[]){const k=key(n.slice(0,2)),prev=old.get(k);if(!prev||prev[2]!==n[2]||prev[3]!==n[3])changed.push([...n.slice(0,2),1,1]);old.delete(k)}
   for(const n of old.values())changed.push([...n.slice(0,2),1,1]);
   const current=houseCells.get(original.id);
-  return p.cells.every(c=>{const [x,z]=mul(c,CELL);return current?.has(key(c))&&!flexAffects(changed,x-1.5,x+1.5,z-1.72,z+1.72)||roomFits(p,c,excludedRoads)})
+  return p.cells.every(c=>{const [x,z]=mul(c,CELL);return current?.has(key(c))&&!flexAffects(changed,x-1.5,x+1.5,z-1.72,z+1.72)||roomFits(p,c,excludedRoads,contact)})
  }
  function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||!upperOK(p)||!connected(p.cells)||!shapeSafe(p)||!p.cells.every(c=>roomFits(p,c)))return null;
   const v=checkedPlaces.has(p)?p:freezePlace({...p,cells:sortedCells(p.cells),...(p.upper?.length?{upper:sortedUpper(p.upper)}:{})});if(!linkedEntryOK(v)||!validateHouse(v))return null;
@@ -519,7 +527,10 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
   if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
-  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count>DIRECT_LIMITS.maxRecords||!s.canShape(v,original)||!validateHouse(v))return false;
+  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count>DIRECT_LIMITS.maxRecords )return false;
+  const contact=v.joints&&sh.jointControl?{}:null;
+  if(!s.canShape(v,original,null,contact)){if(contact?.kind)sh.worldContact=contact;return false}
+  if(!validateHouse(v))return false;
   if(v.link){const r=s.roadIds.get(v.link);if(!r||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
   // Shape never rewrites another owner or a path. Replaying the ordinary
@@ -819,7 +830,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   const sh=stroke.shape,p=sh.house;sh.visual=null;
   if(!sh.jointControl){
    const gx=jointExtents(p,0),gz=jointExtents(p,1),axis=p.joints?.axis??(gx.n>=gz.n?0:1),ext=axis===0?gx:gz;
-   const a=directLocal(p,stroke.start),[u,v]=axisCoords(axis,...a),low=(ext.lo-.5)*CELL,high=(ext.hi+.5)*CELL;
+   const a=sh.localGrip??directLocal(p,stroke.start),[u,v]=axisCoords(axis,...a),low=(ext.lo-.5)*CELL,high=(ext.hi+.5)*CELL;
    if(ext.n<3)return false;
    const gripLocal=fromAxis(axis,clamp(u,low,high),clamp(v,ext.center-CELL/2,ext.center+CELL/2)),sign=u>(low+high)/2?1:-1,pivotLocal=p.link?directLocal(p,directDoor(p).approach):fromAxis(axis,sign>0?low:high,ext.center),grip=flexPoint(p.flexNodes,...gripLocal),pivot=flexPoint(p.flexNodes,...pivotLocal);
    const initial=p.joints??straightJoints(p,axis,bendOf(p)?0:ext.center,axis===0?bendOf(p)*CELL:0),fixed=world(p,...pivotLocal),origin=world(p,...gripLocal),heading=p.yaw+(p.joints?jointHeading(p.joints,pivot):axis===0?bendOf(p)*pivot[0]:-Math.PI/2);
@@ -832,8 +843,38 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }
   const c=sh.jointControl,target=add(c.origin,sub(point,stroke.start)),before=world(plan.places[sh.index],...c.gripLocal);
   if(freeString&&!p.link)return moveFreeString(c,sh,target,before);
-  if(!c.grown&&norm(sub(point,stroke.start))<.045)return shapePreview(p);
+  // Returning to the initial screen position is not an undo gesture.
+  // The same grip can have many valid curved configurations. Keep the
+  // current backbone and solve from it instead of snapping to the start.
+  if(!c.grown&&plan.places[sh.index]===p&&norm(sub(point,stroke.start))<.045)return shapePreview(p);
   const pull=sub(target,c.origin),t=Math.min(1,norm(pull)/(c.ext.n*CELL*.32)),boost=.40*t*t*(3-2*t);let rests=c.restEnds.map((v,i)=>add(v,mul(pull,c.follow[i]===0?0:Math.min(.92,c.follow[i]+boost))));
+  // Valid endpoints alone do not make a continuous physical bend.
+  // The solver can find a mathematically equivalent grip solution with
+  // an enormous change elsewhere on a long spine. Bound each accepted
+  // step by the actual fingertip's travel, with a small catch-up budget.
+  const currentRecord=plan.places[sh.index],inputTravel=dist(target,c.lastTarget),travelBudget=1.4+Math.min(5,inputTravel*2.6+Math.min(1.2,dist(target,before)*.12));
+  let previousPoints=null;
+  const movement=h=>{
+   previousPoints??=currentRecord.cells.map(cell=>[cell,world(currentRecord,...mul(cell,CELL))]);let ratio=dist(world(h,...c.gripLocal),before)/travelBudget;
+   for(const [cell,at] of previousPoints){const delta=sub(world(h,...mul(cell,CELL)),at),n=norm(delta),velocity=c.velocities?.get(key(cell));
+    // A lever can carry a distant section faster than the finger.
+    // Permit an already-established direction of movement to continue,
+    // but do not turn a stationary section into an instantaneous jump.
+    const carry=velocity&&n>.001?Math.min(3,Math.max(0,dot(delta,velocity)/n)*.8):0;
+    ratio=Math.max(ratio,n/(travelBudget+carry))}
+   return ratio
+  };
+  const make=(j,chosen=null)=>{const {bend,...rest}=c.base,pose=c.anchor?anchoredJointPose(j,(chosen??c.pose).yaw,c.anchor):c.loose?(chosen??c.pose):jointPose(j,c.pivot,c.fixed,c.heading);return {...rest,joints:j,anchor:q(pose.offset),yaw:normalizeYaw(pose.yaw)}};
+  function bounded(j,chosen=null){
+   let next=make(j,chosen),d=movement(next);if(d<=1.005)return {j,next};
+   if(j.closed||c.current.closed||j.turns.length!==c.current.turns.length)return null;
+   let fraction=.97/d;
+   for(let pass=0;pass<3;pass++){
+    const local={axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([i,t],k)=>[i,t+(j.turns[k][1]-t)*fraction])},pose=c.loose&&chosen?{offset:add(c.pose.offset,mul(sub(chosen.offset,c.pose.offset),fraction)),yaw:c.pose.yaw+normalizeYaw(chosen.yaw-c.pose.yaw)*fraction}:null;
+    next=make(local,pose);d=movement(next);if(d<=1.005)return {j:local,next};
+    fraction*=.97/d
+   }return null
+  }
   if(c.anchor){
    // A terminal pin fixes one physical point, not orientation. A
    // tangential pull may swing the whole connected strip around it;
@@ -841,7 +882,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    const now=posePoint(c.current,c.pose,c.grip),a=sub(now,c.fixed),b=sub(target,c.fixed),start=sub(c.origin,c.fixed),angle=v=>Math.atan2(-v[1],v[0]),turn=normalizeYaw(angle(b)-angle(a)),baseTurn=normalizeYaw(angle(b)-angle(start)),rotate=(v,y)=>[v[0]*Math.cos(y)+v[1]*Math.sin(y),-v[0]*Math.sin(y)+v[1]*Math.cos(y)];
    rests=c.restEnds.map(v=>add(c.fixed,rotate(sub(v,c.fixed),baseTurn)));
    const pose=anchoredJointPose(c.current,c.pose.yaw+turn,c.anchor),at=posePoint(c.current,pose,c.grip),{bend,...rest}=c.base;
-   if(dist(at,target)<.22&&shapePreview({...rest,joints:c.current,anchor:q(pose.offset),yaw:normalizeYaw(pose.yaw)})){c.pose=pose;c.lastTarget=target;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before);return true}
+   if(dist(at,target)<.22){const v=bounded(c.current,pose);if(v&&dist(world(v.next,...c.gripLocal),target)<dist(before,target)+.005&&shapePreview(v.next)){c.current=v.j;c.pose={offset:v.next.anchor,yaw:v.next.yaw};c.lastTarget=target;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before);return true}}
   }
   // Unwrap the visible finger's angular path around the fixed base.
   // Beyond an initial arc this is evidence of deliberate coiling.
@@ -897,14 +938,14 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }
   for(const fraction of [1,.75,.5,.25,.1]){
    const j=fraction===1?result.j:{axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([k,t],i)=>[k,t+(result.j.turns[i][1]-t)*fraction])};
-   const pose=c.loose?{offset:add(c.pose.offset,mul(sub(result.pose.offset,c.pose.offset),fraction)),yaw:c.pose.yaw+(result.pose.yaw-c.pose.yaw)*fraction}:null,next=candidate(j,pose);
+   const pose=c.loose?{offset:add(c.pose.offset,mul(sub(result.pose.offset,c.pose.offset),fraction)),yaw:c.pose.yaw+normalizeYaw(result.pose.yaw-c.pose.yaw)*fraction}:null;
    const turnChange=Math.abs(jointField(j).totalTurn-jointField(c.current).totalTurn);if(turnChange>1.2||j.turns.some((v,i)=>Math.abs(v[1]-c.current.turns[i][1])>.32))continue;
-   const remaining=dist(world(next,...c.gripLocal),target);if(dist(before,target)>.12&&remaining>=dist(before,target)-.015&&!(windingGoal!==null&&remaining<.35&&Math.abs(jointField(j).totalTurn-windingGoal)<Math.abs(currentTurn-windingGoal)))continue;
-   if(shapePreview(next)){c.current=j;if(c.loose)c.pose={offset:next.anchor,yaw:next.yaw};lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before);return true}
+   const v=bounded(j,pose);if(!v)continue;const next=v.next,remaining=dist(world(next,...c.gripLocal),target);if(dist(before,target)>.12&&remaining>=dist(before,target)-.015&&!(windingGoal!==null&&remaining<.35&&Math.abs(jointField(j).totalTurn-windingGoal)<Math.abs(currentTurn-windingGoal)))continue;
+   if(shapePreview(next)){c.current=v.j;if(c.loose)c.pose={offset:next.anchor,yaw:next.yaw};lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before);return true}
   }
   // The requested bend collided. Try a small tangential motion toward
   // the latest finger position rather than dropping the entire sample.
-  const directContact=sh.contact;if(shapeProbe)shapeProbe.guidePasses++;let guided=null,bestDistance=dist(before,target);
+  const directContact=sh.contact,directWorldContact=sh.worldContact;if(shapeProbe)shapeProbe.guidePasses++;let guided=null,bestDistance=dist(before,target);
   const directions=guideSteps(sub(target,before));directions.sort((a,b)=>dist(add(before,a),target)-dist(add(before,b),target));
   // A middle path pin divides the real strip at its last fixed column.
   // When the fingertip asks for more reach than the moving branch has,
@@ -914,42 +955,82 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    if(d>reach+.06&&reach>.1){const projected=add(hinge,mul(desired,reach/d)),step=sub(projected,before),n=norm(step);if(n>.04)around=mul(step,Math.min(1,CELL/n))}
   }
   const offset=c.guideCursor??0,choices=[...(around?[around]:[]),...directions.slice(offset),...directions.slice(0,offset)];for(const step of choices.slice(0,2)){
-   const at=add(before,step),alt=c.loose?solveLooseJoints(c.current,c.pose,c.grip,at,c.endRefs,rests,c.limits,c.anchor):solveJoints(c.current,c.grip,at,c.pivot,c.fixed,c.heading,c.limits),next=candidate(alt.j,c.loose?alt.pose:null),remaining=dist(world(next,...c.gripLocal),target);
-   if(remaining<bestDistance-.035&&shapePreview(next,true)){bestDistance=remaining;guided={next,j:alt.j}}
+   const at=add(before,step),alt=c.loose?solveLooseJoints(c.current,c.pose,c.grip,at,c.endRefs,rests,c.limits,c.anchor):solveJoints(c.current,c.grip,at,c.pivot,c.fixed,c.heading,c.limits),v=bounded(alt.j,c.loose?alt.pose:null);if(!v)continue;const next=v.next,remaining=dist(world(next,...c.gripLocal),target);
+   if(remaining<bestDistance-.035&&shapePreview(next,true)){bestDistance=remaining;guided={next,j:v.j}}
   }
   if(guided&&shapePreview(guided.next)){c.guideCursor=0;c.current=guided.j;if(c.loose)c.pose={offset:guided.next.anchor,yaw:guided.next.yaw};lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true}
-  // An exact self-contact identifies *which* two non-neighbor rooms
-  // collided. Project the requested joint change away from that contact
-  // before the generic nearby directions. Keep the usual old solver for
-  // every unconstrained sample; only the rejected movement takes this path.
-  const contact=directContact??sh.contact;
-  if(contact&&(p.link||!c.loose)&&!c.current.closed){
-   const current=plan.places[sh.index],refs=contact.map(cell=>flexPoint(current.flexNodes,...mul(cell,CELL))),rects=contact.map(cell=>directRoomRect(current,cell,true)),d=sub(rects[0].center,rects[1].center);
-   let normal=norm(d)>.001?unit(d):[1,0],gap=-Infinity;
-   for(const dir of rects.flatMap(v=>[v.right,v.front])){
-    const distance=dot(d,dir),extent=rects.reduce((n,r)=>n+Math.abs(dot(dir,r.right))*r.half[0]+Math.abs(dot(dir,r.front))*r.half[1],0),clear=Math.abs(distance)-extent;
-    if(clear>gap){gap=clear;normal=mul(dir,distance>=0?1:-1)}
+  // After the familiar old inverse and tangential proposals have failed,
+  // treat each observed collision as a unilateral constraint on the
+  // flexible backbone. Its Jacobian distributes curvature toward other
+  // joints; a contact is not a new fixed anchor. The same algorithm uses
+  // a second moving room, a fixed house/garden, or a fixed path segment.
+  const contact=directContact??sh.contact,obstacle=directWorldContact??sh.worldContact;
+  if((contact||obstacle)&&(p.link||!c.loose)&&!c.current.closed){
+   const current=plan.places[sh.index],head=c.loose?c.pose.yaw+jointHeading(c.current,c.pivot):c.heading,
+    jac=cell=>jointPoseJacobian(c.current,flexPoint(current.flexNodes,...mul(cell,CELL)),c.pivot,c.fixed,head),
+    jg=jointPoseJacobian(c.current,c.grip,c.pivot,c.fixed,head),wish=sub(target,before),constraints=[];
+   function contactNormal(a,b){
+    const d=sub(a.center,b.center);let normal=norm(d)>.001?unit(d):[1,0],gap=-Infinity;
+    for(const dir of [a.right,a.front,b.right,b.front]){
+     const distance=dot(d,dir),extent=[a,b].reduce((n,r)=>n+Math.abs(dot(dir,r.right))*r.half[0]+Math.abs(dot(dir,r.front))*r.half[1],0),clear=Math.abs(distance)-extent;
+     if(clear>gap){gap=clear;normal=mul(dir,distance>=0?1:-1)}
+    }return normal
    }
-   const head=c.loose?c.pose.yaw+jointHeading(c.current,c.pivot):c.heading,
-    [ja,jb]=refs.map(ref=>jointPoseJacobian(c.current,ref,c.pivot,c.fixed,head)),jg=jointPoseJacobian(c.current,c.grip,c.pivot,c.fixed,head),wish=sub(target,before),
-    g=ja.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:dot(sub(v,jb[i]),normal)),gg=g.reduce((n,v)=>n+v*v,0);
-   if(gg>.001){
-    const project=steps=>{const closing=steps.reduce((n,v,i)=>n+v*g[i],0),correction=Math.max(0,.02-closing)/gg;
-     return steps.map((v,i)=>v+g[i]*correction)};
-    const raw=project(c.current.turns.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:clamp(result.j.turns[i][1]-v[1],-.09,.09))),
+   function addConstraint(cell,normal,other=null){
+    const ja=jac(cell),jb=other?jac(other):null,g=ja.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:dot(jb?sub(v,jb[i]):v,normal)),gg=g.reduce((n,v)=>n+v*v,0);
+    if(gg>.001)constraints.push({g,gg});
+   }
+   if(contact)addConstraint(contact[0],contactNormal(directRoomRect(current,contact[0],true),directRoomRect(current,contact[1],true)),contact[1]);
+   if(obstacle&&current.cells.some(c=>key(c)===key(obstacle.cell))){
+    const r=directRoomRect(current,obstacle.cell,obstacle.kind!=='road');let normal;
+    if(obstacle.kind==='road'){const d=sub(r.center,closest(r.center,obstacle.road.a,obstacle.road.b).point);if(norm(d)>.001)normal=unit(d)}
+    else normal=contactNormal(r,obstacle.rect);
+    if(normal)addConstraint(obstacle.cell,normal)
+   }
+   if(constraints.length){
+    const project=steps=>{for(let pass=0;pass<2;pass++)for(const {g,gg} of constraints){const closing=steps.reduce((n,v,i)=>n+v*g[i],0),correction=Math.max(0,.02-closing)/gg;steps=steps.map((v,i)=>v+g[i]*correction)}return steps},
+     raw=project(c.current.turns.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:clamp(result.j.turns[i][1]-v[1],-.09,.09))),
      guide=project(jg.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:dot(v,wish))),max=Math.max(.0001,...guide.map(Math.abs));
-    for(const steps of [raw,guide.map(v=>v*.07/max)]){
-     const j={axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([i,t],k)=>[i,clamp(t+clamp(steps[k],-.09,.09),...c.limits[k])])},next=candidate(j,c.loose?c.pose:null),remaining=dist(world(next,...c.gripLocal),target);
+    const gradient=guide.map(v=>v*.07/max),choices=[raw,gradient];
+    // The same temporary contact constraints can guide either absolute
+    // grip reach or the user's latest incremental motion along a surface.
+    function tangentStep(direction){
+     const tangent=vector=>{for(let pass=0;pass<2;pass++)for(const {g,gg} of constraints){const q=vector.reduce((n,v,i)=>n+v*g[i],0)/gg;vector=vector.map((v,i)=>v-q*g[i])}return vector},
+      x=tangent(jg.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:v[0])),z=tangent(jg.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:v[1])),
+      xx=x.reduce((a,v)=>a+v*v,.04),xz=x.reduce((a,v,i)=>a+v*z[i],0),zz=z.reduce((a,v)=>a+v*v,.04),det=xx*zz-xz*xz;
+     if(det<.00001)return null;
+     const a=(zz*direction[0]-xz*direction[1])/det,b=(xx*direction[1]-xz*direction[0])/det,t=x.map((v,i)=>v*a+z[i]*b),m=Math.max(.0001,...t.map(Math.abs));return project(t.map(v=>v*Math.min(1,.08/m)))
+    }
+    if(obstacle){const t=tangentStep(wish);if(t)choices.push(t)}
+    const candidates=choices.map(steps=>{const j={axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([i,t],k)=>[i,clamp(t+clamp(steps[k],-.09,.09),...c.limits[k])])},v=bounded(j,c.loose?c.pose:null);if(!v)return null;const remaining=dist(world(v.next,...c.gripLocal),target);return {...v,remaining}}).filter(Boolean);
+    // Keep the old self-contact choice order; for a world obstacle
+    // score the cheap tangent hypotheses and validate at most two.
+    if(obstacle)candidates.sort((a,b)=>a.remaining-b.remaining);
+    for(const {j,next,remaining} of candidates.slice(0,2)){
      if(remaining>=dist(before,target)-.025)continue;
      if(shapeProbe)shapeProbe.guidePasses++;
-     if(shapePreview(next)){if(shapeProbe)shapeProbe.contactGuides++;c.current=j;if(c.loose)c.pose={offset:next.anchor,yaw:next.yaw};c.guideCursor=0;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true}
+     if(shapePreview(next)){if(shapeProbe){shapeProbe.contactGuides++;if(obstacle)shapeProbe.obstacleGuides++}c.current=j;if(c.loose)c.pose={offset:next.anchor,yaw:next.yaw};c.guideCursor=0;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true}
+    }
+    // When the pointer explicitly steers around a contact, a small
+    // tangential move can be useful even if it does not immediately
+    // reduce the distance to the blocked absolute grip target.
+    if(stepLength>.045&&norm(wish)>.1&&dot(unit(step),unit(wish))<.75){
+     const direction=mul(step,Math.min(1,.85/stepLength)),turns=tangentStep(direction);
+     if(turns){const j={axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([i,t],k)=>[i,clamp(t+clamp(turns[k],-.09,.09),...c.limits[k])])},v=bounded(j,c.loose?c.pose:null);
+      if(v){const at=world(v.next,...c.gripLocal),forward=dot(sub(at,before),unit(step)),remaining=dist(at,target);
+       if(forward>.025&&remaining<=dist(before,target)+Math.min(.18,stepLength*.35)&&shapePreview(v.next)){
+        if(shapeProbe){shapeProbe.contactGuides++;shapeProbe.contactSlides++;if(obstacle)shapeProbe.obstacleGuides++}
+        c.current=v.j;if(c.loose)c.pose={offset:v.next.anchor,yaw:v.next.yaw};c.guideCursor=0;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true
+       }
+      }
+     }
     }
    }
   }
   c.guideCursor=directions.length?(offset+1)%directions.length:0;sh.feedback={status:'blocked',distance:dist(before,target),progress:0};return false
  }
  function moveClay(point){
-  const sh=stroke.shape,p=sh.house,a=sh.clayLocal??(sh.clayLocal=directLocal(p,stroke.start));
+  const sh=stroke.shape,p=sh.house,a=sh.clayLocal??(sh.clayLocal=sh.localGrip??directLocal(p,stroke.start));
   sh.visual=null;
   if(!sh.clayKind)sh.clayKind=directClayAxis(p,a)!==null?'joints':'local';
   if(sh.clayKind==='joints')return moveArticulated(point);
@@ -999,7 +1080,12 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   if(sh.mode==='height')return heightShape(heightDelta);
   if(sh.mode==='door')return moveDoor(point);
   if(sh.mode==='move'){sh.visual=null;return moveBody(p,delta)}
-  const edge=sh.edge,a=directLocal(p,stroke.start),b=directLocal(p,point),d=sub(b,a);
+  const edge=sh.edge,a=sh.localGrip??directLocal(p,stroke.start);
+  let d;
+  if(p.joints){
+   const o=world(p,...a),x=mul(sub(world(p,a[0]+.001,a[1]),o),1000),z=mul(sub(world(p,a[0],a[1]+.001),o),1000),det=x[0]*z[1]-x[1]*z[0];
+   d=Math.abs(det)>EPS?[(delta[0]*z[1]-delta[1]*z[0])/det,(x[0]*delta[1]-x[1]*delta[0])/det]:[0,0]
+  }else d=sub(directLocal(p,point),a);
   if(!sh.intent&&norm(delta)>.15)sh.intent=edge.axis===0&&Math.abs(d[1])>Math.abs(d[0])*1.05?'bend':'stretch';
   if(sh.intent==='bend'){sh.visual=null;return p.joints?moveArticulated(point):bendFromGrip(p,edge,point)}
   const requested=d[edge.axis]*edge.sign;let n=clamp(Math.round(requested/CELL),-12,12);
@@ -1072,14 +1158,23 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   shapeProfile:()=>shapeProbe,
   nextShapePreview:()=>{const sh=stroke?.shape,v=sh?.visual,c=sh?.visualCheck;if(!v||v.axis===2||v.residual<=0||!c?.ok||!c.next)return null;return {house:c.next,visual:{...v,end:v.end+v.sign*CELL,residual:-.1}}},
   outcome:()=>lastOutcome,
-  begin(brush,point,{houseId=null,cell=null,face=null,roof=false,shapeMode='move',edge=null,shapeIntent=null}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
+  begin(brush,point,{houseId=null,cell=null,face=null,roof=false,shapeMode='move',edge=null,shapeIntent=null,localGrip=null}={}){if(stroke||!DIRECT_BRUSHES.includes(brush)||!validPoint(point))return false;
    const requested=s.byId.get(houseId),pathStart=brush==='path'&&requested?.kind==='house'?directDoor(requested):null;if(pathStart&&validPoint(pathStart.approach))point=pathStart.approach;const requestedLocal=requested?.kind==='house'?directLocal(requested,point):null,atRequested=requestedLocal&&requested.cells.some(c=>Math.abs(requestedLocal[0]-c[0]*CELL)<=1.501&&Math.abs(requestedLocal[1]-c[1]*CELL)<=1.721);
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):brush==='shape'&&requested?.kind==='house'?houseId:null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
    if(brush==='shape'&&(!p||!['move','edge','door','roof'].includes(shapeMode)||shapeMode==='roof'&&(!cellOK(cell)||!p.cells.some(c=>key(c)===key(cell)))||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign)||edge.cell!==undefined&&(!cellOK(edge.cell)||!p.cells.some(c=>key(c)===key(edge.cell))))))return false;
-   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
+   lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,localGrip:validPoint(localGrip)?localGrip:null,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
-  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];const sh=stroke.shape;sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay);if(sh.anchorBlocked&&sh.mode!=='clay'&&sh.mode!=='door'&&(!ok||sh.feedback?.status==='blocked'))lastOutcome='Path anchor holds this doorway. Unlink to move it.';if(shapeProbe){shapeProbe.worldQueries=s.stats.queries-queries;shapeProbe.worldCandidates=s.stats.candidates-candidates}sh.feedback??={status:ok?'tracking':'blocked',distance:0,progress:0};return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
+  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){const inputStep=dist(stroke.last,point);stroke.last=[...point];const sh=stroke.shape,beforeHouse=plan.places[sh.index];sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;sh.worldContact=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,obstacleGuides:0,contactSlides:0,worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay),afterHouse=plan.places[sh.index];
+  let sectionTravel=0,curveChange=0;
+  if(afterHouse!==beforeHouse&&(sh.jointControl||shapeProbe)){
+   const velocities=new Map(),nextCells=new Set(afterHouse.cells.map(key));
+   for(const c of beforeHouse.cells)if(nextCells.has(key(c))){const delta=sub(world(afterHouse,...mul(c,CELL)),world(beforeHouse,...mul(c,CELL)));sectionTravel=Math.max(sectionTravel,norm(delta));if(sh.jointControl)velocities.set(key(c),delta)}
+   if(sh.jointControl)sh.jointControl.velocities=velocities;
+   if(shapeProbe){const turns=new Map(beforeHouse.joints?.turns??[]);for(const [i,t] of afterHouse.joints?.turns??[])curveChange+=Math.abs(t-(turns.get(i)??0))}
+  }else if(sh.jointControl)sh.jointControl.velocities=null;
+  if(sh.anchorBlocked&&sh.mode!=='clay'&&sh.mode!=='door'&&(!ok||sh.feedback?.status==='blocked'))lastOutcome='Path anchor holds this doorway. Unlink to move it.';if(shapeProbe){shapeProbe.worldQueries=s.stats.queries-queries;shapeProbe.worldCandidates=s.stats.candidates-candidates;
+   shapeProbe.pointerTravel=inputStep;shapeProbe.sectionTravel=sectionTravel;shapeProbe.curveChange=curveChange;shapeProbe.poseYawChange=Math.abs(normalizeYaw(afterHouse.yaw-beforeHouse.yaw));}sh.feedback??={status:ok?'tracking':'blocked',distance:0,progress:0};return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
    while(length+EPS>=stroke.remaining&&length>EPS){const b=add(a,mul(delta,stroke.remaining/length));step(q(stroke.sample),q(b));stroke.sample=b;stroke.remaining=spacing();a=b;delta=sub(point,a);length=norm(delta)}
    stroke.remaining=Math.max(EPS,stroke.remaining-length);stroke.last=[...point];return sync()
   },

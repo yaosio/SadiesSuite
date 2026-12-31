@@ -56,7 +56,9 @@
     "check:direct-free-wave": "node tools/direct-free-wave-browser.mjs",
     "benchmark:direct-free-string": "node tools/benchmark-direct-free-string.mjs",
     "check:direct-curved-edge": "node tools/direct-curved-edge-browser.mjs",
-    "check:direct-retained-frame": "node tools/direct-retained-frame-browser.mjs"
+    "check:direct-retained-frame": "node tools/direct-retained-frame-browser.mjs",
+    "check:direct-obstacle": "node tools/direct-obstacle-browser.mjs",
+    "benchmark:direct-contact": "node tools/benchmark-direct-contact.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

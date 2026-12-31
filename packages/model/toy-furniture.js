@@ -1,5 +1,5 @@
-import {emitHousehold,assetOnSurface} from './household-objects.js?v=0.16.6';
-import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.16.6';
+import {emitHousehold,assetOnSurface} from './household-objects.js?v=0.16.7';
+import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.16.7';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.

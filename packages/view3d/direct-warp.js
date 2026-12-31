@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.6';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.7';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -256,4 +256,15 @@ export function cloneBentGeometry(source){
  for(const name of ['position','normal'])copy.setAttribute(name,source.attributes[name].clone());
  copy.boundingBox=source.boundingBox.clone();copy.boundingSphere=source.boundingSphere.clone();
  geometrySections.set(copy,{...cached});return copy
+}
+
+// Recover the authored point on the exact triangle the ray actually hit.
+// A tightly curled strip can have several inverse-map branches nearby;
+// the triangle's barycentric coordinates identify the intended branch.
+export function flatWarpHit(geometry,face,point){
+ const cached=geometrySections.get(geometry);if(!cached||!face)return null;
+ const {a,b,c}=face,position=geometry.attributes.position,A=new THREE.Vector3().fromBufferAttribute(position,a),B=new THREE.Vector3().fromBufferAttribute(position,b),C=new THREE.Vector3().fromBufferAttribute(position,c),weights=new THREE.Vector3();
+ const w=THREE.Triangle.getBarycoord(point,A,B,C,weights);if(!w||![w.x,w.y,w.z].every(Number.isFinite))return null;
+ const p=cached.section.points;
+ return [p[a*3]*w.x+p[b*3]*w.y+p[c*3]*w.z,p[a*3+2]*w.x+p[b*3+2]*w.y+p[c*3+2]*w.z]
 }

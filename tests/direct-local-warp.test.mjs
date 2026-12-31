@@ -47,3 +47,14 @@ test('full-width terminal deformation and ordinary joint share a section, with s
   a.dispose();source.dispose()
  }
 });
+
+test('a ray hit recovers its authored triangle even when nearby curved sections have other inverse branches',async()=>{
+ const {flatWarpHit}=await import('../packages/view3d/direct-warp.js'),source=new THREE.BoxGeometry(2.5,2,2.5),matrix=new THREE.Matrix4().makeTranslation(15,1,0),curved=bendGeometry(source,matrix,0,{joints}),straight=bendGeometry(source,matrix,0,{joints:{...joints,turns:joints.turns.map(([i])=>[i,0])}});
+ assert.deepEqual(curved.index.array,straight.index.array);
+ for(let k=0;k<curved.index.count;k+=Math.max(3,3*Math.floor(curved.index.count/75))){
+  const [a,b,c]=curved.index.array.slice(k,k+3),weights=[.2,.3,.5],face={a,b,c},hit=new THREE.Vector3(),expected=new THREE.Vector3();
+  for(const [i,index] of [a,b,c].entries()){hit.addScaledVector(new THREE.Vector3().fromBufferAttribute(curved.attributes.position,index),weights[i]);expected.addScaledVector(new THREE.Vector3().fromBufferAttribute(straight.attributes.position,index),weights[i])}
+  const flat=flatWarpHit(curved,face,hit);assert.ok(flat&&Math.abs(flat[0]-expected.x)<1e-5&&Math.abs(flat[1]-expected.z)<1e-5,JSON.stringify({flat,expected}))
+ }
+ for(const g of [curved,straight,source])g.dispose()
+});
