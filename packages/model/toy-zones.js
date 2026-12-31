@@ -1,11 +1,11 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.39';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.40';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.39';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.39';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.39';
-export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom']);
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.40';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.40';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.40';
+export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 // An omitted version is the original saved recipe. New placements carry
@@ -20,7 +20,7 @@ export function zoneBlueprint(kind,seed,version=1){
  const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
  const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
  if(!ZONE_KINDS.includes(kind))throw Error('Unknown furniture group.');
- if(!['dining','study','reading-nook','bathroom','washroom'].includes(kind)){
+ if(!['dining','study','reading-nook','bathroom','washroom','play-nook'].includes(kind)){
   const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0,version);
   if(kind==='living'||kind==='kitchen'){
    // An intentional place setting on the existing coffee table. The
@@ -50,6 +50,16 @@ export function zoneBlueprint(kind,seed,version=1){
    emitHousehold('toilet',[-.40,0,-.20],p,paint,finishes);
    emitHousehold('compact-sink',[.44,0,-.22],p,paint,finishes);
    emitHousehold('bath-mat',[.23,0,.43],p,paint,finishes);
+  }
+ }
+ else if(kind==='play-nook'){
+  const finishes={wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},hue:{color:colors[seed%5],material:'paint'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},blue:{color:'azure',material:'paint',tint:'#8abfca'},sage:{color:'sage',material:'paint',tint:'#a7bd92'},coral:{color:'coral',material:'paint',tint:'#d99b8e'},textile:{color:colors[seed%5],material:'fabric'}};
+  const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
+  const chest=emitHousehold('toy-chest',[0,0,-.50],p,paint,finishes);
+  const mat=emitHousehold('play-mat',[0,0,.16],p,paint,finishes);
+  for(const [id,surface,offset] of [['book',chest.top,[0,0]],['toy-rocket',mat.top,[-.23,-.13]],['stacking-toy',mat.top,[.21,.14]]]){
+   const origin=assetOnSurface(id,surface,offset);if(!origin)throw Error('Toy does not fit its support.');
+   emitHousehold(id,origin,p,paint,finishes);
   }
  }
  else if(kind==='reading-nook'){
@@ -136,8 +146,8 @@ export function planZone(town,cell,hit,seed,halfExtents,{kinds=null}={}){
  const order=existing.includes('kitchen')&&!existing.includes('dining')?['dining','living','bedroom','kitchen']:existing.includes('dining')&&!existing.includes('kitchen')?['kitchen','living','bedroom','dining']:existing.includes('living')?['dining','kitchen','bedroom','living']:existing.includes('bedroom')?['living','dining','kitchen','bedroom']:cell.y>0?['bedroom','living','dining','kitchen']:['living','kitchen','dining','bedroom'];
  if(!existing.length&&seed%3){const first=cell.y>0?['bedroom','living','dining'][seed%3]:['living','kitchen','bedroom'][seed%3];const i=order.indexOf(first);if(i>=0)order.unshift(...order.splice(i,1))}
  if(cell.roomUse==='bathroom'){if(existing.includes('bathroom')||existing.includes('washroom'))return null;order.splice(0,order.length,'bathroom','washroom')}
- else if(cell.roomUse==='bedroom'){order.splice(0,order.length,'bedroom','study')}
- else if(cell.roomUse==='common'){const i=order.indexOf('bedroom');if(i>=0)order.splice(i,1);order.push('study','reading-nook')}
+ else if(cell.roomUse==='bedroom'){order.splice(0,order.length,'bedroom','study',...(existing.includes('bedroom')?['play-nook']:[]))}
+ else if(cell.roomUse==='common'){const i=order.indexOf('bedroom');if(i>=0)order.splice(i,1);order.push('study','reading-nook',...(existing.includes('living')?['play-nook']:[]))}
  else if(['living','bedroom','kitchen','dining'].every(k=>existing.includes(k)))order.unshift('study');
  order.sort((a,b)=>Number(existing.includes(a))-Number(existing.includes(b)));
  if(kinds!==null){if(!Array.isArray(kinds)||kinds.some(k=>!ZONE_KINDS.includes(k)))throw Error('Unknown furniture group.');const allowed=order.filter(k=>kinds.includes(k));order.splice(0,order.length,...allowed)}

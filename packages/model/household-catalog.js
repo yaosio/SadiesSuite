@@ -2424,6 +2424,160 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "play-mat": {
+    "version": 1,
+    "id": "play-mat",
+    "foot": [
+      0.88,
+      0.84
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "play-rug",
+        "shape": "slab",
+        "size": [
+          0.88,
+          0.125,
+          0.84
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "textile"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            74,
+            74
+          ],
+          [
+            950,
+            74
+          ],
+          [
+            950,
+            950
+          ],
+          [
+            74,
+            950
+          ],
+          [
+            74,
+            74
+          ]
+        ],
+        "color": "#f9edcf",
+        "width": 38
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            200,
+            730
+          ],
+          [
+            200,
+            320
+          ],
+          [
+            340,
+            188
+          ],
+          [
+            680,
+            188
+          ],
+          [
+            824,
+            320
+          ],
+          [
+            824,
+            730
+          ],
+          [
+            680,
+            840
+          ],
+          [
+            340,
+            840
+          ],
+          [
+            200,
+            730
+          ]
+        ],
+        "color": "#f9edcf",
+        "width": 75
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            200,
+            730
+          ],
+          [
+            200,
+            320
+          ],
+          [
+            340,
+            188
+          ],
+          [
+            680,
+            188
+          ],
+          [
+            824,
+            320
+          ],
+          [
+            824,
+            730
+          ],
+          [
+            680,
+            840
+          ],
+          [
+            340,
+            840
+          ],
+          [
+            200,
+            730
+          ]
+        ],
+        "color": "#879da8",
+        "width": 43
+      }
+    ],
+    "spots": {
+      "top": {
+        "part": 0,
+        "allows": [
+          "toy-rocket",
+          "stacking-toy",
+          "fruit"
+        ]
+      }
+    }
+  },
   "preserve-jar": {
     "version": 1,
     "id": "preserve-jar",
@@ -2698,6 +2852,79 @@ export const HOUSEHOLD_CATALOG={
         ]
       }
     }
+  },
+  "stacking-toy": {
+    "version": 1,
+    "id": "stacking-toy",
+    "foot": [
+      0.3,
+      0.3
+    ],
+    "height": 0.5,
+    "parts": [
+      {
+        "name": "stack-base",
+        "shape": "cylinder",
+        "size": [
+          0.3,
+          0.125,
+          0.3
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "stack-middle",
+        "shape": "cylinder",
+        "size": [
+          0.25,
+          0.125,
+          0.25
+        ],
+        "position": [
+          0,
+          0.1875,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "stack-upper",
+        "shape": "cylinder",
+        "size": [
+          0.2,
+          0.125,
+          0.2
+        ],
+        "position": [
+          0,
+          0.3125,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "stack-cap",
+        "shape": "dome",
+        "size": [
+          0.15,
+          0.125,
+          0.15
+        ],
+        "position": [
+          0,
+          0.4375,
+          0
+        ],
+        "finish": "coral"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
   },
   "standing-mirror": {
     "version": 1,
@@ -3086,6 +3313,263 @@ export const HOUSEHOLD_CATALOG={
         ],
         "color": "#c1d6d7",
         "width": 50
+      }
+    ],
+    "spots": {}
+  },
+  "toy-chest": {
+    "version": 1,
+    "id": "toy-chest",
+    "foot": [
+      0.64,
+      0.43
+    ],
+    "height": 0.43,
+    "parts": [
+      {
+        "name": "toy-chest-body",
+        "shape": "block",
+        "size": [
+          0.62,
+          0.305,
+          0.41
+        ],
+        "position": [
+          0,
+          0.1525,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "toy-chest-lid",
+        "shape": "slab",
+        "size": [
+          0.64,
+          0.125,
+          0.43
+        ],
+        "position": [
+          0,
+          0.3675,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 4,
+        "points": [
+          [
+            380,
+            600
+          ],
+          [
+            644,
+            600
+          ],
+          [
+            644,
+            423
+          ],
+          [
+            380,
+            423
+          ],
+          [
+            380,
+            600
+          ]
+        ],
+        "color": "#f7e7cc",
+        "width": 38
+      },
+      {
+        "part": 1,
+        "face": 3,
+        "points": [
+          [
+            125,
+            125
+          ],
+          [
+            899,
+            125
+          ],
+          [
+            899,
+            899
+          ],
+          [
+            125,
+            899
+          ],
+          [
+            125,
+            125
+          ]
+        ],
+        "color": "#f7e7cc",
+        "width": 34
+      }
+    ],
+    "spots": {
+      "top": {
+        "part": 1,
+        "allows": [
+          "toy-rocket",
+          "stacking-toy",
+          "book",
+          "cup"
+        ]
+      }
+    }
+  },
+  "toy-rocket": {
+    "version": 1,
+    "id": "toy-rocket",
+    "foot": [
+      0.28,
+      0.28
+    ],
+    "height": 0.62,
+    "parts": [
+      {
+        "name": "rocket-foot",
+        "shape": "cylinder",
+        "size": [
+          0.28,
+          0.125,
+          0.28
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "rocket-body",
+        "shape": "cylinder",
+        "size": [
+          0.23,
+          0.32,
+          0.23
+        ],
+        "position": [
+          0,
+          0.285,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "rocket-nose",
+        "shape": "cone",
+        "size": [
+          0.23,
+          0.175,
+          0.23
+        ],
+        "position": [
+          0,
+          0.5325,
+          0
+        ],
+        "finish": "coral"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            510,
+            215
+          ],
+          [
+            658,
+            265
+          ],
+          [
+            710,
+            410
+          ],
+          [
+            658,
+            555
+          ],
+          [
+            510,
+            605
+          ],
+          [
+            362,
+            555
+          ],
+          [
+            310,
+            410
+          ],
+          [
+            362,
+            265
+          ],
+          [
+            510,
+            215
+          ]
+        ],
+        "color": "#6b9db9",
+        "width": 48
+      },
+      {
+        "part": 1,
+        "face": 4,
+        "points": [
+          [
+            510,
+            350
+          ],
+          [
+            545,
+            362
+          ],
+          [
+            555,
+            410
+          ],
+          [
+            545,
+            450
+          ],
+          [
+            510,
+            466
+          ],
+          [
+            475,
+            450
+          ],
+          [
+            465,
+            410
+          ],
+          [
+            475,
+            362
+          ],
+          [
+            510,
+            350
+          ]
+        ],
+        "color": "#b7e1ea",
+        "width": 45
       }
     ],
     "spots": {}

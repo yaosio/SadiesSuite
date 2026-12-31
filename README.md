@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.39: real hollow kitchen sink and reusable counter appliances.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.40: reusable play corner toys and family-room furnishing.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -53,3 +53,5 @@ Newly furnished groups have an explicit recipe version. Version 2 adds a little 
 Newly generated room kit 5 uses the same solid geometry as kit 4, with lighter timber floors and a reusable porcelain mosaic material for planned bathrooms. The shared Workshop Finish palette includes Mosaic. Older house recipes retain their original finishes and geometry.
 
 Version 3 newly furnished kitchens use an actual five-piece hollow porcelain basin, a separate three-piece faucet extending over its opening, and a seeded choice of toaster or compact cooktop, all placed on valid surfaces using the same independent asset catalog. The faucet is geometry, not a water simulation. Existing version 1 and 2 groups keep their original geometry.
+
+Newly furnished spacious family rooms can choose a play nook alongside living, kitchen and dining uses. Its painted play mat, toy chest, miniature rocket and stacking toy are four independent editable household assets, with checked support surfaces on both the chest and mat. They can be reused outside the nook, and all old saved room recipes retain their original geometry. The first Inside tap can furnish the play area as part of the ordinary whole-floor operation; Undo still restores the entire floor.

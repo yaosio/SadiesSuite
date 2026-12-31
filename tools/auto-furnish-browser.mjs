@@ -14,18 +14,21 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 
 try{
  const {planNewHome}=await import('../packages/model/index.js');
- const cells=planNewHome(Array.from({length:4},(_,i)=>({x:i%2,y:0,z:Math.floor(i/2),color:'cream',seed:1,house:'home-demo',style:'villa',kit:5})));
+ const play=process.argv.includes("--play");
+ const cells=planNewHome(Array.from({length:play?8:4},(_,i)=>({x:i%(play?4:2),y:0,z:Math.floor(i/(play?4:2)),color:'cream',seed:1,house:'home-demo',style:'villa',kit:5})));
  const page=await browser.newPage({viewport:{width:800,height:650},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),cells);
- await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 4 rooms');
+ if(play)await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=1,a)});
+ await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(n=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')===('Toy town, '+n+' rooms'),cells.length);
  await page.locator('[data-category="inside"]').click();
  const angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3)),u=650/(13/1.65*Math.max(1,1.05/(800/650)));
  await page.touchscreen.tap(400-1.25*Math.sin(angle)*u,325-(Math.cos(elev)-1.25*Math.cos(angle)*Math.sin(elev))*u);
  const save=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).filter(c=>c.zones?.length).length>=2&&document.querySelector('#town').getAttribute('aria-busy')==='false');
  const built=await save();for(const use of ['bedroom','common','bathroom'])assert.ok(built.some(c=>c.roomUse===use&&c.zones?.length));
- await page.screenshot({path:resolve(root,'test-results/auto-furnished-bathroom-home.png')});
+ if(play)assert.ok(built.some(c=>c.roomUse==='common'&&c.zones?.some(z=>z.kind==='play-nook')));
+ await page.screenshot({path:resolve(root,play?'test-results/auto-furnished-play-home.png':'test-results/auto-furnished-bathroom-home.png')});
  await page.locator('#undo').click();await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('sadies-toy-town-v1')).some(c=>c.zones?.length)&&document.querySelector('#town').getAttribute('aria-busy')==='false');
- assert.equal((await save()).length,4);assert.deepEqual(errors,[]);
+ assert.equal((await save()).length,cells.length);assert.deepEqual(errors,[]);
  console.log('One actual Inside tap auto-furnished all planned rooms including a bathroom; single undo restored empty floor.');
 }finally{await browser.close();server.close()}
