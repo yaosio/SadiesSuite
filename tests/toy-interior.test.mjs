@@ -52,3 +52,35 @@ test('contiguous floor permits a prop centered directly over the former cell sea
  const reduced=removeUnsupportedFloorAccents(plan.slice(1));assert.equal(reduced[0].accents.length,0);assert.doesNotThrow(()=>buildToyTown(reduced));
  const moved=toyDrop(next.cells,next.cells[0],2,1);assert.ok(moved);assert.doesNotThrow(()=>buildToyTown(moved.cells));
 });
+
+test('distance-budget pruning preserves the exhaustive nearest-point oracle',async()=>{
+ const {nearestClearPoint}=await import('../packages/model/toy-interior.js');
+ const clip=(x,a,b)=>Math.max(a,Math.min(b,x));
+ function exhaustive(touch,limits,obstacles,maxDistance,{support=()=>true,edgesX=[],edgesZ=[]}={}){
+  const [xmin,xmax,zmin,zmax]=limits;if(xmin>xmax||zmin>zmax)return null;
+  const xs=new Set([clip(touch[0],xmin,xmax),xmin,xmax]),zs=new Set([clip(touch[1],zmin,zmax),zmin,zmax]);
+  for(const [a,b,c,d] of obstacles){if(a>=xmin&&a<=xmax)xs.add(a);if(b>=xmin&&b<=xmax)xs.add(b);if(c>=zmin&&c<=zmax)zs.add(c);if(d>=zmin&&d<=zmax)zs.add(d)}
+  for(const x of edgesX)if(x>=xmin&&x<=xmax)xs.add(x);for(const z of edgesZ)if(z>=zmin&&z<=zmax)zs.add(z);
+  let best=null,dist=maxDistance*maxDistance;
+  for(const x0 of xs)for(const z0 of zs){
+   const x=Math.round(x0*1000)/1000,z=Math.round(z0*1000)/1000;
+   if(x<xmin-.001||x>xmax+.001||z<zmin-.001||z>zmax+.001||obstacles.some(([a,b,c,d])=>x>a+.001&&x<b-.001&&z>c+.001&&z<d-.001))continue;
+   const delta=(x-touch[0])**2+(z-touch[1])**2;
+   if(delta<=dist&&support(x,z)&&(best===null||delta<dist)){best=[x,z];dist=delta}
+  }return best;
+ }
+ let seed=17;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),rnd=n=>(rng()-.5)*n;
+ for(let i=0;i<400;i++){
+  const touch=[rnd(16),rnd(16)],limits=[-10,10,-10,10],obstacles=Array.from({length:30},()=>{const x=rnd(20),z=rnd(20);return[x,x+rng()*4,z,z+rng()*4]}),opts={edgesX:Array.from({length:50},()=>rnd(20)),edgesZ:Array.from({length:50},()=>rnd(20)),support:(x,z)=>x*x+z*z<60};
+  assert.deepEqual(nearestClearPoint(touch,limits,obstacles,2.3,opts),exhaustive(touch,limits,obstacles,2.3,opts));
+ }
+});
+test('one floor-space reader reuses exactly one immutable connected component computation',async()=>{
+ const {createFloorSpaceReader,floorSpace}=await import('../packages/model/floor-space.js');
+ const cells=[{x:0,y:0,z:0},{x:1,y:0,z:0},{x:2,y:0,z:0},{x:6,y:0,z:0},{x:0,y:1,z:0}];
+ const read=createFloorSpaceReader(cells),a=read(cells[0]);
+ assert.equal(read(cells[1]),a);assert.equal(read(cells[2]),a);assert.notEqual(read(cells[3]),a);assert.notEqual(read(cells[4]),a);
+ assert.deepEqual(a,floorSpace(cells,cells[0]));
+ assert.throws(()=>a.rects[0][0]=0,TypeError);
+ const changed=createFloorSpaceReader(cells.filter(c=>c.x!==1));assert.notEqual(changed(cells[0]),changed(cells[2]));
+});

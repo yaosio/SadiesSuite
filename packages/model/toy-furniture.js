@@ -1,5 +1,5 @@
-import {emitHousehold} from './household-objects.js?v=0.9.21';
-import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.21';
+import {emitHousehold} from './household-objects.js?v=0.9.22';
+import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.22';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.
@@ -69,11 +69,11 @@ function emitAccent(a,i,base,p,paint){
 // Floor-space accents are anchored to the contiguous storey, not an
 // individual doorway or decorative cell. Their world-axis offset is
 // preserved when adding rooms or moving the whole building.
-export function floorAccentsRecipe(c,cells,add,paint,cellSize,story,floorHeight){
+export function floorAccentsRecipe(c,cells,add,paint,cellSize,story,floorHeight,space){
  const p=(part,shape,size,x,y,z,finish)=>add(c,'furniture-floor-'+part,shape,size,[c.x*cellSize+x,c.y*story+floorHeight+y,c.z*cellSize+z],finish,null,0);
  for(const [i,a] of (c.accents??[]).entries()){
   if(a.anchor!=='floor-space')continue;
-  if(!floorAccentSupported(cells,c,a))throw Error('Decoration needs a clear supported floor.');
+  if(!floorAccentSupported(cells,c,a,space))throw Error('Decoration needs a clear supported floor.');
   emitAccent(a,i,0,p,paint);
  }
 }

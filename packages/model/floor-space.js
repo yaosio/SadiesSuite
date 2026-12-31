@@ -36,3 +36,18 @@ export function footprintOnFloor(rects,x,z,hx,hz){
 export function footprintBlocksDoor(doors,x,z,hx,hz){
  return doors.some(([a,b,c,d])=>x+hx>a+1e-7&&x-hx<b-1e-7&&z+hz>c+1e-7&&z-hz<d-1e-7);
 }
+
+// Reader lifetime is one immutable recipe build or prune operation. The
+// caller never carries geometry across edits; each connected floor shares
+// one result instead of recomputing it for every furnishing group.
+export function createFloorSpaceReader(cells){
+ const cached=new Map();
+ return target=>{
+  const k=key(target.x,target.y,target.z);if(cached.has(k))return cached.get(k);
+  const space=floorSpace(cells,target);
+  const frozen=Object.freeze({rooms:Object.freeze(space.rooms),rects:Object.freeze(space.rects.map(Object.freeze)),doors:Object.freeze(space.doors.map(Object.freeze))});
+  for(const c of space.rooms)cached.set(key(c.x,c.y,c.z),frozen);
+  if(!cached.has(k))cached.set(k,frozen);
+  return frozen;
+ };
+}

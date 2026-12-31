@@ -1,12 +1,13 @@
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.22';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.21';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.21';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.21';
-import {validatedAccents} from './toy-interior.js?v=0.9.21';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.21';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.21';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.22';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.22';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.22';
+import {validatedAccents} from './toy-interior.js?v=0.9.22';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.22';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.22';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -68,7 +69,7 @@ export function townRecipe(input){
  if(by.size!==cells.length)throw Error('Something already exists there.');
  const roomCells=cells.filter(c=>!c.kind),has=(x,y,z)=>!!by.get(key(x,y,z))&&!by.get(key(x,y,z)).kind;
  for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
- const commands=[],owners={},themes=decorThemeMap(cells);let next=1;
+ const commands=[],owners={},readFloor=createFloorSpaceReader(cells),themes=decorThemeMap(cells,readFloor);let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
  const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
   const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...themedFinish(part,finish,themes.get(key(c.x,c.y,c.z)))});
@@ -140,8 +141,8 @@ export function townRecipe(input){
    }
   }
   if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
-  if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T);
-  if(c.zones?.length)zoneRecipe(c,cells,add,paint);
+  if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T,readFloor(c));
+  if(c.zones?.length)zoneRecipe(c,cells,add,paint,readFloor(c));
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.

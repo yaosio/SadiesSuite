@@ -1,6 +1,6 @@
 // A small art kit rather than independently random furniture colors.
 // Every finish uses ordinary validated material/color/tint fields.
-import {floorRoomCells} from './floor-space.js?v=0.9.21';
+import {floorRoomCells} from './floor-space.js?v=0.9.22';
 const paint=(color,tint)=>Object.freeze({color,material:'paint',tint});
 const wood=tint=>Object.freeze({color:'wood',material:'timber',tint});
 const theme=(name,primary,accent,light,grain)=>Object.freeze({name,primary,accent,light:paint('cream',light),wood:wood(grain)});
@@ -22,12 +22,12 @@ export function floorDecorTheme(floor){
  const first=ordered.find(c=>c.zones?.length);
  return first?decorThemeFromSeed(first.zones[0].seed):undefined;
 }
-export function decorThemeMap(cells){
+export function decorThemeMap(cells,read=null){
  const mapped=new Map(),visited=new Set();
  for(const cell of cells){
   // No work on an entirely unfurnished town.
   if(cell.kind||(!cell.zones?.length&&cell.decorTheme===undefined)||visited.has(key(cell)))continue;
-  const floor=floorRoomCells(cells,cell),value=floorDecorTheme(floor);
+  const floor=read?read(cell).rooms:floorRoomCells(cells,cell),value=floorDecorTheme(floor);
   for(const c of floor){visited.add(key(c));if(value!==undefined)mapped.set(key(c),value)}
  }
  return mapped;
