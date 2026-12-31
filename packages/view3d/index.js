@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.12';
-import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.12';
-import {visibleToyIds} from './visible-set.js?v=0.9.12';
-import {createPieceLibrary} from './pieces.js?v=0.9.12';
-import {createSurfacePainter} from './surface-paint.js?v=0.9.12';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.13';
+import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.9.13';
+import {visibleToyIds} from './visible-set.js?v=0.9.13';
+import {createPieceLibrary} from './pieces.js?v=0.9.13';
+import {createSurfacePainter} from './surface-paint.js?v=0.9.13';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false,toyGround=false,streamView=false,cacheOverview=true}={}){
@@ -36,7 +36,7 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  line([[-.32,.018,0],[.32,.018,0]],0xc75a62); line([[0,.018,-.32],[0,.018,.32]],0x578cbd);
  const center=new THREE.Mesh(new THREE.RingGeometry(.08,.11,32),new THREE.MeshBasicMaterial({color:0x637a90,side:THREE.DoubleSide}));center.rotation.x=-Math.PI/2;center.position.y=.025;scene.add(center);
  }
- let overview=null,overviewDirty=false,overviewActive=false;
+ let overview=null,overviewDirty=false,overviewActive=false,overviewBakes=0,lastBakeDispatchMs=0;
  const library=createPieceLibrary({onMaterialReady:()=>{overviewDirty=true;invalidate()}});
  const pieces=new Map(),group=new THREE.Group();scene.add(group);const painter=createSurfacePainter();
  const selectionBox=new THREE.BoxHelper(new THREE.Mesh(),0x317bd0);selectionBox.visible=false;selectionBox.material.depthTest=false;selectionBox.renderOrder=9;scene.add(selectionBox);
@@ -312,9 +312,9 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;
   if(cacheWanted){
    overview??=createOverviewCache(renderer);
-   if(overviewDirty||!overview.matches(state,snapshot)){overview.capture(scene,state,snapshot);overviewDirty=false}
+   if(overviewDirty||!overview.matches(state,snapshot)){const t=performance.now();overview.capture(scene,state,snapshot);lastBakeDispatchMs=performance.now()-t;overviewBakes++;overviewDirty=false}
    overview.render(state,f);
   }else renderer.render(scene,camera);
  }
- return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }
