@@ -90,7 +90,7 @@ function zoomPick(state,x,y,visible=false){
 function zoomAt(factor,x,y,redraw=true){
  if(!Number.isFinite(factor)||Math.abs(Math.log(factor))<.002)return;
  const old=view,oldBlend=zoomBlend(old.zoom);
- if(!zoomRoom){focusLevel=null;focusLevelOwner=null;focusHint=null;zoomRoom=zoomPick(old,x,y,inspectionEnabled&&oldBlend>.8);manualFloor=false}
+ if(!zoomRoom){focusLevel=null;focusLevelOwner=null;focusHint=null;zoomRoom=zoomPick(old,x,y,inspectionEnabled&&oldBlend>.8);if(!zoomRoom)lastZoomPoint=null;manualFloor=false}
  if(zoomRoom){lastZoomPoint={...zoomRoom,screen:[x,y]};if(inspectionEnabled&&factor>1){focusHint=zoomRoom.point;focusLevel=zoomRoom.level;focusLevelOwner=zoomRoom.houseId}}
  const anchorHeight=zoomRoom?.height??old.targetHeight??0;
  view=viewCommand(old,{type:'zoom',factor,range:'direct'});const nextBlend=zoomBlend(view.zoom);
@@ -103,7 +103,7 @@ function zoomAt(factor,x,y,redraw=true){
   view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:(old.targetHeight??0)*(1-blend)+target*blend,zoom:view.zoom,range:'direct'});
  }else if(factor<1){
   const height=inspectionEnabled&&oldBlend>0?(old.targetHeight??0)*Math.min(1,nextBlend/oldBlend):(old.targetHeight??0)*Math.min(1,factor);
-  view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height,zoom:view.zoom,range:'direct'});focusHint=null;if(nextBlend===0){focusLevel=null;focusLevelOwner=null;manualFloor=false;zoomRoom=null;if(!inspectionEnabled&&view.zoom<.2)lastZoomPoint=null}
+  view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height,zoom:view.zoom,range:'direct'});focusHint=null;if(!manualFloor){focusLevel=null;focusLevelOwner=null}if(nextBlend===0){focusLevel=null;focusLevelOwner=null;manualFloor=false;zoomRoom=null;if(!inspectionEnabled&&view.zoom<.2)lastZoomPoint=null}
  }
  view=preserveScreenAnchor(old,view,canvas.getBoundingClientRect(),x,y,anchorHeight);if(redraw)schedule()
 }
