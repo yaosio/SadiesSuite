@@ -194,3 +194,19 @@ test('distinct house families have characteristic editable roof and window geome
  assert.throws(()=>buildToyTown([{...cell(),style:'unknown'}]),/style/);
  assert.throws(()=>buildToyTown([{...cell(),kind:'garden',style:'villa'}]),/style/);
 });
+
+test('new paving reaches actual doorsteps on all four faces without overlapping or changing legacy paths',()=>{
+ for(const [axis,sign] of [[0,1],[0,-1],[2,1],[2,-1]]){
+  const room={...cell(),roomUse:'common',entry:axis+':'+sign};
+  const path={...cell(axis===0?sign:0,0,axis===2?sign:0),house:'walk',kind:'path',kit:3};
+  const t=buildToyTown([room,path]),steps=t.model.pieces.filter(p=>t.owners[p.id].part==='step'),paving=t.model.pieces.filter(p=>t.owners[p.id].kind==='path');
+  assert.equal(steps.length,1);assert.equal(paving.length,2);
+  const end=steps[0].position[axis]+sign*steps[0].size[axis]/2;
+  assert.ok(paving.some(p=>Math.abs(p.position[axis]-sign*p.size[axis]/2-end)<1e-8),'path flush with doorstep');
+  const legacy=buildToyTown([room,{...path,kit:2}]);assert.equal(legacy.model.pieces.filter(p=>legacy.owners[p.id].kind==='path').length,1);
+  const wall=buildToyTown([{...room,entry:axis+':'+(-sign)},path]);assert.equal(wall.model.pieces.filter(p=>wall.owners[p.id].kind==='path').length,1,'never connects to a blank wall');
+  const extended=buildToyTown([room,path,{...path,x:path.x*2,z:path.z*2,house:'second'}]);
+  assert.ok(extended.model.pieces.filter(p=>extended.owners[p.id].kind==='path').length>2);
+ }
+ assert.throws(()=>buildToyTown([{...cell(),kit:3}]),/category or style/);
+});
