@@ -1,0 +1,7 @@
+# Little Town local growth index (0.10.0)
+
+This is a new experiment, not the old 188-plot fixture. `node tools/benchmark-growth.mjs` replays twelve curving strokes through the public editor, checks the complete replay for equality over repeated runs, and reloads the resulting plan via validation. The 5-unit lookup buckets do **not** constrain object positions. Every candidate surviving the bounding lookup still passes the actual continuous geometry/door/access checks.
+
+Local development Node result: 71 streets / 137 places, 10,555 queries. 22,627 nearby records versus 559,876 records that would be inspected by a naive scan of all current roads/places per query (95.96% fewer returned broad-phase candidates). This counts narrowed query results, not a timing comparison with an implemented naive planner. Median whole twelve-stroke generation 60.996 ms and load/validation 4.486 ms in one development run. These are CPU-only local measurements, not phone frame rates.
+
+An append-only snapshot lineage permits constant-time recognition of append updates in the renderer. Stable geometry/material templates and painted overlays are instanced by spatial chunk; a swipe only introduces new instances. Undo/load intentionally rebuilds the instance view. The initial outdoor experiment keeps the same shared exact local solid assets and does not yet use distant image tiles, interior cutaways, or chunk-streamed persistent storage.

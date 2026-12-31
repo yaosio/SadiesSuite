@@ -1,0 +1,21 @@
+# Continuous one-gesture Little Town (0.10.0)
+
+Owner direction, Dec 31: begin simpler for the child but smarter internally. Drag grows a town; no visible or logical world tile grid. Make locations locally and globally coherent, avoid repetitive random placement, face structures correctly and fill gaps between landscaping and roads. Future moving/reflow is explicitly deferred.
+
+## Model and interaction
+
+`GrowthPlan` v1 stores a seed, street centreline segments, and stable place IDs referencing a street and frontage parameter. Place orientation and full conservative asset envelope derive from the real street tangent. Local +Z is the entrance of the shared house template. Each house has a reserved entrance corridor down to the actual street. Hard checks reject street collisions, obstructed overlaps and invalid data; road proximity permits only centreline junctions with separation away from the junction. A hidden unit-independent hash of 5-unit buckets only prunes pairs before the original continuous geometric checks. New segments evaluate a bounded set of candidate anchors/angles, looking for useful frontage or a connection, and favor nearby style/variety with a mild global scarcity term. There is no obligation to build if no sensible candidate fits. A faraway stroke can start another neighborhood when no street is near; later connections may join it. This is a heuristic growth planner, not a proof of globally optimal city layout.
+
+Distance-based sampling at 3.6 world units makes the same geometric polyline independent of pointer-event frequency. A complete swipe is one transaction and one undo. A second finger cancels pending construction and navigates; camera changes never change the plan. Local saves use a new key. Bounds are explicit for the initial 116-unit-wide experiment; the 1,200 record safety limit is not an infinite-world claim. No migration of old plan required per owner. Retracing a developed frontage checks small real gaps for a single reusable flower pot; repeated swipes are idempotent once the available gap is filled.
+
+## Reuse and performance
+
+Each house is built by the existing checked room recipe (kit 5), with explicit family, color and one of six local variation seeds. Gardens reference actual independent catalog assets. All supported templates have checked conservative envelopes, and arbitrary world yaw/scale applies to an entire rigid assembly, not bypassed Workshop piece validation. The original local model retains editable solids, join hulls and paint.
+
+The renderer uses common geometry and materials, instanced in spatial batches (16-unit chunks) with capacity doubling. A private append-only lineage token permits constant-time verification that only new records need instance updates; undo/reload rebuilds safely. Art overlays share the existing paint atlas. Continuous grass covers the entire surface; connected strip/cap paving and the derived doorstep approach have no exposed unpainted ground tiles. No final-distance image cache or chunk-streamed storage has been claimed. Actual A36 retest pending.
+
+## Entry point and scope
+
+Normal `toy.html` now opens Little Town. Old `toy-legacy.html` retains the previous prototype, saved interiors, example and stress profiler; compatibility query links redirect to it. The advanced Workshop remains unchanged in intent. The separately saved Little Town showcase is reproducible from six ordinary editor strokes via tools/build-growth-town.mjs. The architecture allowlist explicitly covers both pages without relaxing its rules. Retain prior benchmark comparisons; do not compare the new scene's numbers directly with the old fixed fixture.
+
+Moving/reflow, interiors, city districts with complex land uses, and chunked persistent storage are follow-up experiments, not features already shipped. 

@@ -1,0 +1,726 @@
+{
+  "version": 1,
+  "seed": 371998,
+  "roads": [
+    {
+      "id": "r0",
+      "a": [
+        -18,
+        -2
+      ],
+      "b": [
+        -14.595665,
+        -0.829412
+      ]
+    },
+    {
+      "id": "r1",
+      "a": [
+        -14.595665,
+        -0.829412
+      ],
+      "b": [
+        -11.160757,
+        0.247372
+      ]
+    },
+    {
+      "id": "r2",
+      "a": [
+        -11.160757,
+        0.247372
+      ],
+      "b": [
+        -7.672799,
+        1.135611
+      ]
+    },
+    {
+      "id": "r3",
+      "a": [
+        -7.672799,
+        1.135611
+      ],
+      "b": [
+        -4.125692,
+        1.742979
+      ]
+    },
+    {
+      "id": "r4",
+      "a": [
+        -4.125692,
+        1.742979
+      ],
+      "b": [
+        -0.536239,
+        1.995101
+      ]
+    },
+    {
+      "id": "r5",
+      "a": [
+        -0.536239,
+        1.995101
+      ],
+      "b": [
+        3.059375,
+        1.857818
+      ]
+    },
+    {
+      "id": "r6",
+      "a": [
+        3.059375,
+        1.857818
+      ],
+      "b": [
+        6.622017,
+        1.35033
+      ]
+    },
+    {
+      "id": "r7",
+      "a": [
+        6.622017,
+        1.35033
+      ],
+      "b": [
+        10.127935,
+        0.536408
+      ]
+    },
+    {
+      "id": "r8",
+      "a": [
+        10.127935,
+        0.536408
+      ],
+      "b": [
+        13.576767,
+        -0.494545
+      ]
+    },
+    {
+      "id": "r9",
+      "a": [
+        13.576767,
+        -0.494545
+      ],
+      "b": [
+        16.987223,
+        -1.647031
+      ]
+    },
+    {
+      "id": "r10",
+      "a": [
+        -4.125692,
+        1.742979
+      ],
+      "b": [
+        -4.093327,
+        5.892853
+      ]
+    },
+    {
+      "id": "r11",
+      "a": [
+        -4.093327,
+        5.892853
+      ],
+      "b": [
+        -3.739006,
+        10.0277
+      ]
+    },
+    {
+      "id": "r12",
+      "a": [
+        -3.739006,
+        10.0277
+      ],
+      "b": [
+        -6.861374,
+        9.02686
+      ]
+    },
+    {
+      "id": "r13",
+      "a": [
+        -6.861374,
+        9.02686
+      ],
+      "b": [
+        -9.678698,
+        6.725559
+      ]
+    },
+    {
+      "id": "r14",
+      "a": [
+        -9.678698,
+        6.725559
+      ],
+      "b": [
+        -12.532958,
+        4.533979
+      ]
+    },
+    {
+      "id": "r15",
+      "a": [
+        -12.532958,
+        4.533979
+      ],
+      "b": [
+        -15.993643,
+        3.886195
+      ]
+    },
+    {
+      "id": "r16",
+      "a": [
+        16.987223,
+        -1.647031
+      ],
+      "b": [
+        19.458615,
+        -4.980906
+      ]
+    },
+    {
+      "id": "r17",
+      "a": [
+        -18,
+        -2
+      ],
+      "b": [
+        -19.239156,
+        -5.960681
+      ]
+    },
+    {
+      "id": "r18",
+      "a": [
+        -19.239156,
+        -5.960681
+      ],
+      "b": [
+        -15.637257,
+        -8.021948
+      ]
+    },
+    {
+      "id": "r19",
+      "a": [
+        -15.993643,
+        3.886195
+      ],
+      "b": [
+        -16.950966,
+        7.924268
+      ]
+    },
+    {
+      "id": "r20",
+      "a": [
+        -16.950966,
+        7.924268
+      ],
+      "b": [
+        -18.906908,
+        11.584431
+      ]
+    },
+    {
+      "id": "r21",
+      "a": [
+        19.458615,
+        -4.980906
+      ],
+      "b": [
+        19.640183,
+        -9.126932
+      ]
+    },
+    {
+      "id": "r22",
+      "a": [
+        19.640183,
+        -9.126932
+      ],
+      "b": [
+        18.874162,
+        -13.205622
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "p0",
+      "road": "r0",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "cottage",
+      "color": "plum",
+      "variant": 3
+    },
+    {
+      "id": "p1",
+      "road": "r0",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "ochre",
+      "variant": 2
+    },
+    {
+      "id": "p2",
+      "road": "r1",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "cream",
+      "variant": 2
+    },
+    {
+      "id": "p3",
+      "road": "r1",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "cottage",
+      "color": "azure",
+      "variant": 4
+    },
+    {
+      "id": "p4",
+      "road": "r2",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "cottage",
+      "color": "sage",
+      "variant": 3
+    },
+    {
+      "id": "p5",
+      "road": "r2",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "coral",
+      "variant": 1
+    },
+    {
+      "id": "p6",
+      "road": "r3",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p7",
+      "road": "r3",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "plum",
+      "variant": 1
+    },
+    {
+      "id": "p8",
+      "road": "r4",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "villa",
+      "color": "cream",
+      "variant": 5
+    },
+    {
+      "id": "p9",
+      "road": "r4",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-fountain"
+    },
+    {
+      "id": "p10",
+      "road": "r5",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "villa",
+      "color": "coral",
+      "variant": 0
+    },
+    {
+      "id": "p11",
+      "road": "r5",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "ochre",
+      "variant": 1
+    },
+    {
+      "id": "p12",
+      "road": "r6",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "plum",
+      "variant": 1
+    },
+    {
+      "id": "p13",
+      "road": "r6",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "sage",
+      "variant": 1
+    },
+    {
+      "id": "p14",
+      "road": "r7",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "villa",
+      "color": "azure",
+      "variant": 3
+    },
+    {
+      "id": "p15",
+      "road": "r7",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "villa",
+      "color": "cream",
+      "variant": 4
+    },
+    {
+      "id": "p16",
+      "road": "r8",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-fountain"
+    },
+    {
+      "id": "p17",
+      "road": "r8",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "villa",
+      "color": "coral",
+      "variant": 2
+    },
+    {
+      "id": "p18",
+      "road": "r9",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "cottage",
+      "color": "ochre",
+      "variant": 1
+    },
+    {
+      "id": "p19",
+      "road": "r9",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "cottage",
+      "color": "sage",
+      "variant": 0
+    },
+    {
+      "id": "p20",
+      "road": "r10",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p21",
+      "road": "r11",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.84,
+      "kind": "house",
+      "style": "cottage",
+      "color": "azure",
+      "variant": 4
+    },
+    {
+      "id": "p22",
+      "road": "r11",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p23",
+      "road": "r11",
+      "t": 0.88,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "flower-pot"
+    },
+    {
+      "id": "p24",
+      "road": "r12",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "villa",
+      "color": "plum",
+      "variant": 2
+    },
+    {
+      "id": "p25",
+      "road": "r13",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-fountain"
+    },
+    {
+      "id": "p26",
+      "road": "r13",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "ochre",
+      "variant": 3
+    },
+    {
+      "id": "p27",
+      "road": "r14",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "cottage",
+      "color": "plum",
+      "variant": 5
+    },
+    {
+      "id": "p28",
+      "road": "r15",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-bench"
+    },
+    {
+      "id": "p29",
+      "road": "r16",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1.02,
+      "kind": "house",
+      "style": "cottage",
+      "color": "azure",
+      "variant": 5
+    },
+    {
+      "id": "p30",
+      "road": "r16",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-fountain"
+    },
+    {
+      "id": "p31",
+      "road": "r17",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "cottage",
+      "color": "sage",
+      "variant": 4
+    },
+    {
+      "id": "p32",
+      "road": "r18",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-bench"
+    },
+    {
+      "id": "p33",
+      "road": "r18",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "coral",
+      "variant": 4
+    },
+    {
+      "id": "p34",
+      "road": "r19",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "pine-tree"
+    },
+    {
+      "id": "p35",
+      "road": "r19",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "garden-fountain"
+    },
+    {
+      "id": "p36",
+      "road": "r20",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.8999999999999999,
+      "kind": "house",
+      "style": "cottage",
+      "color": "azure",
+      "variant": 5
+    },
+    {
+      "id": "p37",
+      "road": "r20",
+      "t": 0.5,
+      "side": 1,
+      "scale": 0.96,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "coral",
+      "variant": 3
+    },
+    {
+      "id": "p38",
+      "road": "r16",
+      "t": 0.88,
+      "side": -1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "flower-pot"
+    },
+    {
+      "id": "p39",
+      "road": "r21",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "townhouse",
+      "color": "cream",
+      "variant": 3
+    },
+    {
+      "id": "p40",
+      "road": "r21",
+      "t": 0.5,
+      "side": -1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "villa",
+      "color": "plum",
+      "variant": 5
+    },
+    {
+      "id": "p41",
+      "road": "r22",
+      "t": 0.5,
+      "side": 1,
+      "scale": 1.08,
+      "kind": "house",
+      "style": "villa",
+      "color": "ochre",
+      "variant": 2
+    },
+    {
+      "id": "p42",
+      "road": "r22",
+      "t": 0.5,
+      "side": -1,
+      "scale": 0.81,
+      "kind": "house",
+      "style": "villa",
+      "color": "coral",
+      "variant": 4
+    },
+    {
+      "id": "p43",
+      "road": "r3",
+      "t": 0.12,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "flower-pot"
+    },
+    {
+      "id": "p44",
+      "road": "r4",
+      "t": 0.88,
+      "side": 1,
+      "scale": 1,
+      "kind": "garden",
+      "asset": "flower-pot"
+    }
+  ]
+}

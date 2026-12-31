@@ -19,7 +19,7 @@ try{
  const page=await browser.newPage({viewport:{width:800,height:650},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),cells);
  if(play)await page.addInitScript(()=>{crypto.getRandomValues=a=>(a[0]=1,a)});
- await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(n=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')===('Toy town, '+n+' rooms'),cells.length);
+ await page.goto(url+'toy-legacy.html',{waitUntil:'load'});await page.waitForFunction(n=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')===('Toy town, '+n+' rooms'),cells.length);
  await page.locator('[data-category="inside"]').click();
  const angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3)),u=650/(13/1.65*Math.max(1,1.05/(800/650)));
  await page.touchscreen.tap(400-1.25*Math.sin(angle)*u,325-(Math.cos(elev)-1.25*Math.cos(angle)*Math.sin(elev))*u);

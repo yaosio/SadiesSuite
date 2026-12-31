@@ -14,7 +14,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.9.41');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
+ await page.goto(url+'toy-legacy.html',{waitUntil:'load'});assert.equal(await page.locator('#app-version').textContent(),'v0.10.0');assert.ok(await page.locator('#app-version').isVisible());assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
  assert.equal(await page.locator('#fill-test').isVisible(),false);assert.equal(await page.locator('#profile-test').isVisible(),false);
  const rect=await page.locator('#town').boundingBox(),span=13/1.65*Math.max(1,1.05/(rect.width/rect.height)),u=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
@@ -73,7 +73,7 @@ try{
  slow.on('pageerror',e=>errors.push(e.message));
  let releaseWorker;const gate=new Promise(r=>{releaseWorker=r});
  await slow.route('**/toy-worker.js?*',async route=>{await gate;await route.continue()});
- await slow.goto(url+'toy.html',{waitUntil:'load'});
+ await slow.goto(url+'toy-legacy.html',{waitUntil:'load'});
  const sr=await slow.locator('#town').boundingBox();
  await slow.touchscreen.tap(sr.x+sr.width/2,sr.y+sr.height/2);
  await slow.locator('#building').waitFor({state:'visible'});
@@ -96,11 +96,11 @@ try{
  const desktop=await browser.newPage({viewport:{width:1200,height:800}});
  desktop.on('pageerror',e=>errors.push(e.message));
  await desktop.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify([{x:0,y:0,z:0,color:'cream',seed:16384,kit:2,house:'h1'},{x:1,y:0,z:0,color:'coral',seed:54321,kit:2,house:'h2'},{x:0,y:1,z:0,color:'cream',seed:67890,kit:2,house:'h1'},{x:0,y:0,z:1,color:'sage',seed:0,kind:'garden',house:'g1'},{x:1,y:0,z:1,color:'azure',seed:2,kind:'garden',house:'g2'},{x:-1,y:0,z:0,color:'cream',seed:1,kind:'fence',house:'f1'},{x:-1,y:0,z:1,color:'cream',seed:1,kind:'fence',house:'f2'},{x:0,y:0,z:2,color:'cream',seed:1,kind:'path',house:'p1'},{x:1,y:0,z:2,color:'cream',seed:1,kind:'path',house:'p2'}])));
- await desktop.goto(url+'toy.html',{waitUntil:'load'});await desktop.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms, 6 outside');await desktop.mouse.wheel(0,220);await desktop.waitForTimeout(300);await desktop.screenshot({path:resolve(root,'test-results/desktop-toy-town.png')});
+ await desktop.goto(url+'toy-legacy.html',{waitUntil:'load'});await desktop.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms, 6 outside');await desktop.mouse.wheel(0,220);await desktop.waitForTimeout(300);await desktop.screenshot({path:resolve(root,'test-results/desktop-toy-town.png')});
  const large=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
  large.on('pageerror',e=>errors.push(e.message));
  await large.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(Array.from({length:128},(_,i)=>({x:i%12-5,z:Math.floor(i/12)-5,y:0,color:'cream',seed:i*17731,kit:2,house:'h'+i,kind:['room','garden','fence','path'][i%4]})))));
- await large.goto(url+'toy.html',{waitUntil:'load'});await large.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 32 rooms, 96 outside');
+ await large.goto(url+'toy-legacy.html',{waitUntil:'load'});await large.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 32 rooms, 96 outside');
  await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)<Number(document.querySelector('#town').dataset.totalPieces));
  const largeTouch=await large.context().newCDPSession(large);
  const pinch=async(a,b)=>{const points=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];await largeTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(a)});await largeTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(b)});await largeTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
@@ -135,7 +135,7 @@ try{
  dragPage.on('pageerror',e=>errors.push(e.message));
  const dragFixture=[{x:0,y:0,z:0,color:'cream',seed:12345,house:'h1'},{x:0,y:0,z:1,color:'sage',seed:1,kind:'garden',house:'g1'},{x:0,y:1,z:0,color:'cream',seed:54321,house:'h1'}];
  await dragPage.addInitScript(doc=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(doc)),dragFixture);
- await dragPage.goto(url+'toy.html',{waitUntil:'load'});
+ await dragPage.goto(url+'toy-legacy.html',{waitUntil:'load'});
  await dragPage.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 2 rooms, 1 outside');
  await dragPage.locator('#move').click();
  const dragRect=await dragPage.locator('#town').boundingBox(),du0=dragRect.height/(13/1.65*Math.max(1,1.05/(dragRect.width/dragRect.height)));
@@ -171,7 +171,7 @@ try{
  const inside=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  inside.on('pageerror',e=>errors.push(e.message));
  await inside.addInitScript(()=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify([{x:0,y:0,z:0,color:'cream',seed:12345,house:'h1'}])));
- await inside.goto(url+'toy.html',{waitUntil:'load'});await inside.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
+ await inside.goto(url+'toy-legacy.html',{waitUntil:'load'});await inside.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
  const ir=await inside.locator('#town').boundingBox(),iu=ir.height/(13/1.65*Math.max(1,1.05/(ir.width/ir.height)));
  const is=([x,y,z])=>({x:ir.x+ir.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*iu,y:ir.y+ir.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*iu});
  const insideSave=()=>inside.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')));
@@ -199,7 +199,7 @@ try{
  reveal.on('pageerror',e=>errors.push(e.message));
  const surround=[{x:0,y:0,z:0,color:'cream',seed:1,house:'short',furnishSeed:1},...[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([x,z])=>Array.from({length:4},(_,y)=>({x,y,z,color:'coral',seed:1,house:'tower'+x+'_'+z})))];
  await reveal.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),surround);
- await reveal.goto(url+'toy.html',{waitUntil:'load'});await reveal.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 17 rooms');
+ await reveal.goto(url+'toy-legacy.html',{waitUntil:'load'});await reveal.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 17 rooms');
  const uncut=await reveal.locator('#town').screenshot(),savedSurround=await reveal.evaluate(()=>localStorage.getItem('sadies-toy-town-v1'));
  const revealTouch=await reveal.context().newCDPSession(reveal);
  const revealPinch=async(a,b)=>{const points=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];await revealTouch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(a)});await revealTouch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(b)});await revealTouch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
@@ -216,7 +216,7 @@ try{
  levels.on('pageerror',e=>errors.push(e.message));
  const stack=Array.from({length:3},(_,y)=>({x:0,y,z:0,color:'cream',seed:1,house:'stack',furnishSeed:y}));
  await levels.addInitScript(items=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(items)),stack);
- await levels.goto(url+'toy.html',{waitUntil:'load'});await levels.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms');
+ await levels.goto(url+'toy-legacy.html',{waitUntil:'load'});await levels.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 3 rooms');
  const lt=await levels.context().newCDPSession(levels),lp=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];
  await lt.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:lp(38)});await lt.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:lp(96)});await lt.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await levels.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,0,0');
@@ -234,7 +234,7 @@ try{
  const detail=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  detail.on('pageerror',e=>errors.push(e.message));
  await detail.addInitScript(()=>{if(!localStorage.getItem('sadies-toy-town-v1'))localStorage.setItem('sadies-toy-town-v1',JSON.stringify([{x:0,y:0,z:0,color:'cream',seed:1,house:'h',furnishSeed:1}]))});
- await detail.goto(url+'toy.html',{waitUntil:'load'});await detail.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
+ await detail.goto(url+'toy-legacy.html',{waitUntil:'load'});await detail.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 1 rooms');
  const dt=await detail.context().newCDPSession(detail),dp=r=>[{x:195-r,y:380,id:1},{x:195+r,y:380,id:2}];
  await dt.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:dp(38)});await dt.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:dp(96)});await dt.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await detail.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,0,0');
@@ -251,7 +251,7 @@ try{
  long.on('pageerror',e=>errors.push(e.message));
  const longCells=Array.from({length:7},(_,x)=>({x,y:0,z:0,color:'cream',seed:1,house:'long'}));
  await long.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),longCells);
- await long.goto(url+'toy.html',{waitUntil:'load'});await long.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 7 rooms');
+ await long.goto(url+'toy-legacy.html',{waitUntil:'load'});await long.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 7 rooms');
  await long.locator('[data-category="inside"]').click();
  const lu=844/(13/1.65*Math.max(1,1.05/(390/844)));
  const firstWall=[0,1,1.25];await long.touchscreen.tap(195+(firstWall[0]*Math.cos(angle)-firstWall[2]*Math.sin(angle))*lu,422-(-firstWall[0]*Math.sin(angle)*Math.sin(elev)+firstWall[1]*Math.cos(elev)-firstWall[2]*Math.cos(angle)*Math.sin(elev))*lu);

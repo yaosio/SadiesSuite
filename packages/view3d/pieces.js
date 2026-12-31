@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.9.41';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.10.0';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -97,7 +97,7 @@ export function configureContinuousMaterial(material,componentOrigin=null){
  material.onBeforeCompile=shader=>{
   if(origin)shader.uniforms.sadieTextureAnchor={value:origin};
   shader.vertexShader=('varying vec3 vSadieTexturePosition;\n'+(origin?'uniform vec3 sadieTextureAnchor;\n':'')+shader.vertexShader).replace(
-   '#include <worldpos_vertex>', '#include <worldpos_vertex>\n vSadieTexturePosition=(modelMatrix * vec4(transformed, 1.0)).xyz - '+(origin?'sadieTextureAnchor':'modelMatrix[3].xyz')+';');
+   '#include <worldpos_vertex>', '#include <worldpos_vertex>\n #ifdef USE_INSTANCING\n vSadieTexturePosition=(modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz - '+(origin?'sadieTextureAnchor':'(modelMatrix * instanceMatrix[3]).xyz')+';\n #else\n vSadieTexturePosition=(modelMatrix * vec4(transformed, 1.0)).xyz - '+(origin?'sadieTextureAnchor':'modelMatrix[3].xyz')+';\n #endif');
   shader.fragmentShader=('varying vec3 vSadieTexturePosition;\n'+shader.fragmentShader).replace('#include <map_fragment>',`
    #ifdef USE_MAP
     vec3 sadieCoord = vSadieTexturePosition * 0.85;

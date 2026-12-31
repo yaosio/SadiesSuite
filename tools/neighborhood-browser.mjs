@@ -14,7 +14,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 
 try{
  const page=await browser.newPage({viewport:{width:1100,height:750},isMobile:false,deviceScaleFactor:1});
- page.on('pageerror',e=>errors.push(e.message));await page.goto(url+'toy.html',{waitUntil:'load'});
+ page.on('pageerror',e=>errors.push(e.message));await page.goto(url+'toy-legacy.html',{waitUntil:'load'});
  await page.locator('#reroll').click();
  await page.mouse.click(550,375);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')??'[]').filter(c=>c.kind==='path').length===3&&document.querySelector('#town').getAttribute('aria-busy')==='false');
