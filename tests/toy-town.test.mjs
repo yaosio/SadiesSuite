@@ -151,7 +151,7 @@ test('coherent furniture fits hollow rooms and preserves existing unfurnished ro
  assert.throws(()=>buildToyTown([{...base,furnishSeed:-1}]));
 });
 
-test('precomputed stress layout reaches the exact current piece budget through ordinary model validation',()=>{
+test('precomputed 3,000-piece stress layout remains valid through ordinary model validation',()=>{
  const fixture=JSON.parse(readFileSync(new URL('../content/examples/toy-stress-plan.json',import.meta.url),'utf8'));
  assert.equal(fixture.version,1);const town=buildToyTown(fixture.cells);assert.equal(town.model.pieces.length,3000);assert.ok(town.cells.length>128);
 });

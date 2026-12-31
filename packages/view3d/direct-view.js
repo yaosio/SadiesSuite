@@ -1,9 +1,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.0';
-import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.0';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.16.0';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.0';
-import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.16.1';
+import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,pullFlex,directCellYaw,directClayAxis,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.16.1';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.16.1';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.16.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.16.1';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
 // A mutable brush needs chunk-local replacement, not a complete town
@@ -14,7 +14,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));renderer.setClearColor(0xbfcfbb);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- let lodActive=false,overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,coarseActive=false,renderSkipped=false,overviewBakes=0,shadowUpdates=0,lastBakeCalls=0,lastBakeMs=0,lastCoarseBuildMs=0,lastCaptureBuildMs=0,captureGroups=0,captureBucket="",shadowDirty=true,wideShadow=false,geometryDirty=false;
+ let lodActive=false,overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,coarseActive=false,renderSkipped=false,overviewBakes=0,shadowUpdates=0,lastBakeCalls=0,lastBakeMs=0,lastCoarseBuildMs=0,lastCaptureBuildMs=0,captureGroups=0,captureBucket="",shadowDirty=true,lastShadowAt=-Infinity,wideShadow=false,geometryDirty=false;
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.015;ground.receiveShadow=true;scene.add(ground,new THREE.HemisphereLight(0xffffff,0xa6b7ba,1.9));
@@ -73,28 +73,28 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // short idle slices. Never warm the town, or compete with a gesture.
  function cancelShapeWarmup(){if(warmJob?.handle!==undefined){if(warmJob.timer)clearTimeout(warmJob.handle);else cancelIdleCallback(warmJob.handle)}warmJob=null}
  function warmShape(view,preferred=null,grip=null){
-  if(!grip&&typeof requestIdleCallback!=='function'||view.zoom<.25){cancelShapeWarmup();return}
+  if(!grip&&(typeof requestIdleCallback!=='function'||view.zoom<.13)){cancelShapeWarmup();return}
   let candidate=preferred&&owners.get(preferred);
   if(!candidate||candidate.path||candidate.record.kind!=='house'||!grip&&Math.hypot(candidate.center[0]-view.target[0],candidate.center[1]-view.target[1])>10){
    candidate=null;let best=10;for(const o of owners.values()){if(o.path||o.record.kind!=='house')continue;const d=Math.hypot(o.center[0]-view.target[0],o.center[1]-view.target[1]);if(d<best){candidate=o;best=d}}
   }
   if(!candidate||candidate.visual||candidate.animation){cancelShapeWarmup();return}
-  const f=focuses.get(candidate.id);if(f?.pending||interiorJob?.owner===candidate.id){cancelShapeWarmup();return}const at=directLocal(candidate.record,grip??view.target),cell=at.map(v=>Math.round(v/DIRECT_LIMITS.room)),key=(candidate.template?.key??directAssetKey(candidate.record))+'|'+(f?'furnished':'shell')+'|'+cell.join(',');
+  const f=focuses.get(candidate.id);if(f?.pending||interiorJob?.owner===candidate.id){cancelShapeWarmup();return}const at=directLocal(candidate.record,grip??view.target),cell=at.map(v=>Math.round(v/DIRECT_LIMITS.room)),jointAxis=directClayAxis(candidate.record,grip?at:null),articulated=jointAxis!==null,axes=articulated&&!candidate.record.flexNodes?[jointAxis*2]:[0,2],key=(candidate.template?.key??directAssetKey(candidate.record))+'|'+(f?'furnished':'shell')+'|'+(articulated?'joint:'+jointAxis:cell.join(','));
   if(warmDone===key||warmJob?.key===key)return;cancelShapeWarmup();
-  const meshes=f&&f.alpha>.25?f.meshes.filter(v=>!v.removed).map(v=>v.mesh):[...(candidate.template?.sources??[])],tasks=[],seen=new Set(),limit=f?72:36,field=pullFlex(undefined,at,[.4,.4],candidate.record.cells.length>8?6.8:candidate.record.cells.length>1?5.5:4.5);
+  const meshes=f&&f.alpha>.25?f.meshes.filter(v=>!v.removed).map(v=>v.mesh):[...(candidate.template?.sources??[])],tasks=[],seen=new Set(),limit=articulated?(f?128:96):(f?72:36),field=articulated?null:pullFlex(undefined,at,[.4,.4],candidate.record.cells.length>8?6.8:candidate.record.cells.length>1?5.5:4.5);
   const distance=mesh=>{const o=mesh.userData.directPieceOwner;return o?Math.hypot(o.x*DIRECT_LIMITS.room-at[0],o.z*DIRECT_LIMITS.room-at[1]):0};
   meshes.sort((a,b)=>distance(a)-distance(b));
   function add(source,matrix){
    if(!source.boundingBox)source.computeBoundingBox();const box=source.boundingBox.clone().applyMatrix4(matrix);
-   if(!flexAffects(field,box.min.x,box.max.x,box.min.z,box.max.z))return;
+   if(!articulated&&!flexAffects(field,box.min.x,box.max.x,box.min.z,box.max.z))return;
    const normalized=matrix.elements.map((v,i)=>Math.round((i>=12&&i<=14?v-Math.round(v/.25)*.25:v)*1e7)),signature=source.uuid+':'+normalized.join(',');if(seen.has(signature))return;seen.add(signature);
-   const cost=(source.index?.count??source.attributes.position.count)*(1+Math.min(4,(box.max.x-box.min.x+box.max.z-box.min.z)/2));tasks.push([source,matrix,true,cost])
+   const cost=(source.index?.count??source.attributes.position.count)*(1+Math.min(4,(box.max.x-box.min.x+box.max.z-box.min.z)/2));tasks.push([source,matrix,axes,cost])
   }
   // The held object, not the whole town: prepare a few nearby distinct
   // two-axis tessellations during the deliberate hold. A quick pull or
   // any movement cancels this idle-only work immediately.
-  for(const mesh of meshes){if(mesh.userData.warpSource||distance(mesh)>7.5||tasks.length>=limit)continue;mesh.updateMatrix();const matrix=mesh.matrix.clone();add(mesh.geometry,matrix);for(const child of mesh.children){child.updateMatrix();add(child.geometry,new THREE.Matrix4().multiplyMatrices(matrix,child.matrix))}}
-  if(f)tasks.sort((a,b)=>b[3]-a[3]);const job={key,tasks,cursor:0,handle:undefined,timer:!!grip||!!f&&f.alpha>.25};warmJob=job;warmPrepared=0;warmTotal=tasks.length;
+  for(const mesh of meshes){if(!articulated&&(mesh.userData.warpSource||distance(mesh)>7.5)||tasks.length>=limit)continue;const prior=mesh.userData.warpSource;mesh.updateMatrix();const matrix=prior?.matrix??mesh.matrix.clone();add(prior?.geometry??mesh.geometry,matrix);for(const child of mesh.children){child.updateMatrix();const source=child.userData.warpSource;add(source?.geometry??child.geometry,source?.matrix??new THREE.Matrix4().multiplyMatrices(matrix,child.matrix))}}
+  if(f||articulated)tasks.sort((a,b)=>b[3]-a[3]);const job={key,tasks,cursor:0,handle:undefined,timer:!!grip||!!f&&f.alpha>.25};warmJob=job;warmPrepared=0;warmTotal=tasks.length;
   const step=deadline=>{if(warmJob!==job)return;job.handle=undefined;const start=performance.now();
    const budget=job.timer?6:4;while(job.cursor<tasks.length&&(job.timer||deadline.timeRemaining()>2)&&performance.now()-start<budget){const [source,matrix,local]=tasks[job.cursor++];prepareBendSection(source,matrix,local)}warmPrepared=job.cursor;
    if(job.cursor===tasks.length){warmDone=key;warmJob=null}else queueWarm()
@@ -464,7 +464,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   cancelInteriorJob();const job={id:++interiorSerial,key,owner:f.o.id,house:f.o.record,timer:undefined};interiorJob=job;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.0',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.16.1',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j)localInterior(j)};
    }
@@ -710,7 +710,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    wideShadow=distant;shadowHeight=shadowY;lightTarget=distant?[0,0]:[...view.target];const size=distant?Math.max(104,worldRadius*1.5):Math.max(32,Math.min(80,worldHeight*.7)),scale=distant?Math.max(6,size/20):Math.max(1,size/32);light.position.set(lightTarget[0]-12*scale,shadowHeight+23*scale,lightTarget[1]+12*scale);light.target.position.set(lightTarget[0],shadowHeight,lightTarget[1]);
    Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size,near:.1,far:distant?scale*90:Math.max(100,worldHeight+80)});light.shadow.camera.updateProjectionMatrix();overviewDirty=shadowDirty=true;
   }
-  const deferClayShadow=shapeMotion==='clay'&&activeShape&&focuses.has(activeShape);if(shadowDirty&&!deferClayShadow){renderer.shadowMap.needsUpdate=true;shadowDirty=false;shadowUpdates++}
+  const deferClayShadow=shapeMotion==='clay'&&activeShape&&(focuses.has(activeShape)||now-lastShadowAt<90);if(shadowDirty&&!deferClayShadow){renderer.shadowMap.needsUpdate=true;shadowDirty=false;lastShadowAt=now;shadowUpdates++}
   const ready=overview&&overviewSpan===span&&!overviewDirty&&overview.matches(view,plan);
   overviewActive=!!(cacheOverview&&allowOverview&&!moving.size&&!focuses.size&&distant&&(ready||allowCapture));
   if(overviewActive){

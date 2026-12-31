@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyDocument,loadDocument,makePiece,applyCommand,createEditor,minimumY,clampPositionToFloor,resizeFromFace,snapPlacement,snapGroupPlacement,snapObjectPlacement,extractGroupDocument,assistPlacement} from '../packages/model/index.js';
 
 test('actual rotated visible support determines the floor for every primitive',()=>{
- for(const shape of ['block','slab','sphere','cylinder','wedge'])for(let tilt=0;tilt<4;tilt++){
+ for(const shape of ['block','slab','panel','sphere','cylinder','wedge'])for(let tilt=0;tilt<4;tilt++){
   const piece={...makePiece(shape),size:[1,2,3],rotation:1,tilt,position:[0,0,0]};
   const position=clampPositionToFloor(piece,piece.position),grounded={...piece,position};
   assert.ok(Math.abs(minimumY(grounded))<1e-7);

@@ -1,5 +1,6 @@
-// Room modules use the ordinary Workshop coordinate envelope (±100).
-// A 39-cell center is ±97.5, leaving room for the 1.72 facade margin.
-// The town-wide record budget and actual checked solid-piece budget,
-// rather than an additional fixed per-house room count, bound growth.
-export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,localCell:39,maxRooms:4000,maxFloors:49,maxRecords:4000,maxFlexNodes:1024});
+// Derive local bounds from the shared ordinary coordinate envelope, not
+// a second prototype-specific house size. Sparse flex controls occupy
+// a finite unique grid with the required three-cell deformation margin.
+import {MODEL_LIMITS} from './model-limits.js?v=0.16.1';
+const room=2.5,localCell=Math.floor((MODEL_LIMITS.maxPosition-1.72)/room),maxRecords=4000,maxFloors=1+Math.floor((MODEL_LIMITS.maxPosition-3.6)/2);
+export const DIRECT_LIMITS=Object.freeze({bound:256,room,roadHalf:.52,localCell,maxRooms:maxRecords,maxFloors,maxRecords,maxFlexNodes:(2*(localCell+3)+1)**2});

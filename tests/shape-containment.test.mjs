@@ -9,7 +9,7 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 test('canonical hulls equal the actual rendered convex surfaces, not their selection boxes',()=>{
  const library=createPieceLibrary();
  try{
-  for(const shape of ['block','slab','sphere','cylinder','wedge','cone','dome','pyramid']){
+  for(const shape of ['block','slab','panel','sphere','cylinder','wedge','cone','dome','pyramid']){
    const canonical=primitiveHull(shape),geo=library.meshFor(descriptor(shape)).geometry;
    const pos=geo.attributes.position,ids=geo.index;
    const verts=Array.from({length:pos.count},(_,i)=>[pos.getX(i),pos.getY(i),pos.getZ(i)]);
@@ -59,7 +59,7 @@ test('containment follows quarter-turn transforms and independent scale',()=>{
 test('surface contact is based on directional support of the visible geometry',()=>{
  const library=createPieceLibrary();
  try{
-  for(const shape of ['block','sphere','cylinder','wedge','cone','dome','pyramid']){
+  for(const shape of ['block','panel','sphere','cylinder','wedge','cone','dome','pyramid']){
    const piece=descriptor(shape,[3,1.5,2],[0,0,0],1,1),mesh=library.meshFor(piece);
    mesh.updateMatrixWorld(true);const pos=mesh.geometry.attributes.position;
    const direction=new THREE.Vector3(.6,.7,-.3).normalize(),opposite=direction.clone().negate();

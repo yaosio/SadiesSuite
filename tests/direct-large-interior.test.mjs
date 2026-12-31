@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildDirectAssetDetails,buildDirectPreviewDetails,loadDirectPlan,createDirectEditor,DIRECT_LIMITS,directDoor} from '../packages/model/index.js';
+import {buildDirectAssetDetails,buildDirectPreviewDetails,loadDirectPlan,createDirectEditor,DIRECT_LIMITS,directDoor,MODEL_LIMITS} from '../packages/model/index.js';
 const house=(w,h)=>({id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'villa',variant:2,color:'sage',cells:Array.from({length:w*h},(_,i)=>[i%w-Math.floor(w/2),Math.floor(i/w)-Math.floor(h/2)])});
 const plan=p=>loadDirectPlan({type:'direct-town',version:3,seed:9,nextRoad:0,nextPlace:1,roads:[],places:[p]});
 const exteriorSignature=d=>d.model.pieces.flatMap(p=>{const o=d.owners[p.id];if(o.part==='floor'||o.part.startsWith('divider-')||o.part.startsWith('furniture-'))return [];const {id,...body}=p;return [JSON.stringify([o,body])]}).sort();
@@ -21,8 +21,8 @@ test('visible growth keeps compatible old furniture programs without generating 
 });
 
 test('room count is limited by actual checked geometry and town records, not an inherited 128-room cap',()=>{
- const p=house(16,20),doc=plan(p);assert.equal(doc.places[0].cells.length,320);
- const shell=buildDirectAssetDetails(p,{exterior:true}),interior=buildDirectAssetDetails(p,{furnished:true});assert.ok(shell.model.pieces.length<=3000&&interior.model.pieces.length<=3000);assert.ok(interior.cells.some(c=>c.zones?.length));
+ const p=house(20,20),doc=plan(p);assert.equal(doc.places[0].cells.length,400);
+ const shell=buildDirectAssetDetails(p,{exterior:true}),interior=buildDirectAssetDetails(p,{furnished:true});assert.ok(shell.model.pieces.length<=MODEL_LIMITS.maxPieces&&interior.model.pieces.length>3000&&interior.model.pieces.length<=MODEL_LIMITS.maxPieces);assert.ok(interior.cells.some(c=>c.zones?.length));
  const long={...house(1,1),cells:Array.from({length:DIRECT_LIMITS.localCell+1},(_,i)=>[i,0])};assert.deepEqual(plan(long).places[0].cells,long.cells);
  assert.throws(()=>plan({...long,cells:[...long.cells,[DIRECT_LIMITS.localCell+1,0]]}),/Invalid or overlapping town house/)
 });

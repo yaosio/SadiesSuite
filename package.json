@@ -36,7 +36,9 @@
     "check:direct-tower-lens": "node tools/direct-tower-lens-browser.mjs",
     "check:direct-joints": "node tools/direct-joints-browser.mjs",
     "check:direct-tower-depth": "node tools/direct-tower-depth-browser.mjs",
-    "benchmark:direct-joints": "node tools/benchmark-direct-joints.mjs"
+    "benchmark:direct-joints": "node tools/benchmark-direct-joints.mjs",
+    "check:direct-quick-clay": "node tools/direct-quick-clay-browser.mjs",
+    "benchmark:direct-planning": "node tools/benchmark-direct-planning.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

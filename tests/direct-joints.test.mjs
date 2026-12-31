@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
-import {loadDirectPlan,createDirectEditor,buildDirectAssetDetails,directWorld,directLocal,directDoor,directRoomRect,jointClosureExact,pullFlex} from '../packages/model/index.js';
+import {loadDirectPlan,createDirectEditor,buildDirectAssetDetails,directWorld,directLocal,directDoor,directRoomRect,jointClosureExact,pullFlex,directClayAxis} from '../packages/model/index.js';
 import {straightJoints,loopJoints,jointPoint,jointField,jointHeading,jointInverse,jointBounds,jointSample,fitClosure} from '../packages/model/direct-joints.js';
 import {bendGeometry,updateBentGeometry} from '../packages/view3d/direct-warp.js';
 const house=(n,axis=0)=>({id:'p0',kind:'house',style:'cottage',color:'sage',variant:0,anchor:[0,0],yaw:0,cells:Array.from({length:n},(_,i)=>axis?[0,i]:[i,0])});
@@ -42,3 +42,5 @@ test('articulation of an existing locally sculpted strip keeps its original fixe
  ed.begin('shape',start,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[7,0]}});const q=ed.extend([start[0],start[1]-.25],{clay:true}).places[0];assert.ok(q.joints);assert.deepEqual(q.flexNodes,original.places[0].flexNodes);const after=directWorld(q,...fixed);assert.ok(Math.hypot(before[0]-after[0],before[1]-after[1])<.0001);
  const b=directWorld(p,0,0),a=directWorld(q,0,0);assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<.12);assert.deepEqual(doc(ed.end().places[0]),ed.snapshot());
 });
+
+test('section preparation and clay intent share the same terminal-room decision',()=>{const a=house(8),b=house(8,1);assert.equal(directClayAxis(a,[18.5,0]),0);assert.equal(directClayAxis(b,[0,18.5]),1);assert.equal(directClayAxis(a,[8,0]),null);assert.equal(directClayAxis(a),0);assert.equal(directClayAxis(house(3)),null)});
