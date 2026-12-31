@@ -143,6 +143,9 @@
   "workers": {
     "apps/workshop/toy.js": [
       "apps/workshop/toy-worker.js"
+    ],
+    "packages/view3d/direct-view.js": [
+      "packages/view3d/direct-interior-worker.js"
     ]
   }
 }
