@@ -128,7 +128,7 @@ test('decor moves as a single editable toy and path/fence neighbors reconnect',(
 });
 
 test('incremental town builder reuses only exact successful command checkpoints',()=>{
- const b=createToyTownBuilder(),base=Array.from({length:18},(_,i)=>({...cell(i%6,0,Math.floor(i/6),i*12345),house:'h'+i,kind:i%3===1?'garden':i%3===2?'path':undefined,kit:2}));
+ const b=createToyTownBuilder({certificate:false}),base=Array.from({length:18},(_,i)=>({...cell(i%6,0,Math.floor(i/6),i*12345),house:'h'+i,kind:i%3===1?'garden':i%3===2?'path':undefined,kit:2}));
  const initial=b.build(base);assert.deepEqual(initial,buildToyTown(base));assert.equal(b.stats().total,b.stats().replayed);
  assert.deepEqual(b.build(base),initial);assert.equal(b.stats().replayed,0);
  const adapted=base.map((c,i)=>i===base.length-1?{...c,seed:54321}:c);
@@ -154,4 +154,16 @@ test('coherent furniture fits hollow rooms and preserves existing unfurnished ro
 test('precomputed stress layout reaches the exact current piece budget through ordinary model validation',()=>{
  const fixture=JSON.parse(readFileSync(new URL('../content/examples/toy-stress-plan.json',import.meta.url),'utf8'));
  assert.equal(fixture.version,1);const town=buildToyTown(fixture.cells);assert.equal(town.model.pieces.length,3000);assert.ok(town.cells.length>128);
+});
+
+test('globally separated town certifies the same exact document, eliminating sequential overlap replays',()=>{
+ const fixture=JSON.parse(readFileSync(new URL('../content/examples/toy-stress-plan.json',import.meta.url),'utf8'));const reference=buildToyTown(fixture.cells,{certificate:false});
+ const builder=createToyTownBuilder();assert.deepEqual(builder.build(fixture.cells),reference);assert.equal(builder.stats().certified,true);assert.equal(builder.stats().replayed,0);
+ const original=reference.cells,early=original.find(c=>c.kind),late=original.findLast(c=>c.kind);
+ for(const target of [early,late]){const reduced=original.filter(c=>c!==target);assert.deepEqual(builder.build(reduced),buildToyTown(reduced,{certificate:false}));assert.equal(builder.stats().certified,true);assert.deepEqual(builder.build(original),reference);assert.equal(builder.stats().replayed,0)}
+});
+test('a valid but AABB-overlapping curved arrangement falls back to original exact commands',()=>{
+ const base=cell(),accents=[{kind:'plant',anchor:'floor',x:-.9,z:.4,seed:1},{kind:'plant',anchor:'floor',x:-.6,z:.7,seed:2}];
+ const rooms=[base,{...base,y:1,furnishSeed:0,accents}],b=createToyTownBuilder(),result=b.build(rooms);assert.deepEqual(result,buildToyTown(rooms,{certificate:false}));assert.equal(b.stats().certified,undefined);assert.equal(b.stats().replayed,b.stats().total);
+ const bad=[base,{...rooms[1],accents:[accents[0],accents[0]]}],before=b.stats();assert.throws(()=>b.build(bad),/overlap|enclose/);assert.deepEqual(b.stats(),before);
 });

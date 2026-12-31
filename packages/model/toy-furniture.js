@@ -1,4 +1,4 @@
-import {accentSpecs,roomFrame} from './toy-interior.js?v=0.9.13';
+import {accentSpecs,roomFrame} from './toy-interior.js?v=0.9.14';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.

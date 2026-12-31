@@ -1,10 +1,10 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.13';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.13';
-import {contactPlane,collar} from './curved-join.js?v=0.9.13';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.13';
-import {planInteriorAccent as planAccent} from './toy-interior.js?v=0.9.13';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.13';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.13';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.14';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.14';
+import {contactPlane,collar} from './curved-join.js?v=0.9.14';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.14';
+import {planInteriorAccent as planAccent} from './toy-interior.js?v=0.9.14';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.14';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.14';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -1082,8 +1082,45 @@ export function makeToyStressPlan(){
 function townResult(recipe,model){
  return Object.freeze({model,owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
 }
-export function buildToyTown(cells){
- const recipe=checkedTownRecipe(cells);let model=emptyDocument();
+// A sufficient global certificate: the exact existing broad phase rejects
+// every pair. Any joined hull is contained in its canonical world AABB,
+// so no possible insertion order or join state can contain a solid overlap.
+function allAabbsSeparated(pieces){
+ const ordered=pieces.map(p=>{const h=cachedHalfExtents(p);return {p,h,lo:p.position[0]-h[0],hi:p.position[0]+h[0]}}).sort((a,b)=>a.lo-b.lo);
+ let active=[];
+ for(const q of ordered){
+  // Retain an extra CONTACT_EPS gap to be conservative against arithmetic
+  // rounding. The final decision uses the identical broadOverlap predicate.
+  active=active.filter(p=>p.hi>=q.lo-CONTACT_EPS);
+  for(const p of active)if(broadOverlap(q.p,p.p,q.h))return false;
+  active.push(q);
+ }
+ return true;
+}
+function certifiedTownModel(recipe){
+ const pieces=[],art=new Map(),groups=[];
+ let groupsStarted=false;
+ for(const c of recipe.commands){
+  if(c.type==='add'&&!groupsStarted){
+   const id='p'+(pieces.length+1),p=validatedPiece({id,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0,art:c.art===undefined?EMPTY_ART:c.art});
+   requireAboveFloor(p);pieces.push(p);art.set(id,[]);
+  }else if(c.type==='draw-stroke'&&!groupsStarted){
+   if(!Array.isArray(c.segments)||c.segments.length<1||c.segments.length>MAX_ART_SEGMENTS)return null;
+   const budget={segments:0,samples:0};
+   for(const segment of c.segments){if(!art.has(segment.id))return null;art.get(segment.id).push(validatedArtSegment(segment,budget))}
+  }else if(c.type==='create-group'){
+   groupsStarted=true;groups.push({id:'g'+(groups.length+1),ids:c.ids});
+  }else return null;
+ }
+ if(!allAabbsSeparated(pieces))return null;
+ // All additions and paint charges are monotone, groups refer to existing
+ // IDs only, and the same complete document validator checks final IDs,
+ // budgets, shape records and group membership. No collision is skipped
+ // without the identical broad-phase rejection certificate above.
+ return buildDocument(pieces.map(p=>art.get(p.id).length?{...p,art:[...p.art,...art.get(p.id)]}:p),pieces.length+1,groups,groups.length+1);
+}
+export function buildToyTown(cells,{certificate=true}={}){
+ const recipe=checkedTownRecipe(cells),certified=certificate?certifiedTownModel(recipe):null;if(certified)return townResult(recipe,certified);let model=emptyDocument();
  for(const command of recipe.commands)model=applyCommand(model,command);
  return townResult(recipe,model);
 }
@@ -1091,13 +1128,17 @@ export function buildToyTown(cells){
 // deterministic recipe. An exact matching command prefix has the exact
 // same intermediate model. All changed commands replay normally, with
 // all ordinary validation; failures never overwrite the last good cache.
-export function createToyTownBuilder(){
+export function createToyTownBuilder({certificate=true}={}){
  const stride=32;
  let previousKeys=[],previousCheckpoints=[{index:0,model:emptyDocument()}],lastStats=Object.freeze({total:0,replayed:0});
  return Object.freeze({
   build(cells){
    const recipe=checkedTownRecipe(cells),keys=recipe.commands.map(c=>JSON.stringify(c));
    let prefix=0;while(prefix<keys.length&&prefix<previousKeys.length&&keys[prefix]===previousKeys[prefix])prefix++;
+   if(certificate&&!(prefix===keys.length&&prefix===previousKeys.length)){
+    const model=certifiedTownModel(recipe);
+    if(model){previousKeys=keys;previousCheckpoints=[{index:0,model:emptyDocument()},{index:keys.length,model}];lastStats=Object.freeze({total:keys.length,replayed:0,certified:true});return townResult(recipe,model)}
+   }
    let cp=previousCheckpoints.length-1;while(previousCheckpoints[cp].index>prefix)cp--;const checkpoint=previousCheckpoints[cp];
    let model=checkpoint.model;
    const checkpoints=previousCheckpoints.filter(c=>c.index<=checkpoint.index);
