@@ -1,15 +1,15 @@
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.7';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.8';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.7';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.7';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.8';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.8';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.7';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.8';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.7';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.7';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.7';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.8';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.8';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.8';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -527,10 +527,12 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
   if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
-  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count>DIRECT_LIMITS.maxRecords )return false;
+  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)){sh.rejectReason='floor-support';return false}
+  if(!validPoint(v.anchor)){sh.rejectReason='world-bound';return false}
+  if(s.budget.records-oldCount+count>DIRECT_LIMITS.maxRecords){sh.rejectReason='record-budget';return false}
   const contact=v.joints&&sh.jointControl?{}:null;
-  if(!s.canShape(v,original,null,contact)){if(contact?.kind)sh.worldContact=contact;return false}
-  if(!validateHouse(v))return false;
+  if(!s.canShape(v,original,null,contact)){if(contact?.kind)sh.worldContact=contact;sh.rejectReason=contact?.kind?'contact-'+contact.kind:'world-contact';return false}
+  const detail={};if(!validateHouse(v,detail)){sh.rejectReason=detail.reason??'geometry-invalid';if(shapeProbe&&detail.cached)shapeProbe.cachedRejects++;return false}
   if(v.link){const r=s.roadIds.get(v.link);if(!r||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
   // Shape never rewrites another owner or a path. Replaying the ordinary
@@ -545,19 +547,24 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   if(original.link){
    const r=s.roadIds.get(original.link),d=next.link===original.link&&entryExposed(next)?directDoor(next):null;
    if(!d||!r||dist(d.approach,directDoor(original).approach)>.025||closest(d.approach,r.a,r.b).distance>.65+EPS){
-    if(!dry)sh.anchorBlocked=true;return false
+    if(!dry)sh.anchorBlocked=true;sh.rejectReason='path-pin';return false
    }
   }
   const contact=next.joints&&stroke.shape.jointControl?{}:null,start=shapeProbe?measure():0,safe=shapeSafe(next,contact);
   if(!safe&&contact?.cells)sh.contact=contact.cells;
   if(shapeProbe){shapeProbe.selfChecks++;shapeProbe.selfMs+=measure()-start;if(!safe)shapeProbe.selfRejects++}
-  if(!safe||next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms||(next.cells!==original.cells&&(!connected(next.cells)||!next.cells.every(cellOK)))||!validPoint(next.anchor))return false;
+  if(!safe){sh.rejectReason='self-contact';return false}
+  if(next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms){sh.rejectReason='record-budget';return false}
+  if(next.cells!==original.cells&&(!connected(next.cells)||!next.cells.every(cellOK))){sh.rejectReason='local-layout';return false}
+  if(!validPoint(next.anchor)){sh.rejectReason='world-bound';return false}
   return acceptShape(next,dry)
  }
  function shapePreview(next,dry=false){
-  if(!shapeProbe)return shapePreviewCore(next,dry);
+  const sh=stroke.shape;sh.rejectReason=null;
+  if(!shapeProbe){const ok=shapePreviewCore(next,dry);if(!ok)sh.lastRejectReason=sh.rejectReason;return ok}
   const start=measure();shapeProbe.attempts++;if(dry)shapeProbe.dryChecks++;
-  const ok=shapePreviewCore(next,dry);shapeProbe.validationMs+=measure()-start;if(!ok)shapeProbe.rejected++;return ok
+  const ok=shapePreviewCore(next,dry);shapeProbe.validationMs+=measure()-start;
+  if(!ok){shapeProbe.rejected++;const reason=sh.rejectReason??'other';sh.lastRejectReason=reason;shapeProbe.rejectionReasons[reason]=(shapeProbe.rejectionReasons[reason]??0)+1}return ok
  }
  function pullStrip(p,edge){
   const a=edge.axis,b=1-a,sign=edge.sign,keys=new Set(p.cells.map(key)),boundary=edge.cell?.[a]??sign*Math.max(...p.cells.map(c=>c[a]*sign));
@@ -738,6 +745,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   const sign=Math.sign(n);let accepted=null;
   for(let v=n;;v-=sign){const next=make(v);if(next&&shapePreview(next)){accepted=v;break}if(v===0)break}
   if(accepted===null){sh.visual=null;return false}sh.acceptedHeight=accepted;
+  if(accepted!==n&&sh.lastRejectReason?.startsWith('geometry-'))lastOutcome='That floor exceeds the checked geometry envelope.';
   const level=top+accepted,current=plan.places[sh.index];
   let residual=clamp(requested-accepted*story,-threshold,threshold);
   if(residual>0){const next=make(accepted+1);if(!next||!shapePreview(next,true))residual=0}
@@ -1095,6 +1103,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   let accepted=null;
   for(let amount=n;;amount-=sg){if(sh.intent==='elastic'&&!p.joints?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
   if(accepted===null){sh.visual=null;return false}
+  if(accepted!==n&&sh.lastRejectReason?.startsWith('geometry-'))lastOutcome='That room cannot fit in the checked geometry.'; 
   if(sh.intent==='elastic'||sh.intent==='grow')sh.acceptedCount=accepted;
   const limit=CELL*(['elastic','grow'].includes(sh.intent)?.68:.49);let residual=clamp(requested-accepted*CELL-(sh.flexNormal??0),-limit,limit);
   // Positive elastic growth must lie within the next checked strip. Cache
@@ -1165,7 +1174,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,localGrip:validPoint(localGrip)?localGrip:null,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
-  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){const inputStep=dist(stroke.last,point);stroke.last=[...point];const sh=stroke.shape,beforeHouse=plan.places[sh.index];sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;sh.worldContact=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,obstacleGuides:0,contactSlides:0,worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay),afterHouse=plan.places[sh.index];
+  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){const inputStep=dist(stroke.last,point);stroke.last=[...point];const sh=stroke.shape,beforeHouse=plan.places[sh.index];sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;sh.worldContact=null;sh.lastRejectReason=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,obstacleGuides:0,contactSlides:0,cachedRejects:0,rejectionReasons:{},worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay),afterHouse=plan.places[sh.index];
   let sectionTravel=0,curveChange=0;
   if(afterHouse!==beforeHouse&&(sh.jointControl||shapeProbe)){
    const velocities=new Map(),nextCells=new Set(afterHouse.cells.map(key));

@@ -2,13 +2,13 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.16.7
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.16.8
 
 Use five brushes: **Building, Path, Garden, Sculpt and Erase**. Tap to place a building piece or add a supported floor on a roof. Draw paths and gardens directly under your finger. Buildings connect their actual doors to nearby paths, with stable roofs and architectural details.
 
 **Sculpt** lets you pull and push exposed edges to grow or retract rooms, bend connected buildings, or pull a roof upward to add storeys. A short hold arms bending explicitly. Unlinked buildings can move; a linked doorstep stays anchored until you deliberately tap Unlink, keeping the path. Grab an unlinked door to move and pin it. Erase removes pieces top-first, and Undo reverses the whole gesture.
 
-Zoom in on exterior details, or enable **See inside** to reveal real furnished interiors with a continuous cutaway lens. Use the optional floor arrows for a fixed floor, and zoom far out for a readable atlas of the actual town. Large interiors assemble in visible waves. The continuous world is 512 units across. Saved direct towns migrate in place, and the [editable example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town) is separate from your ordinary town. The [local profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?profile=1) records performance without uploading the town.
+Zoom in on exterior details, or enable **See inside** to reveal real furnished interiors with a continuous cutaway lens. Use the optional floor arrows for a fixed floor, and zoom far out for a readable atlas of the actual town. Large interiors assemble in visible waves. The continuous world is 512 units across. Town files lets you save a portable JSON backup and reopen a checked town, with Undo restoring the previous creation. Browser autosave is convenient but not a backup. Saved direct towns migrate in place, and the [editable example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town) is separate from your ordinary town. The [local profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?profile=1) records performance without uploading the town.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 

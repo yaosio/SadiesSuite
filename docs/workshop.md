@@ -14,6 +14,8 @@ A child should make a surprising, beautiful little world with almost no instruct
 
 The world is 512 × 512 units, with explicit resource and coordinate budgets. The ordinary 6,000-solid guardrail accommodates a fully furnished 400-room fixture without claiming unlimited size. The 2.5-unit room module is local to each house, not a world lattice. A curved or joined house remains real editable geometry; the renderer's brief spring motion is display-only.
 
+Town files offers a local JSON download and validated reopening, with the previous creation recoverable by Undo. Browser autosave is not the only copy. The optional profiler can copy the town separately, only by explicit action; performance reports never automatically include it.
+
 ## String lab (opt-in)
 
 `?string=1` enables an experimental alternative for unlinked long clay buildings. Each local joint follows its neighbors with distributed friction; the opposite end can slide rather than acting as an invisible hinge. Quick outward pulls still grow, while a held clay gesture pulls or curls the existing spine. Draw the free end around a circular path to coil it. Only a real path link pins an attachment. Existing closed loops slide as units in the lab; the ordinary tool remains available on the regular URL. Both modes use the same checked town and save format. Combine with `?string=1&profile=1` to compare performance.
