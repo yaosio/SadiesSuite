@@ -14,7 +14,7 @@ addStreet(5,-4,0x12340501,'azure');addStreet(-5,-4,0x12340701,'coral');
 for(const sign of [-1,1])for(let x=1;x<=3;x++)addRoad(sign*x,-4);
 // A larger villa opens onto a side lane and contains a real furnished
 // common room, bedroom and bathroom.
-const villa=planNewHome(Array.from({length:4},(_,i)=>({x:3+i%2,y:0,z:i>>1,color:'plum',style:'villa',kit:2,seed:0x7101122,house:'villa_square'})));
+const villa=planNewHome(Array.from({length:4},(_,i)=>({x:3+i%2,y:0,z:i>>1,color:'plum',style:'villa',kit:4,seed:0x7101122,house:'villa_square'})));
 cells.push(...villa);
 for(let x=1;x<=4;x++)addRoad(x,2);
 for(const [x,z,seed] of [[2,-1,3],[-2,0,2],[2,4,0],[-2,4,1]])if(!cells.some(c=>c.x===x&&c.z===z&&c.y===0))cells.push({x,y:0,z,color:'sage',seed,house:'park_'+x+'_'+z,kind:'garden',kit:4});

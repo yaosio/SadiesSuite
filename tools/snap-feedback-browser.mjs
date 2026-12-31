@@ -1,4 +1,4 @@
-// Focused actual phone touch regression for the 0.9.33 snap pulse.
+// Focused actual phone touch regression for the 0.9.34 snap pulse.
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -33,7 +33,7 @@ try{
   });
  },fixture);
  await page.goto(url+'/',{waitUntil:'load'});await page.waitForURL('**/apps/workshop/');
- assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.33$/);
+ assert.match(await page.locator('script[type=module]').getAttribute('src'),/v=0\.9\.34$/);
  assert.equal(await page.locator('.camera-cluster #camera-tools-toggle').count(),1);
  await page.locator('#camera-tools-toggle').click();
  const panel=await page.locator('#camera-advanced').boundingBox(),compass=await page.locator('.orientation').boundingBox(),fullscreen=await page.locator('#fullscreen').boundingBox();

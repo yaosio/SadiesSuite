@@ -210,3 +210,20 @@ test('new paving reaches actual doorsteps on all four faces without overlapping 
  }
  assert.throws(()=>buildToyTown([{...cell(),kit:3}]),/category or style/);
 });
+
+test('new cottage roof kit uses actual shared pyramid geometry and roof tile finish while legacy plans retain the wedge',()=>{
+ for(const seed of [0,32,64,96]){
+  const base={...cell(0,0,0,seed),style:'cottage'};
+  const legacy=buildToyTown([{...base,kit:2}]),next=buildToyTown([{...base,kit:4}]);
+  const roofs=t=>t.model.pieces.filter(p=>t.owners[p.id].part==='roof');
+  assert.ok(roofs(legacy).some(p=>p.shape==='wedge'));assert.ok(roofs(legacy).every(p=>p.material!=='tile'));
+  assert.ok(roofs(next).some(p=>p.shape===((seed>>>5)%2?'wedge':'pyramid')&&p.material==='tile'));
+  const other=t=>t.model.pieces.filter(p=>t.owners[p.id].part!=='roof').map(({id,...p})=>p);
+  assert.deepEqual(other(next),other(legacy));
+  const larger=buildToyTown([{...base,kit:4},{...base,x:1,kit:4}]);
+  assert.ok(roofs(larger).some(p=>p.shape==='wedge'&&p.material==='tile'));
+ }
+ for(const style of ['cottage','townhouse','villa'])for(const seed of [0,32,96]) {
+  assert.doesNotThrow(()=>buildToyTown([{...cell(0,0,0,seed),style,kit:4},{...cell(1),style:'townhouse',kit:2},{...cell(0,0,1),style,kit:4}]));
+ }
+});

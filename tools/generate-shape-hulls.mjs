@@ -25,9 +25,20 @@ function wedgeSeed(){
  geometry.translate(-center.x,-center.y,-center.z);geometry.scale(1/size.x,1/size.y,1/size.z);return geometry;
 }
 const shapes={block:blockSeed(),cylinder:latheSeed('cylinder'),sphere:new THREE.SphereGeometry(.5,24,16),wedge:wedgeSeed(),cone:latheSeed('cone'),dome:latheSeed('dome')};
+// A four-sided chamfered pyramid. Rings of identical octagonal shape
+// with concave half-width profile define a convex solid. No runtime
+// approximation: both rendering and collision use its canonical hull.
+function pyramidVertices(){
+ const rows=[[-.5,.43],[-.43,.5],[.46,.025],[.5,0]],out=[];
+ for(const [y,r] of rows)for(const x of [-1,1])for(const z of [-1,1]){
+  out.push([x*r,y,z*r*.88],[x*r*.88,y,z*r]);
+ }
+ return out;
+}
 const data={};for(const [name,g] of Object.entries(shapes)){
  const p=g.attributes.position;data[name]=Array.from({length:p.count},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)]);g.dispose();
 }
+data.pyramid=pyramidVertices();
 // Straight aligned block joins: extend the full rounded-rectangle
 // cross-section to a flush end plane. The resulting convex hull stays inside
 // the same normalized box and removes only the end bevel; the opposite end

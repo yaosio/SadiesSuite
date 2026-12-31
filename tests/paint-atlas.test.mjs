@@ -8,7 +8,7 @@ import {makePiece,surfaceProjection} from '../packages/model/index.js';
 test('paint atlas gives actual surface triangles separate directional islands without changing base UVs',()=>{
  const library=createPieceLibrary();
  try{
-  for(const shape of ['block','slab','cylinder','sphere','wedge','cone','dome']){
+  for(const shape of ['block','slab','cylinder','sphere','wedge','cone','dome','pyramid']){
    const mesh=library.meshFor({...makePiece(shape),position:[0,1,0]}),base=mesh.geometry,oldUV=base.attributes.uv.array.slice();
    const atlas=paintGeometryFrom(base),positions=atlas.attributes.position,uv=atlas.attributes.uv;
    const faces=new Set();
