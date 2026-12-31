@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.26';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.26';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.27';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.27';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.26';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.26';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.26';
-import {validatedAccents} from './toy-interior.js?v=0.9.26';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.26';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.26';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.27';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.27';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.27';
+import {validatedAccents} from './toy-interior.js?v=0.9.27';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.27';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.27';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -50,7 +50,7 @@ export function townRecipe(input){
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>12||Math.abs(c.z)>12||c.y<0||c.y>4||!COLORS.includes(c.color))throw Error('Invalid town room.');
   const kind=c.kind??'room',kit=c.kit??1;
   if(c.furnishSeed!==undefined&&(kind!=='room'||!Number.isSafeInteger(c.furnishSeed)||c.furnishSeed<0||c.furnishSeed>4294967295))throw Error('Invalid room furnishings.');
-  if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||(![1,2].includes(kit)&&!(kind==='path'&&kit===3)))throw Error('Invalid town category or style.');
+  if(!['room','garden','fence','path'].includes(kind)||(kind!=='room'&&c.y!==0)||(![1,2].includes(kit)&&!(['path','garden'].includes(kind)&&kit===3)))throw Error('Invalid town category or style.');
   const seed=c.seed??0,house=c.house??('r'+c.x+'_'+c.z+'_'+c.y);if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295||typeof house!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(house))throw Error('Invalid house variation.');const walls={};
   if(c.walls!==undefined){
    if(kind!=='room')throw Error('Only houses have walls.');
@@ -88,7 +88,7 @@ export function townRecipe(input){
  const roofs=[{color:'azure',material:'paint',tint:'#3f878c'},{color:'coral',material:'paint',tint:'#b75f50'},{color:'plum',material:'paint',tint:'#8973a3'},{color:'sage',material:'paint',tint:'#62936d'}];
  const trim={color:'wood',material:'timber',tint:'#b88d60'},glass={color:'azure',material:'paint',tint:'#82c6db'},door={color:'azure',material:'paint',tint:'#427982'};
  for(const c of cells){
-  if(c.kind==='garden'){gardenRecipe(c,add,TOWN_CELL);continue}
+  if(c.kind==='garden'){gardenRecipe(c,add,TOWN_CELL,paint);continue}
   if(c.kind==='fence'){fenceRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='fence',TOWN_CELL);continue}
   if(c.kind==='path'){
    const reachesDoor=(dx,dz)=>{
