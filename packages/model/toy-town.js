@@ -1,8 +1,8 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.8';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.8';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.9';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.9';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
