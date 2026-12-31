@@ -1,9 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.1';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.1';
-import {contactPlane,collar} from './curved-join.js?v=0.9.1';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.1';
-import {townRecipe} from './toy-town.js?v=0.9.1';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.1';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.2';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.2';
+import {contactPlane,collar} from './curved-join.js?v=0.9.2';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.2';
+import {townRecipe} from './toy-town.js?v=0.9.2';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.2';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -347,9 +347,11 @@ export function pieceContains(outer,inner){
 // The broad phase also makes ordinary axis-aligned flush contact exact and
 // inexpensive. The final decision for any overlapping broad bounds uses the
 // true convex rendered hulls, including all bevels and tilted shapes.
+function broadOverlap(a,b,ah=halfExtents(a)){
+ const bh=halfExtents(b);return !ah.some((h,i)=>h+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS);
+}
 export function piecesOverlap(a,b){
- const ah=halfExtents(a),bh=halfExtents(b);
- if(ah.some((h,i)=>h+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS))return false;
+ if(!broadOverlap(a,b))return false;
  return convexSolidOverlap(a,b,localAxes(a),localAxes(b));
 }
 // Derive flush same-finish joins from positions, never persist hidden mesh
@@ -621,8 +623,14 @@ function outsideJoin(pieces,ignored){
  if(Object.isFrozen(pieces))excludedJoinCache.set(pieces,result);return result;
 }
 function preventSolidOverlap(candidate,pieces,derivedState=null){
- const {outside,state}=derivedState?{outside:pieces,state:derivedState}:outsideJoin(pieces,candidate.id);
- for(const source of outside){
+ let state=derivedState;const half=halfExtents(candidate);
+ // Joins only alter hulls within the same world-aligned bounds. Reuse the
+ // exact broad rejection from piecesOverlap before deriving any joins.
+ // Derive over ALL outsiders on the first survivor, never a local subset.
+ for(const source of pieces){
+  if(!derivedState&&source.id===candidate.id)continue;
+  if(!broadOverlap(candidate,source,half))continue;
+  if(!state)state=outsideJoin(pieces,candidate.id).state;
   const other=joinGeometry(source,state);
   if(!piecesOverlap(candidate,other))continue;
   if(pieceContains(candidate,other)||pieceContains(other,candidate))throw Error('A piece cannot completely enclose another piece.');

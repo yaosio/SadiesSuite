@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makePiece,piecesOverlap,pieceSupport,localAxes,emptyDocument,applyCommand,loadDocument,createEditor,snapPlacement,assistPlacement,MAGNETIC_RANGE} from '../packages/model/index.js';
+import {makePiece,piecesOverlap,pieceSupport,localAxes,emptyDocument,applyCommand,loadDocument,createEditor,snapPlacement,assistPlacement,MAGNETIC_RANGE,deriveJoinState,joinGeometry} from '../packages/model/index.js';
 
 const shapes=['block','slab','sphere','cylinder','wedge'];
 const piece=(shape,size=[1,1,1],position=[0,0,0],rotation=0,tilt=0)=>({...makePiece(shape),shape,size,position,rotation,tilt});
@@ -88,4 +88,37 @@ test('ordinary exact flush reports real contact, stronger magnet captures nearby
  assert.ok(Math.abs(nearby.position[0]-nearby.ordinary[0])<=MAGNETIC_RANGE);
  const distant=assistPlacement(doc,moving,{id:'p1',point:[.75,1,.75],normal:[0,1,0]},true);
  assert.equal(distant.assisted,false);assert.equal(distant.contact,true);
+});
+
+test('lazy broad-phase rejection matches the full joined-geometry placement oracle',()=>{
+ let doc=emptyDocument();
+ for(const command of [
+  {shape:'block',size:[2,2,2],position:[0,1,0]},
+  {shape:'block',size:[2,2,2],position:[2,1,0]},
+  {shape:'slab',size:[2,.25,1],position:[0,2.125,0]},
+  {shape:'sphere',size:[1,1,1],position:[-3,.5,0]},
+  {shape:'cylinder',size:[1,2,1],position:[0,1,4]}
+ ])doc=applyCommand(doc,{type:'add',...command,color:'cream'});
+ const state=deriveJoinState(doc);
+ const joined=doc.pieces.map(p=>joinGeometry(p,state));
+ assert.ok(Object.keys(state.hulls).length+Object.values(state.masks).filter(Boolean).length>0);
+ let seed=20261230;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const probes=[];
+ for(let i=0;i<180;i++){
+  const q=piece(shapes[i%shapes.length],[.125+rand()*.9,.125+rand()*.9,.125+rand()*.9],[rand()*10-4,1+rand()*2,rand()*6-2],i%4,Math.floor(i/4)%4);
+  probes.push(q);
+ }
+ for(const x of [-1.50001,-1.5,-1.49999,1,3.49999,3.5,3.50001])probes.push(piece('block',[1,1,1],[x,1,0]));
+ for(const q of probes){
+  const expected=joined.some(p=>piecesOverlap(q,p));
+  if(expected)assert.throws(()=>applyCommand(doc,{type:'add',...q}),/overlap|enclose/);
+  else assert.doesNotThrow(()=>applyCommand(doc,{type:'add',...q}));
+ }
+ const moving=doc.pieces[2],outside=doc.pieces.filter(p=>p.id!==moving.id),outsideState=deriveJoinState(outside);
+ for(const position of [[10,2,10],[0,1,0],[0,2.125,0],[2,2.125,0],[-3,.6,0]]){
+  const candidate={...moving,position},expected=outside.some(p=>piecesOverlap(candidate,joinGeometry(p,outsideState)));
+  if(expected)assert.throws(()=>applyCommand(doc,{type:'move',id:moving.id,position}),/overlap|enclose/);
+  else assert.doesNotThrow(()=>applyCommand(doc,{type:'move',id:moving.id,position}));
+ }
 });

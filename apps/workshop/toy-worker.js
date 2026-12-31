@@ -1,7 +1,7 @@
 // Run the exact shared validated builder away from input/rendering.
-import {buildToyTown} from '../../packages/model/index.js?v=0.9.1';
+import {buildToyTown,deriveJoinState} from '../../packages/model/index.js?v=0.9.2';
 self.onmessage=({data})=>{
  const {id,cells}=data;
- try{self.postMessage({id,town:buildToyTown(cells)})}
+ try{const town=buildToyTown(cells);self.postMessage({id,town:{...town,joins:deriveJoinState(town.model)}})}
  catch(error){self.postMessage({id,error:error.message})}
 };

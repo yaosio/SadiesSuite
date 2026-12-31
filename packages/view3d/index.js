@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.1';
-import {createPieceLibrary} from './pieces.js?v=0.9.1';
-import {createSurfacePainter} from './surface-paint.js?v=0.9.1';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.9.2';
+import {createPieceLibrary} from './pieces.js?v=0.9.2';
+import {createSurfacePainter} from './surface-paint.js?v=0.9.2';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false}={}){
@@ -13,7 +13,7 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.06;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- const scene=new THREE.Scene();
+ const scene=new THREE.Scene();if(stableInputs)scene.matrixWorldAutoUpdate=false;
  scene.fog=new THREE.Fog(0xe5eaf0,30,110);
  const orthographic=new THREE.OrthographicCamera(-8,8,8,-8,.1,190);
  const perspective=new THREE.PerspectiveCamera(42,1,.1,190);
@@ -74,9 +74,9 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  const invalidGhostMaterial=new THREE.MeshBasicMaterial({color:0xda6167,transparent:true,opacity:.44,depthWrite:false});
  const ghosts=[];let activeCamera=orthographic,previous=null;
  const pointer=new THREE.Vector2(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
- function sync(snapshot,selected,ghost,guide){
+ function sync(snapshot,selected,ghost,guide,preparedJoins){
   if(previous!==snapshot){
-   const wanted=new Set(snapshot.pieces.map(p=>p.id)),{masks:joined,hulls,components}=deriveJoinState(snapshot),descriptors=new Map(snapshot.pieces.map(p=>[p.id,p])),materialKeys=new Set(),geometryKeys=new Set();let shadowChanged=false;
+   const wanted=new Set(snapshot.pieces.map(p=>p.id)),{masks:joined,hulls,components}=preparedJoins??deriveJoinState(snapshot),descriptors=new Map(snapshot.pieces.map(p=>[p.id,p])),materialKeys=new Set(),geometryKeys=new Set();let shadowChanged=false;
    for(const [id,m] of pieces)if(!wanted.has(id)){painter.remove(m);group.remove(m);pieces.delete(id);shadowChanged=true}
    for(const piece of snapshot.pieces){
     let m=pieces.get(piece.id);
@@ -252,8 +252,8 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  }
  let oldWidth=0,oldHeight=0;
  let lastSelected=null,lastGhost=null,lastGuide=null;
- function draw(state,snapshot,selected=null,ghost=null,guide=null){
-  if(snapshot&&(!stableInputs||previous!==snapshot||lastSelected!==selected||lastGhost!==ghost||lastGuide!==guide))sync(snapshot,selected,ghost,guide);
+ function draw(state,snapshot,selected=null,ghost=null,guide=null,preparedJoins=null){
+  if(snapshot&&(!stableInputs||previous!==snapshot||lastSelected!==selected||lastGhost!==ghost||lastGuide!==guide)){sync(snapshot,selected,ghost,guide,preparedJoins);if(stableInputs)scene.updateMatrixWorld(true)}
   lastSelected=selected;lastGhost=ghost;lastGuide=guide;
   const w=Math.max(1,Math.round(canvas.clientWidth)),h=Math.max(1,Math.round(canvas.clientHeight));
   if(w!==oldWidth||h!==oldHeight){renderer.setSize(w,h,false);oldWidth=w;oldHeight=h}

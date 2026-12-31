@@ -1,7 +1,7 @@
-import {buildToyTown,loadDocument,makePiece,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.1';
+import {buildToyTown,deriveJoinState,loadDocument,makePiece,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS} from '../../packages/model/index.js?v=0.9.2';
 import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.1';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.1';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.9.2';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.9.2';
 const $=id=>document.getElementById(id),canvas=$('town'),storage='sadies-toy-town-v1';
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
@@ -10,7 +10,7 @@ let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:ini
 const mobile=matchMedia('(pointer:coarse)').matches;
 const adapter=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true});
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
-function draw(){adapter.draw(view,town.model,selection?.id??null,ghost);lastDrawn=town.model}
+function draw(){adapter.draw(view,town.model,selection?.id??null,ghost,null,town.joins);lastDrawn=town.model}
 function refresh(){
  for(const m of ['build','reroll','erase','look'])$(m).setAttribute('aria-pressed',String(mode===m));
  $('undo').disabled=busy||!history.length;$('save').disabled=busy||!town.cells.length;
@@ -37,10 +37,10 @@ function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(town.cells)
 let worker=null,requestId=0,pending=null;
 function workerUnavailable(){
  worker?.terminate();worker=null;
- if(pending){const p=pending;pending=null;afterPaint(()=>{try{p.resolve(buildToyTown(p.cells))}catch(error){p.reject(error)}})}
+ if(pending){const p=pending;pending=null;afterPaint(()=>{try{const built=buildToyTown(p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.9.1',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.9.2',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}
