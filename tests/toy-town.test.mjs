@@ -87,12 +87,14 @@ test('new kit makes multiple window counts and preserves old layout data',()=>{
  assert.deepEqual([...counts].sort(),[1,2,3]);
  assert.equal(buildToyTown([cell()]).cells[0].kit,undefined);
 });
-test('32 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
- const cells=Array.from({length:32},(_,i)=>({...cell((i%8)-3,0,Math.floor(i/8)-1,i*17731),kind:i%3===1?'garden':i%3===2?'fence':undefined,kit:2,house:'h'+i}));
- const t=buildToyTown(cells);assert.equal(t.cells.length,32);assert.ok(t.model.pieces.length>220);
- const dense=Array.from({length:32},(_,i)=>({...cell(i%4,Math.floor(i/16),Math.floor(i/4)%4,16384+i*7),kit:2,house:'h'+i}));
- assert.equal(buildToyTown(dense).cells.length,32);
+test('64 mixed plots and dense multi-story houses reach the raised cap safely',()=>{
+ const cells=Array.from({length:64},(_,i)=>({...cell((i%8)-3,0,Math.floor(i/8)-3,i*17731),kind:['room','garden','fence','path'][i%4],kit:2,house:'h'+i}));
+ const t=buildToyTown(cells);assert.equal(t.cells.length,64);assert.ok(t.model.pieces.length>400);
+ const dense=Array.from({length:64},(_,i)=>({...cell(i%4,Math.floor(i/16),Math.floor(i/4)%4,16384+i*7),kit:2,house:'h'+i}));
+ assert.equal(buildToyTown(dense).cells.length,64);
  assert.throws(()=>buildToyTown([...cells,cell(10,0,10)]),/full/);
+ const veryDetailed=Array.from({length:64},(_,i)=>({...cell((i%8)*3-10,0,Math.floor(i/8)*3-10,16384),kit:2,house:'h'+i}));
+ assert.throws(()=>buildToyTown(veryDetailed),/very detailed/,'detail budgets still enforced without replay');
 });
 test('path stones connect on the common boundary and leave neighboring doors clear',()=>{
  const p=(x,z)=>({...cell(x,0,z,2),kind:'path',house:'p'+x+'_'+z});

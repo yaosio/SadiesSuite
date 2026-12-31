@@ -1010,7 +1010,15 @@ export function verticalMoveDelta(range,delta,snap=true,step=.125){
 // The same validated editor API used by ordinary Workshop pieces authors
 // every part of the smart town. It also produces a portable regular v3 model.
 export function buildToyTown(cells){
- const recipe=townRecipe(cells),editor=createEditor();
+ const recipe=townRecipe(cells);let pieces=0,segments=0,samples=0;
+ // The recipe only adds pieces/art/groups. Reject already-known budget
+ // overruns before replaying hundreds of commands; actual validation stays.
+ for(const cmd of recipe.commands){
+  if(cmd.type==='add')pieces++;
+  if(cmd.type==='draw-stroke')for(const stroke of cmd.segments){segments++;samples+=stroke.points.length}
+ }
+ if(pieces>maxPieces||segments>MAX_ART_SEGMENTS||samples>MAX_ART_SAMPLES)throw Error('This town is very detailed. Remove a few toys or save and start a new town.');
+ const editor=createEditor();
  for(const command of recipe.commands)editor.dispatch(command);
  return Object.freeze({model:editor.snapshot(),owners:Object.freeze(recipe.owners),cells:Object.freeze(recipe.cells)});
 }
