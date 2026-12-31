@@ -14,7 +14,10 @@
     "check:growth-overview": "node tools/growth-overview-browser.mjs",
     "check:growth-coarse": "node tools/growth-coarse-browser.mjs",
     "check:story-growth": "node tools/story-growth-browser.mjs",
-    "example:story-growth": "node tools/build-storybook-growth.mjs"
+    "example:story-growth": "node tools/build-storybook-growth.mjs",
+    "check:direct-town": "node tools/direct-town-browser.mjs",
+    "check:direct-scale": "node tools/direct-scale-browser.mjs",
+    "example:direct-town": "node tools/build-direct-town.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -1173,7 +1173,7 @@ export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.
 import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.10.4';
 import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom} from './floor-space.js?v=0.10.4';
 import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.10.4';
-export function furnishPlannedFloor(cells,target,seed,{purpose='home'}={}){
+export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=false}={}){
  if(!['home','cafe','school'].includes(purpose))throw Error('Invalid room furnishing purpose.');
  if(!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid floor.');
  if(!Number.isSafeInteger(seed)||seed<0||seed>4294967295)throw Error('Invalid furnishing seed.');
@@ -1182,7 +1182,7 @@ export function furnishPlannedFloor(cells,target,seed,{purpose='home'}={}){
  const assembly=houseAssembly(cells,selected),builder=createToyTownBuilder();
  let local=builder.build(assembly),rng=seed>>>0;
  const nextSeed=()=>rng=(Math.imul(rng,1664525)+1013904223)>>>0;
- const floor=structuralFloor(local.cells,selected),visited=new Set(),changed=new Map();
+ const floor=structuralFloor(local.cells,selected),visited=new Set(),changed=new Map();let commonIndex=0;
  for(const initial of floor){
   if(visited.has(key(initial)))continue;
   const room=logicalRoom(local.cells,initial),roomKeys=new Set(room.map(key));for(const k of roomKeys)visited.add(k);
@@ -1191,7 +1191,9 @@ export function furnishPlannedFloor(cells,target,seed,{purpose='home'}={}){
   const theme=themeFromSeed(nextSeed()),privateRoom=initial.roomUse==='bedroom',bathroom=initial.roomUse==='bathroom';
   // A small private bedroom needs a bed; a common area gets complementary
   // living/dining/kitchen uses. Larger rooms may accept a study as well.
-  const desired=purpose==='school'?['study','reading-nook','play-nook']:purpose==='cafe'?['kitchen','dining','living','reading-nook']:bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?(theme%2?['play-nook','study']:['study','play-nook']):[])]:['living','kitchen','dining',...(room.length>3?(theme%2?['play-nook','study']:['study','play-nook']):[]),'reading-nook'];
+  const commonOrder=spread&&!privateRoom&&!bathroom?commonIndex++:0;
+  const directCommon=commonOrder%3===0?['living','dining','kitchen','reading-nook']:commonOrder%3===1?['kitchen','dining','living','reading-nook']:['study','play-nook','living','reading-nook'];
+  const desired=purpose==='school'?['study','reading-nook','play-nook']:purpose==='cafe'?['kitchen','dining','living','reading-nook']:bathroom?['bathroom','washroom']:privateRoom?['bedroom',...(room.length>1?(theme%2?['play-nook','study']:['study','play-nook']):[])]:spread?directCommon:['living','kitchen','dining',...(room.length>3?(theme%2?['play-nook','study']:['study','play-nook']):[]),'reading-nook'];
   const maxGroups=bathroom?1:Math.min(privateRoom?2:4,room.length+1);let placed=0;
   // Sample actual room-cell centers. The shared planner finds continuous
   // positions near them, respecting furniture, doors and partition walls.
@@ -1199,7 +1201,12 @@ export function furnishPlannedFloor(cells,target,seed,{purpose='home'}={}){
    if(placed>=maxGroups)break;
    if(kind==='reading-nook'&&placed>0)continue;
    const s=nextSeed();let accepted=false;
-   for(const hint of room){
+   const hints=spread?[...room].sort((a,b)=>{
+    const distance=c=>{const occupied=local.cells.filter(k=>roomKeys.has(key(k))).flatMap(k=>(k.zones??[]).map(z=>[k.x*HOME_CELL+z.x,k.z*HOME_CELL+z.z]));return occupied.length?Math.min(...occupied.map(v=>Math.hypot(v[0]-c.x*HOME_CELL,v[1]-c.z*HOME_CELL))):0};
+    const count=c=>local.cells.find(v=>key(v)===key(c))?.zones?.length??0;
+    return count(a)-count(b)||distance(b)-distance(a)
+   }):room;
+   for(const hint of hints){
     const c=local.cells.find(v=>key(v)===key(hint));
     const zone=planZone(local,c,{point:[c.x*HOME_CELL,c.y*HOME_STORY+.16,c.z*HOME_CELL]},s,halfExtents,{kinds:[kind]});
     if(!zone)continue;
@@ -1280,3 +1287,32 @@ export function buildGrowthAssetDetails(place,{furnished=false}={}){
  return cache.get(key);
 }
 export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).model}
+
+// Player-directed continuous world. Its local house cells are the same
+// ordinary room recipe already used in Workshop and storybook growth.
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directPlacement,directRoomRect} from './direct-plan.js?v=0.12.0';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.12.0';
+import {subdivideDirectRooms} from './direct-room-layout.js?v=0.12.0';
+const directAssetModels=new Map(),directFurnishedModels=new Map();
+export const directAssetKey=p=>p.kind==='house'?JSON.stringify([p.style,p.color,p.variant,p.cells]):p.asset;
+export function buildDirectAssetDetails(p,{furnished=false}={}){
+ if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
+ const cache=furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
+ if(cache.has(key)){const old=cache.get(key);cache.delete(key);cache.set(key,old);return old}
+ const basic=planGrowthRooms(p.cells.map(([x,z])=>({x,y:0,z,kit:5,style:p.style,seed:[0,2,4,6,32,35][p.variant],color:p.color,house:'direct-house'})));
+ let cells=p.cells.length>6?subdivideDirectRooms(basic):basic,result;
+ // Extra partitions are a proposal, not an exception to the ordinary
+ // Workshop shape validator. If an unusual footprint cannot accept them,
+ // retain its original valid room plan.
+ try{result=buildToyTown(cells)}catch(e){if(cells===basic||!/overlap|enclose|budget|bounds|detailed/i.test(e.message))throw e;cells=basic;result=buildToyTown(cells)}
+ if(furnished){try{cells=furnishPlannedFloor(cells,cells[0],393+p.variant,{spread:true});result=buildToyTown(cells)}catch(e){if(!/No clear place to furnish/.test(e.message))throw e}}
+ const t=directTransform(p);
+ for(const piece of result.model.pieces){const h=halfExtents(piece);if(Math.abs(piece.position[0]-t.localCenter[0])+h[0]>t.half[0]+1e-6||Math.abs(piece.position[2]-t.localCenter[1])+h[2]>t.half[1]+1e-6||piece.position[1]+h[1]>t.height+1e-6)throw Error('Direct house exceeds its reserved envelope.')}
+ cache.set(key,result);if(cache.size>(furnished?32:128))cache.delete(cache.keys().next().value);return result;
+}
+export function buildDirectAsset(p){return buildDirectAssetDetails(p).model}
+function validDirectHouse(p){
+ try{buildDirectAsset(p);return true}catch(e){if(/overlap|enclose|budget|bounds|detailed|envelope|supported floor/i.test(e.message))return false;throw e}
+}
+export function loadDirectPlan(input){return loadDirectPlanInternal(input,validDirectHouse)}
+export function createDirectEditor(initial=emptyDirect()){return createDirectEditorInternal(initial,validDirectHouse)}

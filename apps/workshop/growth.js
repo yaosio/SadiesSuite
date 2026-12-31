@@ -62,6 +62,7 @@ async function start(){
  }
  canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
  canvas.addEventListener('wheel',e=>{e.preventDefault();view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015),range:'growth'});schedule()},{passive:false});
+ $('app-version').textContent=story?'v0.11.0':'v0.10.5';
  if(showcase)document.querySelector('.brand b').textContent='Storybook';
  if(story){$('welcome').querySelector('span').textContent='Brush your finger across the grass to discover a town.';$('hint').textContent='Brush to discover · Tap a house · Pinch'}
  $('undo').onclick=()=>{if(history.length){editor.replace(history.pop());persist();schedule()}};

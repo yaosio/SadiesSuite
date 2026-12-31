@@ -4,12 +4,11 @@
 
 ## Little Town: current prototype
 
-- One creative action: brush the grass to discover and refine a little world, not trace a road. An underlying seed-based continuous street scaffold and planned lots produce a coherent village center, branching blocks, residential areas and rural destinations. Newly revealed data alone is rendered.
-- Rebrush developed areas to improve visible neighborhood context: a reserved house may expand into a wing/family home without moving its entrance; a green site may become a park or orchard; homes can vary roof/color within a local palette. No budgets, management, zoning controls or other simulation chores. One undo per stroke.
-- Real continuous street geometry and arbitrary-yaw whole-house transforms, door approaches, connected paving and continuous lawn. No world tile grid. Room recipes may use connected local modules internally; this does not quantize world placement.
-- Tap a house to inspect the actual furnished cutaway, turn it in isometric and return to the same town. No first-person navigation in the toy. Two-finger pan/pinch preserves visible construction. Advanced Workshop and reusable assets remain independent.
-- Stable place identities, reserved maximum lot footprints and checked access are the basis for future richer local reflow or moving objects. Manual grab/move and terrain elevation are not implemented.
-- New storybook local saves are separate; the prior free-growth town and original legacy prototype remain accessible. See [storybook growth](decisions/storybook-growth.md).
+- Player chooses what and where. Three simple brushes (Building, Path, Garden) use the same tap/drag gesture. No hidden masterplan, unsolicited nearby houses, control-heavy CAD or city-management chores.
+- Ground building gestures start a house at the exact continuous anchor; a drag from a house extends its connected local room modules. The shared model creates appropriate rooms, actual interior doors, exterior walls and coherent roofing. Paths follow the brush and gardens get individual compatible details directly under the gesture. There is no world tile grid: each building has its own continuous anchor and orientation, aligned with its initial stroke or a nearby path.
+- A quick spring/wobble gives immediate construction feedback. Animation is a temporary render-only transform, never stored or allowed to alter collision rules. Reduced-motion preference disables it. Whole strokes are one undo.
+- Tap a house for its furnished cutaway. Two fingers pan/pinch without losing completed construction; turn, Home and undo remain familiar. The initial direct world is geographically 512 by 512 world units, with explicit safety budgets and chunk-local batched rendering.
+- Previous discovery and free-growth worlds use separate keys and links. Manual grab/move, upper-storey brushing, terrain elevation and more detailed object selection are future experiments, not features already shipped. See [direct brush](decisions/direct-brush.md).
 
 ## Advanced Workshop
 
@@ -19,7 +18,7 @@
 
 ## Priorities
 
-1. Make the growth interaction intuitive and the local/global arrangements believable. Test real gestures and inspect the actual scene.
+1. Make the direct brush intuitive, expressive and satisfying. Test real gestures and inspect the actual scene, not just technical counts.
 2. Improve asset variety, path/landscape transitions, and measurable local-update/render efficiency. Reuse components instead of adding bespoke combinations.
 3. Add intentional movement and neighborhood reflow, then the deeper storybook interior/zoom experience. Keep advanced authoring separate and avoid unrelated apps.
 

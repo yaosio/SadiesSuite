@@ -2,9 +2,9 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.11.0
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.12.0
 
-Brush the grass to discover a continuous storybook town. A hidden, seeded street-and-lot plan creates a village green, connected blocks, distinctive neighborhoods, real multiroom homes, gardens and orchards as the brush reaches them. Revisit developed places to refine and extend them with their visible neighborhood context. Tap a house to look inside; two fingers pan/pinch; Undo reverses a whole stroke. Try the [editable storybook showcase](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town), made from normal brush strokes. Old free-street towns and saves are preserved at [Free-growth prototype](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
+Choose one of three brushes (Building, Path, Garden) and tap or drag directly on the world. A building starts where you touch, extends when you brush from it, and gets real room partitions and roofs from the shared Workshop model. New objects spring and wobble into place, with no idle animation loop. Tap a house to explore its furnished cutaway; two fingers pan/pinch; Undo reverses a whole swipe. Try the [editable, brush-built example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town). The new continuous world is 512 units across. Separate previous saves remain available at [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
 
@@ -21,11 +21,12 @@ Brush the grass to discover a continuous storybook town. A hidden, seeded street
 
 - [Current design](docs/workshop.md), [architecture and checks](docs/architecture.md), [growth plan](docs/decisions/continuous-growth.md), [art style](docs/art-style.md), [idea box](docs/idea-box.md).
 - [Benchmarks](docs/benchmarks/) (historical and local measurements distinguished). [Cloud saving](docs/decisions/firebase-cloud-save.md) applies to Advanced Workshop.
-- `npm run check:story-growth`: actual default brush, repaint, interiors and touch interaction.
+- `npm run check:direct-town`: actual default building/path/garden brushes, animated growth, tap interiors, touch navigation, undo and reload. `npm run check:direct-scale`: larger world, portrait fit, cache and chunk-local updates.
+- `npm run check:story-growth`: preserved storybook brush, repaint, interiors and touch interaction.
 - `npm ci && npm run check`: fast checked model, asset catalog and architecture.
 - `npm run serve`: local static server at port 8000. Three.js is bundled locally.
 - `npm run check:growth`: preserved free-growth desktop/touch regression; `npm run check:growth-scale`: isolated large-town portrait fit and render diagnostics; `npm run check:growth-overview`: direct/cache navigation, visual comparison and edit invalidation; `npm run check:growth-coarse`: live batching equivalence and append/undo. `npm run check:browser`: legacy and advanced browser checks. Set CHROMIUM_PATH to an installed Chromium or use `npx playwright-core install chromium`.
-- `npm run example:story-growth`: regenerates the editable storybook fixture from recorded strokes.
+- `npm run example:direct-town`: regenerates the direct world from recorded brush gestures. `npm run example:story-growth`: historical storybook fixture.
 - `npm run assets:build` after editing independent catalog JSON. CI rejects stale generated data.
 
 No Map Editor, Activity Editor or Clubhouse game has been started in this repository. The original Sadie's Clubhouse repository is untouched.
