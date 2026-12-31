@@ -1,4 +1,4 @@
-import {accentSpecs,roomFrame} from './toy-interior.js?v=0.9.14';
+import {accentSpecs,roomFrame,floorAccentSupported} from './toy-interior.js?v=0.9.15';
 // Miniature furniture compositions. A room's entrance determines which way
 // the furnishings face. All pieces fit within its real hollow cell and leave
 // the doorway zone clear; the ordinary model still checks every solid.
@@ -69,11 +69,18 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
   }
  }
  for(const [i,a] of (c.accents??[]).entries()){
+  if(a.anchor==='floor-space')continue;
   const spec=accentSpecs[a.kind],parent=a.anchor==='floor'?{size:[2.18,.16,2.18],x:0,y:-.08,z:0}:anchors.get(a.anchor);
   if(!parent)throw Error('This decoration needs its original furniture.');
   const [hx,hz]=spec.foot.map(n=>n/2),base=parent.y+parent.size[1]/2;
   if(Math.abs(a.x-parent.x)+hx>parent.size[0]/2+1e-6||Math.abs(a.z-parent.z)+hz>parent.size[2]/2+1e-6)throw Error('Decoration does not fit on its support.');
   if(a.anchor==='floor'&&entrance&&a.x+hx>-.45&&a.x-hx<.45&&a.z+hz>.40)throw Error('Leave a clear doorway.');
+  emitAccent(a,i,base,p,paint);
+ }
+
+}
+
+function emitAccent(a,i,base,p,paint){
   const accent=(name,shape,size,y,finish)=>p('accent-'+i+'-'+name,shape,size,a.x,base+y,a.z,finish),hue=fabrics[a.seed%fabrics.length];
   if(a.kind==='plant'){
    accent('pot','cylinder',[.26,.22,.26],.11,coral);
@@ -89,6 +96,16 @@ export function furnitureRecipe(c,entrance,add,paint,cellSize,story,floorHeight)
    paint(book,3,[[120,160],[900,160],[900,860],[120,860],[120,160]],'#efe3c8',32);
    paint(book,3,[[270,410],[750,410]],'#efe3c8',45);
   }else if(a.kind==='cushion')accent('cushion','block',[.28,.15,.25],.075,hue);
- }
+}
 
+// Floor-space accents are anchored to the contiguous storey, not an
+// individual doorway or decorative cell. Their world-axis offset is
+// preserved when adding rooms or moving the whole building.
+export function floorAccentsRecipe(c,cells,add,paint,cellSize,story,floorHeight){
+ const p=(part,shape,size,x,y,z,finish)=>add(c,'furniture-floor-'+part,shape,size,[c.x*cellSize+x,c.y*story+floorHeight+y,c.z*cellSize+z],finish,null,0);
+ for(const [i,a] of (c.accents??[]).entries()){
+  if(a.anchor!=='floor-space')continue;
+  if(!floorAccentSupported(cells,c,a))throw Error('Decoration needs a clear supported floor.');
+  emitAccent(a,i,0,p,paint);
+ }
 }

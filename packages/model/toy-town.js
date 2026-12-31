@@ -1,9 +1,9 @@
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {validatedAccents} from './toy-interior.js?v=0.9.14';
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.14';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.14';
+import {validatedAccents} from './toy-interior.js?v=0.9.15';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.15';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.15';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -126,6 +126,7 @@ export function townRecipe(input){
    }
   }
   if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
+  if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T);
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.

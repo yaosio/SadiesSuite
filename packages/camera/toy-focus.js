@@ -18,7 +18,7 @@ export function centralRoom(cells,view,previous=null,{cellSize=2.5,story=2,enter
 // Orthographic broad-phase in screen right/up and camera-facing depth.
 // Ignore unrelated objects unless their bounds intersect the selected room's
 // actual viewing window and are in front of its center.
-export function foregroundOccluders(pieces,owners,focus,view,halfExtents,{cellSize=2.5,story=2}={}){
+export function foregroundOccluders(pieces,owners,focus,view,halfExtents,{cellSize=2.5,story=2,protectedCells=null}={}){
  if(!focus)return [];
  const center=[focus.x*cellSize,focus.y*story+.8,focus.z*cellSize],s=Math.sin(view.yaw),c=Math.cos(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch);
  const right=[c,0,-s],up=[-s*sp,cp,-c*sp],depth=[s*cp,sp,c*cp],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -27,10 +27,21 @@ export function foregroundOccluders(pieces,owners,focus,view,halfExtents,{cellSi
  const ids=[];
  for(const p of pieces){
   const o=owners[p.id];if(!o||o.kind)continue;
-  if(o.x===focus.x&&o.z===focus.z&&o.y===focus.y)continue;
+  if(o.x===focus.x&&o.z===focus.z&&o.y===focus.y||protectedCells?.has([o.x,o.y,o.z].join(',')))continue;
   const h=halfExtents(p);
   if(local(p,depth)+range(h,depth)<.1)continue;
   if(Math.abs(local(p,right))<=range(h,right)+.65&&Math.abs(local(p,up))<=range(h,up)+.7)ids.push(p.id);
  }
  return ids;
+}
+
+// Fit the entire connected floor at the current isometric angle; small
+// rooms retain the normal close-up scale, long rooms can be viewed whole.
+export function floorFrame(rooms,view,aspect,{cellSize=2.5,story=2}={}){
+ if(!rooms.length)return null;
+ const xs=rooms.map(c=>c.x*cellSize),zs=rooms.map(c=>c.z*cellSize),x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2,height=rooms[0].y*story+.8;
+ const yaw=view.yaw,pitch=view.pitch,s=Math.sin(yaw),c=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+ let w=0,h=0;for(const room of rooms)for(const dx of [-cellSize/2,cellSize/2])for(const dz of [-cellSize/2,cellSize/2])for(const dy of [-.8,story-.8]){const a=room.x*cellSize+dx-x,b=room.z*cellSize+dz-z;w=Math.max(w,Math.abs(a*c-b*s));h=Math.max(h,Math.abs(-a*s*sp+dy*cp-b*c*sp))}
+ const need=Math.max((2*w+.8)/aspect,2*h+1.0),zoom=Math.max(.15,Math.min(2.7,13*Math.max(1,1.05/aspect)/need));
+ return {x,z,height,zoom};
 }
