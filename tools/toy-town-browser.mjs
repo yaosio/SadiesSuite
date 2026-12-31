@@ -109,7 +109,7 @@ try{
  await pinch(10,130);await pinch(10,130);
  await large.waitForFunction(()=>Number(document.querySelector('#town').dataset.realizedPieces)<Number(document.querySelector('#town').dataset.totalPieces)*.4);
  assert.equal(await large.evaluate(()=>JSON.parse(localStorage.getItem('sadies-toy-town-v1')).length),128);await large.close();
- const stress=await page.context().newPage();stress.on('pageerror',e=>errors.push(e.message));
+ const stress=page;
  const normalBefore=await save();await stress.goto(url+'toy.html?test=1',{waitUntil:'load'});
  assert.equal(await stress.locator('#brand-name').textContent(),'Test Town');await stress.locator('#fill-test').click();
  await stress.waitForFunction(()=>document.querySelector('#town').dataset.totalPieces==='3000'&&document.querySelector('#town').getAttribute('aria-busy')==='false',null,{timeout:90000});
