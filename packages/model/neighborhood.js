@@ -1,8 +1,8 @@
 // One modest street composition, using the same house/path/garden recipes.
 // Building is bounded, deterministic, and never replaces existing plots.
-import {planNewHome} from './room-layout.js?v=0.9.36';
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.36';
-import {MAX_TOWN_CELLS} from './toy-town.js?v=0.9.36';
+import {planNewHome} from './room-layout.js?v=0.9.37';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.37';
+import {MAX_TOWN_CELLS} from './toy-town.js?v=0.9.37';
 const key=c=>[c.x,c.y,c.z].join(',');
 const colors=['cream','coral','sage','azure','plum','ochre'];
 const companion={cream:'sage',coral:'cream',sage:'cream',azure:'cream',plum:'cream',ochre:'cream'};
@@ -18,7 +18,7 @@ export function planToyNeighborhood(cells,anchor,seed,color){
   for(const z of [-1,0,1])additions.push({...at(0,z),color:'cream',seed,house:houseId+'_p'+(z+1),kind:'path',kit:4});
   for(const [i,side] of [-1,1].entries()){
    const style=HOUSE_STYLES[((seed>>>8)+i)%HOUSE_STYLES.length],s=(seed+Math.imul(i+1,7919))>>>0,paint=i?companion[color]:color;
-   const room={...at(side,0),color:paint,seed:s,house:houseId+'_h'+i,kit:4,style};
+   const room={...at(side,0),color:paint,seed:s,house:houseId+'_h'+i,kit:5,style};
    const plan=planNewHome(style==='townhouse'?[room,{...room,y:1}]:[room]);
    const [dx,dz]=rotate(-side,0,turn),entry=dx?'0:'+dx:'2:'+dz;
    plan.find(c=>c.y===0).entry=entry;

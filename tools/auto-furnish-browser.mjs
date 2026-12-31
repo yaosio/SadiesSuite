@@ -14,7 +14,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 
 try{
  const {planNewHome}=await import('../packages/model/index.js');
- const cells=planNewHome(Array.from({length:4},(_,i)=>({x:i%2,y:0,z:Math.floor(i/2),color:'cream',seed:1,house:'home-demo',style:'villa',kit:2})));
+ const cells=planNewHome(Array.from({length:4},(_,i)=>({x:i%2,y:0,z:Math.floor(i/2),color:'cream',seed:1,house:'home-demo',style:'villa',kit:5})));
  const page=await browser.newPage({viewport:{width:800,height:650},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(cells=>localStorage.setItem('sadies-toy-town-v1',JSON.stringify(cells)),cells);
  await page.goto(url+'toy.html',{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').getAttribute('aria-busy')==='false'&&document.querySelector('#town').getAttribute('aria-label')==='Toy town, 4 rooms');

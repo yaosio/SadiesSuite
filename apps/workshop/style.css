@@ -301,4 +301,4 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 
 .texture.grass{background-image:url('../../content/materials/grass.jpg');background-color:#93b87d}.texture.paving{background-image:url('../../content/materials/paving.jpg');background-color:#b7aaa0}
 
-.texture.tile{background-image:url('../../content/materials/tile.jpg');background-color:#c88675}
+.texture.tile{background-image:url('../../content/materials/tile.jpg');background-color:#c88675}.texture.mosaic{background-image:url('../../content/materials/mosaic.jpg');background-color:#b9dce4}
