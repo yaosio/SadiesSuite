@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js?v=0.12.1';
-import {buildDirectAssetDetails,directAssetKey,directPlacement,directLocal,directTop,directLevels,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.12.3';
+import {buildDirectAssetDetails,directAssetKey,directPlacement,directLocal,directTop,directLevels,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.12.4';
 import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.10.4';
 import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
@@ -127,17 +127,15 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function focusCandidate(view,plan,hint,level){
   if(view.zoom<=1.65)return null;
   const point=hint??view.target;
-  let best=null,score=Infinity;
+  let best=null,bestCell=null,score=Infinity;
   for(const p of plan.places){
    if(p.kind!=='house')continue;
-   const local=directLocal(p,point),d=Math.min(...p.cells.map(([x,z])=>Math.hypot(local[0]-x*DIRECT_LIMITS.room,local[1]-z*DIRECT_LIMITS.room)));
-   if(d>2.15)continue;
-   if(d<score){score=d;best=p}
+   const local=directLocal(p,point);for(const cell of p.cells){const d=Math.hypot(local[0]-cell[0]*DIRECT_LIMITS.room,local[1]-cell[1]*DIRECT_LIMITS.room);if(d>2.7)continue;if(d<score){score=d;best=p;bestCell=cell}}
   }
   // If a zoom anchor lies on empty grass, a house actually centered in
   // the camera still deserves the normal interior reveal.
   if(!best&&hint)return focusCandidate(view,plan,null,level);
-  return best?{p:best,level:Math.max(0,Math.min(directLevels(best)-1,level??directLevels(best)-1)),alpha:smooth((view.zoom-1.65)/1.55)}:null;
+  return best?{p:best,level:Math.max(0,Math.min(directLevels(best)-1,level??directTop(best,bestCell))),alpha:smooth((view.zoom-1.65)/1.55)}:null;
  }
  function openFocus(o,now,level){
   if(o.animation)return null;
@@ -224,7 +222,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    const real=hit.point.clone().applyMatrix4(transform),d=real.distanceTo(ray.ray.origin);if(d>=nearest)continue;
    if(p.kind==='garden'){best={place:p,point:p.anchor};nearest=d;continue}
    const meta=hit.object.userData.directPieceOwner,cell=meta?[meta.x,meta.z]:p.cells.reduce((a,b)=>Math.hypot(hit.point.x-a[0]*room,hit.point.z-a[1]*room)<Math.hypot(hit.point.x-b[0]*room,hit.point.z-b[1]*room)?a:b);
-   const level=directTop(p,cell);best={place:p,point:[real.x,real.z],cell,level,roof:meta?.part==='roof'&&meta.y===level};nearest=d;
+   const level=directTop(p,cell);best={place:p,point:[real.x,real.z],cell,level,face:meta?.face??null,roof:meta?.part==='roof'&&meta.y===level};nearest=d;
   }return best
  }
  const pickHouseHit=(x,y,p)=>pickPlaceHit(x,y,p);

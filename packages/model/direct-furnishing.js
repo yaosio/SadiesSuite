@@ -1,7 +1,7 @@
 // A room program, a real wall, and clear access are more important than
 // maximizing the number of individual items. Used only by direct town.
 import {floorSpace,footprintOnFloor} from './floor-space.js?v=0.10.4';
-import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.12.3';
+import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.12.4';
 const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
@@ -64,7 +64,11 @@ function candidates(space,kind,seed,existing){
  const b=zoneBlueprint(kind,seed,CURRENT_ZONE_VERSION),c=space.rooms[0],out=[],seen=new Set(),dining=kind==='dining';
  const push=(x,z,turn)=>{
   const v={kind,seed,version:CURRENT_ZONE_VERSION,turn,x:round(x-c.x*CELL),z:round(z-c.z*CELL)},g=rectangle(c,v),k=[v.x,v.z,turn].join(',');
-  if(seen.has(k)||existing.some(o=>overlaps(o,g))||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
+  if(seen.has(k)||existing.some(o=>overlaps(o,g))||blockers(g.cell,g.zone).some(o=>space.doors.some(([a,b,c,d])=>o.x+o.hx>a-.10&&o.x-o.hx<b+.10&&o.z+o.hz>c-.10&&o.z-o.hz<d+.10))||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
+  if(kind==='bathroom-wall'){
+   const sideTurn=(turn+1)%4,sideWall=turn===0?g.x-g.hx-GAP:turn===1?g.z+g.hz+GAP:turn===2?g.x+g.hx+GAP:g.z-g.hz-GAP,center=sideTurn%2?g.z:g.x,span=sideTurn%2?g.hz:g.hx;
+   if(!isWall(space,sideTurn,sideWall,center,span))return;
+  }
   const doorDistance=space.doors.length?Math.min(...space.doors.map(([a,b,d,e])=>Math.hypot(x-(a+b)/2,z-(d+e)/2))):2;
   const sep=existing.length?Math.min(...existing.map(o=>Math.hypot(o.x-x,o.z-z))):0;
   const score=doorDistance*.55+Math.min(sep,3)*.35+(dining?-.5*Math.hypot(x-c.x*CELL,z-c.z*CELL):0);
@@ -92,15 +96,15 @@ export function furnishDirectRooms(cells,seed,theme,build){
  let local=cells.map(c=>({...c,decorTheme:theme})),common=0;const commonCount=rooms.filter(r=>r.initial.y===0&&r.initial.roomUse==='common').length,used=new Set();
  for(const {initial,space} of rooms){
   if(!space.rooms.length)continue;
-  const grid=navigationGrid(space),area=space.rects.reduce((n,[a,b,c,d])=>n+(b-a)*(d-c),0),privateRoom=initial.roomUse==='bedroom',bath=initial.roomUse==='bathroom';
+  const grid=navigationGrid(space),area=space.rects.reduce((n,[a,b,c,d])=>n+(b-a)*(d-c),0),privateRoom=initial.roomUse==='bedroom',bath=initial.roomUse==='bathroom',kitchen=initial.roomUse==='kitchen';
   let programs;
-  if(bath)programs=[['bathroom','washroom']];
-  else if(privateRoom)programs=[['bedroom','bedroom-compact'],...(area>8?[['study','reading-nook']]:[])];
+  if(bath)programs=[['bathroom-wall','washroom-wall']];
+  else if(kitchen)programs=[['kitchen','kitchenette'],...(area>7?[['dining']]:[])];
+  else if(privateRoom)programs=[['bedroom','bedroom-compact','bedroom-simple'],...(area>8?[['study','reading-nook']]:[])];
   else {
    const index=common++;
    if(initial.y>0)programs=[['study','reading-nook','play-nook'],...(area>8?[['living','living-compact']]:[])];
-   else if(index===0)programs=[area<7?['living-compact','living','reading-nook']:['living','living-compact','reading-nook'],...(commonCount===1&&area>3.8?[area<8?['kitchenette']:['kitchen','kitchenette']]:[]),...(commonCount===1&&area>9?[['dining']]:[])];
-   else if(!used.has('kitchen'))programs=[['kitchen','kitchenette'],...(area>7?[['dining']]:[])];
+   else if(index===0)programs=[area<7?['living-compact','living','reading-nook']:['living','living-compact','reading-nook'],...(area>11?[['dining']]:[])];
    else programs=[...(!used.has('dining')?[['dining']]:[]),['study','reading-nook','play-nook']];
   }
   const groups=[];

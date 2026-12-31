@@ -6,7 +6,7 @@ import {furnitureRecipe} from './toy-furniture.js?v=0.10.4';
 import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 import {nearestClearPoint} from './toy-interior.js?v=0.10.4';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
-export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact']);
+export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact','washroom-wall','bathroom-wall','bedroom-simple']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 // An omitted version is the original saved recipe. New placements carry
@@ -26,7 +26,21 @@ export function zoneBlueprint(kind,seed,version=1){
   // scattered substitutes: each has a back wall and usable front.
   const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'fabric'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},glaze={color:'cream',material:'ceramic',tint:'#f5e6ce'},finishes={wood,light,hue,metal,glaze};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-  if(kind==='living-compact'){
+  if(kind==='washroom-wall'||kind==='bathroom-wall'){
+   // The tank and sink backs align to the same wall. The larger bath
+   // adds a perpendicular tub and must occupy a genuine room corner.
+   const bathroom=kind==='bathroom-wall';
+   if(bathroom){
+    const emitTurned=(kind,x,z,turn)=>{const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
+     emitHousehold(kind,[0,0,0],(part,shape,size,a,y,b,finish)=>add(room,part,shape,size,[x+a*cos+b*sin,y,z-a*sin+b*cos],finish,null,turn),paint,finishes)};
+    emitTurned('bathtub',.41,.75,1);emitHousehold('toilet',[1.15,0,.5],p,paint,finishes);
+    emitHousehold('compact-sink',[1.75,0,.16],p,paint,finishes);emitHousehold('bath-mat',[1.3,0,1.35],p,paint,{...finishes,textile:hue});
+   }else{
+    emitHousehold('toilet',[-.4,0,.5],p,paint,finishes);emitHousehold('compact-sink',[.4,0,.16],p,paint,finishes);
+    emitHousehold('bath-mat',[.4,0,.65],p,paint,{...finishes,textile:hue});
+   }
+  }else if(kind==='bedroom-simple'){emitHousehold('bed',[0,0,0],p,paint,finishes);
+  }else if(kind==='living-compact'){
    emitHousehold('sofa',[-.20,0,0],p,paint,finishes);
    const table=emitHousehold('nightstand',[.72,0,-.10],p,paint,finishes);emitHousehold('cup',assetOnSurface('cup',table.top),p,paint,{...finishes,hue:{...hue,material:'ceramic'}});
   }else if(kind==='bedroom-compact'){
