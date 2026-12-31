@@ -1,9 +1,9 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.9';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.9';
-import {contactPlane,collar} from './curved-join.js?v=0.9.9';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.9';
-import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.9';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.9';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.9.10';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.9.10';
+import {contactPlane,collar} from './curved-join.js?v=0.9.10';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.9.10';
+import {townRecipe,MAX_TOWN_CELLS} from './toy-town.js?v=0.9.10';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.9.10';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -28,7 +28,7 @@ const validId=id=>typeof id==='string'&&/^p[1-9][0-9]*$/.test(id);
 // limits keep art replay and portable/cloud snapshots bounded.
 export const MAX_ART_SAMPLES=24000,MAX_ART_SEGMENTS=2400,MAX_ART_POINTS_PER_SEGMENT=2048;
 export const ART_COORD_MAX=1024,ART_WIDTH_MAX=256;
-const EMPTY_ART=Object.freeze([]),knownSegments=new WeakMap(),knownArtwork=new WeakMap(),knownPieces=new WeakMap();
+const EMPTY_ART=Object.freeze([]),knownSegments=new WeakMap(),knownArtwork=new WeakMap(),knownPieces=new WeakMap(),knownDocuments=new WeakMap();
 function chargeArt(budget,count){
  budget.segments+=count.segments;budget.samples+=count.samples;
  if(budget.segments>MAX_ART_SEGMENTS||budget.samples>MAX_ART_SAMPLES)throw Error('Surface painting limit reached. Clear some artwork first.');
@@ -95,12 +95,18 @@ function validatedGroups(groups,nextGroupId,pieceIds){
   return Object.freeze({id:group.id,ids:Object.freeze([...group.ids])});
  }));
 }
+// The only entry to this private canonical identity cache is validated
+// construction below or an invariant-preserving edit from a known document.
+function canonicalDocument(pieces,nextId,groups,nextGroupId,budget){
+ const result=Object.freeze({version:3,nextId,nextGroupId,pieces:Object.freeze(pieces),groups});
+ knownDocuments.set(result,{segments:budget.segments,samples:budget.samples});return result;
+}
 function buildDocument(pieces,nextId,groups=[],nextGroupId=1){
  if(!Number.isSafeInteger(nextId)||nextId<1||!Array.isArray(pieces)||pieces.length>maxPieces)throw Error('Invalid document');
  const budget={segments:0,samples:0};
  const valid=pieces.map(p=>validatedPiece(p,budget)),ids=new Set(valid.map(p=>p.id));
  if(ids.size!==valid.length||valid.some(p=>Number(p.id.slice(1))>=nextId))throw Error('Duplicate or invalid piece ID');
- return Object.freeze({version:3,nextId,nextGroupId,pieces:Object.freeze(valid),groups:validatedGroups(groups,nextGroupId,ids)});
+ return canonicalDocument(valid,nextId,validatedGroups(groups,nextGroupId,ids),nextGroupId,budget);
 }
 export function emptyDocument(){return buildDocument([],1)}
 export function loadDocument(input){
@@ -206,6 +212,14 @@ export function applyCommand(doc,c){
  if(c.type==='add'){
   const p=validatedPiece({id:'p'+doc.nextId,...makePiece(c.shape,c.color,c.material,c.tint),position:c.position,size:c.size??SHAPES[c.shape],rotation:c.rotation??0,tilt:c.tilt??0,art:c.art===undefined?EMPTY_ART:c.art});
   requireAboveFloor(p);preventSolidOverlap(p,ps);
+  const prior=knownDocuments.get(doc);
+  if(prior){
+   // Existing IDs are strictly below nextId. Appending exactly that ID
+   // cannot duplicate a piece or invalidate any existing group membership.
+   if(ps.length>=maxPieces||!Number.isSafeInteger(doc.nextId+1))throw Error('Invalid document');
+   const budget={...prior};chargeArt(budget,knownPieces.get(p));
+   return canonicalDocument([...ps,p],doc.nextId+1,groups,doc.nextGroupId,budget);
+  }
   return rebuild([...ps,p],doc.nextId+1);
  }
  if(c.type==='paint-many'){
@@ -225,6 +239,19 @@ export function applyCommand(doc,c){
   }
   // A single command commits all islands/objects traversed by the gesture.
   // buildDocument validates the entire combined art budget before returning.
+  const prior=knownDocuments.get(doc);
+  if(prior){
+   const budget={...prior};
+   const edited=ps.map(p=>{
+    if(!additions.has(p.id))return p;
+    const old=knownPieces.get(p);budget.segments-=old.segments;budget.samples-=old.samples;
+    // All changed records keep their IDs, and adding segments is monotone
+    // in both budget counts. The final total is precisely the old total plus
+    // the new gesture, without charging every untouched piece again.
+    return validatedPiece({...p,art:[...p.art,...additions.get(p.id)]},budget);
+   });
+   return canonicalDocument(edited,doc.nextId,groups,doc.nextGroupId,budget);
+  }
   return rebuild(ps.map(p=>additions.has(p.id)?{...p,art:[...p.art,...additions.get(p.id)]}:p));
  }
  const at=ps.findIndex(p=>p.id===c.id);if(at<0)throw Error('Unknown piece');
@@ -356,8 +383,16 @@ export function pieceContains(outer,inner){
 // The broad phase also makes ordinary axis-aligned flush contact exact and
 // inexpensive. The final decision for any overlapping broad bounds uses the
 // true convex rendered hulls, including all bevels and tilted shapes.
-function broadOverlap(a,b,ah=halfExtents(a)){
- const bh=halfExtents(b);return !ah.some((h,i)=>h+bh[i]-Math.abs(a.position[i]-b.position[i])<=CONTACT_EPS);
+function cachedHalfExtents(piece){
+ const known=knownPieces.get(piece);
+ if(!known)return halfExtents(piece);
+ return known.half??=(Object.freeze(halfExtents(piece)));
+}
+function broadOverlap(a,b,ah=cachedHalfExtents(a)){
+ const bh=cachedHalfExtents(b),ap=a.position,bp=b.position;
+ return !(ah[0]+bh[0]-Math.abs(ap[0]-bp[0])<=CONTACT_EPS||
+          ah[1]+bh[1]-Math.abs(ap[1]-bp[1])<=CONTACT_EPS||
+          ah[2]+bh[2]-Math.abs(ap[2]-bp[2])<=CONTACT_EPS);
 }
 export function piecesOverlap(a,b){
  if(!broadOverlap(a,b))return false;
@@ -632,7 +667,7 @@ function outsideJoin(pieces,ignored){
  if(Object.isFrozen(pieces))excludedJoinCache.set(pieces,result);return result;
 }
 function preventSolidOverlap(candidate,pieces,derivedState=null){
- let state=derivedState;const half=halfExtents(candidate);
+ let state=derivedState;const half=cachedHalfExtents(candidate);
  // Joins only alter hulls within the same world-aligned bounds. Reuse the
  // exact broad rejection from piecesOverlap before deriving any joins.
  // Derive over ALL outsiders on the first survivor, never a local subset.
