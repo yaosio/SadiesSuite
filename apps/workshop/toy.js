@@ -1,12 +1,12 @@
-import {loadStorybookPlan} from './storybook-plan.js?v=0.10.2';
-import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells,furnishPlannedFloor,planToyNeighborhood} from '../../packages/model/index.js?v=0.10.2';
-import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.10.2';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.10.2';
-import {benchmarkPhase} from './toy-profiler.js?v=0.10.2';
-import {loadStressPlan} from './stress-plan.js?v=0.10.2';
-import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.10.2';
+import {loadStorybookPlan} from './storybook-plan.js?v=0.10.3';
+import {buildToyTown,deriveJoinState,loadDocument,toyAssembly,toyDrop,TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,halfExtents,planInteriorZone,zoneAtPoint,pruneUnsupportedZones,floorRoomCells,removeUnsupportedFloorAccents,DECOR_THEMES,floorDecorTheme,decorThemeFromSeed,HOUSE_STYLES,houseStyleFromSeed,houseFootprint,planNewHome,pruneInteriorDividers,interiorRoomCells,furnishPlannedFloor,planToyNeighborhood} from '../../packages/model/index.js?v=0.10.3';
+import {initialView,viewCommand,cameraFrame,centralRoom,foregroundOccluders,floorFrame} from '../../packages/camera/index.js?v=0.10.3';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.10.3';
+import {benchmarkPhase} from './toy-profiler.js?v=0.10.3';
+import {loadStressPlan} from './stress-plan.js?v=0.10.3';
+import {buildProjectFile,downloadProjectFile} from './project-files.js?v=0.10.3';
 const $=id=>document.getElementById(id),canvas=$('town'),parameters=new URLSearchParams(location.search),stressMode=parameters.get('test')==='1',exampleMode=!stressMode&&parameters.get('example')==='storybook',storage=stressMode?'sadies-toy-town-test-v1':exampleMode?'sadies-toy-town-storybook-v1':'sadies-toy-town-v1',backupKey=stressMode?'sadies-toy-town-test-previous-v1':exampleMode?'sadies-toy-town-storybook-previous-v1':'sadies-toy-town-previous-v1';
-const APP_VERSION='0.10.2';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
+const APP_VERSION='0.10.3';if($('app-version'))$('app-version').textContent='v'+APP_VERSION;
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const exampleZoom=()=>innerWidth/innerHeight>1.1?.40:.30;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
@@ -88,7 +88,7 @@ function workerUnavailable(){
  if(pending){const p=pending;pending=null;afterPaint(async()=>{try{const built=buildToyTown(p.stress?await loadStressPlan():p.interior?furnishPlannedFloor(p.cells,p.interior.target,p.interior.seed):p.cells);p.resolve({...built,joins:deriveJoinState(built.model)})}catch(error){p.reject(error)}})}
 }
 try{
- worker=new Worker(new URL('./toy-worker.js?v=0.10.2',import.meta.url),{type:'module'});
+ worker=new Worker(new URL('./toy-worker.js?v=0.10.3',import.meta.url),{type:'module'});
  worker.onmessage=({data})=>{if(!pending||data.id!==pending.id)return;const p=pending;pending=null;if(data.error)p.reject(Error(data.error));else p.resolve(data.town)};
  worker.onerror=workerUnavailable;worker.onmessageerror=workerUnavailable;
 }catch{worker=null}

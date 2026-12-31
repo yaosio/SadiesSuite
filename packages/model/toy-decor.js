@@ -1,4 +1,4 @@
-import {emitHousehold} from './household-objects.js?v=0.10.2';
+import {emitHousehold} from './household-objects.js?v=0.10.3';
 // Contextual little garden and fence recipes. All output is normal editable
 // Workshop shape/finish commands through the caller, never a custom mesh.
 const green={color:'sage',material:'plaster',tint:'#a6be88'},soil={color:'wood',material:'plaster',tint:'#a17d5c'},

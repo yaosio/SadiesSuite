@@ -4,7 +4,8 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname} from 'node:path';
-import {loadGrowthPlan,growthPlacement,growthAssetHeight,createGrowthEditor,emptyGrowthPlan} from '../packages/model/index.js';
+import {loadGrowthPlan,growthPlacement,growthAssetHeight} from '../packages/model/index.js';
+import {growthScaleFixture} from './growth-scale-fixtures.mjs';
 import {cameraFrame} from '../packages/camera/index.js';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg','.json':'application/json'};
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
@@ -13,15 +14,8 @@ const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePat
 const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/toy.html',errors=[];
 
 try{
-function fixture(large) {
- const e=createGrowthEditor(emptyGrowthPlan(42));const strokes=[];
- if(large){for(let j=0;j<17;j++){let z=-48+j*6;strokes.push(Array.from({length:121},(_,i)=>[-49+i*98/120,z+2*Math.sin(.09*i)]))}for(let j=0;j<18;j++){let x=-51+j*6;strokes.push(Array.from({length:121},(_,i)=>[x+2*Math.sin(.08*i),-49+i*98/120]))}}
- else for(let j=0;j<12;j++)strokes.push(Array.from({length:61},(_,i)=>[-25+i*.8,-32+j*6+3*Math.sin(i*.12)]));
- for(const pts of strokes){e.begin(pts[0]);for(const p of pts.slice(1))e.extend(p);e.end()}
- const p=e.snapshot();assert.deepEqual(loadGrowthPlan(p),p);return p
-}
 for(const large of [false,true]){
- const p=fixture(large),page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const p=growthScaleFixture(large),page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(p=>{localStorage.setItem('sadies-growth-test-v1',JSON.stringify(p))},p);
  let t=performance.now();await page.goto(url+'?growth-test=1',{waitUntil:'load',timeout:120000});await page.waitForFunction(n=>Number(document.querySelector('#town').dataset.places)===n,p.places.length,{timeout:120000});
  const cold=performance.now()-t;console.log('COLD',large,Math.round(cold),await page.locator('#town').evaluate(e=>({...e.dataset})));
