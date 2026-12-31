@@ -40,3 +40,33 @@ test('an overreaching linked middle grip follows the nearest checked hinge motio
  }
  assert.ok(guided>=5&&blocked<=3,JSON.stringify({guided,blocked}));assert.ok(previous[1]>start[1]+3.5);assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
 });
+
+test('quick pulls, retraction, roof and body movement cannot silently unlink a real path',()=>{
+ const d=fixture(house(),7),p=d.places[0],pin=directDoor(p).approach;
+ for(const freeString of [false,true]){
+  const e=createDirectEditor(d,{freeString});
+  for(const [mode,cell,edge,start,target,opts] of [
+   ['move',[7,0],undefined,[17.5,0],[23,4],{}],
+   ['edge',[7,0],{axis:1,sign:-1,cell:[7,0]},[17.5,-1.25],[17.5,-6],{}],
+   ['edge',[15,0],{axis:0,sign:1,cell:[15,0]},[38.75,0],[43.75,0],{}],
+   ['edge',[15,0],{axis:0,sign:1,cell:[15,0]},[38.75,0],[11.25,0],{}],
+   ['roof',[7,0],undefined,[17.5,0],[17.5,0],{heightDelta:4}]])
+  {
+   e.replace(d);assert.ok(e.begin('shape',start,{houseId:p.id,shapeMode:mode,shapeIntent:'grow',edge,cell}));
+   for(let i=1;i<=12;i++){let q=e.extend(start.map((v,j)=>v+(target[j]-v)*i/12),opts);assert.equal(q.places[0].link,'r0');assert.ok(distance(directDoor(q.places[0]).approach,pin)<.025);assert.deepEqual(q.roads,d.roads);assert.deepEqual(loadDirectPlan(q),q)}
+   const q=e.end();assert.equal(q.places[0].link,'r0');assert.deepEqual(q.roads,d.roads);
+   if(mode==='edge'&&edge.sign===1&&target[0]>start[0])assert.ok(q.places[0].cells.length>p.cells.length)
+  }
+ }
+});
+
+test('the usual bend gets a checked contact-aware escape only after its existing proposals fail',()=>{
+ const n=39,h={...house(n),cells:Array.from({length:n},(_,i)=>[i-19,0]),joints:{axis:0,center:0,turns:Array.from({length:n},(_,i)=>[i-19,.27+(.14-.27)*i/(n-1)])},entry:{cell:[-12,0],face:'2:1'},link:'r0'};
+ const door=directDoor(h),road={id:'r0',a:door.approach,b:door.approach.map((v,i)=>v+door.front[i]*2)},doc=loadDirectPlan({type:'direct-town',version:3,seed:1,nextPlace:1,nextRoad:1,roads:[road],places:[h]}),e=createDirectEditor(doc,{measure:()=>performance.now()}),local=[48.75,0],start=directWorld(h,...local);
+ assert.ok(e.begin('shape',start,{houseId:h.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[19,0]}}));let blocked=0,guides=0,motion=0,prior=start;
+ for(let i=1;i<=42;i++){const f=i<=21?i/21:(42-i)/21,target=[start[0],start[1]-12*f],q=e.extend(target,{clay:true}).places[0],at=directWorld(q,...local);blocked+=e.shapeFeedback()?.status==='blocked'?1:0;guides+=e.shapeProfile().contactGuides;motion+=distance(at,prior);prior=at;
+  assert.equal(q.link,'r0');assert.ok(distance(directDoor(q).approach,door.approach)<.001);for(let j=-19;j<=-12;j++)assert.ok(distance(directWorld(q,j*2.5,0),directWorld(h,j*2.5,0))<.001);
+  if(i%3===0)assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot())
+ }
+ assert.ok(blocked<=2&&guides>=4&&motion>18,JSON.stringify({blocked,guides,motion}));assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
+});

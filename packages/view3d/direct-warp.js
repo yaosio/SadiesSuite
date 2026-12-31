@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.5';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.6';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -104,10 +104,45 @@ function elasticComponents(x,z,nx,nz,visual,out){
  const out=new Float64Array(4);if(visual.axis===2){heightComponents(...position,...normal,visual,out,new Float64Array(2),new Float64Array(2));return {position:[position[0],out[0],position[2]],normal:[out[1],out[2],out[3]]}}elasticComponents(position[0],position[2],normal[0],normal[2],visual,out);
  return {position:[out[0],position[1],out[1]],normal:[out[2],normal[1],out[3]]}
 }
+// Strip subdivision in both horizontal axes is required only where the
+// elastic patch (or local free-form field) can actually touch a source.
+// Else a joint is affine along its cross coordinate: subdividing across
+// that coordinate adds no geometric accuracy, but can multiply triangles.
+const supportBoxes=new WeakMap(),localVisuals=new WeakMap();
+function sourceSupport(source,matrix){
+ let cache=supportBoxes.get(source);if(!cache){cache=new Map();supportBoxes.set(source,cache)}
+ const key=matrix.elements.join(',');let q=cache.get(key);if(q)return q;
+ if(!source.boundingBox)source.computeBoundingBox();const box=source.boundingBox.clone().applyMatrix4(matrix);
+ // Include Float32 roundoff in the box rather than risk a missed support.
+ const e=1e-5*Math.max(1,Math.abs(box.min.x),Math.abs(box.max.x),Math.abs(box.min.z),Math.abs(box.max.z));
+ q=[box.min.x-e,box.max.x+e,box.min.z-e,box.max.z+e,box.min.y-e,box.max.y+e];cache.set(key,q);if(cache.size>128)cache.delete(cache.keys().next().value);return q
+}
+function elasticSupport(q,v){
+ if(v.axis===undefined)return false;
+ if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;
+ const a=v.axis*2,b=2-a;
+ return !(v.sign>0?q[a+1]<=v.end-2.5:q[a]>=v.end+2.5)&&
+  (v.openMin||q[b+1]>v.crossMin)&&(v.openMax||q[b]<v.crossMax)
+}
+function localVisual(q,v){
+ if(!v?.joints||v.axis===undefined&&!v.flexNodes)return v;
+ const elastic=elasticSupport(q,v),flex=flexAffects(v.flexNodes,q[0],q[1],q[2],q[3]);if(elastic)return v;
+ // Share the two non-elastic descriptors across the owner sample.
+ let variants=localVisuals.get(v);if(!variants){variants=[];localVisuals.set(v,variants)}
+ const i=flex?1:0;return variants[i]??={joints:v.joints,flexNodes:flex?v.flexNodes:undefined,scalarJoint:v.scalarJoint};
+}
 function axesFor(k,visual){
  if(visual?.axis===2)return [0,2,1];
- if(visual?.flexNodes||visual?.joints&&visual.axis!==undefined)return [0,2];
- if(visual?.joints)return [visual.joints.axis*2];
+ if(visual?.flexNodes)return [0,2];
+ if(visual?.joints){
+  const a=visual.joints.axis*2;if(visual.axis===undefined)return [a];
+  // A full-width terminal pull changes only the longitudinal
+  // coordinate. The joint remains affine across its cross coordinate.
+  // Keep the exact same section mesh, including when residual crosses 0.
+  const b=visual.axis*2;
+  if(a===b&&visual.openMin&&visual.openMax)return [a];
+  return [0,2]
+ }
  const axes=k?[0]:[];
  if(visual){const ai=visual.axis===0?0:2,bi=ai===0?2:0;if(!axes.includes(ai))axes.push(ai);if((!visual.openMin||!visual.openMax)&&!axes.includes(bi))axes.push(bi)}
  return axes
@@ -125,7 +160,7 @@ function bendCoefficients(section,k){
 // A joint map is affine across each strip. Evaluate its shared field
 // and Jacobian at two cross coordinates per distinct longitudinal
 // vertex band; interpolate the same coefficients for every vertex.
-function jointCoefficients(section,field){
+function jointCoefficients(section,field,stretch=null){
  let axisIndex=section.jointAxis?.axis===field.axis?section.jointAxis:null;
  if(!axisIndex){
   if(field.axis===0)axisIndex={axis:0,values:section.xs,index:section.xIndex};
@@ -134,11 +169,13 @@ function jointCoefficients(section,field){
    axisIndex={axis:1,values,index}
   }section.jointAxis=axisIndex
  }
- const coeff=new Float64Array(axisIndex.values.length*12),a=new Float64Array(6),b=new Float64Array(6);
- for(let i=0;i<axisIndex.values.length;i++){const u=axisIndex.values[i];jointSample(field,field.axis===0?u:0,field.axis===0?0:u,a);jointSample(field,field.axis===0?u:1,field.axis===0?1:u,b);
+ const coeff=new Float64Array(axisIndex.values.length*12),a=new Float64Array(6),b=new Float64Array(6),invStretch=stretch?new Float64Array(axisIndex.values.length):null;
+ for(let i=0;i<axisIndex.values.length;i++){let u=axisIndex.values[i];
+  if(stretch){const progress=(stretch.sign*(u-stretch.end)+2.5)/2.5,t=clamp01(progress);u+=stretch.sign*stretch.residual*t;invStretch[i]=1/(1+(progress>0&&progress<1?stretch.residual/2.5:0))}
+  jointSample(field,field.axis===0?u:0,field.axis===0?0:u,a);jointSample(field,field.axis===0?u:1,field.axis===0?1:u,b);
   for(let k=0;k<6;k++){coeff[i*12+k]=a[k];coeff[i*12+6+k]=b[k]-a[k]}
  }
- return {index:axisIndex.index,coeff}
+ return {index:axisIndex.index,coeff,invStretch}
 }
 export function boundsFromBox(geometry){
  geometry.boundingSphere??=new THREE.Sphere();const box=geometry.boundingBox;
@@ -146,11 +183,14 @@ export function boundsFromBox(geometry){
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint?new Float64Array(6):null,jointCoeff=joint&&!flex&&!elastic&&!visual?.scalarJoint?jointCoefficients(section,joint):null;
+ const elastic=!!visual?.residual,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint?new Float64Array(6):null,terminalStretch=elastic&&joint&&!flex&&visual.axis===joint.axis&&visual.openMin&&visual.openMax&&!visual.scalarJoint,
+  jointCoeff=joint&&!flex&&(!elastic||terminalStretch)&&!visual?.scalarJoint?jointCoefficients(section,joint,terminalStretch?visual:null):null;
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
   let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
-  if(elastic||flex||joint){if(elastic){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(joint){if(jointCoeff){const o=jointCoeff.index[i/3]*12,t=joint.axis===0?z:x,v=jointCoeff.coeff;for(let k=0;k<6;k++)fieldData[k]=v[o+k]+t*v[o+6+k]}else jointSample(joint,x,z,fieldData);a=fieldData[0];b=fieldData[1];const A=fieldData[2],B=fieldData[3],C=fieldData[4],D=fieldData[5],det=A*D-B*C,nx=(D*nx0-C*nz0)/det,nz=(-B*nx0+A*nz0)/det;nx0=nx;nz0=nz;c=1;s=0}else if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
+  if(elastic||flex||joint){if(elastic&&!terminalStretch){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(joint){if(jointCoeff){const index=jointCoeff.index[i/3],o=index*12,t=joint.axis===0?z:x,v=jointCoeff.coeff;
+   if(terminalStretch){if(joint.axis===0)nx0*=jointCoeff.invStretch[index];else nz0*=jointCoeff.invStretch[index]}
+   for(let k=0;k<6;k++)fieldData[k]=v[o+k]+t*v[o+6+k]}else jointSample(joint,x,z,fieldData);a=fieldData[0];b=fieldData[1];const A=fieldData[2],B=fieldData[3],C=fieldData[4],D=fieldData[5],det=A*D-B*C,nx=(D*nx0-C*nz0)/det,nz=(-B*nx0+A*nz0)/det;nx0=nx;nz0=nz;c=1;s=0}else if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
   else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
   const u=nx0/(1+k*z),nx=u*c+nz0*s,nz=-u*s+nz0*c,m=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   points[i]=a;points[i+1]=y;points[i+2]=b;normals[i]=nx/m;normals[i+1]=ny/m;normals[i+2]=nz/m;
@@ -160,10 +200,14 @@ function fill(out,section,k,visual){
  position.needsUpdate=true;normal.needsUpdate=true;out.boundingBox??=new THREE.Box3();out.boundingBox.min.set(xmin,ymin,zmin);out.boundingBox.max.set(xmax,ymax,zmax);boundsFromBox(out);return true;
 }
 export function prepareBendSection(source,matrix,flex=false){sectionBasis(source,matrix,Array.isArray(flex)?flex:flex?[0,2]:[0])}
+export function prepareBendVisual(source,matrix,k,visual){
+ const local=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?localVisual(sourceSupport(source,matrix),visual):visual;sectionBasis(source,matrix,axesFor(k,local))
+}
 const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null){
+ const support=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?sourceSupport(source,matrix):null;visual=support?localVisual(support,visual):visual;
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
- geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k,visual});out.setIndex(new THREE.BufferAttribute(section.index,1));
+ geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k,visual,support});out.setIndex(new THREE.BufferAttribute(section.index,1));
  out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
  out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
  fill(out,section,k,visual);return out
@@ -193,10 +237,23 @@ function affected(section,v){
  }
 export function updateBentGeometry(out,source,matrix,k,visual){
  const cached=geometrySections.get(out);
- if(!cached||cached.source!==source||cached.axes!==axesFor(k,visual).join(',')||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
+ if(!cached||cached.source!==source||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
+ if(visual?.joints&&(visual.axis!==undefined||visual.flexNodes)){cached.support??=sourceSupport(source,matrix);visual=localVisual(cached.support,visual)}
+ if(cached.axes!==axesFor(k,visual).join(','))return false;
  // Keep the live mesh's exact tessellation even if an inactive source
  // section fell out of the bounded shared cache.
  const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual||sameJointSection(cached.section,cached.visual,visual));
  cached.k=k;cached.visual=visual;
  return unchanged||fill(out,cached.section,k,visual)
+}
+
+// The cutaway uses exactly the already rendered shell when it opens.
+// Own a separate mutable buffer, but retain its immutable section basis.
+export function cloneBentGeometry(source){
+ const cached=geometrySections.get(source);if(!cached)throw Error('Expected a bent source geometry');
+ const copy=new THREE.BufferGeometry();copy.setIndex(new THREE.BufferAttribute(source.index.array,1));
+ copy.setAttribute('uv',new THREE.BufferAttribute(source.attributes.uv.array,2));
+ for(const name of ['position','normal'])copy.setAttribute(name,source.attributes[name].clone());
+ copy.boundingBox=source.boundingBox.clone();copy.boundingSphere=source.boundingSphere.clone();
+ geometrySections.set(copy,{...cached});return copy
 }

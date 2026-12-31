@@ -21,7 +21,7 @@ export function createDirectProfiler(gpu){
   raf=requestAnimationFrame(tick)
  }
  function refresh(){
-  const now=when(),recent=frames.filter(f=>f.t>now-1000),render=draws.filter(f=>f.t>now-1000),dt=recent.length?recent.reduce((n,f)=>n+f.ms,0)/recent.length:null,phaseName=phase==='release'?'after release':phase;
+  const now=when(),recent=frames.filter(f=>f.t>now-1000),render=draws.filter(f=>f.t>now-1000&&!f.skipped),dt=recent.length?recent.reduce((n,f)=>n+f.ms,0)/recent.length:null,phaseName=phase==='release'?'after release':phase;
   const v=latest??{},e=[...events].reverse().find(e=>e.kind==='shape sample'),shapeAge=e?now-e.t:Infinity,shape=shapeAge<2200?e:null,mem=performance.memory?.usedJSHeapSize;
   const lines=[
    ['State',running?phaseName:'stopped'],
@@ -51,12 +51,12 @@ export function createDirectProfiler(gpu){
   if(!running)return;running=false;cancelAnimationFrame(raf);observer?.disconnect();observer=null;pollGpu();stop.disabled=true;status.textContent='Recording stopped. Copy report when ready.';refresh()
  }
  function report(){
-  const grouped={};for(const p of phases){const f=frames.filter(v=>v.phase===p),d=draws.filter(v=>v.phase===p),g=gpuRows.filter(v=>v.phase===p);if(!f.length&&!d.length&&!g.length)continue;grouped[p]={displayIntervalMs:summary(f.map(v=>v.ms)),cpuFrameMs:summary(d.map(v=>v.cpu)),rendererSubmitMs:summary(d.map(v=>v.render)),gpuMs:summary(g.map(v=>v.ms)),draws:d.length}}
+  const grouped={},actual=new Set(draws.filter(v=>!v.skipped).map(v=>v.frame));for(const p of phases){const f=frames.filter(v=>v.phase===p),d=draws.filter(v=>v.phase===p),g=gpuRows.filter(v=>v.phase===p&&actual.has(v.frame));if(!f.length&&!d.length&&!g.length)continue;grouped[p]={displayIntervalMs:summary(f.map(v=>v.ms)),cpuFrameMs:summary(d.map(v=>v.cpu)),rendererSubmitMs:summary(d.map(v=>v.render)),gpuMs:summary(g.map(v=>v.ms)),draws:d.filter(v=>!v.skipped).length,retainedFrames:d.filter(v=>v.retainedFrame).length}}
   const shapes=events.filter(v=>v.kind==='shape sample'),releases=events.filter(v=>v.kind==='release'),worst=(a,k,n=8)=>[...a].sort((x,y)=>(y[k]??0)-(x[k]??0)).slice(0,n);
   return {format:'Little Town local performance profile v1',version:document.getElementById('app-version')?.textContent,recordedSeconds:round(Math.max(...[0,...frames.slice(-1).map(v=>v.t),...draws.slice(-1).map(v=>v.t)])/1000),note:'CPU wall time and browser rAF cadence, not CPU/GPU utilization. GPU timings only when timer queries are supported; JS heap is not total process or GPU memory. No town layout, coordinates or IDs.',
    lastTown:latest?{houses:latest.houses,rooms:latest.rooms,roads:latest.roads,instances:latest.instances,geometries:latest.geometries,textures:latest.textures}:null,gpu:gpu?.stats()??{supported:false},jsHeapBytes:performance.memory?.usedJSHeapSize??null,
-   phases:grouped,shape:{samples:shapes.length,modelMs:summary(shapes.map(v=>v.ms)),validationMs:summary(shapes.map(v=>v.validation)),selfCheckMs:summary(shapes.map(v=>v.selfMs)),attempts:summary(shapes.map(v=>v.attempts)),rejected:summary(shapes.map(v=>v.rejected)),blocked:shapes.filter(v=>v.status==='blocked').length,partial:shapes.filter(v=>v.status==='partial').length,nativeAgeMs:summary(shapes.map(v=>v.nativeAge)),queueAgeMs:summary(shapes.map(v=>v.age)),spiralHints:shapes.reduce((n,v)=>n+(v.spiralHints||0),0)},
-   worstCpu:worst(draws,'cpu'),worstGpu:worst(gpuRows,'ms'),worstShape:worst(shapes,'ms'),releases:releases.slice(-10),worstDisplay:worst(frames,'ms'),longTasks:worst(longTasks,'ms'),recentEvents:events.slice(-16)}
+   phases:grouped,shape:{samples:shapes.length,modelMs:summary(shapes.map(v=>v.ms)),validationMs:summary(shapes.map(v=>v.validation)),selfCheckMs:summary(shapes.map(v=>v.selfMs)),attempts:summary(shapes.map(v=>v.attempts)),rejected:summary(shapes.map(v=>v.rejected)),blocked:shapes.filter(v=>v.status==='blocked').length,partial:shapes.filter(v=>v.status==='partial').length,nativeAgeMs:summary(shapes.map(v=>v.nativeAge)),queueAgeMs:summary(shapes.map(v=>v.age)),spiralHints:shapes.reduce((n,v)=>n+(v.spiralHints||0),0),contactGuides:shapes.reduce((n,v)=>n+(v.contactGuides||0),0)},
+   worstCpu:worst(draws,'cpu'),worstGpu:worst(gpuRows.filter(v=>actual.has(v.frame)),'ms'),worstShape:worst(shapes,'ms'),releases:releases.slice(-10),worstDisplay:worst(frames,'ms'),longTasks:worst(longTasks,'ms'),recentEvents:events.slice(-16)}
  }
  $('perf-record').onclick=begin;stop.onclick=finish;
  $('perf-copy').onclick=async()=>{pollGpu();const value=JSON.stringify(report(),null,1);try{await navigator.clipboard.writeText(value);status.textContent='Copied. Paste the report into chat.'}catch{ta.hidden=false;ta.value=value;ta.focus();ta.select();status.textContent='Select and copy the report.'}};
