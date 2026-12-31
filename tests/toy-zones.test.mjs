@@ -69,6 +69,33 @@ test('a reusable cup fits multiple declared support surfaces and the study uses 
  assert.ok(town.cells.some(c=>c.zones?.some(z=>z.kind==='study')));
  for(const k of ['living','kitchen'])assert.ok(zoneBlueprint(k,123).pieces.some(p=>p.part==='cup'),'same cup on '+k+' surface');
  const parts=Object.values(town.owners).map(o=>o.part);
- for(const name of ['desk-top','chair-seat','bookcase-shelf','desk-cup','shelf-top-cup'])assert.ok(parts.some(p=>p.endsWith(name)),name);
+ for(const name of ['desk-top','chair-seat','bookcase-shelf','desk-cup','shelf-top-preserve-jar'])assert.ok(parts.some(p=>p.endsWith(name)),name);
  assert.deepEqual(buildToyTown(town.cells),town);
+});
+
+test('versioned room recipes preserve legacy saves; new reusable details use checked surfaces',async()=>{
+ const {createHash}=await import('node:crypto'),{householdSurface,assetOnSurface}=await import('../packages/model/household-objects.js');
+ const legacy={};
+ for(const kind of ZONE_KINDS)for(const seed of [0,1,2,123,4294967295]){
+  legacy[kind+':'+seed]=zoneBlueprint(kind,seed);
+  assert.deepEqual(legacy[kind+':'+seed],zoneBlueprint(kind,seed,1));
+ }
+ assert.equal(createHash('sha256').update(JSON.stringify(legacy)).digest('hex'),'e3e8f7c83e9d3b97867c5f38faa38b2afada492e1075564478880d56aaba1747');
+ assert.throws(()=>zoneBlueprint('living',0,3),/version/);
+ let town=buildToyTown(cells());
+ for(let i=0;i<5;i++){
+  const cell=town.cells[i],zone=planInteriorZone(town,cell,{point:[i*2.5,.16,0]},123+i);
+  assert.ok(zone);assert.equal(zone.version,2);
+  town=buildToyTown(town.cells.map(c=>c===cell?{...c,zones:[zone]}:c));
+ }
+ const names=Object.values(town.owners).map(o=>o.part);
+ for(const name of ['toaster','serving-plate','fruit','shelf-top-preserve-jar'])assert.ok(names.some(n=>n.endsWith(name)),name);
+ assert.equal(names.filter(n=>n.endsWith('-fruit')).length,3);
+ assert.deepEqual(buildToyTown(JSON.parse(JSON.stringify(town.cells))),town);
+ const legacyCells=town.cells.map(c=>c.zones?{...c,zones:c.zones.map(({version,...z})=>z)}:c);
+ assert.ok(!Object.values(buildToyTown(legacyCells).owners).some(o=>o.part.endsWith('toaster')));
+ assert.throws(()=>buildToyTown(town.cells.map(c=>c.zones?{...c,zones:c.zones.map(z=>({...z,version:3}))}:c)),/Invalid interior group/);
+ const plate=householdSurface([0,.125,0],[.35,.34],['fruit']);
+ assert.deepEqual(assetOnSurface('fruit',plate,[.09,-.07]),[.09,.125,-.07]);
+ assert.equal(assetOnSurface('fruit',plate,[.15,0]),null);
 });

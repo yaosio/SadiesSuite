@@ -45,7 +45,8 @@
       "allows": [
         "cup",
         "book",
-        "book-wide"
+        "book-wide",
+        "preserve-jar"
       ]
     }
   }

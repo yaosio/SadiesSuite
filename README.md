@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.35: exact projected culling and shared assembly index.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.36: versioned reusable kitchen, dining and study details.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -47,3 +47,5 @@ Each asset is a separate versioned JSON descriptor in [content/household/](conte
 More reusable content examples: [Sadie's bathroom](content/examples/sadies-bathroom.sadie.txt) is an ordinary Workshop project assembled from bathtub, toilet, vanity, standing mirror and bath-mat catalog objects. The tub is a genuine hollow assembly. It is an asset example, not yet an automatically generated Toy bathroom.
 
 **[Explore the storybook village example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=storybook)** — a separate editable sample town with linked streets, houses, gardens and furnished rooms. It has independent browser saves and never replaces the normal Toy Town. The source layout and editable Workshop file are in content/examples; regenerate with tools/build-storybook-village.mjs.
+
+Newly furnished groups have an explicit recipe version. Version 2 adds a little toaster on the counter, separate fruit and a serving plate on the dining table, and a preserve jar on a study shelf. All four are independently reusable catalog assets with checked support footprints. Existing saved groups without a version retain exactly their original recipe and geometry.

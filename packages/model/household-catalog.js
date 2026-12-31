@@ -692,7 +692,8 @@ export const HOUSEHOLD_CATALOG={
         "part": 5,
         "allows": [
           "cup",
-          "book"
+          "book",
+          "preserve-jar"
         ]
       }
     }
@@ -830,7 +831,8 @@ export const HOUSEHOLD_CATALOG={
         "allows": [
           "cup",
           "book",
-          "book-wide"
+          "book-wide",
+          "preserve-jar"
         ]
       }
     }
@@ -1297,7 +1299,8 @@ export const HOUSEHOLD_CATALOG={
           "dish",
           "bowl",
           "cup",
-          "book"
+          "book",
+          "serving-plate"
         ]
       }
     }
@@ -1447,6 +1450,34 @@ export const HOUSEHOLD_CATALOG={
         "width": 65
       }
     ],
+    "spots": {}
+  },
+  "fruit": {
+    "version": 1,
+    "id": "fruit",
+    "foot": [
+      0.15,
+      0.15
+    ],
+    "height": 0.15,
+    "parts": [
+      {
+        "name": "fruit",
+        "shape": "sphere",
+        "size": [
+          0.15,
+          0.15,
+          0.15
+        ],
+        "position": [
+          0,
+          0.075,
+          0
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
     "spots": {}
   },
   "garden-bench": {
@@ -1735,7 +1766,8 @@ export const HOUSEHOLD_CATALOG={
           "cup",
           "book",
           "sink",
-          "tap"
+          "tap",
+          "toaster"
         ]
       }
     }
@@ -2065,6 +2097,158 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "preserve-jar": {
+    "version": 1,
+    "id": "preserve-jar",
+    "foot": [
+      0.16,
+      0.16
+    ],
+    "height": 0.31,
+    "parts": [
+      {
+        "name": "preserve-jar",
+        "shape": "cylinder",
+        "size": [
+          0.16,
+          0.185,
+          0.16
+        ],
+        "position": [
+          0,
+          0.0925,
+          0
+        ],
+        "finish": "hue"
+      },
+      {
+        "name": "jar-lid",
+        "shape": "cylinder",
+        "size": [
+          0.16,
+          0.125,
+          0.16
+        ],
+        "position": [
+          0,
+          0.2475,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            220,
+            330
+          ],
+          [
+            804,
+            330
+          ],
+          [
+            804,
+            730
+          ],
+          [
+            220,
+            730
+          ],
+          [
+            220,
+            330
+          ]
+        ],
+        "color": "#f7eedb",
+        "width": 85
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            360,
+            530
+          ],
+          [
+            670,
+            530
+          ]
+        ],
+        "color": "#f7eedb",
+        "width": 45
+      }
+    ],
+    "spots": {}
+  },
+  "serving-plate": {
+    "version": 1,
+    "id": "serving-plate",
+    "foot": [
+      0.35,
+      0.34
+    ],
+    "height": 0.125,
+    "parts": [
+      {
+        "name": "serving-plate",
+        "shape": "slab",
+        "size": [
+          0.35,
+          0.125,
+          0.34
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            100,
+            100
+          ],
+          [
+            924,
+            100
+          ],
+          [
+            924,
+            924
+          ],
+          [
+            100,
+            924
+          ],
+          [
+            100,
+            100
+          ]
+        ],
+        "color": "#b8a9a0",
+        "width": 28
+      }
+    ],
+    "spots": {
+      "top": {
+        "part": 0,
+        "allows": [
+          "fruit"
+        ]
+      }
+    }
+  },
   "sink": {
     "version": 1,
     "id": "sink",
@@ -2315,6 +2499,99 @@ export const HOUSEHOLD_CATALOG={
       }
     ],
     "strokes": [],
+    "spots": {}
+  },
+  "toaster": {
+    "version": 1,
+    "id": "toaster",
+    "foot": [
+      0.24,
+      0.3
+    ],
+    "height": 0.24,
+    "parts": [
+      {
+        "name": "toaster",
+        "shape": "block",
+        "size": [
+          0.24,
+          0.24,
+          0.3
+        ],
+        "position": [
+          0,
+          0.12,
+          0
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            280,
+            170
+          ],
+          [
+            280,
+            850
+          ]
+        ],
+        "color": "#66574d",
+        "width": 110
+      },
+      {
+        "part": 0,
+        "face": 3,
+        "points": [
+          [
+            744,
+            170
+          ],
+          [
+            744,
+            850
+          ]
+        ],
+        "color": "#66574d",
+        "width": 110
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            180,
+            750
+          ],
+          [
+            844,
+            750
+          ]
+        ],
+        "color": "#d5aa78",
+        "width": 45
+      },
+      {
+        "part": 0,
+        "face": 5,
+        "points": [
+          [
+            670,
+            400
+          ],
+          [
+            670,
+            570
+          ]
+        ],
+        "color": "#66574d",
+        "width": 80
+      }
+    ],
     "spots": {}
   },
   "toilet": {

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "id": "toaster",
+  "foot": [
+    0.24,
+    0.3
+  ],
+  "height": 0.24,
+  "parts": [
+    {
+      "name": "toaster",
+      "shape": "block",
+      "size": [
+        0.24,
+        0.24,
+        0.3
+      ],
+      "position": [
+        0,
+        0.12,
+        0
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          280,
+          170
+        ],
+        [
+          280,
+          850
+        ]
+      ],
+      "color": "#66574d",
+      "width": 110
+    },
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          744,
+          170
+        ],
+        [
+          744,
+          850
+        ]
+      ],
+      "color": "#66574d",
+      "width": 110
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          180,
+          750
+        ],
+        [
+          844,
+          750
+        ]
+      ],
+      "color": "#d5aa78",
+      "width": 45
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          670,
+          400
+        ],
+        [
+          670,
+          570
+        ]
+      ],
+      "color": "#66574d",
+      "width": 80
+    }
+  ],
+  "spots": {}
+}

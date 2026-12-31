@@ -1,15 +1,20 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.35';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.9.36';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.9.35';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.35';
-import {nearestClearPoint} from './toy-interior.js?v=0.9.35';
+import {furnitureRecipe} from './toy-furniture.js?v=0.9.36';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.9.36';
+import {nearestClearPoint} from './toy-interior.js?v=0.9.36';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
-export function zoneBlueprint(kind,seed){
- const key=kind+':'+seed;if(cache.has(key))return cache.get(key);
+// An omitted version is the original saved recipe. New placements carry
+// their explicit version, so opening an old creation cannot change its solids.
+export const CURRENT_ZONE_VERSION=2;
+const validVersion=v=>v===1||v===2;
+export function zoneBlueprint(kind,seed,version=1){
+ if(!validVersion(version))throw Error('Unknown furniture recipe version.');
+ const key=kind+':'+seed+':'+version;if(cache.has(key))return cache.get(key);
  const pieces=[],art=new Map();
  const add=(_room,part,shape,size,position,finish,face,rotation=0)=>{const id='z'+pieces.length;pieces.push({id,part,shape,size,position,finish,rotation});art.set(id,[]);return id};
  const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
@@ -21,9 +26,15 @@ export function zoneBlueprint(kind,seed){
    // An intentional place setting on the existing coffee table. The
    // cup is part of the whole group, not a precise interaction target.
    const parent=anchors.get(kind==='living'?'table-top':'counter');
-   const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book']);
+   const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book','toaster']);
    const origin=assetOnSurface('cup',top,kind==='living'?[.225,.23]:[.52,0]);
-   emitHousehold('cup',origin,(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0),paint,{hue:{color:colors[seed%5],material:'paint'}});
+   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
+   emitHousehold('cup',origin,p,paint,{hue:{color:colors[seed%5],material:'paint'}});
+   if(version===2&&kind==='kitchen'){
+    const toaster=assetOnSurface('toaster',top,[-.535,0]);
+    if(!toaster)throw Error('Toaster does not fit its counter.');
+    emitHousehold('toaster',toaster,p,paint,{glaze:{color:'cream',material:'ceramic'}});
+   }
   }
  }
  else if(kind==='bathroom'||kind==='washroom'){
@@ -55,7 +66,7 @@ export function zoneBlueprint(kind,seed){
   const desk=emitHousehold('desk',[-.20,0,-.49],p,paint,finishes);
   emitHousehold('chair',[-.2,0,.13],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
   const shelf=emitHousehold('bookcase',[.78,0,-.58],p,paint,finishes);
-  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],['cup',shelf.shelf2,[0,0],'shelf-top-']]){
+  for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],[version===2?'preserve-jar':'cup',shelf.shelf2,[0,0],'shelf-top-']]){
    const origin=assetOnSurface(kind,surface,offset);if(!origin)throw Error('Object does not fit its surface.');
    emitHousehold(kind,origin,p,paint,finishes,prefix);
   }
@@ -69,7 +80,14 @@ export function zoneBlueprint(kind,seed){
    emitHousehold('dining-stool',[0,.125,side*.51],p,paint,finishes);
    emitHousehold('dish',assetOnSurface('dish',table.top,[side*.30,0]),p,paint,finishes);
   }
-  emitHousehold('bowl',assetOnSurface('bowl',table.top),p,paint,finishes);
+  if(version===1)emitHousehold('bowl',assetOnSurface('bowl',table.top),p,paint,finishes);
+  else{
+   const plate=emitHousehold('serving-plate',assetOnSurface('serving-plate',table.top),p,paint,{glaze:{color:'cream',material:'ceramic'}});
+   for(const [x,z,color,tint] of [[-.09,-.07,'coral','#d47759'],[.09,-.07,'sage','#93b666'],[0,.09,'ochre','#e5bb5b']]){
+    const origin=assetOnSurface('fruit',plate.top,[x,z]);if(!origin)throw Error('Fruit does not fit its plate.');
+    emitHousehold('fruit',origin,p,paint,{hue:{color,material:'paint',tint}});
+   }
+  }
 
  }
  const halves=p=>p.rotation%2?[p.size[2]/2,p.size[1]/2,p.size[0]/2]:p.size.map(s=>s/2);
@@ -82,7 +100,7 @@ export function zoneBlueprint(kind,seed){
 export function validatedZones(room){
  if(room.zones===undefined)return [];
  if(room.kind&&room.kind!=='room'||!Array.isArray(room.zones)||room.zones.length>3000)throw Error('Invalid interior groups.');
- return room.zones.map(v=>{if(!v||!ZONE_KINDS.includes(v.kind)||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295)throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed}});
+ return room.zones.map(v=>{if(!v||!ZONE_KINDS.includes(v.kind)||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295||(v.version!==undefined&&!validVersion(v.version)))throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed,...v.version===undefined?{}:{version:v.version}}});
 }
 const halfZone=(b,turn)=>turn%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
 function placedParts(blueprint,turn){
@@ -95,7 +113,7 @@ function zoneDoorClear(doors,blueprint,turn,x,z){
  return placedParts(blueprint,turn).filter(p=>p.y+p.hy>.20&&p.y-p.hy<1.28).every(p=>!footprintBlocksDoor(doors,x+p.x,z+p.z,p.hx,p.hz));
 }
 export function zoneSupported(cells,cell,v,space=floorSpace(cells,cell)){
- const b=zoneBlueprint(v.kind,v.seed),[hx,hz]=halfZone(b,v.turn),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;
+ const b=zoneBlueprint(v.kind,v.seed,v.version),[hx,hz]=halfZone(b,v.turn),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;
  return footprintOnFloor(space.rects,x,z,hx,hz)&&zoneDoorClear(space.doors,b,v.turn,x,z);
 }
 export function pruneUnsupportedZones(cells){
@@ -104,7 +122,7 @@ export function pruneUnsupportedZones(cells){
 export function zoneRecipe(cell,cells,add,paint,space=floorSpace(cells,cell)){
  for(const [index,v] of (cell.zones??[]).entries()){
   if(!zoneSupported(cells,cell,v,space))throw Error('This furniture group needs a clear supported floor.');
-  const b=zoneBlueprint(v.kind,v.seed),cos=[1,0,-1,0][v.turn],sin=[0,1,0,-1][v.turn];
+  const b=zoneBlueprint(v.kind,v.seed,v.version),cos=[1,0,-1,0][v.turn],sin=[0,1,0,-1][v.turn];
   for(const p of b.pieces){const [x,y,z]=p.position,id=add(cell,'furniture-zone-'+index+'-'+p.part,p.shape,p.size,[cell.x*2.5+v.x+x*cos+z*sin,cell.y*2+.16+y,cell.z*2.5+v.z-x*sin+z*cos],p.finish,null,(p.rotation+v.turn)%4);
    for(const a of p.art)paint(id,a.face,a.points,a.color,a.width)
   }
@@ -127,7 +145,7 @@ export function planZone(town,cell,hit,seed,halfExtents,{kinds=null}={}){
  const pieces=town.model.pieces.map(p=>({p,q:p.position,h:halfExtents(p)}));
  const preferred=[[touch[1]-zmin,0],[touch[0]-xmin,1],[zmax-touch[1],2],[xmax-touch[0],3]].sort((a,b)=>a[0]-b[0])[0][1],candidates=[];
  for(const kind of order){
-  const blueprint=zoneBlueprint(kind,seed);
+  const blueprint=zoneBlueprint(kind,seed,CURRENT_ZONE_VERSION);
   for(let turn=0;turn<4;turn++){
    const [hx0,hz0]=halfZone(blueprint,turn),hx=hx0+margin,hz=hz0+margin,edgesX=[],edgesZ=[],obstacles=[],parts=placedParts(blueprint,turn);
    for(const [a,b,c,d] of rects){edgesX.push(a-hx,a+hx,b-hx,b+hx);edgesZ.push(c-hz,c+hz,d-hz,d+hz)}
@@ -139,7 +157,7 @@ export function planZone(town,cell,hit,seed,halfExtents,{kinds=null}={}){
    }
    for(const [a,b,c,d] of space.doors)for(const part of parts)if(part.y+part.hy>.20&&part.y-part.hy<1.28)obstacles.push([a-part.hx-.015-part.x,b+part.hx+.015-part.x,c-part.hz-.015-part.z,d+part.hz+.015-part.z]);
    const near=nearestClearPoint(touch,[xmin+hx,xmax-hx,zmin+hz,zmax-hz],obstacles,1.75,{edgesX,edgesZ,support:(x,z)=>footprintOnFloor(rects,x,z,hx-.002,hz-.002)&&zoneDoorClear(space.doors,blueprint,turn,x,z)});
-   if(near)candidates.push({kind,x:round(near[0]-cell.x*2.5),z:round(near[1]-cell.z*2.5),turn,seed,score:(near[0]-touch[0])**2+(near[1]-touch[1])**2+order.indexOf(kind)*.5+(turn===preferred?0:.10)});
+   if(near)candidates.push({kind,x:round(near[0]-cell.x*2.5),z:round(near[1]-cell.z*2.5),turn,seed,version:CURRENT_ZONE_VERSION,score:(near[0]-touch[0])**2+(near[1]-touch[1])**2+order.indexOf(kind)*.5+(turn===preferred?0:.10)});
   }
  }
  const best=candidates.sort((a,b)=>Number(existing.includes(a.kind))-Number(existing.includes(b.kind))||a.score-b.score)[0];if(!best)return null;const {score,...zone}=best;return zone;
@@ -147,7 +165,7 @@ export function planZone(town,cell,hit,seed,halfExtents,{kinds=null}={}){
 export function zoneAtPoint(cells,cell,point){
  const {rooms}=floorSpace(cells,cell),matches=[];
  for(const c of rooms)for(const [index,v] of (c.zones??[]).entries()){
-  const [hx,hz]=halfZone(zoneBlueprint(v.kind,v.seed),v.turn),x=c.x*2.5+v.x,z=c.z*2.5+v.z;
+  const [hx,hz]=halfZone(zoneBlueprint(v.kind,v.seed,v.version),v.turn),x=c.x*2.5+v.x,z=c.z*2.5+v.z;
   if(Math.abs(point[0]-x)<=hx+.10&&Math.abs(point[2]-z)<=hz+.10)matches.push({cell:c,index,zone:v,d:(point[0]-x)**2+(point[2]-z)**2});
  }
  return matches.sort((a,b)=>a.d-b.d)[0]??null;

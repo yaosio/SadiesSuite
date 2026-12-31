@@ -1,4 +1,4 @@
-import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.9.35';
+import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.9.36';
 // Logical rooms share one continuous floor whenever their horizontal faces
 // connect. This is independent of vertical house assembly and visual camera.
 const key=(x,y,z)=>[x,y,z].join(','),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
