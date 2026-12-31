@@ -2,7 +2,7 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.10.4
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.10.5
 Drag a finger or mouse across the grass to grow a town. The builder decides where streets, street-facing homes and gardens fit, using continuous coordinates rather than world tiles. Two fingers pan/pinch; on a mouse use right-drag or Shift-drag and the wheel. Turn changes the isometric viewing angle; Home fits the town; Undo reverses one complete swipe. The browser saves this experiment locally. The first slice is outdoor growth only, not a complete city simulator. Try the [editable Little Town showcase](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town), produced by six recorded growth swipes in an independent save.
 
 **[Advanced Workshop](https://yaosio.github.io/SadiesSuite/apps/workshop/)** · precise reusable 3D object authoring (AI or adult), independent of the toy.
