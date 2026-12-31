@@ -1,7 +1,0 @@
-# Real interior rooms (first bounded slice)
-
-New procedural homes plan logical room purposes before furnishing: at most one straight partition on each connected storey, with a connected private bedroom region and common region whenever a valid split exists. Each positive shared structural edge may be a wall or a doorway, represented as ordinary collision-checked solids. Door gaps are real. A ground-floor home has one designated outside entrance; if subsequent structural edits cover or remove it, choose another exposed planned face when possible. Older unplanned saves remain open and replay the old entrance rules.
-
-The whole structural connected storey still determines camera framing and visibility; partitions define logical connectivity for placement, palette sharing, and doorway corridors. Low divider portions remain visible in inside cutaway, and upper wall pieces are hidden for viewing only. Furniture is restricted to the logical room footprint and preferred purpose; bedroom or study in private rooms, living/dining/kitchen/study in common areas. Existing furniture is not re-partitioned automatically.
-
-This is not yet a complete architectural planner: no stair geometry, private bathroom plan, arbitrary curving walls, multiple recursive partitions or whole-house auto-furnishing. New single- or multi-storey plans remain editable via the existing toy, and heavy future automatic furnishing should run through the validated worker. Existing explicitly furnished rooms must not be destroyed by a planning pass.

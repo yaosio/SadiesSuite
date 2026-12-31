@@ -1,7 +1,0 @@
-# Local stress-town performance report (0.9.8)
-
-The separate test URL has a Test button, never shown in the child-facing normal toy. It builds the fixed validated 188-plot/3,000-piece fixture from a fresh command-prefix builder and records the plan fetch, worker build/joins, main-document validation and time until the first rendered scene. The test reuses the normal shared generator and renderer, not a different rendering path.
-
-Four bounded animation phases sample frame-delivery intervals, synchronous render-dispatch time, realized mesh count, renderer draw calls and triangle counts: overview static, overview pan, close pan, wide-to-close. Report median, 95th percentile, maximum and intervals over 33.3/100 ms, with sample count. Frame-delivery intervals are an approximate interactive responsiveness metric, not direct GPU timing. Device viewport and canvas dimensions are included; no account, user-agent, save contents, identifiers or analytics are collected. Copy/download only, never automatic upload. Normal town local storage remains untouched.
-
-The owner observed wide-view pan lag at 3,000 pieces on Samsung A36. This establishes a repeatable baseline before changing render detail. Possible next experiments: batch repeated material/geometry draws, then cache far-away isometric tiles and invalidate only changed neighborhoods; compare the same fixture and camera path rather than guessing. Limit pointless extreme zoom-out only when it has no useful content to reveal.

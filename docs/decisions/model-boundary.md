@@ -1,2 +1,0 @@
-# Initial model boundary (2026-12-30)
-The Workshop is now introducing editable primitive objects. Add the pure `packages/model` layer to the checked dependency graph: it may use only its own modules and neither DOM nor Three.js nor clocks/randomness. Workshop UI and renderer may consume only its public entry. The UI uses validated commands, and rendering is derived from read-only snapshots. This is an intentional new layer, not a relaxation of any existing boundary.
