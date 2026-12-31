@@ -34,7 +34,7 @@ test('moving a door explicitly disconnects an obsolete automatic approach withou
 test('a grab on the middle cell of a long exposed wall extrudes one narrow wing and retracts only it',()=>{
  const p=house(Array.from({length:5},(_,i)=>[i,0])),initial=plan(p),e=createDirectEditor(initial),at=directWorld(p,5,1.25);
  assert.ok(e.begin('shape',at,{houseId:p.id,shapeMode:'edge',shapeIntent:'elastic',edge:{axis:1,sign:1,cell:[2,0]}}));
- const preview=e.extend([at[0],at[1]+1.4]);assert.equal(preview.places[0].cells.length,5);assert.ok(e.visualPreview().residual>1.2);
+ const preview=e.extend([at[0],at[1]+1.4]);assert.equal(preview.places[0].cells.length,5);assert.ok(directWorld(preview.places[0],5,1.25)[1]+e.visualPreview().residual-at[1]>1.2);
  const grew=e.extend([at[0],at[1]+2.5]);assert.equal(grew.places[0].cells.length,6);assert.deepEqual(grew.places[0].cells.filter(c=>c[1]===1),[[2,1]]);
  const final=e.end();assert.deepEqual(loadDirectPlan(final),final);assert.deepEqual(e.replace(initial),initial)
 });

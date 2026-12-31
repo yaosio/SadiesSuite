@@ -1,9 +1,10 @@
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.5';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.5';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.15.6';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.15.6';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
+import {validFlex,flexPoint,flexInverse,flexBounds,pullFlex} from './direct-flex.js?v=0.15.6';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
 export const DIRECT_LIMITS=Object.freeze({bound:256,room:2.5,roadHalf:.52,maxRooms:128,maxFloors:8,maxRecords:4000});
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
@@ -13,12 +14,12 @@ const key=p=>p.join(','),delta4=[[1,0],[-1,0],[0,1],[0,-1]],cellOK=c=>Array.isAr
 const hash=(seed,i)=>{let x=(seed^Math.imul(i+1,0x9e3779b1))>>>0;x=Math.imul(x^(x>>>16),0x21f0aaad);x=Math.imul(x^(x>>>15),0x735a2d97);return(x^(x>>>15))>>>0};
 const validSeed=n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295;
 const basis=yaw=>({right:[Math.cos(yaw),-Math.sin(yaw)],front:[Math.sin(yaw),Math.cos(yaw)]});
-export function directWorld(p,x,z){const {right,front}=basis(p.yaw),[a,b]=arcPoint(bendOf(p),x,z);return add(p.anchor,add(mul(right,a),mul(front,b)))}
+export function directWorld(p,x,z){const {right,front}=basis(p.yaw),[a,b]=arcPoint(bendOf(p),...flexPoint(p.flexNodes,x,z));return add(p.anchor,add(mul(right,a),mul(front,b)))}
 const world=directWorld;
-export function directLocal(p,point){const {right,front}=basis(p.yaw),d=sub(point,p.anchor);return arcInverse(bendOf(p),dot(d,right),dot(d,front))}
-export const directCellYaw=(p,c)=>normalizeYaw(p.yaw+bendOf(p)*c[0]*CELL);
+export function directLocal(p,point){const {right,front}=basis(p.yaw),d=sub(point,p.anchor);return flexInverse(p.flexNodes,...arcInverse(bendOf(p),dot(d,right),dot(d,front)))}
+export const directCellYaw=(p,c)=>{if(!p.flexNodes)return normalizeYaw(p.yaw+bendOf(p)*c[0]*CELL);const x=c[0]*CELL,z=c[1]*CELL,a=world(p,x-.01,z),b=world(p,x+.01,z);return normalizeYaw(Math.atan2(a[1]-b[1],b[0]-a[0]))};
 function warpedRect(p,xmin,xmax,zmin,zmax,theta=0){
- const [a,b,c,d]=arcBounds(bendOf(p),xmin,xmax,zmin,zmax,theta),{right,front}=basis(p.yaw+theta),center=add(p.anchor,add(mul(right,(a+b)/2),mul(front,(c+d)/2)));
+ const [a,b,c,d]=arcBounds(bendOf(p),...flexBounds(p.flexNodes,xmin,xmax,zmin,zmax),theta),{right,front}=basis(p.yaw+theta),center=add(p.anchor,add(mul(right,(a+b)/2),mul(front,(c+d)/2)));
  return {...rect(center,right,front,[(b-a)/2,(d-c)/2]),localCenter:[(a+b)/2,(c+d)/2]}
 }
 
@@ -26,7 +27,12 @@ const normalizeYaw=y=>clamp(round(((y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI
 const idNum=(id,prefix)=>typeof id==='string'&&new RegExp('^'+prefix+'(0|[1-9][0-9]*)$').test(id)?Number(id.slice(1)):-1;
 const validId=(id,prefix)=>{const n=idNum(id,prefix);return Number.isSafeInteger(n)&&n>=0&&n<1e9};
 const freezeRoad=r=>Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.autoFor?{autoFor:Object.freeze([...r.autoFor])}:{})});
-const freezePlace=p=>{const {upper,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:Object.freeze(p.cells.map(c=>freezePoint(c.map(v=>v===0?0:v)))),...(p.upper?.length?{upper:Object.freeze(p.upper.map(c=>freezePoint(c.map(v=>v===0?0:v))))}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
+const freezePlace=p=>{const {upper,flexNodes,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:Object.freeze(p.cells.map(c=>freezePoint(c.map(v=>v===0?0:v)))),...(flexNodes?.length?{flexNodes:Object.isFrozen(flexNodes)&&flexNodes.every(Object.isFrozen)?flexNodes:Object.freeze(flexNodes.map(n=>Object.freeze([...n])))}:{}),...(p.upper?.length?{upper:Object.freeze(p.upper.map(c=>freezePoint(c.map(v=>v===0?0:v))))}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
+function shapeSafe(p){
+ if(!validFlex(p.flexNodes)||!arcSafe(p.cells,bendOf(p)))return false;
+ if(!p.flexNodes)return true;const k=bendOf(p),xs=p.cells.map(c=>c[0]*CELL),zs=p.cells.map(c=>c[1]*CELL),[a,b,c,d]=flexBounds(p.flexNodes,Math.min(...xs)-1.5,Math.max(...xs)+1.5,Math.min(...zs)-1.72,Math.max(...zs)+1.72);
+ return Math.abs(k)*(b-a)<=1.92+EPS&&Math.max(Math.abs(k*a),Math.abs(k*b))<Math.PI-.05&&Math.min(1+k*c,1+k*d)>=.36-EPS
+}
 const sortedCells=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
 export function emptyDirectPlan(seed=1){
  if(!validSeed(seed))throw Error('Invalid town seed.');
@@ -55,7 +61,7 @@ export function directDoor(p){
  }
  const normalLocal=axis===0?[sign,0]:[0,sign],normal=basis(p.yaw+bendOf(p)*(local[0]+normalLocal[0]*(R+W+.035))),front=add(mul(normal.right,normalLocal[0]),mul(normal.front,normalLocal[1]));
  const edge=add(local,mul(normalLocal,R+.22)),approach=add(local,mul(normalLocal,R+W+.035));
- return {entry,step:world(p,...edge),approach:world(p,...approach),front,localNormal:normalLocal};
+ const step=world(p,...edge),end=world(p,...approach);return {entry,step,approach:end,front:p.flexNodes?unit(sub(end,step)):front,localNormal:normalLocal};
 }
 function pathNear(point,roads,radius=NEAR_PATH){let best=null;for(const road of roads){const n=closest(point,road.a,road.b);if(n.distance<=radius&&(!best||n.distance<best.distance-EPS))best={...n,road}}return best}
 function alignedPath(p,roads){
@@ -119,14 +125,14 @@ function stateFrom(plan,validateHouse){
   return storeRoad(r)
  }
  function canHouse(p,excludedRoads=null){return p.cells.every(c=>roomFits(p,c,excludedRoads))}
- function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||!upperOK(p)||!connected(p.cells)||!arcSafe(p.cells,bendOf(p))||!p.cells.every(c=>roomFits(p,c)))return null;
+ function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||!upperOK(p)||!connected(p.cells)||!shapeSafe(p)||!p.cells.every(c=>roomFits(p,c)))return null;
   const v=freezePlace({...p,cells:sortedCells(p.cells),...(p.upper?.length?{upper:sortedUpper(p.upper)}:{})});if(!linkedEntryOK(v)||!validateHouse(v))return null;
   placePositions.set(v.id,places.length);places.push(v);placeSnapshot=null;byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);houseCells.set(v.id,new Set());roomHandles.set(v.id,[]);for(const c of v.cells)indexRoom(v,c);budget.records+=count;return v
  }
  function linkedEntryOK(p){if(!p.link)return !p.entry&&!p.entryPinned||!!p.entry&&entryExposed(p);const r=roadIds.get(p.link);return !!r&&r.id===p.link&&entryExposed(p)&&closest(directDoor(p).approach,r.a,r.b).distance<=.65+EPS}
  function extendHouse(id,c){const p=byId.get(id),keys=houseCells.get(id);
   if(!p||!cellOK(c)||keys.has(key(c))||p.cells.length+(p.upper?.length??0)>=DIRECT_LIMITS.maxRooms||budget.records>=DIRECT_LIMITS.maxRecords||!delta4.some(d=>keys.has(key(add(c,d))))||!roomFits(p,c))return null;
-  const v=freezePlace({...p,cells:sortedCells([...p.cells,c])});if(!arcSafe(v.cells,bendOf(v))||!linkedEntryOK(v)||!validateHouse(v))return null;
+  const v=freezePlace({...p,cells:sortedCells([...p.cells,c])});if(!shapeSafe(v)||!linkedEntryOK(v)||!validateHouse(v))return null;
   places[placePositions.get(id)]=v;placeSnapshot=null;byId.set(id,v);indexRoom(v,c);budget.records++;return v
  }
  function addFloor(id,c){
@@ -147,9 +153,9 @@ function stateFrom(plan,validateHouse){
  // gesture once, before the resulting network is saved.
  function attachExisting(next,additions){
   const old=byId.get(next.id);
-  if(!old||old.kind!=='house'||old.link||next.kind!=='house'||old.style!==next.style||old.color!==next.color||old.variant!==next.variant||bendOf(old)!==bendOf(next)||JSON.stringify(old.cells)!==JSON.stringify(next.cells)||JSON.stringify(old.upper??[])!==JSON.stringify(next.upper??[]))return false;
+  if(!old||old.kind!=='house'||old.link||next.kind!=='house'||old.style!==next.style||old.color!==next.color||old.variant!==next.variant||bendOf(old)!==bendOf(next)||JSON.stringify(old.flexNodes??[])!==JSON.stringify(next.flexNodes??[])||JSON.stringify(old.cells)!==JSON.stringify(next.cells)||JSON.stringify(old.upper??[])!==JSON.stringify(next.upper??[]))return false;
   const v=freezePlace({...next,anchor:q(next.anchor),yaw:normalizeYaw(next.yaw)});
-  if(!validPoint(v.anchor)||!arcSafe(v.cells,bendOf(v))||!upperOK(v)||!connected(v.cells)||!entryExposed(v)||!canHouse(v)||!validateHouse(v))return false;
+  if(!validPoint(v.anchor)||!shapeSafe(v)||!upperOK(v)||!connected(v.cells)||!entryExposed(v)||!canHouse(v)||!validateHouse(v))return false;
   if(budget.records+additions.length>DIRECT_LIMITS.maxRecords||nextRoad+additions.length>=1e9)return false;
   const physical=v.cells.map(c=>directRoomRect(v,c,false)),newRoads=[];
   for(let i=0;i<additions.length;i++){
@@ -184,8 +190,9 @@ function checkedDirectState(input,validateHouse){
   if(p.kind==='house'){
    if(p.entryPinned!==undefined&&(input.version!==3||p.entryPinned!==true)||p.link!==undefined&&!/^r[0-9]+$/.test(p.link)||
     (p.link!==undefined||p.entryPinned===true)&&!p.entry||p.entry!==undefined&&(!p.link&&input.version!==3||!cellOK(p.entry?.cell)||!['0:-1','0:1','2:-1','2:1'].includes(p.entry?.face)))throw Error('Invalid house path connection or pinned entrance.');
+   if(p.flexNodes!==undefined&&(input.version!==3||!validFlex(p.flexNodes)))throw Error('Invalid local building deformation.');
    if(p.bend!==undefined&&(input.version!==3||!Number.isFinite(p.bend)||!arcSafe(p.cells??[],p.bend)))throw Error('Invalid building bend.');
-   if(!GROWTH_STYLES.includes(p.style)||!GROWTH_COLORS.includes(p.color)||!Number.isInteger(p.variant)||p.variant<0||p.variant>5||!Array.isArray(p.cells)||!p.cells.length||p.cells.length>DIRECT_LIMITS.maxRooms||!p.cells.every(cellOK)||!s.appendHouse({...base,style:p.style,color:p.color,variant:p.variant,cells:p.cells,...(p.bend?{bend:round(p.bend)}:{}),...(p.upper!==undefined?{upper:p.upper}:{}),...(p.link?{link:p.link}:{}),...(p.entry?{entry:p.entry}:{}),...(p.entryPinned?{entryPinned:true}:{})}))throw Error('Invalid or overlapping town house.');
+   if(!GROWTH_STYLES.includes(p.style)||!GROWTH_COLORS.includes(p.color)||!Number.isInteger(p.variant)||p.variant<0||p.variant>5||!Array.isArray(p.cells)||!p.cells.length||p.cells.length>DIRECT_LIMITS.maxRooms||!p.cells.every(cellOK)||!s.appendHouse({...base,style:p.style,color:p.color,variant:p.variant,cells:p.cells,...(p.bend?{bend:round(p.bend)}:{}),...(p.flexNodes?{flexNodes:p.flexNodes}:{}),...(p.upper!==undefined?{upper:p.upper}:{}),...(p.link?{link:p.link}:{}),...(p.entry?{entry:p.entry}:{}),...(p.entryPinned?{entryPinned:true}:{})}))throw Error('Invalid or overlapping town house.');
   }else if(p.kind==='garden'){
    if(!Object.hasOwn(GROWTH_GARDEN_HALF,p.asset)||!Number.isFinite(p.scale)||p.scale<.75||p.scale>1.12||!s.appendGarden({...base,asset:p.asset,scale:p.scale}))throw Error('Invalid or overlapping garden.');
   }else throw Error('Unknown town place.');
@@ -278,7 +285,7 @@ export function createDirectEditorInternal(initial,validateHouse){
   const k=bendOf(p)+delta/lever;if(!arcSafe(cells,k))return null;
   const next={...reshapeFrame(p,k,pivot),cells};
   if(door&&entryExposed(next)){const updated=directDoor(next);next.anchor=q(add(next.anchor,sub(door.approach,updated.approach)))}
-  if(!arcSafe(cells,bendOf(next))||dist(world(next,c[0]*CELL,c[1]*CELL),point)>1.9||Math.abs(normalizeYaw(directCellYaw(next,c)-desired))>.09)return null;
+  if(!shapeSafe(next)||dist(world(next,c[0]*CELL,c[1]*CELL),point)>1.9||Math.abs(normalizeYaw(directCellYaw(next,c)-desired))>.09)return null;
   return next;
  }
  function extendTowardPath(p,c,desired,point){
@@ -382,9 +389,9 @@ export function createDirectEditorInternal(initial,validateHouse){
   return parts;
  }
  function reanchorHouse(p,cells,id){
-  const keepZero=cells.some(c=>key(c)==='0,0'),origin=bendOf(p)||keepZero?[0,0]:cells[0],membership=new Set(cells.map(key));
+  const keepZero=cells.some(c=>key(c)==='0,0'),origin=bendOf(p)||p.flexNodes||keepZero?[0,0]:cells[0],membership=new Set(cells.map(key));
   const {entry,link,entryPinned,upper,...base}=p;
-  let v={...base,id,anchor:q(world(p,origin[0]*CELL,origin[1]*CELL)),cells:cells.map(c=>sub(c,origin)),upper:(upper??[]).filter(c=>membership.has(key(c.slice(0,2)))).map(c=>[c[0]-origin[0],c[1]-origin[1],c[2]])};
+  let v={...base,id,anchor:p.flexNodes?p.anchor:q(world(p,origin[0]*CELL,origin[1]*CELL)),cells:cells.map(c=>sub(c,origin)),upper:(upper??[]).filter(c=>membership.has(key(c.slice(0,2)))).map(c=>[c[0]-origin[0],c[1]-origin[1],c[2]])};
   if(entry&&membership.has(key(entry.cell))){v={...v,entry:{cell:sub(entry.cell,origin),face:entry.face},...(link?{link}:{}),...(entryPinned?{entryPinned:true}:{})};if(!entryExposed(v)){delete v.entry;delete v.link;delete v.entryPinned}}
   if(!v.upper.length)delete v.upper;return v;
  }
@@ -451,7 +458,7 @@ export function createDirectEditorInternal(initial,validateHouse){
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
   if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
-  if(!upperOK(v)||!arcSafe(v.cells,bendOf(v))||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canHouse(v,excluded)||!validateHouse(v))return false;
+  if(!upperOK(v)||!shapeSafe(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canHouse(v,excluded)||!validateHouse(v))return false;
   if(v.link){const r=s.roadIds.get(v.link);if(!r||excluded?.has(v.link)||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
   const proposed={...base,places:Object.freeze(places)};
@@ -463,7 +470,7 @@ export function createDirectEditorInternal(initial,validateHouse){
  }
  function shapePreview(next,dry=false){
   const original=stroke.shape.house;
-  if(!arcSafe(next.cells,bendOf(next))||next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms||!connected(next.cells)||!next.cells.every(cellOK)||!validPoint(next.anchor))return false;
+  if(!shapeSafe(next)||next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms||!connected(next.cells)||!next.cells.every(cellOK)||!validPoint(next.anchor))return false;
   if(original.link){
    const r=s.roadIds.get(original.link),d=entryExposed(next)?directDoor(next):null;
    if(!d||!r||closest(d.approach,r.a,r.b).distance>.65+EPS)return acceptShape(next,true,dry);
@@ -539,20 +546,33 @@ export function createDirectEditorInternal(initial,validateHouse){
  // transverse component seeks the actual held endpoint by changing the
  // curvature, with the opposite end remaining fixed. No direction lock.
  function elasticStretch(p,edge,n,requested,delta){
-  if(edge.axis!==0)return guidedStretch(p,edge,n);
-  const sh=stroke.shape;
+
+  const sh=stroke.shape;sh.flexNormal=0;
   if(!sh.elasticControl){
    const xs=p.cells.map(c=>c[0]*CELL),run=pullStrip(p,edge),zs=run?.strip.map(c=>c[1]*CELL)??[];
-   const terminal=edge.axis===0&&run&&run.boundary===(edge.sign>0?Math.max(...xs)/CELL:Math.min(...xs)/CELL);
+   const terminal=edge.axis===0&&!p.flexNodes&&run&&run.boundary===(edge.sign>0?Math.max(...xs)/CELL:Math.min(...xs)/CELL);
    const local=directLocal(p,stroke.start),z=zs.length?clamp(local[1],Math.min(...zs)-CELL/2,Math.max(...zs)+CELL/2):0;
    const pivot=[edge.sign>0?Math.min(...xs)-CELL/2:Math.max(...xs)+CELL/2,z],grip=[(run?.boundary??0)*CELL+edge.sign*CELL/2,z];
    sh.elasticControl={terminal,pivot,grip,old:world(p,...grip),byCount:new Map()}
   }
   const {terminal,pivot,grip,old,byCount}=sh.elasticControl;
-  const local=directLocal(p,add(stroke.start,delta)),from=directLocal(p,stroke.start),lateral=local[1]-from[1];
+  const local=directLocal(p,add(stroke.start,delta)),from=directLocal(p,stroke.start),cross=1-edge.axis,lateral=local[cross]-from[cross];
   // Roads still guide a direct longitudinal extension. Sideways motion
   // deliberately overrides that automatic preference, not collision.
-  if(!terminal||Math.abs(lateral)<.14)return guidedStretch(p,edge,n);
+  if(Math.abs(lateral)<.14&&(terminal||n!==0||Math.abs(requested)<.3||p.cells.length===1))return guidedStretch(p,edge,n);
+  if(!terminal){
+   const next=stretchHouse(p,edge,n);if(!next)return false;
+   const grip=[...from],d=[0,0];grip[edge.axis]+=edge.sign*n*CELL;d[cross]=lateral;
+   // A diagonal pull can settle a modest portion of the normal motion as
+   // real clay curvature too; discrete normal room growth still wins.
+   const remainder=clamp(requested-n*CELL,-CELL*.68,CELL*.68);d[edge.axis]=edge.sign*remainder*(n===0?1:.35);
+   const radius=p.cells.length>8?6.8:5.5;
+   for(const fraction of [1,.8,.64,.5,.38,.27,.18,.1,0]){
+    const flexNodes=pullFlex(p.flexNodes,grip,d,radius,fraction);
+    if(!validFlex(flexNodes))continue;
+    if(shapePreview({...next,flexNodes})){sh.flexNormal=edge.sign*(flexPoint(flexNodes,...grip)[edge.axis]-flexPoint(p.flexNodes,...grip)[edge.axis]);lastOutcome=null;return true}
+   }return false
+  }
   let candidate=byCount.get(n);
   if(candidate===undefined){
    const next=stretchHouse(p,edge,n);
@@ -628,12 +648,12 @@ export function createDirectEditorInternal(initial,validateHouse){
   for(let amount=n;;amount-=sg){if(sh.intent==='elastic'?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
   if(accepted===null){sh.visual=null;return false}
   if(sh.intent==='elastic')sh.acceptedCount=accepted;
-  const limit=CELL*(sh.intent==='elastic'?.68:.49);let residual=clamp(requested-accepted*CELL,-limit,limit);
+  const limit=CELL*(sh.intent==='elastic'?.68:.49);let residual=clamp(requested-accepted*CELL-(sh.flexNormal??0),-limit,limit);
   // Positive elastic growth must lie within the next checked strip. Cache
   // this yes/no test for the current discrete extent; no unchecked saved
   // geometry, no stretching through another house or road.
   if(residual>0){
-   const current=plan.places[sh.index],certificate=JSON.stringify([accepted,bendOf(current),current.anchor,current.yaw,current.link??null]);
+   const current=plan.places[sh.index],certificate=JSON.stringify([accepted,bendOf(current),current.flexNodes??null,current.anchor,current.yaw,current.link??null]);
    if(!sh.visualCheck||sh.visualCheck.key!==certificate){
     // Test the next strip in the *current* curved frame, not an eventual
     // different road-guided bend. That encloses the elastic preview.

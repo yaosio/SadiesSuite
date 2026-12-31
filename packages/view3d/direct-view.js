@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.5';
-import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directLocal,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.5';
-import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.5';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.5';
+import {cameraFrame,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.15.6';
+import {buildDirectAssetDetails,buildDirectPreviewDetails,directAssetKey,directPlacement,directLocal,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,directCellYaw,DIRECT_LIMITS,deriveJoinState,joinGeometry} from '../model/index.js?v=0.15.6';
+import {bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection} from './direct-warp.js?v=0.15.6';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.15.6';
 import {createSurfacePainter} from './surface-paint.js?v=0.10.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
@@ -45,8 +45,9 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   const out=[];for(const [material,width,y] of [[edge,w+.1,.003],[paving,w,.018]]){out.push(entry(roadStrip,material,strip(width,y),false));for(const p of [a,b])out.push(entry(roadCap,material,cap(p,width,y),false))}
   return out;
  }
- const visualTopo=v=>v?[v.id,v.axis,v.sign,v.end,v.crossMin,v.crossMax,v.openMin,v.openMax,v.xmin,v.xmax,v.zmin,v.zmax,v.xlo,v.xhi,v.zlo,v.zhi].join(':'):"";
- const visualKey=v=>v?visualTopo(v)+':'+v.residual:"";
+ const flexKeys=new WeakMap(),flexKey=p=>{if(!p.flexNodes)return '';if(!flexKeys.has(p.flexNodes))flexKeys.set(p.flexNodes,JSON.stringify(p.flexNodes));return flexKeys.get(p.flexNodes)},warpVisual=(p,v)=>p.flexNodes?{...v,flexNodes:p.flexNodes}:v;
+ const visualTopo=v=>v?[v.id,v.axis,v.sign,v.end,v.crossMin,v.crossMax,v.openMin,v.openMax,v.xmin,v.xmax,v.zmin,v.zmax,v.xlo,v.xhi,v.zlo,v.zhi,v.flexNodes?.map(n=>n[0]+','+n[1]).join(';')].join(':'):"";
+ const visualKey=v=>v?visualTopo(v)+':'+v.residual+':'+(v.flexNodes?JSON.stringify(v.flexNodes):''):"";
  // Cold subdivision is pure derived geometry. While Shape is selected
  // and no fingers are down, prepare just the nearest visible house in
  // short idle slices. Never warm the town, or compete with a gesture.
@@ -57,7 +58,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(!candidate||candidate.path||candidate.record.kind!=='house'||Math.hypot(candidate.center[0]-view.target[0],candidate.center[1]-view.target[1])>10){
    candidate=null;let best=10;for(const o of owners.values()){if(o.path||o.record.kind!=='house')continue;const d=Math.hypot(o.center[0]-view.target[0],o.center[1]-view.target[1]);if(d<best){candidate=o;best=d}}
   }
-  if(!candidate||bendOf(candidate.record)||candidate.visual||candidate.animation){cancelShapeWarmup();return}
+  if(!candidate||bendOf(candidate.record)||candidate.record.flexNodes||candidate.visual||candidate.animation){cancelShapeWarmup();return}
   const f=focuses.get(candidate.id),key=(candidate.template?.key??directAssetKey(candidate.record))+'|'+(f?'furnished':'shell');
   if(warmDone===key||warmJob?.key===key)return;cancelShapeWarmup();
   const meshes=[...(candidate.template?.sources??[]),...(f?.meshes.map(v=>v.mesh)??[])],tasks=[];
@@ -76,7 +77,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   if(k)return true;if(!visual)return false;
   const source=mesh.userData.warpSource;mesh.updateMatrix();const geometry=source?.geometry??mesh.geometry,matrix=source?.matrix??mesh.matrix;
   if(!geometry.boundingBox)geometry.computeBoundingBox();
-  const box=geometry.boundingBox.clone().applyMatrix4(matrix);if(visual.axis===2)return box.max.y>visual.end-2&&box.max.x>visual.xmin-.65&&box.min.x<visual.xmax+.65&&box.max.z>visual.zmin-.65&&box.min.z<visual.zmax+.65;const axis=visual.axis===0?'x':'z',cross=visual.axis===0?'z':'x';
+  const box=geometry.boundingBox.clone().applyMatrix4(matrix);if(flexAffects(visual.flexNodes,box.min.x,box.max.x,box.min.z,box.max.z))return true;if(visual.axis===undefined)return false;if(visual.axis===2)return box.max.y>visual.end-2&&box.max.x>visual.xmin-.65&&box.min.x<visual.xmax+.65&&box.max.z>visual.zmin-.65&&box.min.z<visual.zmax+.65;const axis=visual.axis===0?'x':'z',cross=visual.axis===0?'z':'x';
   return !(visual.sign>0?box.max[axis]<=visual.end-2.5:box.min[axis]>=visual.end+2.5)&&
     (visual.openMin||box.max[cross]>visual.crossMin)&&(visual.openMax||box.min[cross]<visual.crossMax)
  }
@@ -158,9 +159,9 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  function freshMesh(renderPiece,piece,k,visual,owned,key){
   const mesh=library.meshFor(renderPiece);mesh.updateMatrix();mesh.updateMatrixWorld(true);painter.update(mesh,piece.art);warpMesh(mesh,k,owned,visual);mesh.userData.directSourceKey=key;return mesh
  }
- const templateKey=(p,visual)=>directAssetKey(p)+':bend:'+bendOf(p)+':elastic:'+visualTopo(visual);
+ const templateKey=(p,visual)=>directAssetKey(p)+':bend:'+bendOf(p)+':flex:'+flexKey(p)+':elastic:'+visualTopo(visual);
  function acquire(p,visual=null,reuse=null){
-  const key=templateKey(p,visual);let t=templates.get(key);
+  const key=templateKey(p,visual);visual=warpVisual(p,visual);let t=templates.get(key);
   if(!t){const details=buildDirectAssetDetails(p,{exterior:true}),model=details.model,joins=deriveJoinState(model),parts=[],sources=[],warped=[],geometryKeys=new Set(),pool=reuse?.refs===1?sourcePool(reuse.sources):null,transferred=new Set(),retained=new Set(),k=bendOf(p);
    for(const piece of model.pieces){
     const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred);
@@ -228,13 +229,13 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
  // recipe. Keep its private template and cutaway alive when topology and
  // local pieces are unchanged. Never mutate a shared settled template.
  function refreshOwner(o,p,v){
-  const old=o.record,k=bendOf(p),oldK=bendOf(old),t=o.template,f=focuses.get(o.id);
-  if(o.path||o.animation||!t&&!f||directAssetKey(old)!==directAssetKey(p)||!!oldK!==!!k||visualTopo(o.visual)!==visualTopo(v))return false;
-  const key=templateKey(p,v),deform=oldK!==k||o.visualKey!==visualKey(v);
+  const old=o.record,k=bendOf(p),oldK=bendOf(old),t=o.template,f=focuses.get(o.id),warp=warpVisual(p,v),oldWarp=warpVisual(old,o.visual);
+  if(o.path||o.animation||!t&&!f||directAssetKey(old)!==directAssetKey(p)||!!oldK!==!!k||visualTopo(oldWarp)!==visualTopo(warp))return false;
+  const key=templateKey(p,v),deform=oldK!==k||flexKey(old)!==flexKey(p)||o.visualKey!==visualKey(v);
   if(deform&&t&&(t.refs!==1||(templates.has(key)&&templates.get(key)!==t)))return false;
   if(deform){
-   if(t&&!refreshTemplate(t,k,v))throw Error('Shape template topology changed unexpectedly.');
-   if(f&&!f.meshes.every(({mesh})=>refreshMesh(mesh,k,v)))throw Error('Shape cutaway topology changed unexpectedly.');
+   if(t&&!refreshTemplate(t,k,warp))throw Error('Shape template topology changed unexpectedly.');
+   if(f&&!f.meshes.every(({mesh})=>refreshMesh(mesh,k,warp)))throw Error('Shape cutaway topology changed unexpectedly.');
    if(t&&key!==t.key){templates.delete(t.key);t.key=key;templates.set(key,t)}
   }
   const place=directPlacement(p),oldChunk=o.chunk;
@@ -262,8 +263,8 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   for(const [id,p] of next){
    const old=owners.get(id),v=visual?.id===id?visual:null,same=old&&(old.record===p||old.signature===JSON.stringify(p));
    if(same&&old.visualKey===visualKey(v)){old.record=p;continue}
-   if(same&&v&&old.visual&&visualTopo(v)===visualTopo(old.visual)&&old.template?.refs===1&&refreshTemplate(old.template,bendOf(p),v)){
-    const f=focuses.get(id);if(!f||f.meshes.every(({mesh})=>refreshMesh(mesh,bendOf(p),v))){old.record=p;old.visual=v;old.visualKey=visualKey(v);updateShapeGroup(old,true);if(old.static)dirty.add(old.chunk);changedOwners++;shadowDirty=overviewDirty=true;continue}
+   if(same&&v&&old.visual&&visualTopo(v)===visualTopo(old.visual)&&old.template?.refs===1&&refreshTemplate(old.template,bendOf(p),warpVisual(p,v))){
+    const f=focuses.get(id);if(!f||f.meshes.every(({mesh})=>refreshMesh(mesh,bendOf(p),warpVisual(p,v)))){old.record=p;old.visual=v;old.visualKey=visualKey(v);updateShapeGroup(old,true);if(old.static)dirty.add(old.chunk);changedOwners++;shadowDirty=overviewDirty=true;continue}
    }
    if(old&&(id===shapeOwner||id===visual?.id&&old.visual)&&refreshOwner(old,p,v)){changedOwners++;continue}
    // Acquire new shared paint/template before releasing old resources.
@@ -376,7 +377,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   cancelInteriorJob();const job={id:++interiorSerial,key,owner:f.o.id,house:f.o.record,timer:undefined};interiorJob=job;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.15.5',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.15.6',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j)localInterior(j)};
    }
@@ -398,10 +399,10 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
   for(const piece of d.model.pieces){
    const owner=d.owners[piece.id];if(!owner)continue;
    const renderPiece=joinGeometry(piece,joins);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);
-   const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,o.visual,warped,transferred);
-   if(mesh)retained.add(mesh);else{mesh=freshMesh(renderPiece,piece,k,o.visual,warped,signature);for(const m of [mesh,...mesh.children])m.userData.directBaseMaterial=m.material}
+   const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,warpVisual(p,o.visual),warped,transferred);
+   if(mesh)retained.add(mesh);else{mesh=freshMesh(renderPiece,piece,k,warpVisual(p,o.visual),warped,signature);for(const m of [mesh,...mesh.children])m.userData.directBaseMaterial=m.material}
    mesh.userData.directPieceOwner=owner;mesh.castShadow=true;mesh.receiveShadow=true;
-   const part=owner.part==='roof'||owner.part==='divider-upper'?'roof':owner.face&&owner.part!=='step'?owner.face.axis+':'+owner.face.sign:'solid',newDetail=!!ready&&!retained.has(mesh)&&(owner.part.startsWith('furniture-')||owner.part.startsWith('divider-')),mask=owner.y+'|'+part+'|'+(k?owner.x*DIRECT_LIMITS.room:0)+'|'+(newDetail?'fresh':'');
+   const part=owner.part==='roof'||owner.part==='divider-upper'?'roof':owner.face&&owner.part!=='step'?owner.face.axis+':'+owner.face.sign:'solid',newDetail=!!ready&&!retained.has(mesh)&&(owner.part.startsWith('furniture-')||owner.part.startsWith('divider-')),mask=owner.y+'|'+part+'|'+(p.flexNodes?owner.x+','+owner.z:k?owner.x*DIRECT_LIMITS.room:0)+'|'+(newDetail?'fresh':'');
    for(const m of [mesh,...mesh.children])m.material=clone(m.userData.directBaseMaterial,mask);
    group.add(mesh);meshes.push({mesh,mask});
   }
@@ -433,12 +434,12 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    const before=f.alpha,beforeLevel=f.level,targetLevel=desired?.p.id===f.o.id?desired.level:f.level;f.alpha+=(target-f.alpha)*Math.min(1,dt/100);f.level+=(targetLevel-f.level)*Math.min(1,dt/100);if(Math.abs(targetLevel-f.level)<.008)f.level=targetLevel;else needsFrame=true;
    if(Math.abs(target-f.alpha)<.008)f.alpha=target;else needsFrame=true;
    if(!target&&f.alpha===0){closeFocus(f);continue}
-   const k=bendOf(f.o.record),detail=f.detailStart===null?1:Math.min(1,(now-f.detailStart)/200);if(detail<1)needsFrame=true;
-   const sameMask=f.renderDetail===detail&&f.renderAlpha===f.alpha&&f.renderLevel===f.level&&f.renderYaw===view.yaw&&f.renderOwnerYaw===f.o.yaw&&f.renderK===k;
+   const k=bendOf(f.o.record),flex=flexKey(f.o.record),detail=f.detailStart===null?1:Math.min(1,(now-f.detailStart)/200);if(detail<1)needsFrame=true;
+   const sameMask=f.renderDetail===detail&&f.renderAlpha===f.alpha&&f.renderLevel===f.level&&f.renderYaw===view.yaw&&f.renderOwnerYaw===f.o.yaw&&f.renderK===k&&f.renderFlex===flex;
    if(sameMask)continue;
    const yaw=view.yaw-f.o.yaw,opacities=new Map();
    const strength=mask=>{
-    const [layer,part,turn]=mask.split('|'),y=Number(layer),localYaw=yaw-k*Number(turn??0);
+    const [layer,part,turn]=mask.split('|'),y=Number(layer),localYaw=flex?view.yaw-directCellYaw(f.o.record,turn.split(',').map(Number)):yaw-k*Number(turn??0);
     const above=Math.max(0,Math.min(1,y-f.level)),near=Math.max(0,1-Math.abs(y-f.level));
     if(part==='roof')return Math.max(above,near);
     if(part==='solid')return above;
@@ -449,7 +450,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
     const opacity=(1-f.alpha*strength(v.mask))*(v.mask.endsWith('|fresh')?detail:1);opacities.set(v.mask,opacity);v.material.opacity=v.base*opacity;v.material.depthWrite=v.depth&&opacity>.995;
    }
    for(const {mesh,mask} of f.meshes)if(mask){const opacity=opacities.get(mask)??1-f.alpha*strength(mask);mesh.visible=opacity>.012;mesh.castShadow=opacity>.25}
-   if(before!==f.alpha||beforeLevel!==f.level||f.yaw!==view.yaw||f.renderOwnerYaw!==f.o.yaw||f.renderK!==k||f.renderDetail!==detail)shadowDirty=true;f.yaw=view.yaw;Object.assign(f,{renderDetail:detail,renderAlpha:f.alpha,renderLevel:f.level,renderYaw:view.yaw,renderOwnerYaw:f.o.yaw,renderK:k});
+   if(before!==f.alpha||beforeLevel!==f.level||f.yaw!==view.yaw||f.renderOwnerYaw!==f.o.yaw||f.renderK!==k||f.renderFlex!==flex||f.renderDetail!==detail)shadowDirty=true;f.yaw=view.yaw;Object.assign(f,{renderDetail:detail,renderAlpha:f.alpha,renderLevel:f.level,renderYaw:view.yaw,renderOwnerYaw:f.o.yaw,renderK:k,renderFlex:flex});
   }
   if(needsFrame)invalidate();
  }
@@ -506,15 +507,15 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    const o=owners.get(p.id);if(!o)continue;
    const transform=compose(p.anchor,p.yaw,p.kind==='garden'?p.scale:1),local=ray.ray.clone().applyMatrix4(transform.clone().invert());
    const t=directPlacement(p),room=DIRECT_LIMITS.room;
-   if(p.kind==='house'&&bendOf(p)&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(t.localCenter[0]-t.half[0],0,t.localCenter[1]-t.half[1]),new THREE.Vector3(t.localCenter[0]+t.half[0],t.height,t.localCenter[1]+t.half[1]))))continue;
-   if(p.kind==='house'&&!bendOf(p)&&!p.cells.some(([cx,cz])=>local.intersectsBox(new THREE.Box3(new THREE.Vector3(cx*room-1.5,0,cz*room-1.72),new THREE.Vector3(cx*room+1.5,3.6+2*directTop(p,[cx,cz]),cz*room+1.72)))))continue;
+   if(p.kind==='house'&&(bendOf(p)||p.flexNodes)&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(t.localCenter[0]-t.half[0],0,t.localCenter[1]-t.half[1]),new THREE.Vector3(t.localCenter[0]+t.half[0],t.height,t.localCenter[1]+t.half[1]))))continue;
+   if(p.kind==='house'&&!bendOf(p)&&!p.flexNodes&&!p.cells.some(([cx,cz])=>local.intersectsBox(new THREE.Box3(new THREE.Vector3(cx*room-1.5,0,cz*room-1.72),new THREE.Vector3(cx*room+1.5,3.6+2*directTop(p,[cx,cz]),cz*room+1.72)))))continue;
    if(p.kind==='garden'&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(-t.half[0]/p.scale,0,-t.half[1]/p.scale),new THREE.Vector3(t.half[0]/p.scale,t.height/p.scale,t.half[1]/p.scale))))continue;
    const f=(preferVisible||!o.template)&&focuses.get(p.id);let hit,real,localPoint;
    if(f&&(f.alpha>.25||!o.template)){hit=ray.intersectObjects(f.meshes.filter(m=>m.mesh.visible&&m.mesh.material.opacity>.18).map(m=>m.mesh),false)[0];if(!hit)continue;real=hit.point.clone();localPoint=real.clone().applyMatrix4(transform.clone().invert())}
    else{if(!o.template)continue;localPicker.ray.copy(local);hit=localPicker.intersectObjects(o.template.sources,false)[0];if(!hit)continue;localPoint=hit.point;real=hit.point.clone().applyMatrix4(transform)}
    const d=real.distanceTo(ray.ray.origin);if(d>=nearest)continue;
    if(p.kind==='garden'){best={place:p,point:p.anchor};nearest=d;continue}
-   const meta=hit.object.userData.directPieceOwner,flat=arcInverse(bendOf(p),localPoint.x,localPoint.z),cell=meta?.part==='roof'?directRoofCellAt(p,flat,meta.y):meta?[meta.x,meta.z]:p.cells.reduce((a,b)=>Math.hypot(flat[0]-a[0]*room,flat[1]-a[1]*room)<Math.hypot(flat[0]-b[0]*room,flat[1]-b[1]*room)?a:b);
+   const meta=hit.object.userData.directPieceOwner,flat=p.flexNodes?directLocal(p,[real.x,real.z]):arcInverse(bendOf(p),localPoint.x,localPoint.z),cell=meta?.part==='roof'?directRoofCellAt(p,flat,meta.y):meta?[meta.x,meta.z]:p.cells.reduce((a,b)=>Math.hypot(flat[0]-a[0]*room,flat[1]-a[1]*room)<Math.hypot(flat[0]-b[0]*room,flat[1]-b[1]*room)?a:b);
    const level=directTop(p,cell);best={place:p,point:[real.x,real.z],cell,level,face:meta?.face??null,part:meta?.part??null,roof:meta?.part==='roof'&&meta.y===level};nearest=d;
   }return best
  }

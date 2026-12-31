@@ -3,7 +3,7 @@ import {createFloorSpaceReader} from './floor-space.js?v=0.10.4';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.5';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.15.6';
 import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.10.4';
 import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.12.4';
 import {validatedAccents} from './toy-interior.js?v=0.10.4';
