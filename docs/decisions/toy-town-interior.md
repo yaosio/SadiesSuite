@@ -9,3 +9,5 @@ Cutaway hides selected roof, higher-floor and camera-facing wall/associated exte
 If a generated house has furnished rooms, surprising its exterior changes the house seeds while retaining its room footprint and interior seeds. This prevents an exterior variation from silently deleting a furnished room. Moving a furnished whole house keeps furnishings. Future explicit structural reshape can offer an appropriate reversible choice.
 
 Opening a room focuses the isometric camera on that room's actual floor height and zooms in; exiting the Inside category restores the earlier exterior camera. Toy-only zoom range is .15–8, with a distance/clipping adjustment for a wide overview; advanced default zoom limits remain unchanged. The user explicitly wants a storybook city overview and a close-up of a detailed object.
+
+The owner chose to remove the Workshop link from the child-facing toy header. The separate advanced Workshop URL and exact edit model/API are intentionally preserved for precision authoring by AI or older users; the toy is not becoming a CAD interface.

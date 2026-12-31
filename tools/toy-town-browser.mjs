@@ -13,7 +13,7 @@ const url='http://127.0.0.1:'+server.address().port+'/apps/workshop/',errors=[];
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(url+'toy.html',{waitUntil:'load'});
+ await page.goto(url+'toy.html',{waitUntil:'load'});assert.equal(await page.locator('a[href="./"]').count(),0,'advanced Workshop link does not belong in the child toy');
  const rect=await page.locator('#town').boundingBox(),span=13/1.65*Math.max(1,1.05/(rect.width/rect.height)),u=rect.height/span,angle=Math.PI/4,elev=Math.asin(1/Math.sqrt(3));
  const screen=([x,y,z])=>({x:rect.x+rect.width/2+(x*Math.cos(angle)-z*Math.sin(angle))*u,y:rect.y+rect.height/2-(-x*Math.sin(angle)*Math.sin(elev)+y*Math.cos(elev)-z*Math.cos(angle)*Math.sin(elev))*u});
  const tap=async p=>{const q=screen(p);await page.touchscreen.tap(q.x,q.y)};
