@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.31';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.31';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.32';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.32';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.31';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.31';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.31';
-import {validatedAccents} from './toy-interior.js?v=0.9.31';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.31';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.31';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.32';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.32';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.32';
+import {validatedAccents} from './toy-interior.js?v=0.9.32';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.32';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.32';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -78,7 +78,7 @@ export function townRecipe(input){
  for(const c of roomCells)if(c.y>0&&!has(c.x,c.y-1,c.z))throw Error('A room needs another room below it.');
  for(const c of roomCells)for(const axis of Object.keys(c.dividers??{}))if(!has(c.x+(axis==='x'?1:0),c.y,c.z+(axis==='z'?1:0)))throw Error('An interior partition needs rooms on both sides.');
  const entries=exteriorEntrances(cells);
- const commands=[],owners={},readFloor=createFloorSpaceReader(cells),themes=decorThemeMap(cells,readFloor);let next=1;
+ const commands=[],owners={},readFloor=createFloorSpaceReader(cells,entries),themes=decorThemeMap(cells,readFloor);let next=1;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
  const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
   const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...themedFinish(part,finish,themes.get(key(c.x,c.y,c.z)))});

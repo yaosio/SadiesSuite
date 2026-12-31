@@ -1,17 +1,21 @@
-import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.9.31';
+import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.9.32';
 // Logical rooms share one continuous floor whenever their horizontal faces
 // connect. This is independent of vertical house assembly and visual camera.
 const key=(x,y,z)=>[x,y,z].join(','),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-export function floorRoomCells(cells,target,{logical=false}={}){
+const roomIndex=(cells,y=null)=>new Map(cells.filter(c=>!c.kind&&(y===null||c.y===y)).map(c=>[key(c.x,c.y,c.z),c]));
+function roomCellsFromIndex(map,target,logical){
  if(!target)return [];
- const map=new Map(cells.filter(c=>!c.kind&&c.y===target.y).map(c=>[key(c.x,c.y,c.z),c])),first=map.get(key(target.x,target.y,target.z));if(!first)return [];
+ const first=map.get(key(target.x,target.y,target.z));if(!first)return [];
  const visited=new Set([key(first.x,first.y,first.z)]),queue=[first];
  for(let i=0;i<queue.length;i++){const c=queue[i];for(const [dx,dz] of dirs){const k=key(c.x+dx,c.y,c.z+dz),next=map.get(k);if(next&&!visited.has(k)&&(!logical||!dividerBetween(c,next))){visited.add(k);queue.push(next)}}}
  return queue;
 }
-export const interiorRoomCells=(cells,target)=>floorRoomCells(cells,target,{logical:true});
-export function floorSpace(cells,target,{size=2.5,wall=.16}={}){
- const rooms=interiorRoomCells(cells,target),all=new Map(cells.filter(c=>!c.kind).map(c=>[key(c.x,c.y,c.z),c])),entrances=exteriorEntrances(cells),r=size/2,rects=[],doors=[];
+export const floorRoomCells=(cells,target,{logical=false}={})=>target?roomCellsFromIndex(roomIndex(cells,target.y),target,logical):[];
+export const interiorRoomCells=(cells,target)=>target?roomCellsFromIndex(roomIndex(cells,target.y),target,true):[];
+const floorContext=(cells,entrances=null)=>({all:roomIndex(cells),entrances:entrances??exteriorEntrances(cells)});
+export function floorSpace(cells,target,options={}){return indexedFloorSpace(floorContext(cells),target,options)}
+function indexedFloorSpace({all,entrances},target,{size=2.5,wall=.16}={}){
+ const rooms=roomCellsFromIndex(all,target,true),r=size/2,rects=[],doors=[];
  for(const c of rooms){
   const x=c.x*size,z=c.z*size;
   const neighbor=(dx,dz)=>all.get(key(c.x+dx,c.y,c.z+dz));
@@ -41,11 +45,11 @@ export function footprintBlocksDoor(doors,x,z,hx,hz){
 // Reader lifetime is one immutable recipe build or prune operation. The
 // caller never carries geometry across edits; each connected floor shares
 // one result instead of recomputing it for every furnishing group.
-export function createFloorSpaceReader(cells){
- const cached=new Map();
+export function createFloorSpaceReader(cells,entrances=null){
+ const cached=new Map();let context=null;
  return target=>{
   const k=key(target.x,target.y,target.z);if(cached.has(k))return cached.get(k);
-  const space=floorSpace(cells,target);
+  const space=indexedFloorSpace(context??=floorContext(cells,entrances),target);
   const frozen=Object.freeze({rooms:Object.freeze(space.rooms),rects:Object.freeze(space.rects.map(Object.freeze)),doors:Object.freeze(space.doors.map(Object.freeze))});
   for(const c of space.rooms)cached.set(key(c.x,c.y,c.z),frozen);
   if(!cached.has(k))cached.set(k,frozen);

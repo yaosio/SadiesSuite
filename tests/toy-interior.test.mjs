@@ -84,3 +84,12 @@ test('one floor-space reader reuses exactly one immutable connected component co
  assert.throws(()=>a.rects[0][0]=0,TypeError);
  const changed=createFloorSpaceReader(cells.filter(c=>c.x!==1));assert.notEqual(changed(cells[0]),changed(cells[2]));
 });
+
+test('shared spatial and entrance index agrees with independent room reads across the town',async()=>{
+ const {createFloorSpaceReader,floorSpace}=await import('../packages/model/floor-space.js');
+ const cells=[];
+ for(let x=-12;x<=12;x+=2)for(let z=-12;z<=12;z+=2)cells.push({x,y:0,z,roomUse:'common',entry:'2:1',style:'cottage',house:'h'+x+'_'+z,color:'cream',seed:123});
+ const read=createFloorSpaceReader(cells);
+ for(const c of cells)assert.deepEqual(read(c),floorSpace(cells,c));
+ assert.equal(cells.length,169);
+});
