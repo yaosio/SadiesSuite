@@ -38,3 +38,22 @@ test('all seeded architecture footprints get deterministic valid divisions; old 
   assert.equal(Object.values(t.owners).filter(o=>o.part==='door').length,1);
  }
 });
+
+test('one automatic furnishing pass fills logical rooms, preserves other storeys, and never replaces existing contents',async()=>{
+ const {furnishPlannedFloor}=await import('../packages/model/index.js');
+ const home=planNewHome([cell(0,0),cell(1,0),cell(0,1),cell(1,1),cell(0,0,1)]),unrelated={...cell(8,8),house:'neighbor'};
+ const input=[...home,unrelated],original=JSON.stringify(input);
+ const result=furnishPlannedFloor(input,home[0],123);
+ assert.equal(JSON.stringify(input),original);
+ assert.deepEqual(result.find(c=>c.house==='neighbor'),unrelated);
+ assert.deepEqual(result.find(c=>c.y===1),home.find(c=>c.y===1));
+ for(const use of ['bedroom','common'])assert.ok(result.filter(c=>c.y===0&&c.roomUse===use).some(c=>c.zones?.length),use);
+ assert.deepEqual(furnishPlannedFloor(result,home[0],456),result,'automatic planner preserves previously furnished rooms');
+ assert.doesNotThrow(()=>buildToyTown(result));
+ // A compact two-cell house has two doorways in its common room. The
+ // smaller reading nook is an actual fallback, not a failed full-size sofa.
+ const compact=planNewHome([cell(0,0),cell(1,0)]),filled=furnishPlannedFloor(compact,compact[0],123);
+ assert.ok(filled.flatMap(c=>c.zones??[]).some(z=>z.kind==='reading-nook'));
+ assert.ok(filled.flatMap(c=>c.zones??[]).some(z=>z.kind==='bedroom'));
+ assert.doesNotThrow(()=>buildToyTown(filled));
+});
