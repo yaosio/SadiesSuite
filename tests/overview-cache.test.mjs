@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {overviewResolution,overviewSharpEnough,overviewUV,OVERVIEW_SPAN} from '../packages/view3d/overview-cache.js';
+import {initialView,viewCommand,cameraFrame} from '../packages/camera/index.js';
+test('distant cache resolution is bounded and does not upscale the high-density view',()=>{
+ const state=viewCommand(initialView(),{type:'zoom',factor:.48,range:'toy'});
+ assert.equal(overviewResolution(4096),2048);assert.equal(overviewResolution(1024),1024);
+ assert.equal(overviewSharpEnough(378,cameraFrame(state,378/673),4096),true);
+ assert.equal(overviewSharpEnough(1800,cameraFrame(state,1.5),4096),false);
+ assert.equal(overviewSharpEnough(378,cameraFrame(state,378/673),1024),false);
+});
+
+test('cached crop maps the original orthographic projection exactly at all quarter turns and zooms',()=>{
+ const p=[4,2,-6];
+ for(let i=0;i<4;i++)for(const zoom of [.15,.24,.48]){
+  const state=viewCommand(viewCommand(initialView(),{type:'turn',steps:i}),{type:'focus',x:2,z:-3,height:.6,zoom,range:'toy'}),frame=cameraFrame(state,.6),uv=overviewUV(state,frame);
+  const sx=Math.sin(state.yaw),cx=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),axes=[[cx,0,-sx],[-sx*sp,cp,-cx*sp]],dot=(a,b)=>a.reduce((n,v,j)=>n+v*b[j],0);
+  for(let axis=0;axis<2;axis++){const width=axis===0?frame.verticalSpan*frame.aspect:frame.verticalSpan;const screen=.5+(dot(p,axes[axis])-dot(frame.target,axes[axis]))/width;const expected=.5+dot(p,axes[axis])/OVERVIEW_SPAN;assert.ok(Math.abs(uv.offset[axis]+uv.repeat[axis]*screen-expected)<1e-12)}
+ }
+});

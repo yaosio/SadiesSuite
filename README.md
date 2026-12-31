@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.8: local phone performance benchmark and zoom-to-reveal interiors.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.9.9: GPU-cached distant isometric imagery, local phone benchmark, zoom-to-reveal interiors.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -22,7 +22,7 @@ The Workshop has an empty 3D workbench, isometric/free cameras and a small freef
 
 **[Play Toy Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)**. Choose Houses, Gardens, Fences, Paths or Inside in the swipeable toy box, then tap the world. Houses respond to ground, walls and roofs; fences and paths connect with their own neighboring plots. Surprise changes a wall or a whole house (tap the roof); New Town starts over with undo. Move lets you grab and drop whole toys with sensible ground snapping. Generation runs in a local worker so the camera and animated construction indicator can stay responsive. Windows, doors, awnings, roofs and planters are generated through normal Workshop commands based on neighboring rooms. Drag to pan, pinch to zoom from close detail to wide overview, and tap Turn for deliberate isometric quarter turns. Pinch in toward a room to reveal its interior automatically, even behind taller buildings; pinch out restores the exterior. The Inside category can explicitly target a floor and furnish it, while zooming alone never changes the model. Choose color, undo, and export the resulting editable Workshop model. Toy Town has its own local save, deliberately never overwrites the main Workshop creation. This is a small toy-box and furnished-room experiment (up to 3,000 pieces within the current build area, subject to artwork budgets), not the map editor or the complete interior furnishing vision.
 
-**[Open the separate stress-test town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?test=1)** and tap Fill to build a 188-plot, 3,000-piece test scene. Its autosave and undo backup never replace your normal town. Tap Test to run the repeatable performance benchmark, then copy or download its local text report. Nothing is uploaded. Very large editable Workshop exports remain subject to the portable 1 MiB file-size guard.
+**[Open the separate stress-test town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?test=1)** and tap Fill to build a 188-plot, 3,000-piece test scene. Its autosave and undo backup never replace your normal town. Tap Test to run the repeatable performance benchmark, then copy or download its local text report. Nothing is uploaded. Distant large-town views reuse an image of the actual 3D scene while close views and editing remain live 3D. Add &live3d=1 to the Test Town URL for an uncached comparison. Very large editable Workshop exports remain subject to the portable 1 MiB file-size guard.
 
 The advanced Workshop's Door tile makes a true hollow room from an unpainted independent block by a single validated, undoable command. Nine editable pieces form the shell and open door; painted blocks and grouped blocks are protected from accidental destructive conversion.
 
