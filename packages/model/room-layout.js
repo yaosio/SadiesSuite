@@ -3,7 +3,7 @@
 const key=c=>[c.x,c.y,c.z].join(',');
 const directions=[[1,0],[-1,0],[0,1],[0,-1]];
 const faceKey=(axis,sign)=>axis+':'+sign;
-export const ROOM_USES=Object.freeze(['common','bedroom']);
+export const ROOM_USES=Object.freeze(['common','bedroom','bathroom']);
 export function dividerBetween(a,b){
  if(!a||!b||a.y!==b.y)return undefined;
  if(a.z===b.z&&Math.abs(a.x-b.x)===1)return (a.x<b.x?a:b).dividers?.x;
@@ -41,8 +41,8 @@ export function exteriorEntrances(cells){
  }
  return out;
 }
-// First bounded planner: one straight partition creates two connected rooms.
-// The smaller (or rear) region is private; the other remains open-plan.
+// A bounded planner: split a storey into a common room and private wing;
+// larger private wings may have a separate one-cell bathroom.
 export function planNewHome(cells){
  const result=cells.map(c=>({...c})),by=new Map(result.map(c=>[key(c),c])),has=(x,y,z)=>by.has(key({x,y,z}));
  for(const y of [...new Set(result.map(c=>c.y))]){
@@ -65,8 +65,29 @@ export function planNewHome(cells){
    const privateSide=split.left.length<=split.right.length?split.left:split.right;
    const privateKeys=new Set(privateSide.map(key));
    for(const c of floor)c.roomUse=privateKeys.has(key(c))?'bedroom':'common';
-   const tangent=split.axis==='x'?'z':'x',edges=split.edges.sort((a,b)=>a[tangent]-b[tangent]),door=edges[Math.floor(edges.length/2)];
-   for(const c of edges)c.dividers={...c.dividers,[split.axis]:c===door?'door':'wall'};
+   // A larger private wing can spare a connected one-cell bathroom.
+   if(privateSide.length>=2&&floor.length>=4){
+    const commonAdjacent=c=>directions.some(([dx,dz])=>by.get(key({x:c.x+dx,y:c.y,z:c.z+dz}))?.roomUse==='common');
+    const bathroom=privateSide.filter(c=>connected(privateSide.filter(v=>v!==c))).sort((a,b)=>Number(commonAdjacent(b))-Number(commonAdjacent(a))||a.z-b.z||a.x-b.x)[0];
+    if(bathroom)bathroom.roomUse='bathroom';
+   }
+   // Build partitions along every differing-purpose edge. A spanning tree
+   // of the room adjacency graph gives each room access without unnecessary
+   // doors between private rooms that already have common-room access.
+   const edgesByPair=new Map();
+   for(const c of floor)for(const axis of ['x','z']){
+    const v=by.get(key({x:c.x+(axis==='x'?1:0),y:c.y,z:c.z+(axis==='z'?1:0)}));
+    if(!v||v.roomUse===c.roomUse)continue;
+    c.dividers={...c.dividers,[axis]:'wall'};
+    const pair=[c.roomUse,v.roomUse].sort().join(':');const list=edgesByPair.get(pair)??[];list.push({c,axis});edgesByPair.set(pair,list);
+   }
+   const parent=new Map(ROOM_USES.map(k=>[k,k])),root=k=>{while(parent.get(k)!==k)k=parent.get(k);return k};
+   const ordered=[...edgesByPair.entries()].sort(([a],[b])=>Number(!a.includes('common'))-Number(!b.includes('common'))||(a<b?-1:a>b?1:0));
+   for(const [pair,edges] of ordered){
+    const [a,b]=pair.split(':'),x=root(a),y=root(b);if(x===y)continue;parent.set(x,y);
+    const door=edges.sort((a,b)=>a.c.z-b.c.z||a.c.x-b.c.x)[Math.floor(edges.length/2)];
+    door.c.dividers[door.axis]='door';
+   }
   }
   if(y===0){
    const entries=floor.filter(c=>c.roomUse==='common').map(c=>({c,face:preferred(exposedFaces(c,has))})).filter(x=>x.face).sort((a,b)=>Number(b.face.axis===2&&b.face.sign===1)-Number(a.face.axis===2&&a.face.sign===1)||b.c.z-a.c.z||a.c.x-b.c.x);

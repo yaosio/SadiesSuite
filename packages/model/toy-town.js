@@ -1,14 +1,14 @@
-import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.28';
-import {createFloorSpaceReader} from './floor-space.js?v=0.9.28';
+import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.9.29';
+import {createFloorSpaceReader} from './floor-space.js?v=0.9.29';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES} from './house-styles.js?v=0.9.28';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.28';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.28';
-import {validatedAccents} from './toy-interior.js?v=0.9.28';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.28';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.28';
+import {HOUSE_STYLES} from './house-styles.js?v=0.9.29';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.9.29';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.9.29';
+import {validatedAccents} from './toy-interior.js?v=0.9.29';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.9.29';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.9.29';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -163,7 +163,14 @@ export function townRecipe(input){
    const edge=[X,Y,Z];edge[n]+=R;
    const endInset=sign=>{
     const tx=u===0?sign:0,tz=u===2?sign:0;
-    return !has(c.x+tx,c.y,c.z+tz)||!has(c.x+dx+tx,c.y,c.z+dz+tz)?T:0;
+    if(!has(c.x+tx,c.y,c.z+tz)||!has(c.x+dx+tx,c.y,c.z+dz+tz))return T;
+    // X partitions are continuous at T-junctions; Z walls stop at the
+    // actual X wall face. This partitions the joint without overlapping.
+    if(n===2){
+     const left=c.x+(sign<0?-1:0);
+     if(by.get(key(left,c.y,c.z))?.dividers?.x||by.get(key(left,c.y,c.z+1))?.dividers?.x)return T/2;
+    }
+    return 0;
    };
    const lo=-R+endInset(-1),hi=R-endInset(1),h=TOWN_STORY-T;
    const wallPart=(part,a,b,bottom,height)=>{

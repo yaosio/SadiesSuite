@@ -1,4 +1,4 @@
-import {halfExtents} from '../model/index.js?v=0.9.28';
+import {halfExtents} from '../model/index.js?v=0.9.29';
 
 // Conservative orthographic projection of the same canonical world-aligned
 // bounds used by collision. Add a world-space margin for smooth panning.
