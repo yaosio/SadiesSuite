@@ -280,3 +280,17 @@ footer{top:calc(max(8px,env(safe-area-inset-top)) + 54px);right:calc(max(10px,en
 @media(max-width:387px){.piece-row:has(#object-menu:not([hidden])){max-width:calc(100vw - 16px)}.piece-tools:has(#object-menu:not([hidden]))~.toolbar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 53px)}}
 
 #resize-handles #vertical-move svg{width:24px;height:24px;stroke-width:2;pointer-events:none}
+
+/* A stationary camera-only toggle keeps touch orbiting independent of building. */
+#look[hidden]{display:none}
+.toolbar #look{flex-direction:column;justify-content:center;gap:1px}
+.toolbar #look svg{width:18px;height:18px}
+.toolbar #look span{display:block;font-size:10px;line-height:1.1}
+@media(max-width:620px){.toolbar:has(#look:not([hidden])){flex-direction:column}}
+
+#resize-handles #horizontal-move{width:44px;height:44px;min-width:44px;min-height:44px;background:#edf8f6ed;color:#326c77;border:1.5px solid #6a9b9b;border-radius:50%;cursor:move;touch-action:none}
+#resize-handles #horizontal-move svg{width:23px;height:23px;stroke-width:2;pointer-events:none}
+#resize-handles #horizontal-move[data-dragging=true]{background:#326c77;color:white;box-shadow:0 0 0 4px #7ac0ba47}
+#resize-handles #horizontal-move[hidden]{display:none}
+.toolbar #look svg,.toolbar #look span{pointer-events:none}
+.toolbar #look{touch-action:manipulation}

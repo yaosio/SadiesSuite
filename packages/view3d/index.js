@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.8.8';
-import {createPieceLibrary} from './pieces.js?v=0.8.8';
-import {createSurfacePainter} from './surface-paint.js?v=0.8.8';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState} from '../model/index.js?v=0.8.9';
+import {createPieceLibrary} from './pieces.js?v=0.8.9';
+import {createSurfacePainter} from './surface-paint.js?v=0.8.9';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{}}={}){
@@ -123,6 +123,16 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
    if(!m||m.userData.ghostShape!==p.shape){if(m)scene.remove(m);m=library.meshFor(p);m.userData.ghostShape=p.shape;m.material=ghostMaterial;m.castShadow=false;m.receiveShadow=false;m.renderOrder=2;scene.add(m);ghosts[i]=m}
    m.visible=true;m.material=p.invalid?invalidGhostMaterial:ghostMaterial;m.position.set(...p.position);m.scale.set(...p.size);m.rotation.order="YXZ";m.rotation.y=p.rotation*Math.PI/2;m.rotation.x=(p.tilt??0)*Math.PI/2;
   }
+ }
+ // Pointer projected onto a horizontal plane, deliberately ignoring all
+ // geometry. Direct slide handles must never jump onto another object's face.
+ function planePoint(clientX,clientY,height){
+  const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height||!Number.isFinite(height))return null;
+  pointer.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2);
+  ray.setFromCamera(pointer,activeCamera);
+  const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-height);
+  const point=ray.ray.intersectPlane(plane,new THREE.Vector3());
+  return point&&point.toArray().every(Number.isFinite)?point.toArray():null;
  }
  function hitTest(clientX,clientY,exclude){
   const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
@@ -250,5 +260,5 @@ export function createWorkbench(canvas,{invalidate=()=>{}}={}){
   else{camera=orthographic;camera.top=f.verticalSpan/2;camera.bottom=-camera.top;camera.right=camera.top*f.aspect;camera.left=-camera.right}
   camera.position.set(...f.position);camera.lookAt(...f.target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);activeCamera=camera;renderer.render(scene,camera);
  }
- return Object.freeze({draw,hitTest,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
+ return Object.freeze({draw,hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }
