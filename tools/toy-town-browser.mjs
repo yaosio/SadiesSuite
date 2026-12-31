@@ -216,7 +216,7 @@ try{
  const floor1=await levels.locator('#town').screenshot(),levelSave=await levels.evaluate(()=>localStorage.getItem('sadies-toy-town-v1'));
  await levels.locator('#floor-up').click();await levels.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,1,0');
  assert.notDeepEqual(await levels.locator('#town').screenshot(),floor1);
- await levels.locator('#floor-up').click();await levels.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,2,0');assert.equal(await levels.locator('#floor-up').isDisabled(),true);
+ await levels.locator('#floor-up').click();await levels.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,2,0');assert.equal(await levels.locator('#floor-up').isDisabled(),true);assert.equal(await levels.locator('#category-row').isVisible(),false);
  await levels.screenshot({path:resolve(root,'test-results/phone-toy-upper-floor.png')});
  await levels.locator('#floor-down').click();await levels.waitForFunction(()=>document.querySelector('#town').dataset.focusRoom==='0,1,0');
  await lt.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:lp(96)});await lt.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:lp(38)});await lt.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

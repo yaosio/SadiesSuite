@@ -8,13 +8,13 @@ const $=id=>document.getElementById(id),canvas=$('town'),stressMode=new URLSearc
 const initialZoom=()=>innerWidth/innerHeight>1.1?1.35:1.65;
 const paints={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
 const hints={build:'Tap ground for a house, walls to grow, roofs to stack.',reroll:'Surprise a wall with a new look, or a roof with a new house.',erase:'Tap a room to remove it. Undo fixes mistakes.',move:'Grab a whole toy and drop it nearby. Drag empty ground to pan.'};
-let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false;
+let town=buildToyTown([]),view=viewCommand(initialView(),{type:'zoom',factor:initialZoom(),range:'toy'}),mode='build',category='room',color='cream',history=[],pointers=new Map(),multi=false,paintTimer=null,busy=false,queued=false,lastDrawn=null,workAnchor=null,adapter=null,dragPreview=null,focusRoom=null,autoFocus=null,cutawayCache=null,outsideView=null,profiling=false,floorPinned=false;
 const mobile=matchMedia('(pointer:coarse)').matches;
 function getAdapter(){return adapter??=createWorkbench(canvas,{invalidate:()=>schedule(),pixelRatioCap:mobile?1:1.5,shadowSize:mobile?512:1024,stableInputs:true,toyGround:true,streamView:true,cacheOverview:!(stressMode&&new URLSearchParams(location.search).get('live3d')==='1')})}
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;draw()})}
 function activeRoom(){
  if(mode==='move'||mode==='erase'||(category!=='room'&&category!=='inside')){autoFocus=null;return null}
- if(focusRoom&&view.zoom<2.2){focusRoom=null;outsideView=null}
+ if(focusRoom&&view.zoom<2.2){focusRoom=null;outsideView=null;floorPinned=false}
  if(focusRoom&&by(focusRoom.x,focusRoom.y,focusRoom.z)&&!by(focusRoom.x,focusRoom.y,focusRoom.z).kind)return focusRoom;
  autoFocus=centralRoom(town.cells,view,autoFocus,{cellSize:TOWN_CELL,story:TOWN_STORY});return autoFocus;
 }
@@ -38,7 +38,7 @@ function draw(){
   if(focus&&floors.length>1){$('floor-label').textContent='Floor '+(focus.y+1);$('floor-down').disabled=!floors.some(c=>c.y<focus.y);$('floor-up').disabled=!floors.some(c=>c.y>focus.y)}
   // The close view is a contextual toy room, not another tool panel.
   for(const id of ['move','erase','color'])$(id).hidden=!!focus;
-  $('category-row').hidden=mode!=='build'||!!(focus&&!focusRoom);
+  $('category-row').hidden=mode!=='build'||!!(focus&&(!focusRoom||floorPinned));
   if(focus)$('colors').hidden=true;lastDrawn=town.model;
   const counts=a.viewportStats();canvas.dataset.totalPieces=String(counts.total);canvas.dataset.realizedPieces=String(counts.realized);canvas.dataset.cachedOverview=String(counts.cachedOverview);canvas.dataset.drawCalls=String(counts.calls);
   if(busy&&workAnchor){const point=adapter.projectPoint(workAnchor);if(point){$('building').style.left=point.x+'px';$('building').style.top=point.y+'px';$('building').style.setProperty('--dust-scale',String(Math.max(.6,Math.min(1.5,view.zoom/initialZoom()))))}}
@@ -62,10 +62,10 @@ function refresh(){
  schedule();
 }
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(paintTimer);paintTimer=setTimeout(()=>$('notice').hidden=true,2600)}
-function closeRoom(){focusRoom=null;autoFocus=null;if(outsideView){view=outsideView;outsideView=null}}
-function openRoom(cell,{keepZoom=false}={}){
+function closeRoom(){focusRoom=null;autoFocus=null;floorPinned=false;if(outsideView){view=outsideView;outsideView=null}}
+function openRoom(cell,{keepZoom=false,pinFloor=false}={}){
  if(!focusRoom)outsideView=view;
- focusRoom={...cell};
+ focusRoom={...cell};floorPinned=pinFloor;
  view=viewCommand(view,{type:'focus',x:cell.x*TOWN_CELL,z:cell.z*TOWN_CELL,height:cell.y*TOWN_STORY+.78,zoom:keepZoom?Math.max(2.7,view.zoom):2.7,range:'toy'});
 }
 function setMode(m){dragPreview=null;if(m==='erase'||m==='move')closeRoom();mode=m;refresh()}
@@ -281,7 +281,7 @@ $('undo').onclick=async()=>{if(history.length&&!busy&&await replace(history.at(-
 function changeFloor(direction){
  if(profiling||busy)return;const focus=activeRoom(),floors=floorChoices(focus);if(!focus)return;
  const next=direction>0?floors.find(c=>c.y>focus.y):floors.findLast(c=>c.y<focus.y);
- if(next){openRoom(next,{keepZoom:true});refresh()}
+ if(next){openRoom(next,{keepZoom:true,pinFloor:true});refresh()}
 }
 $('floor-up').onclick=()=>changeFloor(1);$('floor-down').onclick=()=>changeFloor(-1);
 $('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});refresh()};
