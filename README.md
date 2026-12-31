@@ -1,7 +1,7 @@
 # Sadie's Suite
 A set of creative tools for a six-year-old and AI to build worlds using the same understandable operations.
 
-**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.8.7: multi-face melds and stretch-safe slab joints.
+**[Open the Workshop](https://yaosio.github.io/SadiesSuite/)** — Workshop 0.8.8: smooth three-piece bridge junctions and stretch-safe multi-face joins.
 
 - **Workshop** — build reusable 3D objects and building pieces (current project).
 - **Map Editor** — arrange objects and places into a world (later).
@@ -17,6 +17,9 @@ The Workshop has an empty 3D workbench, isometric/free cameras and a small freef
 - [Project files and original cloud-save design](docs/decisions/project-files-and-cloud-save.md)
 - [Firebase cloud-save implementation and security](docs/decisions/firebase-cloud-save.md)
 - [Executable architecture policy](architecture/rules.json)
+
+## Example creation
+[Download Sadie's Cat Café](content/examples/sadies-cat-cafe.sadie.txt) and open it through Workshop → Files → Open file. All 63 pieces and surface artwork are authored through the public Workshop command API. Regenerate the sample with `node tools/build-cafe-example.mjs`.
 
 ## Development
 Serve the repository with `python3 -m http.server 8000` and open `http://localhost:8000`.

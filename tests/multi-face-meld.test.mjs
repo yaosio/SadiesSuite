@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makePiece,emptyDocument,applyCommand,deriveJoinState,joinGeometry,piecesOverlap,pieceHull,resizeFromFace,createEditor,assistPlacement,encodeProjectFile,decodeProjectFile} from '../packages/model/index.js';
+import {makePiece,emptyDocument,applyCommand,deriveJoinState,joinGeometry,piecesOverlap,pieceHull,resizeFromFace,createEditor,assistPlacement,encodeProjectFile,decodeProjectFile,localAxes} from '../packages/model/index.js';
 const slab=makePiece('slab'),block=makePiece('block');
 const connected=(doc,count)=>{const state=deriveJoinState(doc);assert.equal(Object.keys(state.components).length,count);assert.equal(new Set(Object.values(state.components)).size,1);return state};
 test('tall side-by-side slab retains its solid weld across stretched bevels, undo and project reload',()=>{
@@ -52,4 +52,34 @@ test('L/T and multiple child neighbors preserve all substantive face connections
  connected(children,5);
  // No arbitrary tiny overlap becomes a weld.
  const narrow={...center,id:'p2',position:[1,.5,.97]};assert.deepEqual(deriveJoinState([center,narrow]).components,{});
+});
+
+test('a third slab spanning an existing seam fills the three-way top corner, with solid shared geometry',()=>{
+ const mk=(id,position,rotation=0)=>({...slab,id,position,rotation});
+ const fixtures=[
+  [mk('p1',[0,.125,0]),mk('p2',[2,.125,0]),mk('p3',[1,.125,1])],
+  [mk('p1',[0,.125,0]),mk('p2',[0,.125,1]),mk('p3',[1.5,.125,.5],1)],
+  [mk('p1',[0,.125,0]),mk('p2',[2,.125,0]),mk('p3',[1,.375,0])],
+ ];
+ for(const pieces of fixtures){
+  const state=connected(pieces,3);
+  const world=[1,.25,.5];
+  for(const piece of pieces){
+   const d=world.map((v,i)=>v-piece.position[i]);
+   const point=localAxes(piece).map((axis,i)=>axis.reduce((sum,v,j)=>sum+v*d[j],0)/piece.size[i]);
+   assert.ok(pieceHull(joinGeometry(piece,state)).planes.every(([x,y,z,b])=>x*point[0]+y*point[1]+z*point[2]<=b+1e-6),'T-junction corner is not a divot');
+  }
+  for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++)assert.equal(piecesOverlap(joinGeometry(pieces[i],state),joinGeometry(pieces[j],state)),false);
+ }
+});
+test('default slabs joined on long faces accept a new short face through placement API',()=>{
+ const editor=createEditor();
+ editor.dispatch({type:'add',...slab,position:[0,.125,0]});
+ let pos=assistPlacement(editor.snapshot(),slab,{id:'p1',point:[0,.125,.5],normal:[0,0,1]},true);
+ assert.equal(pos.valid,true);editor.dispatch({type:'add',...slab,position:pos.position});
+ connected(editor.snapshot(),2);
+ pos=assistPlacement(editor.snapshot(),slab,{id:'p1',point:[1,.125,0],normal:[1,0,0]},true);
+ assert.equal(pos.valid,true);editor.dispatch({type:'add',...slab,position:pos.position});
+ connected(editor.snapshot(),3);
+ assert.deepEqual(editor.snapshot().pieces[2].position,[2,.125,0]);
 });
