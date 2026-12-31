@@ -12,7 +12,7 @@ test('matching blocks join only along a full flush face, opposite ends form a ch
   assert.deepEqual(deriveJoinMasks([a,{...b,...variant}]),{});
  }
  assert.deepEqual(deriveJoinMasks([a,{...b,rotation:1}]),{p1:2,p2:16});
- assert.equal(Object.keys(deriveJoinMasks([a,b,{...c,position:[0,1.5,0]}])).length,2,'perpendicular corners deliberately unsupported');
+ const corner=deriveJoinState([a,b,{...c,position:[0,1.5,0]}]);assert.equal(Object.keys(corner.masks).length,2);assert.equal(Object.keys(corner.hulls).length,2);assert.deepEqual(corner.components,{p1:'p1',p2:'p1',p3:'p1'},'perpendicular face now melds through shared dynamic patch');
 });
 test('canonical joined convex hulls drive actual mesh triangles and keep original bounds',()=>{
  const lib=createPieceLibrary();

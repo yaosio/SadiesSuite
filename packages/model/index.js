@@ -1,7 +1,7 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.6';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.6';
-import {contactPlane,collar} from './curved-join.js?v=0.8.6';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.6';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.7';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.7';
+import {contactPlane,collar} from './curved-join.js?v=0.8.7';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.7';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -350,9 +350,12 @@ function projectedSilhouette(piece,tangents){
  const axes=localAxes(piece),size=piece.size,base=primitiveHull(piece.shape);
  return hull2(base.vertices.map(v=>tangents.map(i=>piece.position[i]+axes.reduce((sum,axis,j)=>sum+axis[i]*size[j]*v[j],0))));
 }
+const polygonArea=p=>Math.abs(p.reduce((sum,v,i)=>{const q=p[(i+1)%p.length];return sum+v[0]*q[1]-v[1]*q[0]},0))/2;
 function commonPatch(a,b,axis,plane){
- const tangents=[0,1,2].filter(i=>i!==axis);
- return intersect2(projectedSilhouette(a,tangents),projectedSilhouette(b,tangents)).map(v=>[0,1,2].map(i=>i===axis?plane:v[tangents.indexOf(i)]));
+ const tangents=[0,1,2].filter(i=>i!==axis),A=projectedSilhouette(a,tangents),B=projectedSilhouette(b,tangents),shared=intersect2(A,B);
+ if(shared.length<3)return null;
+ const width=(poly,k)=>Math.max(...poly.map(v=>v[k]))-Math.min(...poly.map(v=>v[k]));
+ return {world:shared.map(v=>[0,1,2].map(i=>i===axis?plane:v[tangents.indexOf(i)])),ratio:polygonArea(shared)/Math.min(polygonArea(A),polygonArea(B)),wide:[0,1].every(k=>width(shared,k)>=.075*Math.min(width(A,k),width(B,k)))};
 }
 function localPatch(piece,points){const axes=localAxes(piece);return points.map(v=>axes.map((a,i)=>dot(a,v.map((x,j)=>x-piece.position[j]))/piece.size[i]))}
 const patchCache=new Map(),patchCacheLimit=1800;
@@ -360,8 +363,17 @@ function normalizedPairPatch(a,b,axis,plane){
  const relative=b.position.map((v,i)=>Math.round((v-a.position[i])*1e7)/1e7),relativePlane=Math.round((plane-a.position[axis])*1e7)/1e7;
  const key=[...a.size,a.rotation,a.tilt,...b.size,b.rotation,b.tilt,axis,relativePlane,...relative].join('|');
  if(patchCache.has(key)){const p=patchCache.get(key);patchCache.delete(key);patchCache.set(key,p);return p}
- const first={...a,position:[0,0,0]},second={...b,position:relative},world=commonPatch(first,second,axis,relativePlane);
- const result=world.length<3?null:[localPatch(first,world),localPatch(second,world)];
+ const first={...a,position:[0,0,0]},second={...b,position:relative},patch=commonPatch(first,second,axis,relativePlane);
+ // A sub-micron snapped gap can put the common visual plane just
+ // outside one normalized box. Use each actual supporting face for its
+ // own cap; the tiny authored separation is never enlarged or hidden.
+ const facePatch=(piece,points,sign)=>{
+  const axes=localAxes(piece),i=axes.findIndex(a=>a[axis]!==0),p=localPatch(piece,points);
+  for(const v of p)v[i]=.5*sign*axes[i][axis];
+  return p;
+ };
+ const sign=relative[axis]>0?1:-1;
+ const result=patch?{pa:facePatch(first,patch.world,sign),pb:facePatch(second,patch.world,-sign),ratio:patch.ratio,wide:patch.wide}:null;
  patchCache.set(key,result);if(patchCache.size>patchCacheLimit)patchCache.delete(patchCache.keys().next().value);
  return result;
 }
@@ -418,14 +430,15 @@ export function deriveJoinState(input){
   const h=halfExtents(p),finish=joinFinish(p);
   for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
    const plane=p.position[axis]+sign*h[axis],entry={p,h,plane,sign};
-   const key=[finish,axis,q(plane)].join(':'),bucket=faces.get(key)??{axis,neg:[],pos:[]};
+   const bin=q(plane),key=[finish,axis,bin].join(':'),bucket=faces.get(key)??{axis,finish,bin,neg:[],pos:[]};
    (sign>0?bucket.pos:bucket.neg).push(entry);faces.set(key,bucket);
   }
  }
  // Sweep the first tangential interval per plane. Ordinary large tiled
  // builds compare only nearby opposing faces, not every face pair.
- for(const {axis,neg,pos} of faces.values()){
-  if(!neg.length||!pos.length)continue;
+ for(const {axis,finish,bin,pos} of faces.values()){
+  if(!pos.length)continue;
+  const neg=[-1,0,1].flatMap(d=>faces.get([finish,axis,bin+d].join(':'))?.neg??[]);if(!neg.length)continue;
   const tangents=[0,1,2].filter(i=>i!==axis),i=tangents[0],j=tangents[1];
   const entries=[...neg,...pos].map(f=>({...f,min:f.p.position[i]-f.h[i],max:f.p.position[i]+f.h[i]})).sort((a,b)=>a.min-b.min);
   let activeNeg=[],activePos=[];
@@ -436,7 +449,16 @@ export function deriveJoinState(input){
     const same=tangents.every(k=>Math.abs(f.p.position[k]-entry.p.position[k])<=JOIN_EPS&&Math.abs(f.h[k]-entry.h[k])<=JOIN_EPS);
     const fitsA=!same&&footprintFits(f,entry,tangents),fitsB=!same&&footprintFits(entry,f,tangents);
     const partial=!same&&!fitsA&&!fitsB;
-    if(partial&&!partialFaceAllowed(f,entry,tangents))continue;
+    if(partial&&!partialFaceAllowed(f,entry,tangents)){
+     // When nonuniform resizing stretches the old bevel out of its flat
+     // contact, retain substantial actual silhouette overlap. A tiny
+     // edge contact still cannot create a broad arbitrary weld.
+     const wide=tangents.map(k=>Math.min(f.p.position[k]+f.h[k],entry.p.position[k]+entry.h[k])-Math.max(f.p.position[k]-f.h[k],entry.p.position[k]-entry.h[k]));
+     const area=e=>tangents.reduce((v,k)=>v*2*e.h[k],1);
+     if(wide[0]*wide[1]<.45*Math.min(area(f),area(entry)))continue;
+     const patch=normalizedPairPatch(f.p,entry.p,axis,entry.plane);
+     if(!patch||patch.ratio<.5||!patch.wide)continue;
+    }
     pairs.push({a:f.p,b:entry.p,bitA:same||fitsA||partial?faceBit(f.p,axis,f.sign):0,bitB:same||fitsB||partial?faceBit(entry.p,axis,entry.sign):0,full:same,partial,axis,plane:entry.plane});
    }
    (entry.sign>0?activePos:activeNeg).push(entry);
@@ -446,27 +468,51 @@ export function deriveJoinState(input){
  if(!pairs.length&&!curved.length)return result();
  // Keep complete straight joins first, then compatible one-sided joins.
  pairs.sort((x,y)=>Number(x.partial)-Number(y.partial)||Number(y.full)-Number(x.full)||x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
- const neighbors=potentialNeighbors(pieces);
+ const neighbors=potentialNeighbors(pieces),state={masks,hulls},dynamic=[];
  const compatible=(old,bit)=>!bit||!old||axisBits(old)===axisBits(bit);
- for(const {a,b,bitA,bitB,partial,axis,plane} of pairs){
-  const oldA=masks[a.id]??0,oldB=masks[b.id]??0;
-  const collides=p=>neighbors.get(p.id).some(other=>piecesOverlap(p,joinGeometry(other,{masks,hulls})));
-  if(partial){
-   const patch=normalizedPairPatch(a,b,axis,plane);if(!patch)continue;
-   const pa=[...(patches[a.id]??[]),...patch[0]],pb=[...(patches[b.id]??[]),...patch[1]];
-   const ha=dynamicJoinHull(primitiveHull(a.shape,oldA),pa,oldA|(hulls[a.id]?.joinMask??0)|bitA,oldA);
-   const hb=dynamicJoinHull(primitiveHull(b.shape,oldB),pb,oldB|(hulls[b.id]?.joinMask??0)|bitB,oldB);
-   if(!ha||!hb||collides({...a,joinMask:oldA,joinHull:ha})||collides({...b,joinMask:oldB,joinHull:hb}))continue;
-   patches[a.id]=pa;patches[b.id]=pb;hulls[a.id]=ha;hulls[b.id]=hb;connect(a.id,b.id);continue;
-  }
-  if(!compatible(oldA,bitA)||!compatible(oldB,bitB))continue;
+ const collides=p=>neighbors.get(p.id).some(other=>piecesOverlap(p,joinGeometry(other,state)));
+ // Static straight chains remain cheap. Contacts on a second local axis
+ // are queued as true local convex patches, not silently discarded.
+ for(const pair of pairs){
+  const {a,b,bitA,bitB,partial}=pair,oldA=masks[a.id]??0,oldB=masks[b.id]??0;
+  if(partial||!compatible(oldA,bitA)||!compatible(oldB,bitB)){dynamic.push(pair);continue}
   const maskA=oldA|bitA,maskB=oldB|bitB;
-  const expandedA={...a,joinMask:maskA},expandedB={...b,joinMask:maskB};
-  // Expanded rounded ends stay inside their old AABBs. Check every
-  // potentially intersecting outsider against the actual new hulls.
-  if((maskA!==oldA&&collides(expandedA))||(maskB!==oldB&&collides(expandedB)))continue;
-  if(maskA)masks[a.id]=maskA;if(maskB)masks[b.id]=maskB;
-  connect(a.id,b.id);
+  if((maskA!==oldA&&collides({...a,joinMask:maskA}))||(maskB!==oldB&&collides({...b,joinMask:maskB})))continue;
+  if(maskA)masks[a.id]=maskA;if(maskB)masks[b.id]=maskB;connect(a.id,b.id);
+ }
+ function flatExtend(p,points,bit){
+  const old=masks[p.id]??0,pa=[...(patches[p.id]??[]),...points],mask=old|(hulls[p.id]?.joinMask??0)|bit;
+  return {p,pa,mask,hull:dynamicJoinHull(primitiveHull(p.shape,old),pa,mask,old)};
+ }
+ function acceptFlat(e){patches[e.p.id]=e.pa;hulls[e.p.id]=e.hull}
+ const safeFlat=[],otherFlat=[];
+ for(const pair of dynamic){
+  const {a,b,axis,plane}=pair,patch=normalizedPairPatch(a,b,axis,plane);if(!patch)continue;
+  const entry={...pair,patch};
+  if(!neighbors.get(a.id).length&&!neighbors.get(b.id).length)safeFlat.push(entry);else otherFlat.push(entry);
+ }
+ // Within-box growth cannot collide in a regular flush grid. Combine
+ // every patch once per piece, retaining all older static face geometry.
+ if(safeFlat.length){
+  const combined=new Map(),links=[];
+  function gather(p,points,bit,full){
+   if(full&&((masks[p.id]??0)&bit))return;
+   if(!full&&!patchAdds(pieceHull(joinGeometry(p,state)),points))return;
+   let e=combined.get(p.id);if(!e){e={p,pa:[...(patches[p.id]??[])],mask:(masks[p.id]??0)|(hulls[p.id]?.joinMask??0)};combined.set(p.id,e)}
+   e.pa.push(...points);e.mask|=bit;
+  }
+  for(const {a,b,bitA,bitB,patch,full} of safeFlat){gather(a,patch.pa,bitA,full);gather(b,patch.pb,bitB,full);links.push([a,b])}
+  let valid=true;
+  for(const e of combined.values()){const old=masks[e.p.id]??0;e.hull=dynamicJoinHull(primitiveHull(e.p.shape,old),e.pa,e.mask,old);if(!e.hull){valid=false;break}}
+  if(valid){for(const e of combined.values())acceptFlat(e);for(const [a,b] of links)connect(a.id,b.id)}else otherFlat.push(...safeFlat);
+ }
+ for(const {a,b,bitA,bitB,patch} of otherFlat){
+  const actualA=joinGeometry(a,state),actualB=joinGeometry(b,state);
+  const addA=patchAdds(pieceHull(actualA),patch.pa),addB=patchAdds(pieceHull(actualB),patch.pb);
+  const ea=addA?flatExtend(a,patch.pa,bitA):null,eb=addB?flatExtend(b,patch.pb,bitB):null;
+  if(ea&&!ea.hull||eb&&!eb.hull)continue;
+  if(ea&&collides({...actualA,joinHull:ea.hull})||eb&&collides({...actualB,joinHull:eb.hull}))continue;
+  if(ea)acceptFlat(ea);if(eb)acceptFlat(eb);connect(a.id,b.id);
  }
  // Curved contacts must share an actual support point/edge/face.
  // Convex collars stay within the original bounds, with a common plane.
@@ -482,7 +528,6 @@ export function deriveJoinState(input){
   // Batch their patches to avoid rebuilding dense sphere grids per edge.
   if(axis>=0&&!neighbors.get(a.id).length&&!neighbors.get(b.id).length)safe.push(pair);else remaining.push(pair);
  }
- const state={masks,hulls};
  function extend(p,points,plane){
   const old=masks[p.id]??0,pa=[...(patches[p.id]??[]),...points],planes=[...(curvedPlanes[p.id]??[]),plane];
   const hull=dynamicJoinHull(primitiveHull(p.shape,old),pa,hulls[p.id]?.joinMask??old,old,p.shape==='sphere'?'sphere':'block',planes);
