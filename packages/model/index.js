@@ -1,6 +1,7 @@
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.5';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.5';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval} from './solid-overlap.js?v=0.8.5';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.8.6';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.8.6';
+import {contactPlane,collar} from './curved-join.js?v=0.8.6';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.8.6';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1])});
@@ -364,12 +365,51 @@ function normalizedPairPatch(a,b,axis,plane){
  patchCache.set(key,result);if(patchCache.size>patchCacheLimit)patchCache.delete(patchCache.keys().next().value);
  return result;
 }
+const eligibleCurved=p=>(p.shape==='sphere'||p.shape==='block'||p.shape==='slab')&&!(p.art?.length);
+function curvedCandidates(pieces){
+ const ordered=pieces.filter(eligibleCurved).map(p=>{const h=halfExtents(p);return {p,h,min:p.position.map((x,i)=>x-h[i]),max:p.position.map((x,i)=>x+h[i]),finish:joinFinish(p)}}).sort((a,b)=>a.min[0]-b.min[0]);
+ const pairs=[];let active=[];
+ for(const a of ordered){
+  active=active.filter(b=>b.max[0]+CONTACT_EPS>=a.min[0]);
+  for(const b of active)if((a.p.shape==='sphere'||b.p.shape==='sphere')&&a.finish===b.finish&&[1,2].every(i=>Math.min(a.max[i],b.max[i])+CONTACT_EPS>=Math.max(a.min[i],b.min[i])))pairs.push([b.p,a.p]);
+  active.push(a);
+ }
+ return pairs.sort((a,b)=>a[0].id.localeCompare(b[0].id)||a[1].id.localeCompare(b[1].id));
+}
+function contactDescriptor(p){
+ const h=primitiveHull(p.shape),axes=localAxes(p);
+ const map=(v,normal)=>[0,1,2].map(i=>axes.reduce((s,a,j)=>s+a[i]*v[j]*(normal?1/p.size[j]:p.size[j]),normal?0:p.position[i]));
+ return {...p,half:halfExtents(p),vertices:h.vertices.map(v=>map(v,false)),normals:h.planes.map(v=>map(v,true))};
+}
+function localContactPlane(piece,normal,point){
+ const n=localAxes(piece).map((axis,i)=>dot(axis,normal)*piece.size[i]),len=Math.hypot(...n),unit=n.map(x=>x/len);
+ return [...unit,dot(unit,point)];
+}
+const curvedPatchCache=new Map();
+function normalizedCurvedPatch(a,b){
+ const relative=b.position.map((v,i)=>Math.round((v-a.position[i])*1e7)/1e7);
+ const key=[a.shape,...a.size,a.rotation,a.tilt,b.shape,...b.size,b.rotation,b.tilt,...relative].join('|');
+ if(curvedPatchCache.has(key)){const p=curvedPatchCache.get(key);curvedPatchCache.delete(key);curvedPatchCache.set(key,p);return p}
+ const first={...a,position:[0,0,0]},second={...b,position:relative},hint=separatingContactHint(first,second,localAxes(first),localAxes(second));
+ let result=null;
+ if(!hint||hint.gap<=CONTACT_EPS){
+  const A=contactDescriptor(first),B=contactDescriptor(second),contact=contactPlane(A,B,hint?[hint.normal]:[]);
+  const patch=contact&&collar(A,B,contact);
+  if(patch){
+   const pa=localPatch(first,patch.points),pb=localPatch(second,patch.points);
+   result={pa,pb,normal:patch.normal,planeA:localContactPlane(first,patch.normal,pa[0]),planeB:localContactPlane(second,patch.normal.map(x=>-x),pb[0])};
+  }
+ }
+ curvedPatchCache.set(key,result);if(curvedPatchCache.size>1800)curvedPatchCache.delete(curvedPatchCache.keys().next().value);
+ return result;
+}
+const patchAdds=(h,points)=>points.some(v=>h.planes.some(([x,y,z,d])=>x*v[0]+y*v[1]+z*v[2]>d+2e-7));
 export function deriveJoinState(input){
  const pieces=Array.isArray(input)?input:input.pieces;
  if(Object.isFrozen(pieces)&&joinCache.has(pieces))return joinCache.get(pieces);
- const eligible=pieces.filter(eligibleJoin),masks={},hulls={},patches={},components={},parents=new Map();
+ const eligible=pieces.filter(eligibleJoin),masks={},hulls={},patches={},curvedPlanes={},components={},parents=new Map();
  const result=()=>{const value=Object.freeze({masks:Object.freeze(masks),hulls:Object.freeze(hulls),components:Object.freeze(components)});if(Object.isFrozen(pieces))joinCache.set(pieces,value);return value};
- if(eligible.length<2)return result();
+ if(pieces.length<2)return result();
  const root=id=>{let p=id;while(parents.has(p)&&parents.get(p)!==p)p=parents.get(p);return p};
  const connect=(a,b)=>{const x=root(a),y=root(b);parents.set(x,x);parents.set(y,y);if(x!==y)parents.set(x<y?y:x,x<y?x:y)};
  const faces=new Map(),pairs=[];
@@ -402,7 +442,8 @@ export function deriveJoinState(input){
    (entry.sign>0?activePos:activeNeg).push(entry);
   }
  }
- if(!pairs.length)return result();
+ const curved=pieces.some(p=>p.shape==='sphere'&&eligibleCurved(p))?curvedCandidates(pieces):[];
+ if(!pairs.length&&!curved.length)return result();
  // Keep complete straight joins first, then compatible one-sided joins.
  pairs.sort((x,y)=>Number(x.partial)-Number(y.partial)||Number(y.full)-Number(x.full)||x.a.id.localeCompare(y.a.id)||x.b.id.localeCompare(y.b.id)||x.bitA-y.bitA);
  const neighbors=potentialNeighbors(pieces);
@@ -425,6 +466,29 @@ export function deriveJoinState(input){
   // potentially intersecting outsider against the actual new hulls.
   if((maskA!==oldA&&collides(expandedA))||(maskB!==oldB&&collides(expandedB)))continue;
   if(maskA)masks[a.id]=maskA;if(maskB)masks[b.id]=maskB;
+  connect(a.id,b.id);
+ }
+ // Curved contacts must share an actual support point/edge/face.
+ // Convex collars stay within the original bounds, with a common plane.
+ for(const [a,b] of curved){
+  const patch=normalizedCurvedPatch(a,b);if(!patch)continue;
+  const n=patch.normal,negative=n.map(v=>-v),gap=(x,y)=>dot(y.position.map((v,i)=>v-x.position[i]),n)-pieceSupport(x,n)-pieceSupport(y,negative);
+  if(Math.abs(gap(a,b))>CONTACT_EPS)continue;
+  const state={masks,hulls},actualA=joinGeometry(a,state),actualB=joinGeometry(b,state);
+  const addA=patchAdds(pieceHull(actualA),patch.pa),addB=patchAdds(pieceHull(actualB),patch.pb);
+  if(!addA&&!addB)continue;
+  const pa=[...(patches[a.id]??[]),...patch.pa],pb=[...(patches[b.id]??[]),...patch.pb];
+  const planesA=[...(curvedPlanes[a.id]??[]),patch.planeA],planesB=[...(curvedPlanes[b.id]??[]),patch.planeB];
+  const oldA=masks[a.id]??0,oldB=masks[b.id]??0;
+  const ha=addA?dynamicJoinHull(primitiveHull(a.shape,oldA),pa,hulls[a.id]?.joinMask??oldA,oldA,a.shape==='sphere'?'sphere':'block',planesA):actualA.joinHull;
+  const hb=addB?dynamicJoinHull(primitiveHull(b.shape,oldB),pb,hulls[b.id]?.joinMask??oldB,oldB,b.shape==='sphere'?'sphere':'block',planesB):actualB.joinHull;
+  if(addA&&!ha||addB&&!hb)continue;
+  const expandedA={...actualA,joinHull:ha},expandedB={...actualB,joinHull:hb};
+  if(gap(expandedA,expandedB)<-CONTACT_EPS&&piecesOverlap(expandedA,expandedB))continue;
+  const collides=(p,mate)=>neighbors.get(p.id).some(other=>other.id!==mate.id&&piecesOverlap(p,joinGeometry(other,state)));
+  if(addA&&collides(expandedA,b)||addB&&collides(expandedB,a))continue;
+  if(addA){patches[a.id]=pa;curvedPlanes[a.id]=planesA;hulls[a.id]=ha}
+  if(addB){patches[b.id]=pb;curvedPlanes[b.id]=planesB;hulls[b.id]=hb}
   connect(a.id,b.id);
  }
  for(const id of parents.keys())components[id]=root(id);

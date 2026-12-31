@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {primitiveHull} from '../model/index.js?v=0.8.5';
+import {primitiveHull} from '../model/index.js?v=0.8.6';
 
 // Five normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -38,7 +38,7 @@ function hullGeometry(shape,smooth,joinMask=0,hullOverride=null){
   const abs=[Math.abs(face.x),Math.abs(face.y),Math.abs(face.z)],axis=abs.indexOf(Math.max(...abs));
   for(const p of points){
    positions.push(p.x,p.y,p.z);
-   let norm=smooth?p.clone().sub(p.clone().clampScalar(-core,core)):face.clone();
+   let norm=smooth?(shape==='sphere'?p.clone():p.clone().sub(p.clone().clampScalar(-core,core))):face.clone();
    if(smooth&&(joinMask||hullOverride?.joinMask)){
     // On an unrounded joined end, side normals must continue along the
     // longitudinal cross-section, while the interior cap retains its own
@@ -51,6 +51,13 @@ function hullGeometry(shape,smooth,joinMask=0,hullOverride=null){
       norm.setComponent(k,0);
      }
     }
+   }
+   // Blend radial sphere normals tangentially at the actual contact disk.
+   for(const plane of hullOverride?.joinPlanes??[]){
+    const n=new THREE.Vector3(plane[0],plane[1],plane[2]).normalize();
+    if(Math.abs(n.dot(p)-plane[3])>1e-6)continue;
+    if(Math.abs(face.dot(n))>.99999){norm.copy(face);break}
+    norm.addScaledVector(n,-norm.dot(n));
    }
    if(norm.lengthSq()<1e-12)norm.copy(face);norm.normalize();
    normals.push(norm.x,norm.y,norm.z);
@@ -122,7 +129,7 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
   if(piece.joinHull){
-   const h=piece.joinHull;if(!dynamicGeometries.has(h.key))dynamicGeometries.set(h.key,hullGeometry('block',true,piece.joinMask,h));
+   const h=piece.joinHull;if(!dynamicGeometries.has(h.key))dynamicGeometries.set(h.key,hullGeometry(piece.shape==='sphere'?'sphere':'block',true,piece.joinMask,h));
    return dynamicGeometries.get(h.key);
   }
   if(piece.joinMask&&(piece.shape==='block'||piece.shape==='slab')){
