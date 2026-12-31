@@ -418,7 +418,7 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
    // mapping all their rooms. Tall roofs are included in the same
    // envelope; a ground-plane-only search misses towers.
    if(o&&!wanted){let bounds=lensBounds.get(p);if(!bounds){bounds=directPlacement(p);lensBounds.set(p,bounds)}const r=Math.hypot(...bounds.half)*height/span*1.5,a=project([o.center[0],0,o.center[1]]),b=project([o.center[0],directLevels(p)*2+1.6,o.center[1]]);if(Math.max(a[0],b[0])+r<0||Math.min(a[0],b[0])-r>width||Math.max(a[1],b[1])+r<0||Math.min(a[1],b[1])-r>height)continue}
-   const rooms=lensRooms(p);let score=Infinity,anchor=false,bestLevel=Math.min(directLevels(p)-1,levelAt??0);
+   const rooms=lensRooms(p);let score=Infinity,attention=Infinity,anchor=false,bestLevel=Math.min(directLevels(p)-1,levelAt??0);
    for(const room of rooms){
     if(hint&&Math.hypot(room.point[0]-hint[0],room.point[1]-hint[1])<1.8)anchor=true;
     // A camera pan chooses the actual projected closest supported
@@ -426,13 +426,13 @@ export function createDirectView(canvas,{invalidate=()=>{},pixelRatioCap=1,anima
     const ground=project([room.point[0],.8,room.point[1]]),next=project([room.point[0],2.8,room.point[1]]),projectedLevel=Math.max(0,Math.min(room.top,Math.round((lens[1]-ground[1])/(next[1]-ground[1])))),chosen=Math.min(room.top,levelAt??projectedLevel);
     for(const [h,lev] of [[chosen*2+.8,chosen],[room.top*2+2.55,levelAt==null?room.top:chosen]]){
      const [x,z]=project([room.point[0],h,room.point[1]]);if(x< -pad||x>width+pad||z< -pad||z>height+pad)continue;
-     const d=Math.max(Math.max(0,Math.abs(x-lens[0])-pad*.4)/(width*.5),Math.max(0,Math.abs(z-lens[1])-pad*.4)/(height*.5));if(d<score){score=d;bestLevel=lev}
+     const visibleDistance=Math.max(Math.max(0,Math.abs(x-center[0])-pad*.4)/(width*.5),Math.max(0,Math.abs(z-center[1])-pad*.4)/(height*.5)),d=Math.max(Math.max(0,Math.abs(x-lens[0])-pad*.4)/(width*.5),Math.max(0,Math.abs(z-lens[1])-pad*.4)/(height*.5));score=Math.min(score,visibleDistance);if(d<attention){attention=d;bestLevel=lev}
     }
    }
    if(wanted||anchor){score=wanted?-2:-1;if(levelAt!==null)bestLevel=Math.min(directLevels(p)-1,levelAt)}
    if(score>1.22)continue;
    const weight=score<.95?1:Math.max(0,Math.min(1,(1.22-score)/.27));
-   if(weight*reveal>.002)candidates.push({p,level:levelAt===null?bestLevel:Math.min(directLevels(p)-1,levelAt),alpha:reveal*weight,score})
+   if(weight*reveal>.002)candidates.push({p,level:levelAt===null?bestLevel:Math.min(directLevels(p)-1,levelAt),alpha:reveal*weight,score:Math.min(score,attention)})
   }
   candidates.sort((a,b)=>a.score-b.score||a.p.id.localeCompare(b.p.id));
   return candidates.slice(0,view.zoom>.94?3:2)
