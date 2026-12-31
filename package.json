@@ -54,7 +54,9 @@
     "check:direct-free-string": "node tools/direct-free-string-browser.mjs",
     "check:direct-free-coil": "node tools/direct-free-coil-browser.mjs",
     "check:direct-free-wave": "node tools/direct-free-wave-browser.mjs",
-    "benchmark:direct-free-string": "node tools/benchmark-direct-free-string.mjs"
+    "benchmark:direct-free-string": "node tools/benchmark-direct-free-string.mjs",
+    "check:direct-curved-edge": "node tools/direct-curved-edge-browser.mjs",
+    "check:direct-retained-frame": "node tools/direct-retained-frame-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -1,4 +1,4 @@
-import {decodeProjectFile,encodeProjectFile,MAX_PROJECT_FILE_BYTES,normalizeProjectName} from '../../packages/model/index.js?v=0.16.5';
+import {decodeProjectFile,encodeProjectFile,MAX_PROJECT_FILE_BYTES,normalizeProjectName} from '../../packages/model/index.js?v=0.16.6';
 
 const extension='.sadie.json';
 // Keep the user-facing title unchanged in the envelope; only the filename

@@ -25,11 +25,13 @@ test('direct door drag moves and pins the entrance, a distant road cannot overri
  const connected=draw(e,[-2,-3.1],[2,-3.1]);assert.ok(connected.places[0].link);sameEntry(connected.places[0].entry,targetEntry);assert.equal(connected.places[0].entryPinned,true);
  assert.deepEqual(loadDirectPlan(connected),connected);assert.deepEqual(e.replace(moved),moved)
 });
-test('moving a door explicitly disconnects an obsolete automatic approach without deleting player streets',()=>{
+test('a linked door stays pinned until the player explicitly unlinks; old paving survives',()=>{
  const p=house([[0,0],[1,0],[2,0]]),e=createDirectEditor(plan(p));const linked=draw(e,[-2,3.4],[7,3.4]),h=linked.places[0];assert.ok(h.link);
  const entry={cell:[2,0],face:'2:-1'},target=directDoor({...h,entry}).step;assert.ok(e.begin('shape',directDoor(h).step,{houseId:h.id,shapeMode:'door'}));e.extend(target);
+ const held=e.end();assert.deepEqual(held,linked);assert.match(e.outcome(),/Unlink/);
+ const detached=e.toggleAnchor(h.id);assert.equal(detached.places[0].anchorDetached,true);assert.ok(e.begin('shape',directDoor(h).step,{houseId:h.id,shapeMode:'door'}));e.extend(target);
  const final=e.end();sameEntry(final.places[0].entry,entry);assert.equal(final.places[0].entryPinned,true);assert.equal(final.places[0].link,undefined);
- assert.deepEqual(final.roads.filter(r=>!r.autoFor),linked.roads.filter(r=>!r.autoFor));assert.deepEqual(loadDirectPlan(final),final);
+ assert.deepEqual(final.roads.map(r=>[r.a,r.b]),linked.roads.map(r=>[r.a,r.b]));assert.deepEqual(loadDirectPlan(final),final);
 });
 test('a grab on the middle cell of a long exposed wall extrudes one narrow wing and retracts only it',()=>{
  const p=house(Array.from({length:5},(_,i)=>[i,0])),initial=plan(p),e=createDirectEditor(initial),at=directWorld(p,5,1.25);

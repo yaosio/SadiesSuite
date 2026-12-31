@@ -1,15 +1,15 @@
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.5';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.6';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.5';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.5';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.6';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.6';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.5';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.6';
 import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.12.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.5';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.5';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.5';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.6';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.6';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.6';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -37,7 +37,7 @@ const freezeRoad=r=>checkedRoads.has(r)?r:Object.freeze({id:r.id,a:freezePoint(r
 const canonicalCells=new WeakSet(),canonicalUpper=new WeakSet(),roomSummaries=new WeakMap(),upperSummaries=new WeakMap();
 const freezeRooms=(a,cert)=>{if(cert.has(a))return a;const v=Object.freeze(a.map(c=>freezePoint(c.map(n=>n===0?0:n))));cert.add(v);return v};
 const freezePlace=p=>{const {upper,flexNodes,joints,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:freezeRooms(p.cells,canonicalCells),...(joints?{joints:Object.freeze({...joints,turns:Object.freeze(joints.turns.map(v=>Object.freeze([...v])))})}:{}),...(flexNodes?.length?{flexNodes:Object.isFrozen(flexNodes)&&flexNodes.every(Object.isFrozen)?flexNodes:Object.freeze(flexNodes.map(n=>Object.freeze([...n])))}:{}),...(p.upper?.length?{upper:freezeRooms(p.upper,canonicalUpper)}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
-function shapeSafe(p){
+function shapeSafe(p,contact=null){
  if(!validFlex(p.flexNodes)||!validJoints(p)||!arcSafe(p.cells,bendOf(p))||p.joints&&bendOf(p))return false;
  if(p.joints){
   const j=p.joints,f=jointField(j),ex=jointExtents(p,j.axis);
@@ -57,7 +57,7 @@ function shapeSafe(p){
    for(const other of index.query(r.box)){
     const along=Math.abs(c[j.axis]-other.c[j.axis]),cross=Math.abs(c[1-j.axis]-other.c[1-j.axis]),d=(j.closed?Math.min(along,ex.n-along):along)+cross;
     if(d<=2)continue;
-    if(rectOverlap(r,other.r,.001)&&strips(c).some(a=>strips(other.c).some(b=>rectOverlap(a,b,.001))))return false
+    if(rectOverlap(r,other.r,.001)&&strips(c).some(a=>strips(other.c).some(b=>rectOverlap(a,b,.001)))){if(contact)contact.cells=[c,other.c];return false}
    }
    index.add({c,r},r.box)
   }
@@ -514,43 +514,34 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
  // segments retain their exact geometry. Check the candidate against that
  // index, then replay the complete ordinary loader ONCE on release.
  // No preview ever changes the committed spatial state.
- function shapeBase(detached){
-  const sh=stroke.shape,base=stroke.prior;if(!detached)return {base,excluded:null,local:true};
-  if(!sh.detached){
-   const candidate=cleanAuto(withPlace(base,clearLink(sh.house)),new Set([sh.house.id])),ids=new Set(candidate.roads.map(r=>r.id)),excluded=new Set(base.roads.filter(r=>!ids.has(r.id)).map(r=>r.id));
-   const local=candidate.places.every((p,i)=>p.id===sh.house.id||p===base.places[i])&&candidate.roads.every(r=>{const old=s.roadIds.get(r.id);return old&&key(old.a)===key(r.a)&&key(old.b)===key(r.b)});
-   sh.detached={base:{...candidate,roads:Object.freeze(candidate.roads.map(r=>Object.isFrozen(r)?r:freezeRoad(r)))},excluded,local}
-  }return sh.detached
- }
- function acceptShape(next,detached=false,dry=false){
-  const sh=stroke.shape,{base,excluded,local}=shapeBase(detached),original=sh.house;
-  if(detached)next=clearLink(next);
+ function acceptShape(next,dry=false){
+  const sh=stroke.shape,base=stroke.prior,original=sh.house;
   const v=freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})}),current=plan.places[sh.index];
   if(!dry&&current&&v.anchor[0]===current.anchor[0]&&v.anchor[1]===current.anchor[1]&&v.yaw===current.yaw&&bendOf(v)===bendOf(current)&&v.cells.length===current.cells.length&&JSON.stringify(v)===JSON.stringify(current))return true;
   const count=v.cells.length+(v.upper?.length??0),oldCount=original.cells.length+(original.upper?.length??0);
-  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count-(stroke.prior.roads.length-base.roads.length)>DIRECT_LIMITS.maxRecords||!s.canShape(v,original,excluded)||!validateHouse(v))return false;
-  if(v.link){const r=s.roadIds.get(v.link);if(!r||excluded?.has(v.link)||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
+  if((v.cells!==original.cells||v.upper!==original.upper)&&!upperOK(v)||!validPoint(v.anchor)||s.budget.records-oldCount+count>DIRECT_LIMITS.maxRecords||!s.canShape(v,original)||!validateHouse(v))return false;
+  if(v.link){const r=s.roadIds.get(v.link);if(!r||!entryExposed(v)||closest(directDoor(v).approach,r.a,r.b).distance>.65+EPS)return false}else if(v.entry&&!entryExposed(v)||v.entryPinned&&!v.entry)return false;
   const places=[...base.places];places[sh.index]=v;
-  const proposed={...base,places:Object.freeze(places)};
-  if(local){if(!dry)plan=Object.freeze(proposed);return true}
-  // Exceptional dependency changes use the complete validator, but even
-  // then retain the original committed index until the gesture ends.
-  try{const checked=checkedDirectState(proposed,validateHouse).snapshot();if(!dry)plan=checked;return true}
-  catch(e){if(/Invalid town path|Invalid or overlapping town house|Invalid or overlapping garden|Linked house entrance/.test(e.message))return false;throw e}
+  // Shape never rewrites another owner or a path. Replaying the ordinary
+  // validator at release is still mandatory, including explicit linkage.
+  if(!dry)plan=Object.freeze({...base,places:Object.freeze(places)});return true
  }
  function shapePreviewCore(next,dry=false){
-  const original=stroke.shape.house,start=shapeProbe?measure():0,safe=shapeSafe(next);
+  const sh=stroke.shape,original=sh.house;
+  // The path connection is an actual physical pin, in every Shape
+  // gesture. Never repair a rejected proposal by silently removing it.
+  // Only the explicit anchor control (or erasing the path) detaches it.
+  if(original.link){
+   const r=s.roadIds.get(original.link),d=next.link===original.link&&entryExposed(next)?directDoor(next):null;
+   if(!d||!r||dist(d.approach,directDoor(original).approach)>.025||closest(d.approach,r.a,r.b).distance>.65+EPS){
+    if(!dry)sh.anchorBlocked=true;return false
+   }
+  }
+  const contact=next.joints&&stroke.shape.jointControl?{}:null,start=shapeProbe?measure():0,safe=shapeSafe(next,contact);
+  if(!safe&&contact?.cells)sh.contact=contact.cells;
   if(shapeProbe){shapeProbe.selfChecks++;shapeProbe.selfMs+=measure()-start;if(!safe)shapeProbe.selfRejects++}
   if(!safe||next.cells.length+(next.upper?.length??0)>DIRECT_LIMITS.maxRooms||(next.cells!==original.cells&&(!connected(next.cells)||!next.cells.every(cellOK)))||!validPoint(next.anchor))return false;
-  if(original.link){
-   const r=s.roadIds.get(original.link),d=entryExposed(next)?directDoor(next):null,anchored=stroke.shape.mode==='clay';
-   if(anchored&&(!d||dist(d.approach,directDoor(original).approach)>.025))return false;
-   if(!d||!r||closest(d.approach,r.a,r.b).distance>.65+EPS)return anchored?false:acceptShape(next,true,dry);
-  }
-  if(acceptShape(next,false,dry))return true;
-  // A still-near old automatic approach may itself obstruct the move.
-  if(original.link&&next.link&&stroke.shape.mode!=='clay')return acceptShape(next,true,dry);
-  return false;
+  return acceptShape(next,dry)
  }
  function shapePreview(next,dry=false){
   if(!shapeProbe)return shapePreviewCore(next,dry);
@@ -712,6 +703,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    if(ok){sh.unpinned=true;lastOutcome=p.link?'Door unpinned. Its current path keeps it here.':'Door unpinned. It can find a nearby path again.'}
    return ok
   }
+  if(p.link&&entryKey(entry)!==entryKey(original)){lastOutcome='Unlink the doorway from the path before moving it.';return false}
   const ok=shapePreview({...p,entry,entryPinned:true});
   if(ok)lastOutcome='Door pinned here. Tap again to unpin.';
   return ok
@@ -763,6 +755,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   return [[x,0],[0,z],mul(bounded,.5),mul(turn(Math.PI/4),.72),mul(turn(-Math.PI/4),.72),mul(turn(Math.PI/3),.45),mul(turn(-Math.PI/3),.45)].filter(v=>norm(v)>.045&&dot(v,delta)>0)
  }
  function moveBody(p,delta){
+  if(p.link){if(norm(delta)>.08)lastOutcome='Unlink the path to move the whole house.';return false}
   const sh=stroke.shape,current=plan.places[sh.index],target=q(add(p.anchor,delta));
   if(shapePreview({...p,anchor:target}))return true;
   const left=sub(target,current.anchor),start=norm(left);let best=null,distance=start;
@@ -911,7 +904,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }
   // The requested bend collided. Try a small tangential motion toward
   // the latest finger position rather than dropping the entire sample.
-  if(shapeProbe)shapeProbe.guidePasses++;let guided=null,bestDistance=dist(before,target);
+  const directContact=sh.contact;if(shapeProbe)shapeProbe.guidePasses++;let guided=null,bestDistance=dist(before,target);
   const directions=guideSteps(sub(target,before));directions.sort((a,b)=>dist(add(before,a),target)-dist(add(before,b),target));
   // A middle path pin divides the real strip at its last fixed column.
   // When the fingertip asks for more reach than the moving branch has,
@@ -925,6 +918,34 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    if(remaining<bestDistance-.035&&shapePreview(next,true)){bestDistance=remaining;guided={next,j:alt.j}}
   }
   if(guided&&shapePreview(guided.next)){c.guideCursor=0;c.current=guided.j;if(c.loose)c.pose={offset:guided.next.anchor,yaw:guided.next.yaw};lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true}
+  // An exact self-contact identifies *which* two non-neighbor rooms
+  // collided. Project the requested joint change away from that contact
+  // before the generic nearby directions. Keep the usual old solver for
+  // every unconstrained sample; only the rejected movement takes this path.
+  const contact=directContact??sh.contact;
+  if(contact&&(p.link||!c.loose)&&!c.current.closed){
+   const current=plan.places[sh.index],refs=contact.map(cell=>flexPoint(current.flexNodes,...mul(cell,CELL))),rects=contact.map(cell=>directRoomRect(current,cell,true)),d=sub(rects[0].center,rects[1].center);
+   let normal=norm(d)>.001?unit(d):[1,0],gap=-Infinity;
+   for(const dir of rects.flatMap(v=>[v.right,v.front])){
+    const distance=dot(d,dir),extent=rects.reduce((n,r)=>n+Math.abs(dot(dir,r.right))*r.half[0]+Math.abs(dot(dir,r.front))*r.half[1],0),clear=Math.abs(distance)-extent;
+    if(clear>gap){gap=clear;normal=mul(dir,distance>=0?1:-1)}
+   }
+   const head=c.loose?c.pose.yaw+jointHeading(c.current,c.pivot):c.heading,
+    [ja,jb]=refs.map(ref=>jointPoseJacobian(c.current,ref,c.pivot,c.fixed,head)),jg=jointPoseJacobian(c.current,c.grip,c.pivot,c.fixed,head),wish=sub(target,before),
+    g=ja.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:dot(sub(v,jb[i]),normal)),gg=g.reduce((n,v)=>n+v*v,0);
+   if(gg>.001){
+    const project=steps=>{const closing=steps.reduce((n,v,i)=>n+v*g[i],0),correction=Math.max(0,.02-closing)/gg;
+     return steps.map((v,i)=>v+g[i]*correction)};
+    const raw=project(c.current.turns.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:clamp(result.j.turns[i][1]-v[1],-.09,.09))),
+     guide=project(jg.map((v,i)=>c.limits[i][1]-c.limits[i][0]<EPS?0:dot(v,wish))),max=Math.max(.0001,...guide.map(Math.abs));
+    for(const steps of [raw,guide.map(v=>v*.07/max)]){
+     const j={axis:c.axis,center:c.initial.center,turns:c.current.turns.map(([i,t],k)=>[i,clamp(t+clamp(steps[k],-.09,.09),...c.limits[k])])},next=candidate(j,c.loose?c.pose:null),remaining=dist(world(next,...c.gripLocal),target);
+     if(remaining>=dist(before,target)-.025)continue;
+     if(shapeProbe)shapeProbe.guidePasses++;
+     if(shapePreview(next)){if(shapeProbe)shapeProbe.contactGuides++;c.current=j;if(c.loose)c.pose={offset:next.anchor,yaw:next.yaw};c.guideCursor=0;lastOutcome=null;clayFeedback(sh,c.gripLocal,target,before,true);return true}
+    }
+   }
+  }
   c.guideCursor=directions.length?(offset+1)%directions.length:0;sh.feedback={status:'blocked',distance:dist(before,target),progress:0};return false
  }
  function moveClay(point){
@@ -1058,7 +1079,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
    stroke.remaining=spacing();return true
   },
-  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];const sh=stroke.shape;sh.feedback=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay);if(shapeProbe){shapeProbe.worldQueries=s.stats.queries-queries;shapeProbe.worldCandidates=s.stats.candidates-candidates}sh.feedback??={status:ok?'tracking':'blocked',distance:0,progress:0};return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
+  extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){stroke.last=[...point];const sh=stroke.shape;sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay);if(sh.anchorBlocked&&sh.mode!=='clay'&&sh.mode!=='door'&&(!ok||sh.feedback?.status==='blocked'))lastOutcome='Path anchor holds this doorway. Unlink to move it.';if(shapeProbe){shapeProbe.worldQueries=s.stats.queries-queries;shapeProbe.worldCandidates=s.stats.candidates-candidates}sh.feedback??={status:ok?'tracking':'blocked',distance:0,progress:0};return sync()}let a=stroke.last,delta=sub(point,a),length=norm(delta);
    while(length+EPS>=stroke.remaining&&length>EPS){const b=add(a,mul(delta,stroke.remaining/length));step(q(stroke.sample),q(b));stroke.sample=b;stroke.remaining=spacing();a=b;delta=sub(point,a);length=norm(delta)}
    stroke.remaining=Math.max(EPS,stroke.remaining-length);stroke.last=[...point];return sync()
   },
