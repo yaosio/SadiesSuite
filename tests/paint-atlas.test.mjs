@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
 import {createPieceLibrary} from '../packages/view3d/pieces.js';
-import {paintGeometryFrom} from '../packages/view3d/surface-paint.js';
+import {paintGeometryFrom,createSurfacePainter} from '../packages/view3d/surface-paint.js';
 import {makePiece,surfaceProjection} from '../packages/model/index.js';
 
 test('paint atlas gives actual surface triangles separate directional islands without changing base UVs',()=>{
@@ -28,4 +28,22 @@ test('paint atlas gives actual surface triangles separate directional islands wi
    atlas.dispose();
   }
  }finally{library.dispose()}
+});
+
+test('identical painting shares an immutable atlas, editing one copy isolates it',()=>{
+ const old=globalThis.document,calls=[];
+ const noop=()=>{};
+ const ctx={clearRect:noop,save:noop,beginPath:noop,rect:noop,clip:noop,moveTo:noop,lineTo:noop,stroke:noop,arc:noop,fill:noop,restore:noop};
+ globalThis.document={createElement(name){assert.equal(name,'canvas');calls.push(name);return {getContext:()=>ctx}}};
+ const painter=createSurfacePainter(),geometry=new THREE.BoxGeometry(1,1,1),base=new THREE.MeshBasicMaterial();
+ const a=new THREE.Mesh(geometry,base),b=new THREE.Mesh(geometry,base),c=new THREE.Mesh(geometry,base);
+ const art=[{face:5,color:'#abcdef',width:44,points:[[200,200],[800,800]]}];
+ try{
+  painter.update(a,art);painter.update(b,structuredClone(art));painter.update(c,art);
+  assert.equal(calls.length,1);assert.equal(a.children[0].material,b.children[0].material);
+  const shared=a.children[0].material,texture=shared.map;let disposed=0;texture.addEventListener('dispose',()=>disposed++);
+  painter.update(a,[{...art[0],color:'#123456'}]);assert.equal(calls.length,2);assert.notEqual(a.children[0].material,shared);assert.equal(b.children[0].material,shared);assert.equal(disposed,0);
+  painter.remove(b);assert.equal(disposed,0);painter.remove(c);assert.equal(disposed,1);
+  painter.update(a,art);assert.equal(calls.length,3);assert.notEqual(a.children[0].material,shared);
+ }finally{painter.dispose();geometry.dispose();base.dispose();if(old===undefined)delete globalThis.document;else globalThis.document=old}
 });

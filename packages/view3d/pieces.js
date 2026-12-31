@@ -123,9 +123,8 @@ export function configureContinuousMaterial(material,componentOrigin=null){
 }
 
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
- const block=roundedBlock();
- const geometries={block,slab:block,cylinder:roundedCylinder(),
-  sphere:new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge()};
+ const geometries={};
+ const factories={block:roundedBlock,cylinder:roundedCylinder,sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge};
  const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
  function geometryFor(piece){
   if(piece.joinHull){
@@ -136,7 +135,9 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
    if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
    return joined.get(piece.joinMask);
   }
-  return geometries[piece.shape];
+  const key=piece.shape==='slab'?'block':piece.shape;
+  if(!geometries[key]&&Object.hasOwn(factories,key))geometries[key]=factories[key]();
+  return geometries[key];
  }
  const loader=typeof document!=='undefined'?new THREE.TextureLoader():null;
  const textureFor=key=>{
