@@ -25,10 +25,10 @@ test('local flex render uses the same field and live buffer updates match fresh 
  const other={flexNodes:pullFlex(undefined,[0,0],[.8,.5],5.5)};assert.ok(updateBentGeometry(a,source,matrix,0,other));const b=bendGeometry(source,matrix,0,other);assert.deepEqual(a.attributes.position.array,b.attributes.position.array);assert.deepEqual(a.attributes.normal.array,b.attributes.normal.array);assert.ok(a.attributes.normal.array.every(Number.isFinite));source.dispose();a.dispose();b.dispose()
 });
 
-test('a hold-to-bend gesture never adds rooms even beyond the normal extrusion threshold, and a quick pull cannot switch intent',()=>{
+test('a held middle-string bend never adds rooms, and a quick pull cannot switch intent',()=>{
  const doc=plan(h),a=directWorld(h,0,1.25),e=createDirectEditor(doc);e.begin('shape',a,{houseId:h.id,shapeMode:'edge',shapeIntent:'grow',edge:{axis:1,sign:1,cell:[0,0]}});
- for(const z of [1.8,3,5,9,20]){e.extend(directWorld(h,.5,z),{clay:true});assert.deepEqual(e.snapshot().places[0].cells,h.cells);assert.ok(e.snapshot().places[0].flexNodes?.length)}
- e.extend(directWorld(h,.6,5),{clay:false});const bent=e.end();assert.deepEqual(bent.places[0].cells,h.cells);assert.ok(bent.places[0].flexNodes?.length);
+ for(const z of [1.8,3,5,9,20]){e.extend(directWorld(h,.5,z),{clay:true});assert.deepEqual(e.snapshot().places[0].cells,h.cells);assert.ok(e.snapshot().places[0].joints?.turns.length)}
+ e.extend(directWorld(h,.6,5),{clay:false});const bent=e.end();assert.deepEqual(bent.places[0].cells,h.cells);assert.ok(bent.places[0].joints?.turns.length);
  const f=createDirectEditor(doc);f.begin('shape',a,{houseId:h.id,shapeMode:'edge',shapeIntent:'grow',edge:{axis:1,sign:1,cell:[0,0]}});
  f.extend(directWorld(h,0,2.1));assert.equal(f.snapshot().places[0].flexNodes,undefined);f.extend(directWorld(h,0,3.8),{clay:true});const grown=f.end();assert.deepEqual(grown.places[0].cells.filter(c=>c[1]===1),[[0,1]]);assert.equal(grown.places[0].flexNodes,undefined)
 });

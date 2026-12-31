@@ -10,7 +10,7 @@ const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':
 const server=createServer(async(req,res)=>{try{let p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(p!==root&&!p.startsWith(root+'/'))throw Error('bad');if(req.url.endsWith('/'))p=resolve(p,'index.html');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
-const fixture=loadDirectPlan({type:'direct-town',version:3,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[-3.75,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0],[1,0],[2,0],[3,0]]}]});
+const fixture=loadDirectPlan({type:'direct-town',version:3,seed:41,nextRoad:0,nextPlace:1,roads:[],places:[{id:'p0',kind:'house',anchor:[-3.75,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[1,-2],[0,-1],[1,-1],[2,-1],[0,0],[1,0],[2,0],[3,0]]}]});
 const quant=(a,q)=>[...a].sort((a,b)=>a-b)[Math.floor((a.length-1)*q)],rect={left:0,top:0,width:390,height:844};
 try{
  for(const inside of process.env.INSIDE_ONLY?[true]:process.env.OUTSIDE_ONLY?[false]:[false,true]){

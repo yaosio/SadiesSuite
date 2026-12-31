@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
 import {loadDirectPlan,createDirectEditor,buildDirectAssetDetails,directWorld,directLocal,directDoor,directRoomRect,jointClosureExact,pullFlex,directClayAxis} from '../packages/model/index.js';
-import {straightJoints,loopJoints,jointPoint,jointField,jointHeading,jointInverse,jointBounds,jointSample,fitClosure} from '../packages/model/direct-joints.js';
+import {straightJoints,loopJoints,jointPoint,jointField,jointHeading,jointInverse,jointBounds,jointSample,fitClosure,jointPoseJacobian,jointPose,posePoint} from '../packages/model/direct-joints.js';
 import {bendGeometry,updateBentGeometry} from '../packages/view3d/direct-warp.js';
 const house=(n,axis=0)=>({id:'p0',kind:'house',style:'cottage',color:'sage',variant:0,anchor:[0,0],yaw:0,cells:Array.from({length:n},(_,i)=>axis?[0,i]:[i,0])});
 const doc=p=>loadDirectPlan({type:'direct-town',version:3,seed:1,nextRoad:0,nextPlace:1,roads:[],places:[p]});
@@ -43,4 +43,11 @@ test('articulation of an existing locally sculpted strip keeps its original fixe
  const b=directWorld(p,0,0),a=directWorld(q,0,0);assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<.12);assert.deepEqual(doc(ed.end().places[0]),ed.snapshot());
 });
 
-test('section preparation and clay intent share the same terminal-room decision',()=>{const a=house(8),b=house(8,1);assert.equal(directClayAxis(a,[18.5,0]),0);assert.equal(directClayAxis(b,[0,18.5]),1);assert.equal(directClayAxis(a,[8,0]),null);assert.equal(directClayAxis(a),0);assert.equal(directClayAxis(house(3)),null)});
+test('section preparation and clay intent share the same long-strip decision',()=>{const a=house(8),b=house(8,1);assert.equal(directClayAxis(a,[18.5,0]),0);assert.equal(directClayAxis(b,[0,18.5]),1);assert.equal(directClayAxis(a,[8,0]),0);assert.equal(directClayAxis(a),0);assert.equal(directClayAxis(house(3)),null)});
+
+test('analytic joint pose derivative agrees with finite differences on both axes',()=>{
+ for(const axis of [0,1]){const p=house(16,axis),j=straightJoints(p,axis,0,.08);j.turns=j.turns.map(([i,t])=>[i,t+.05*Math.sin(i)]);for(const [grip,pivot] of [[[27.3,.4],[5.2,-.7]],[[.7,-.4],[37.8,1.1]],[[40.3,.4],[-2.6,.2]]]){
+  const a=axis?[grip[1],grip[0]]:grip,b=axis?[pivot[1],pivot[0]]:pivot,point=[7,-2],heading=.27,analytic=jointPoseJacobian(j,a,b,point,heading);
+  for(let i=0;i<j.turns.length;i++){const h=1e-6,change=d=>({...j,turns:j.turns.map(([k,t],n)=>[k,t+(n===i?d:0)])}),lo=change(-h),hi=change(h),q=posePoint(lo,jointPose(lo,b,point,heading),a),r=posePoint(hi,jointPose(hi,b,point,heading),a);for(let c=0;c<2;c++)assert.ok(Math.abs((r[c]-q[c])/(2*h)-analytic[i][c])<1e-4)}
+ }}
+});

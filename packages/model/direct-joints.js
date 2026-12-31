@@ -3,7 +3,7 @@
 // position and tangent; each cell has a modest local curvature, while
 // many connected joints may turn a complete circle.
 import {arcPoint,arcInverse,arcBounds} from './direct-arc.js?v=0.13.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.2';
 const CELL=DIRECT_LIMITS.room,EPS=1e-8;
 export const MAX_JOINT_TURN=.55;
 const cache=new WeakMap();
@@ -56,6 +56,15 @@ export function jointInverse(j,x,z){
  }
  return fromAxis(f.axis,best.u,best.v)
 }
+// Only intersected longitudinal intervals can contribute an extremum.
+// A room-width rectangle normally crosses two or three joints even
+// when the connected strip contains dozens of segments.
+function* overlappingSegments(f,lo,hi){
+ if(lo<=f.lo)yield f.before;
+ const first=Math.max(0,Math.floor((lo-f.lo)/CELL)-1),last=Math.min(f.segments.length-1,Math.floor((hi-f.lo)/CELL)+1);
+ for(let i=first;i<=last;i++){const s=f.segments[i];if(s.lo<=hi&&s.hi>=lo)yield s}
+ if(hi>=f.hi)yield f.after
+}
 // Exact conservative extrema: each subrectangle belongs to a single
 // arc segment; its analytic arc extrema are transformed into the same
 // requested tangent frame and unioned. No sampling-only bounds.
@@ -63,7 +72,7 @@ export function jointBounds(j,xmin,xmax,zmin,zmax,theta=0){
  const f=jointField(j);if(!f)return arcBounds(0,xmin,xmax,zmin,zmax,theta);
  const [lo,hi,vl,vh]=f.axis===0?[xmin,xmax,zmin,zmax]:[zmin,zmax,-xmax,-xmin],rot=f.axis===0?0:-Math.PI/2,c=Math.cos(theta),sn=Math.sin(theta);
  let a=Infinity,b=-Infinity,d=Infinity,e=-Infinity;
- for(const s of [f.before,...f.segments,f.after]){
+ for(const s of overlappingSegments(f,lo,hi)){
   const l=Math.max(lo,s.lo),h=Math.min(hi,s.hi);if(l>h)continue;const origin=s.origin??s.lo,[x,z]=fromAxis(f.axis,s.a,s.b),rx=x*c-z*sn,rz=x*sn+z*c;
   const [x0,x1,z0,z1]=arcBounds(s.k,l-origin,h-origin,vl-f.center,vh-f.center,theta-s.theta-rot);
   a=Math.min(a,rx+x0);b=Math.max(b,rx+x1);d=Math.min(d,rz+z0);e=Math.max(e,rz+z1)
@@ -76,7 +85,7 @@ export function jointBounds(j,xmin,xmax,zmin,zmax,theta=0){
 export function jointRadialSafe(j,xmin,xmax,zmin,zmax){
  const f=jointField(j);if(!f)return true;
  const [lo,hi,vl,vh]=f.axis===0?[xmin,xmax,zmin,zmax]:[zmin,zmax,-xmax,-xmin];
- for(const s of f.segments){if(lo>s.hi||hi<s.lo)continue;if(Math.min(1+s.k*(vl-f.center),1+s.k*(vh-f.center))<.36-EPS)return false}
+ for(const s of overlappingSegments(f,lo,hi)){if(!s.k)continue;if(Math.min(1+s.k*(vl-f.center),1+s.k*(vh-f.center))<.36-EPS)return false}
  return true
 }
 export function jointExtents(p,axis){const u=p.cells.map(c=>c[axis]),v=p.cells.map(c=>axis===0?c[1]:-c[0]);return {lo:Math.min(...u),hi:Math.max(...u),center:(Math.min(...v)+Math.max(...v))*CELL/2,n:Math.max(...u)-Math.min(...u)+1}}
@@ -114,17 +123,41 @@ export function jointPose(j,pivot,fixedPoint,fixedHeading){
 }
 export function jointHeading(j,ref){return heading(j,ref)}
 export function posePoint(j,pose,point){const a=rotate(jointPoint(j,...point),pose.yaw);return [a[0]+pose.offset[0],a[1]+pose.offset[1]]}
+// Differentiate the actual articulated centerline in O(number of
+// joints). A turn changes its own arc and rotates the entire suffix;
+// no finite-difference rebuild of every possible strip is necessary.
+function arcTurnDerivative(turn,length){
+ const t=turn,s=length,L=CELL;
+ if(Math.abs(t)<1e-4)return [-t*s*s*s/(3*L*L)+t*t*t*s**5/(30*L**4),-s*s/(2*L)+t*t*s**4/(8*L**3)];
+ const a=t*s/L;return [L*(Math.cos(a)*a-Math.sin(a))/(t*t),L*(-Math.sin(a)*a- (Math.cos(a)-1))/(t*t)]
+}
+function localJointDerivatives(j,point){
+ const f=jointField(j),[u,v0]=axisCoords(f.axis,...point),v=v0-f.center,[X,Z]=axisCoords(f.axis,...jointPoint(j,...point)),s=atSegment(f,u),n=f.segments.length,cols=new Array(n);
+ const segment=s===f.before?-1:s===f.after?n:Math.min(n-1,Math.floor((u-f.lo)/CELL));
+ for(let i=0;i<n;i++){
+  const q=f.segments[i];if(i>segment){cols[i]=[0,0,0];continue}
+  let U,V,angleDerivative;
+  if(i<segment){const end=f.segments[i+1]??f.after,[a,b]=rotate(arcTurnDerivative(j.turns[i][1],CELL),q.theta);U=a+(Z-end.b);V=b-(X-end.a);angleDerivative=1}
+  else{const du=u-q.lo,t=du/CELL,[a,b]=rotate(arcTurnDerivative(j.turns[i][1],du),q.theta),angle=q.theta+q.k*du;U=a+v*t*Math.cos(angle);V=b-v*t*Math.sin(angle);angleDerivative=t}
+  const [dx,dz]=fromAxis(f.axis,U,V);cols[i]=[dx,dz,angleDerivative]
+ }
+ return cols
+}
+export function jointPoseJacobian(j,grip,pivot,fixedPoint,fixedHeading){
+ const pose=jointPose(j,pivot,fixedPoint,fixedHeading),q=posePoint(j,pose,grip),a=localJointDerivatives(j,grip),b=localJointDerivatives(j,pivot),px=q[0]-fixedPoint[0],pz=q[1]-fixedPoint[1];
+ return a.map((v,i)=>{const u=b[i],r=rotate([v[0]-u[0],v[1]-u[1]],pose.yaw);return [r[0]-u[2]*pz,r[1]+u[2]*px]})
+}
 export function solveJoints(start,grip,target,pivot,fixedPoint,fixedHeading,limits=null){
  const evalJ=j=>{const pose=jointPose(j,pivot,fixedPoint,fixedHeading),point=posePoint(j,pose,grip);return {j,pose,point,distance:Math.hypot(target[0]-point[0],target[1]-point[1])}};
- let best=evalJ(start);const eps=.0015,n=start.turns.length;
+ let best=evalJ(start);const n=start.turns.length;
  const bounds=(i)=>limits?.[i]??[-MAX_JOINT_TURN,MAX_JOINT_TURN];
  const u=axisCoords(start.axis,...grip)[0]/CELL;
  const make=(j,values)=>({axis:j.axis,center:j.center,turns:j.turns.map(([i],k)=>[i,values[k]])});
  for(let pass=0;pass<7&&best.distance>.025;pass++){
-  const values=best.j.turns.map(v=>v[1]),cols=[];let a=.025,b=0,d=.025;
+  const values=best.j.turns.map(v=>v[1]),cols=[],derivatives=jointPoseJacobian(best.j,grip,pivot,fixedPoint,fixedHeading);let a=.025,b=0,d=.025;
   for(let i=0;i<n;i++){
-   const [lo,hi]=bounds(i),v=values[i],step=v+eps<=hi?eps:v-eps>=lo?-eps:0;if(!step){cols.push([0,0,0]);continue}
-   const perturbed=[...values];perturbed[i]+=step;const q=evalJ(make(best.j,perturbed)),x=(q.point[0]-best.point[0])/step,z=(q.point[1]-best.point[1])/step,w=.22+.78/(1+Math.abs(best.j.turns[i][0]-u)*.23);
+   const [lo,hi]=bounds(i);if(hi-lo<EPS){cols.push([0,0,0]);continue}
+   const [x,z]=derivatives[i],w=.22+.78/(1+Math.abs(best.j.turns[i][0]-u)*.23);
    cols.push([x,z,w]);a+=w*x*x;b+=w*x*z;d+=w*z*z
   }
   const dx=target[0]-best.point[0],dz=target[1]-best.point[1],det=a*d-b*b;
@@ -196,4 +229,41 @@ export function smoothJointHint(start,grip,target,pivot,fixedPoint,fixedHeading,
  let a=Math.max(lo,best.t-step),b=Math.min(hi,best.t+step);
  for(let i=0;i<18;i++){const l=at((2*a+b)/3),r=at((a+2*b)/3);if(l.score<=r.score){b=r.t;if(l.score<best.score)best=l}else{a=l.t;if(r.score<best.score)best=r}}
  const j={axis,center:start.center,turns:start.turns.map(([i])=>[i,best.t])},pose=jointPose(j,pivot,fixedPoint,fixedHeading),point=posePoint(j,pose,grip);return {j,pose,point,distance:Math.hypot(target[0]-point[0],target[1]-point[1])}
+}
+
+// A loose middle grab is not a hinge at one endpoint. The finger is
+// the primary constraint; the two ends are soft inertial/rest targets.
+// Translation, orientation and every supported joint can cooperate,
+// preserving the real strip lengths while letting both ends slide.
+function linearSolve(matrix,rhs){
+ const n=rhs.length,a=matrix.map((row,i)=>[...row,rhs[i]]);
+ for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(a[j][i])>Math.abs(a[p][i]))p=j;if(Math.abs(a[p][i])<1e-10)return null;
+  [a[p],a[i]]=[a[i],a[p]];const d=a[i][i];for(let j=i;j<=n;j++)a[i][j]/=d;
+  for(let k=0;k<n;k++)if(k!==i){const d=a[k][i];for(let j=i;j<=n;j++)a[k][j]-=d*a[i][j]}
+ }return a.map(row=>row[n])
+}
+export function anchoredJointPose(j,yaw,anchor){if(!anchor)return null;const a=rotate(jointPoint(j,...anchor.ref),yaw);return {yaw,offset:[anchor.point[0]-a[0],anchor.point[1]-a[1]]}}
+export function solveLooseJoints(start,pose,grip,target,ends,rest,limits,anchor=null){
+ const n=start.turns.length,refs=[grip,...ends],targets=[target,...rest],weights=[3,.65,.65],u=axisCoords(start.axis,...grip)[0]/CELL;
+ const evaluate=(j,pose)=>{if(anchor)pose=anchoredJointPose(j,pose.yaw,anchor);const points=refs.map(p=>posePoint(j,pose,p)),residual=points.flatMap((p,i)=>[(targets[i][0]-p[0])*weights[i],(targets[i][1]-p[1])*weights[i]]);return {j,pose,points,point:points[0],distance:Math.hypot(target[0]-points[0][0],target[1]-points[0][1]),residual,error:Math.hypot(...residual)}};
+ const build=values=>({axis:start.axis,center:start.center,turns:start.turns.map(([i],k)=>[i,values[k]])});
+ let best=evaluate(start,pose);
+ for(let pass=0;pass<8;pass++){
+  const cols=Array.from({length:n+3},()=>new Float64Array(6)),w=start.turns.map(([i])=>.22+.78/(1+Math.abs(i-u)*.2));w.push(anchor?0:.28,anchor?0:.28,anchor? .025 : .002);
+  const anchorDerivative=anchor?localJointDerivatives(best.j,anchor.ref):null;
+  for(let i=0;i<refs.length;i++){const local=localJointDerivatives(best.j,refs[i]),p=best.points[i],px=p[0]-(anchor?anchor.point[0]:best.pose.offset[0]),pz=p[1]-(anchor?anchor.point[1]:best.pose.offset[1]),a=weights[i];
+   for(let j=0;j<n;j++){const q=anchorDerivative?.[j]??[0,0],d=rotate([local[j][0]-q[0],local[j][1]-q[1]],best.pose.yaw);cols[j][2*i]=d[0]*a;cols[j][2*i+1]=d[1]*a}
+   cols[n][2*i]=a;cols[n+1][2*i+1]=a;cols[n+2][2*i]=pz*a;cols[n+2][2*i+1]=-px*a
+  }
+  const m=Array.from({length:6},(_,i)=>Array.from({length:6},(_,j)=>i===j?.12:0));
+  for(let k=0;k<cols.length;k++)for(let i=0;i<6;i++)for(let j=0;j<6;j++)m[i][j]+=w[k]*cols[k][i]*cols[k][j];
+  const uvec=linearSolve(m,best.residual);if(!uvec)break;
+  const steps=cols.map((c,k)=>w[k]*c.reduce((sum,x,i)=>sum+x*uvec[i],0)),values=best.j.turns.map(v=>v[1]);let accepted=null;
+  for(const f of [1,.5,.25,.125]){
+   const j=build(values.map((v,i)=>clamp(v+f*clamp(steps[i],-.14,.14),...(limits?.[i]??[-MAX_JOINT_TURN,MAX_JOINT_TURN])))),p={offset:[best.pose.offset[0]+f*clamp(steps[n],-1.4,1.4),best.pose.offset[1]+f*clamp(steps[n+1],-1.4,1.4)],yaw:best.pose.yaw+f*clamp(steps[n+2],-.07,.07)},b=evaluate(j,p);
+   if(b.error<best.error-1e-5){accepted=b;break}
+  }
+  if(!accepted)break;best=accepted
+ }
+ return best
 }

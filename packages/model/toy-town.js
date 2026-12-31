@@ -1,15 +1,15 @@
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.1';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.2';
 import {ROOM_USES,exteriorEntrances} from './room-layout.js?v=0.12.4';
-import {createFloorSpaceReader} from './floor-space.js?v=0.16.1';
+import {createFloorSpaceReader} from './floor-space.js?v=0.16.2';
 // A small deterministic building recipe, authored entirely as ordinary
 // Workshop commands. One cell is a room; exterior detail is derived from
 // occupancy so neighbors and stories automatically change the building.
-import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.1';
-import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.16.1';
-import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.16.1';
-import {validatedAccents} from './toy-interior.js?v=0.16.1';
-import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.16.1';
-import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.16.1';
+import {HOUSE_STYLES,houseAppearance} from './house-styles.js?v=0.16.2';
+import {isDecorTheme,decorThemeMap,themedFinish} from './toy-themes.js?v=0.16.2';
+import {validatedZones,zoneRecipe} from './toy-zones.js?v=0.16.2';
+import {validatedAccents} from './toy-interior.js?v=0.16.2';
+import {furnitureRecipe,floorAccentsRecipe} from './toy-furniture.js?v=0.16.2';
+import {gardenRecipe,fenceRecipe,pathRecipe} from './toy-decor.js?v=0.16.2';
 export const TOWN_CELL=2.5,TOWN_STORY=2,MAX_TOWN_CELLS=25*25*5;
 const keyOf=(x,y,z)=>x+','+y+','+z;
 const adjacent=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]];
@@ -48,7 +48,14 @@ export function toyDrop(cells,target,dx,dz){
  return null;
 }
 const T=.16,COLORS=['cream','coral','sage','azure','plum','ochre'];
-export function townRecipe(input){
+// Opaque owner for exact derived shell fragments. Callers cannot inject
+// commands or owner metadata; only this checked recipe generator writes
+// entries. Cache lifetime is bounded and full ordinary validation still
+// consumes every assembled recipe.
+const fragmentCaches=new WeakMap(),MAX_FRAGMENTS=2048;
+export function createTownRecipeCache(){const token=Object.freeze({});fragmentCaches.set(token,new Map());return token}
+const frozenCopy=v=>Array.isArray(v)?Object.freeze(v.map(frozenCopy)):v&&typeof v==='object'?Object.freeze(Object.fromEntries(Object.entries(v).map(([k,x])=>[k,frozenCopy(x)]))):v;
+export function townRecipe(input,cacheToken=null){
  if(!Array.isArray(input)||input.length>MAX_TOWN_CELLS)throw Error('Toy Town is full for this first prototype.');
  const cells=input.map(c=>{
   if(!c||![c.x,c.z,c.y].every(Number.isInteger)||Math.abs(c.x)>(c.kit===5?DIRECT_LIMITS.localCell:12)||Math.abs(c.z)>(c.kit===5?DIRECT_LIMITS.localCell:12)||c.y<0||c.y>(c.kit===5?DIRECT_LIMITS.maxFloors-1:4)||!COLORS.includes(c.color))throw Error('Invalid town room.');
@@ -91,7 +98,21 @@ export function townRecipe(input){
   if(!other||other===c||other.house!==c.house||!back||back[0]!==c.x||back[1]!==c.z||has(c.x+(axis===0?sign:0),c.y,c.z+(axis===2?sign:0)))throw Error('Joined room faces must reciprocate on exposed faces.');
  }
  const entries=exteriorEntrances(cells);
- const commands=[],owners={},readFloor=createFloorSpaceReader(cells,entries),themes=decorThemeMap(cells,readFloor);let next=1;
+ const commands=[],owners={},readFloor=createFloorSpaceReader(cells,entries),themes=decorThemeMap(cells,readFloor),cache=fragmentCaches.get(cacheToken);let next=1;
+ function restoreFragment(k){
+  const hit=cache?.get(k);if(!hit)return false;cache.delete(k);cache.set(k,hit);
+  for(const c of hit.commands)commands.push(c.type==='draw-stroke'?Object.freeze({...c,segments:Object.freeze(c.segments.map(s=>Object.freeze({...s,id:'p'+(Number(s.id)+next)})))}):c);
+  for(let i=0;i<hit.owners.length;i++)owners['p'+(next+i)]=hit.owners[i];next+=hit.owners.length;return true
+ }
+ function rememberFragment(k,start,commandStart){
+  if(!k||!cache)return;
+  const list=commands.slice(commandStart).map(c=>frozenCopy(c.type==='draw-stroke'?{...c,segments:c.segments.map(s=>({...s,id:Number(s.id.slice(1))-start}))}:c)),parts=Array.from({length:next-start},(_,i)=>frozenCopy(owners['p'+(start+i)]));
+  // The emitted adds are the same immutable records that future
+  // fragments reuse; paint IDs are rewritten in original command order.
+  for(let i=0;i<list.length;i++)if(list[i].type==='add')commands[commandStart+i]=list[i];
+  cache.set(k,Object.freeze({commands:Object.freeze(list),owners:Object.freeze(parts)}));if(cache.size>MAX_FRAGMENTS)cache.delete(cache.keys().next().value)
+ }
+ const fragmentEligible=c=>!c.kind&&c.kit===5&&!c.zones?.length&&!c.accents?.length&&c.furnishSeed===undefined&&!Object.keys(c.dividers??{}).length&&c.decorTheme===undefined;
  const tint={cream:'#f5dcae',coral:'#e8aa91',sage:'#b9d5a5',azure:'#b2d8e1',plum:'#d8bedf',ochre:'#edce88'};
  const add=(c,part,shape,size,position,finish,face=null,rotation=0)=>{
   const id='p'+next++;commands.push({type:'add',shape,size,position,rotation,tilt:0,...themedFinish(part,finish,themes.get(key(c.x,c.y,c.z)))});
@@ -116,6 +137,8 @@ export function townRecipe(input){
    };
    pathRecipe(c,add,(x,z)=>by.get(key(x,0,z))?.kind==='path',TOWN_CELL,reachesDoor);continue;
   }
+  const start=next,commandStart=commands.length,fragment=cache&&fragmentEligible(c)?'room:'+JSON.stringify([c,entries.get(key(c.x,c.y,c.z))??null,[[1,0],[-1,0],[0,1],[0,-1]].flatMap(([dx,dz])=>[has(c.x+dx,c.y,c.z+dz),has(c.x+dx,c.y-1,c.z+dz)])]):null;
+  if(fragment&&restoreFragment(fragment))continue;
   const X=c.x*TOWN_CELL,Z=c.z*TOWN_CELL,Y=c.y*TOWN_STORY,R=TOWN_CELL/2;
   const appearance=houseAppearance(c.style,c.appearance),accent=appearance?.accent??trim;
   const wall={color:c.color,material:appearance?.wall??'plaster',tint:tint[c.color]};
@@ -261,6 +284,7 @@ export function townRecipe(input){
   if(c.furnishSeed!==undefined)furnitureRecipe(c,entrance,add,paint,TOWN_CELL,TOWN_STORY,T);
   if(c.accents?.some(a=>a.anchor==='floor-space'))floorAccentsRecipe(c,cells,add,paint,TOWN_CELL,TOWN_STORY,T,readFloor(c));
   if(c.zones?.length)zoneRecipe(c,cells,add,paint,readFloor(c));
+  rememberFragment(fragment,start,commandStart);
  }
  // Make a roof per connected straight run of exposed tops, which adapts
  // when a neighbor is added. Raised rooms naturally lose the roof below.
@@ -270,6 +294,7 @@ export function townRecipe(input){
   let last=a.x;
   while(last-a.x<6&&remaining.has(key(last+1,a.y,a.z))&&by.get(key(last+1,a.y,a.z)).style===a.style&&by.get(key(last+1,a.y,a.z)).appearance===a.appearance)last++;
   for(let x=a.x;x<=last;x++)remaining.delete(key(x,a.y,a.z));
+  const start=next,commandStart=commands.length,fragment=cache&&fragmentEligible(a)?'roof:'+JSON.stringify([a,last]):null;if(fragment&&restoreFragment(fragment))continue;
   const X=(a.x+last)*TOWN_CELL/2,Z=a.z*TOWN_CELL,Y=(a.y+1)*TOWN_STORY,w=(last-a.x+1)*TOWN_CELL;
   const appearance=houseAppearance(a.style,a.appearance);
   add(a,'roof',appearance?'panel':'slab',[w,.18,TOWN_CELL],[X,Y+.09,Z],appearance?.accent??trim);
@@ -331,6 +356,7 @@ export function townRecipe(input){
   }else if(roofVariant===0||roofVariant===2){
    add(a,'roof','wedge',[TOWN_CELL,rh,w],[X,Y+.18+rh/2,Z],roof,null,1);
   }else add(a,'roof','wedge',[w,rh,TOWN_CELL],[X,Y+.18+rh/2,Z],roof);
+  rememberFragment(fragment,start,commandStart);
  }
  // A connected toy building exports as a reusable assembly; the user
  // can still edit individual pieces inside Workshop.
