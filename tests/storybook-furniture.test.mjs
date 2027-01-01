@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -220,6 +220,40 @@ test('tea-room cumulative stress fixture uses 36 reusable masters and exact full
  const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).dining,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
  const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
  assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,51);assert.equal(meta.assetTypes,36);assert.equal(placements.length,51);
+ let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
+ assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
+ assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
+});
+
+async function firstGeometryHit(id,from,direction,include=()=>true){
+ const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,origin=new T.Vector3(...from),ray=new T.Ray(origin,new T.Vector3(...direction).normalize()),hit=new T.Vector3();let nearest=Infinity;
+ for(const o of g.nodes){if(!include(o.name))continue;const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},pos=acc(p.attributes.POSITION),ix=acc(p.indices),readIdx=i=>ix.a.componentType===5123?b.readUInt16LE(ix.off+i*2):b.readUInt32LE(ix.off+i*4),vert=i=>new T.Vector3(b.readFloatLE(pos.off+i*12),b.readFloatLE(pos.off+i*12+4),b.readFloatLE(pos.off+i*12+8)).applyMatrix4(m);
+  for(let i=0;i<ix.a.count;i+=3)if(ray.intersectTriangle(vert(readIdx(i)),vert(readIdx(i+1)),vert(readIdx(i+2)),false,hit))nearest=Math.min(nearest,origin.distanceTo(hit));
+ }return nearest;
+}
+test('reading nook desk has real support, open knees, and a hollow mushroom shade and crate',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).reading,layout=JSON.parse(await readFile(new URL(spec.layout,base))),id=p=>p.path.split('/').at(-1).replace('.glb','');
+ assert.deepEqual(spec.assets,Object.keys(batch7.assets));
+ const desk=await master('desk'),seat=await master('stool');
+ assert.ok(Math.abs(desk.nodeBounds.get('desk_top_001').max.y-.745)<1e-5);
+ assert.ok(desk.nodeBounds.get('desk_drawer_case_001').min.y>seat.box.max.y);
+ for(const p of layout.filter(p=>p.at[1]>0)){
+  assert.equal(p.at[1],.745);assert.ok(Math.abs(await rayTop('desk',p.at[0],p.at[2])-.745)<1e-5,[id(p),p.at]);
+ }
+ assert.equal(new Set(desk.g.nodes.filter(n=>n.name.startsWith('desk_turned_leg_')).map(n=>n.mesh)).size,1);
+ const shade=await master('mushroom-lamp'),spots=shade.g.nodes.filter(n=>n.name.startsWith('mushroom_spot_'));assert.equal(spots.length,12);assert.equal(new Set(spots.map(n=>n.mesh)).size,1);
+ const outer=await rayTop('mushroom-lamp',0,0),inner=.40+await firstGeometryHit('mushroom-lamp',[0,.40,0],[0,1,0],n=>n.startsWith('mushroom_hollow_shade_'));
+ assert.ok(Math.abs(outer-.675)<1e-5);assert.ok(inner>.60&&inner<.65&&outer-inner>.025,[outer,inner]);
+ const bottom=await rayTop('parcel-crate',0,0,'crate_lid'),rim=await rayTop('parcel-crate',0,.218,'crate_lid');
+ assert.ok(bottom>.045&&bottom<.075,[bottom,rim]);assert.ok(rim>.38&&rim-bottom>.30,[bottom,rim]);
+ assert.equal(await firstGeometryHit('parcel-crate',[.6,.329,0],[-1,0,0]),Infinity,'actual clear pass-through end handholds');
+ const flowers=await master('flower-pot');assert.equal(flowers.g.nodes.filter(n=>n.name.startsWith('flower_corolla_')).length,3);
+ const leaves=flowers.g.nodes.filter(n=>n.name.startsWith('flowerpot_leaf_'));assert.equal(leaves.length,6);assert.ok(new Set(leaves.map(n=>n.mesh)).size<6);
+});
+test('reading nook cumulative stress fixture preserves 42 assets and complete exact leaves',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).reading,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
+ assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,58);assert.equal(meta.assetTypes,42);assert.equal(placements.length,58);
  let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
  assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
  assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);

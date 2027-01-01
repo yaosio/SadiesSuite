@@ -212,9 +212,10 @@ def curved_label(s,cat,inner,outer,height,z,angle=48,tag='curved_label'):
  pts=[(outer*math.cos(t),outer*math.sin(t)) for t in a]+[(inner*math.cos(t),inner*math.sin(t)) for t in reversed(a)]
  return stock_instance(s,cat,'extrude2d(['+','.join(fmt(q) for q in pts)+'],0,'+f'{height:.6f}'+')',(0,0,z),tag)
 
-def turned_leg(s,cat,p,h,tag='turned_leg'):
+def turned_leg(s,cat,p,h,tag='turned_leg',width=1):
  """Same softly turned leg recipe for chairs and counter stools."""
  levels=[(0,0),(.018,0),(.022,h*.045),(.024,h*.14),(.020,h*.25),(.017,h*.70),(.022,h*.84),(.027,h*.91),(.026,h),(0,h)]
+ if width!=1:levels=[(r*width,z) for r,z in levels]
  return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in levels)+'],segs=16)',p,tag)
 
 def soft_back(s,cat,w,h,depth,p,tag,reverse=False):
@@ -240,3 +241,20 @@ def leaf(s,cat,p,length,width,tilt,angle,tag='plant_leaf'):
    a=math.tau*i/8;pts.append((width*.5*ww*math.cos(a),-length*.19*bend+width*.24*th*math.sin(a)))
   rings.append('('+f'{length*t:.6f}'+',['+','.join(fmt(q) for q in pts)+'])')
  return stock_instance(s,cat,'loft(['+','.join(rings)+'])',p,tag,(tilt,0,angle))
+
+def stem(s,a,b,r=.009,tag='flower_stem'):
+ s.part('leaf-deep','tube(['+fmt(a)+','+fmt(tuple((a[i]+b[i])/2 for i in range(3)))+','+fmt(b)+'],r='+str(r)+')',tag=tag)
+
+def blossom(s,p,r,tilt,angle,cat='petal'):
+ # One rounded flower cookie with soft raised petal edge and a separate
+ # domed center. The same loft is reused for other flowers of a size.
+ pts=[(r*(.82+.18*math.cos(5*a))*math.cos(a),r*(.82+.18*math.cos(5*a))*math.sin(a)) for a in [math.tau*i/40 for i in range(40)]];rings=[]
+ for z,sc in [(-.019,.72),(-.014,.91),(-.005,1),(.007,.97),(.016,.80)]:
+  rings.append('('+f'{z*r/.085:.6f}'+',['+','.join(fmt((x*sc,y*sc)) for x,y in pts)+'])')
+ stock_instance(s,cat,'loft(['+','.join(rings)+'])',p,'flower_corolla',(tilt,0,angle))
+ a,t=math.radians(angle),math.radians(tilt);nn=(math.sin(a)*math.sin(t),-math.cos(a)*math.sin(t),math.cos(t))
+ c=tuple(p[k]+nn[k]*.012*r/.085 for k in range(3))
+ stock_instance(s,'pollen',f'sphere({r*.31:.6f},segs=14,rings=6) | scale(1,1,.47)',c,'flower_center',(tilt,0,angle))
+ # A small green calyx finishes the back and visibly joins the stem.
+ rear=tuple(p[k]-nn[k]*.014*r/.085 for k in range(3))
+ stock_instance(s,'leaf-deep',f'sphere({r*.26:.6f},segs=10,rings=4) | scale(1,1,.65)',rear,'flower_calyx',(tilt,0,angle))
