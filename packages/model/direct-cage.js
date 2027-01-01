@@ -1,12 +1,12 @@
 // The production clay map uses the same checked connected corner cage as
 // the lab. Geometry, interaction and disk transport share one authored
 // cell coordinate system; only node positions vary with a sculpt gesture.
-import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.1';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
-import {flexPoint} from './direct-flex.js?v=0.17.1';
-import {jointPoint} from './direct-joints.js?v=0.17.1';
+import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.2';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.2';
+import {flexPoint} from './direct-flex.js?v=0.17.2';
+import {jointPoint} from './direct-joints.js?v=0.17.2';
 import {arcPoint,bendOf} from './direct-arc.js?v=0.13.0';
-const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),EPS=1e-7;
+const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),checkedPoses=new WeakMap(),EPS=1e-7;
 const key=(x,z)=>x+','+z,sorted=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*1e6)/1e6;
 const weights=(u,v)=>[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v];
 const finiteArray=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<=DIRECT_LIMITS.bound*3);
@@ -39,9 +39,12 @@ export function cageStructure(p){
  if(Object.isFrozen(ref))checkedRefs.set(ref,{topology:t,cage});return cage
 }
 export function validProductionCage(p){
- try{if(!p.cage||typeof p.cage!=='object'||p.joints||p.flexNodes||bendOf(p))return false;const c=cageStructure(p),points=p.cage.points;return finiteArray(points,c.initial.length)&&validCage(c,points)}catch{return false}
+ try{if(!p.cage||typeof p.cage!=='object'||p.joints||p.flexNodes||bendOf(p))return false;
+  if(checkedPoses.get(p.cage)===p.cells)return true;const c=cageStructure(p),points=p.cage.points,ok=finiteArray(points,c.initial.length)&&validCage(c,points);
+  if(ok&&Object.isFrozen(p.cage)&&Object.isFrozen(points)&&(!p.cage.rest||Object.isFrozen(p.cage.rest))&&Object.isFrozen(p.cells)&&p.cells.every(Object.isFrozen))checkedPoses.set(p.cage,p.cells);return ok}catch{return false}
 }
 export function freezeCage(value){
+ if(Object.isFrozen(value)&&Object.isFrozen(value.points)&&(!value.rest||Object.isFrozen(value.rest))&&Object.keys(value).every(k=>k==='points'||k==='rest'))return value;
  return Object.freeze({points:Object.isFrozen(value.points)?value.points:Object.freeze([...value.points]),...(value.rest?{rest:Object.isFrozen(value.rest)?value.rest:Object.freeze([...value.rest])}:{})})
 }
 export function cageRecord(p){

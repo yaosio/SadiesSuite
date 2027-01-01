@@ -61,3 +61,12 @@ test('a checked cage at its geometry budget does not retry the same impossible e
  for(let i=0;i<60;i++){e.extend([start[0]+3+.04*Math.sin(i),start[1]]);assert.equal(e.snapshot(),old);assert.equal(e.shapeProfile().attempts,0)}assert.equal(rejected,attempts);
  e.extend([start[0]-2,start[1]]);assert.ok(e.snapshot().places[0].cells.length<8,'reversing direction remains possible');assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
 });
+
+import * as THREE from '../vendor/three.module.min.js';
+import {bendGeometry,updateBentGeometry,flatWarpSection} from '../packages/view3d/direct-warp.js';
+test('GPU-only sources share immutable authored buffers until their first CPU pick',()=>{
+ const p=cageRecord(house([[0,0],[1,0],[2,0]])),field=cageField(p),g0=new THREE.BoxGeometry(1,1,1),m=new THREE.Matrix4(),visual={cage:field},g=bendGeometry(g0,m,0,visual,true),basis=flatWarpSection(g),before=basis.position.slice();
+ assert.equal(g.attributes.position.array,basis.position);assert.equal(g.attributes.normal.array,basis.normal);
+ assert.ok(updateBentGeometry(g,g0,m,0,visual,true));assert.notEqual(g.attributes.position.array,basis.position);assert.notEqual(g.attributes.normal.array,basis.normal);assert.deepEqual(basis.position,before);assert.deepEqual(g.attributes.position.array,before);
+ g.dispose();g0.dispose()
+});

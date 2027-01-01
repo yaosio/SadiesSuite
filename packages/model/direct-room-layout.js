@@ -1,4 +1,4 @@
-import {interiorRoomCells} from './floor-space.js?v=0.17.1';
+import {interiorRoomCells} from './floor-space.js?v=0.17.2';
 // A drawn footprint can contain generous shared space rather than a long
 // unfurnished hallway. Split only oversized connected common rooms along
 // real shared module edges; all resulting rooms have a doorway, and the
@@ -50,8 +50,8 @@ export function subdivideDirectRooms(input){
 // A linked house retains its actual entrance even when room expansion
 // changes the best interior partition. The linked doorway must remain on
 // an exterior edge; the same data drives the door mesh and path endpoint.
-import {planNewHome,dividerBetween,exposedFaces} from './room-layout.js?v=0.17.1';
-import {jointOpenings} from './direct-joints.js?v=0.17.1';
+import {planNewHome,dividerBetween,exposedFaces} from './room-layout.js?v=0.17.2';
+import {jointOpenings} from './direct-joints.js?v=0.17.2';
 export function entryExposed(p){
  if(!p.entry)return false;const [x,z]=p.entry.cell??[],[axis,sign]=String(p.entry.face).split(':').map(Number);
  if(![0,2].includes(axis)||![-1,1].includes(sign)||!p.cells.some(c=>c[0]===x&&c[1]===z))return false;

@@ -1,0 +1,19 @@
+# Task index (AI entry point)
+
+Read only relevant rows. The checked source and tests are authoritative; the documentation describes current contracts. Historical experiments remain in Git history.
+
+| Task | Source | Focused verification |
+|---|---|---|
+| Scene interaction, gestures, tools | `apps/workshop/direct.js`, `touch-action.js`; [workshop](workshop.md) | `npm run check:direct-town`, `check:direct-cage` |
+| Plan, occupancy, growth, entries, undo, cage transport | `packages/model/direct-plan.js`, `direct-save.js`, `direct-limits.js`; [direct model](decisions/direct-brush.md) | `tests/direct-town.test.mjs`, `direct-save.test.mjs`, `direct-door.test.mjs`, `direct-cage.test.mjs` |
+| Connected Sculpt solver, collision, facade map | `packages/model/direct-graph-lab.js`, `direct-cage.js`, `continuous-space.js` | `tests/direct-graph-lab.test.mjs`, `direct-cage.test.mjs`; `check:graph-lab` |
+| Legacy ordinary Sculpt | `packages/model/direct-joints.js`, `direct-flex.js`, `direct-string.js` | `tests/direct-joints.test.mjs`, `direct-string-anchor.test.mjs`; `check:direct-shape` |
+| Room programs and derived shell | `packages/model/direct-room-layout.js`, `toy-town.js`, `direct-furnishing.js`, `floor-space.js`, `direct-recipe-budget.js`, public model entry | `tests/direct-room-planning.test.mjs`, `direct-furnishing.test.mjs`, `direct-generated-decoration.test.mjs`; `check:direct-height-budget` |
+| Reusable assets, primitives, paint, Workshop | `content/household/`, `packages/model/household-objects.js`, `packages/view3d/pieces.js`, `surface-paint.js`; [model](model.md), [art](art-style.md) | catalog check, `tests/paint-atlas.test.mjs`, `check:primitives` |
+| GPU/CPU deformation, mesh ownership, render representation | `packages/view3d/direct-warp.js`, `direct-gpu-warp.js`, `direct-render-parts.js`, `direct-view.js`; [architecture](architecture.md) | `check:direct-cage-topology`, `check:direct-facade`, `tests/direct-cage.test.mjs` |
+| Camera, zoom, interiors, shadows, static cache, tiles | `packages/camera/index.js`, `packages/view3d/direct-view.js`, `depth-tile-cache.js; depth-impostor.js`, `overview-cache.js`, `direct-interior-worker.js` | `check:direct-tower-depth`, `check:direct-large-interior`, `check:depth-tiles, check:direct-depth-tiles, check:depth-impostor` |
+| Timings, memory, profiling | `apps/workshop/direct-profile.js`, `packages/view3d/direct-gpu-profile.js`, `direct-view.js:memoryStats`; [performance](performance.md) | `check:direct-profile`, `check:direct-facade`, `benchmark:direct-memory` |
+| Save/open, cloud adapter | [saving](saving.md), `apps/workshop/project-files.js`, `cloud-controller.js` | `check:direct-save`, `tests/direct-save.test.mjs` |
+| Release, boundary enforcement | `architecture/rules.json`, `tools/check-architecture.mjs`, `.github/workflows/verify.yml` | `npm run check`, actual relevant browser regression, protected exact PR and deployed byte verification |
+
+Do not edit the original Clubhouse repo. Browser experiments require separate keys or explicit URL flags. No private user town or profile data in public source. New ideas belong in [idea box](idea-box.md), not an unbounded changelog.

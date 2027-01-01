@@ -1,7 +1,7 @@
 import {initializeApp} from '../../vendor/firebase-app.js?v=13.5.1';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from '../../vendor/firebase-auth.js?v=13.5.1';
 import {getFirestore,doc,collection,getDoc,getDocs,query,orderBy,limit,runTransaction,serverTimestamp} from '../../vendor/firebase-firestore-lite.js?v=13.5.1';
-import {decodeProjectFile} from '../../packages/model/index.js?v=0.17.1';
+import {decodeProjectFile} from '../../packages/model/index.js?v=0.17.2';
 
 const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
 const checkRevision=r=>Number.isSafeInteger(r)&&r>=1;

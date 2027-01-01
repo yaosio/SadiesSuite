@@ -1,17 +1,17 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.1';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.1';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.1';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.2';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.2';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.2';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.1';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.1';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.2';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.2';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.1';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.1';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.1';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.2';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.2';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.2';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.2';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.2';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -192,6 +192,9 @@ function stateFrom(plan,validateHouse){
  // collision predicates cannot have changed. Only additions or rooms
  // influenced by changed control nodes need a new spatial query.
  function canShape(p,original,excludedRoads=null,contact=null){
+  // Roof/storey edits do not change a connected cage's horizontal pose.
+  // Its already certified ground rooms cannot acquire new world contacts.
+  if(p.cage&&p.cage===original.cage&&p.cells===original.cells&&p.anchor[0]===original.anchor[0]&&p.anchor[1]===original.anchor[1]&&p.yaw===original.yaw)return true;
   if(p.cage!==original.cage||p.anchor[0]!==original.anchor[0]||p.anchor[1]!==original.anchor[1]||p.yaw!==original.yaw||bendOf(p)!==bendOf(original)||JSON.stringify(p.joints??null)!==JSON.stringify(original.joints??null))return canHouse(p,excludedRoads,contact);
   const old=new Map((original.flexNodes??[]).map(n=>[key(n.slice(0,2)),n])),changed=[];
   for(const n of p.flexNodes??[]){const k=key(n.slice(0,2)),prev=old.get(k);if(!prev||prev[2]!==n[2]||prev[3]!==n[3])changed.push([...n.slice(0,2),1,1]);old.delete(k)}

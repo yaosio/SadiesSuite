@@ -82,7 +82,13 @@ test('continuous component material shares one anchor, retains independent local
  shared.onBeforeCompile(shader);
  assert.equal(shader.uniforms.sadieTextureAnchor.value,shared.userData.textureOrigin);
  assert.match(shader.vertexShader,/modelMatrix \* vec4\(transformed, 1.0\).*sadieTextureAnchor/);
- assert.equal((shader.fragmentShader.match(/texture2D\(map,sadieCoord/g)||[]).length,3);
+ // Planar faces take exactly one gradient sample; the only fallback
+ // still blends all three axes, and bump derives from that same sample.
+ assert.match(shader.fragmentShader,/if\(sadieWeights\.x>\.999999\)/);
+ assert.match(shader.fragmentShader,/else if\(sadieWeights\.y>\.999999\)/);
+ assert.match(shader.fragmentShader,/else if\(sadieWeights\.z>\.999999\)/);
+ for(const axis of ['zy','xz','xy'])assert.equal(shader.fragmentShader.split('textureGrad(map,sadieCoord.'+axis).length-1,2);
+ assert.match(shader.fragmentShader,/sadieHeight = bumpScale \* sampledDiffuseColor\.r/);
  lib.setColor(ma,a.color,a.material,a.tint,{id:'p1',origin:[3,1.5,-2]});
  assert.deepEqual(shader.uniforms.sadieTextureAnchor.value.toArray(),[3,1.5,-2]);
  lib.setColor(mb,b.color,b.material,b.tint);

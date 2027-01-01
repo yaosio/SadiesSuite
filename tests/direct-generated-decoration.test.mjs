@@ -31,3 +31,11 @@ test('Garden Walk uses independently checked catalog assets and is exactly reloa
   const placement=directPlacement(place);assert.ok(placement.half.every((r,i)=>r>=householdSpecs[asset].foot[i]/2));
  }
 });
+
+test('large modern facade retains its style and structural geometry across the detail budget',()=>{
+ const huge={...house,upper:[-15,-10,-5,0,5,10,15].flatMap(x=>Array.from({length:30},(_,i)=>[x,0,i+1]))},shell=directExteriorRooms(huge),raw=townRecipe(shell),parts=r=>Object.values(r.owners).reduce((m,o)=>(m[o.part]=(m[o.part]??0)+1,m),{});
+ assert.ok(raw.commands.filter(c=>c.type==='add').length>6000);
+ const p=doc(huge).places[0],a=buildDirectAssetDetails(p,{exterior:true}),b=buildDirectAssetDetails({...p,upper:[...p.upper,[0,0,31]]},{exterior:true});assert.ok(a.cells.every(c=>c.appearance===huge.variant)&&b.cells.every(c=>c.appearance===huge.variant));assert.equal(a.model.pieces.length,6000);assert.equal(b.model.pieces.length,6000);
+ for(const k of ['floor','wall','roof','window','sill','door','lintel'])assert.equal(parts(a)[k],parts(raw)[k],k+' must not be dropped to fit decoration');
+ const visualKey=(r,p)=>JSON.stringify([p.shape,p.position,p.size,p.color,p.material,p.tint,p.art,r.owners[p.id]]),keys=new Set(a.model.pieces.map(p=>visualKey(a,p)));const reused=b.model.pieces.filter(p=>keys.has(visualKey(b,p))).length;assert.ok(reused>5900,'one storey should not restyle the entire house: '+reused)
+});
