@@ -18,49 +18,11 @@ C={
  'cushion':(.93,.76,.61),'stitch':(.82,.59,.44),'cherry':(.73,.19,.28)
 }
 if SOFT:C.update({'cream':(.95,.89,.78),'stone':(.75,.74,.68),'plinth':(.64,.67,.60),'teal':(.30,.49,.44),'mint':(.51,.68,.56),'wood':(.59,.42,.29),'honey':(.81,.62,.41),'roof':(.80,.45,.36),'rooflight':(.88,.55,.44),'slate':(.38,.53,.62),'glass':(.52,.75,.78),'peach':(.94,.72,.59),'rose':(.80,.43,.49)})
-def fmt(v):return '('+','.join(f'{x:.6f}' for x in v)+')'
-class Scene:
- def __init__(self):self.lines=['units("m")'];self.n=defaultdict(int)
- def part(self,cat,expr,tag=None,alpha=1):
-  tag=tag or cat;self.n[tag]+=1;name=f'{tag}_{self.n[tag]:03d}'
-  roughness=0.24 if SOFT and cat=='water' else 0.68
-  self.lines.append(f'{name} = {expr} | mat("{cat}",color={fmt(C[cat])},roughness={roughness},alpha={alpha})')
-  return name
- def box(self,cat,d,p,rot=None,bevel=0,tag=None):
-  expr='box'+fmt(d)
-  if SOFT:
-   # Softness belongs to the tangible surfaces, not every micro detail.
-   # Keep the width below the shortest dimension so adjoining parts remain
-   # predictable. Rounded all-edge blocks give plaster and wood soft edges.
-   r=min(min(d)*.38,max(bevel,min(d)*.20))
-   if tag in ('house_wall','bench_cushion','bench_back','counter','roof_panel'):r=min(min(d)*.45,max(r,min(d)*.32))
-   if r>=.009:
-    # Spend roundness on broad, touchable surfaces. Tiny trim doesn't need
-    # 3x3 corner grids, and invisible back edges need no ornate tessellation.
-    if tag in ('bench_cushion','bench_back','bench_arm','bench_seat','bench_leg'):seg=3
-    elif min(d)>=.09:seg=2
-    else:seg=1
-    expr+=f' | bevel(all,{r:.5f},segs={seg})'
-  elif bevel:expr+=f' | bevel(vertical,{bevel},segs=2)'
-  if rot:expr+=' | rot'+fmt(rot)
-  return self.part(cat,expr+' | move'+fmt(p),tag)
- def ball(self,cat,p,r,scale=(1,1,1),seg=12,rot=None,tag=None):
-  expr=f'sphere({r},segs={seg},rings=7) | scale'+fmt(scale)
-  if rot:expr+=' | rot'+fmt(rot)
-  return self.part(cat,expr+' | move'+fmt(p),tag)
- def cyl(self,cat,p,r,h,seg=24,tag=None):
-  return self.part(cat,f'cyl({r},{h},segs={seg}) | move'+fmt(p),tag)
- def lathe(self,cat,p,profile,seg=32,tag=None):
-  return self.part(cat,'revolve(['+','.join(fmt(q) for q in profile)+f'],segs={seg}) | move'+fmt(p),tag)
- def beam(self,cat,a,b,w=.07,t=None,tag=None):
-  d=[b[k]-a[k] for k in range(3)];L=math.sqrt(sum(x*x for x in d));p=tuple((a[k]+b[k])/2 for k in range(3));pitch=math.degrees(math.acos(d[2]/L));yaw=math.degrees(math.atan2(d[1],d[0]))
-  return self.part(cat,f'box({w},{t or w},{L}) | rot(0,{pitch},0) | rot(0,0,{yaw}) | move'+fmt(p),tag)
- def extrude(self,cat,pts,lo,hi,p=(0,0,0),rot=None,tag=None):
-  e='extrude2d(['+','.join(fmt(q) for q in pts)+f'],{lo},{hi})'
-  if rot:e+=' | rot'+fmt(rot)
-  return self.part(cat,e+' | move'+fmt(p),tag)
- def write(self,name):
-  (outdir/(name+'.sculta')).write_text('\n'.join(self.lines)+'\n')
+# Generic authoring implementation shared across all future batches.
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent/'storybook-assets'))
+from sculta_components import Scene as BaseScene, fmt
+class Scene(BaseScene):
+ def __init__(self):super().__init__(C,SOFT,outdir)
 # Shared components: named geometry and identical material/dimensions reused in distinct heroes.
 def post(s,x,y,z=0,h=2.25,cat='teal'):
  s.box('stone',(.30,.30,.13),(x,y,z+.065),bevel=.035,tag='post_foot')

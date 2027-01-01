@@ -13,6 +13,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let targetCache=null,scaleCache=null,costExact=false,partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0,lastRatio=renderer.getPixelRatio();
  let glassRecords=[];
  const [stepX,stepZ]=meta.spacing??[9,10],placementCount=meta.objectsPerPlacement??1;
+ const focusY=meta.focusY??1.9;
  const root=nodes[meta.root],frustum=new T.Frustum(),clip=new T.Matrix4();
  function packedGeometry(desc,buffer,fine=false){if(compact)return compactGeometry(desc,buffer,{uniformColor:fine});const o=desc.offsets,b=desc.bounds,n=desc.vertices*3,q=new Uint16Array(buffer,o[0],n),p=new Float32Array(n);for(let i=0;i<n;i++){const k=i%3;p[i]=b[k]+q[i]/65535*(b[k+3]-b[k])}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('normal',new T.BufferAttribute(new Int8Array(new Int8Array(buffer,o[1],n)),3,true));geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(new Uint8Array(buffer,o[2],n)),3,true));geo.setIndex(new T.BufferAttribute(desc.index32?new Uint32Array(new Uint32Array(buffer,o[3],desc.indices)):new Uint16Array(new Uint16Array(buffer,o[3],desc.indices)),1));geo.computeBoundingSphere();return geo}
@@ -88,7 +89,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
   const start=performance.now();generation++;const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/Math.max(1,h),vertical=span/Math.min(1,aspect);
   const ratio=Math.min(devicePixelRatio||1,pixelRatioCap);if(Math.abs(lastRatio-ratio)>1e-5){renderer.setPixelRatio(ratio);lastRatio=ratio}
   if(w!==lastW||h!==lastH){renderer.setSize(w,h,false);lastW=w;lastH=h}camera.top=vertical/2;camera.bottom=-camera.top;camera.left=-camera.top*aspect;camera.right=-camera.left;camera.near=.2;camera.far=600;
-  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*180,1.9+Math.sin(pitch)*180,Math.cos(yaw)*Math.cos(pitch)*180);camera.lookAt(0,1.9,0);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(clip);
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*180,focusY+Math.sin(pitch)*180,Math.cos(yaw)*Math.cos(pitch)*180);camera.lookAt(0,focusY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(clip);
   const planes=frustum.planes.map(p=>[p.normal.x,p.normal.y,p.normal.z,p.constant]),px=h/vertical,owners=[];
   for(let z=0;z<side;z++)for(let x=0;x<side;x++){const a=(x-(side-1)/2)*stepX,c=(z-(side-1)/2)*stepZ,cls=translatedBoundsClass(root.bounds,a,0,c,planes);if(cls)owners.push({a,c,index:z*side+x,cls})}
   const scaleKey=px+'|'+tolerance;

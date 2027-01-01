@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "batch": "cozy-living-room",
+  "status": "review",
+  "units": "meters",
+  "up": "Y",
+  "front": "+Z",
+  "assets": {
+    "sofa": {"master": "masters/sofa.glb", "spots": {"seat": {"position":[0,0.455,0.105],"size":[1.0,0.40],"allows":["cushion"]}}},
+    "coffee-table": {"master": "masters/coffee-table.glb", "spots": {"top": {"position":[0,0.445,0],"radius":0.282,"allows":["cup","book","book-wide","preserve-jar"]}}},
+    "lamp": {"master": "masters/lamp.glb", "spots": {}},
+    "bookcase": {"master": "masters/bookcase.glb", "spots": {"shelf0": {"position":[0,0.125,0.0625],"size":[0.41,0.32],"allows":["cup","book"]},"shelf1": {"position":[0,0.625,0.0625],"size":[0.41,0.32],"allows":["cup","book"]},"shelf2": {"position":[0,1.16,0.0625],"size":[0.41,0.32],"allows":["cup","book","preserve-jar"]}}},
+    "cushion": {"master": "masters/cushion.glb", "spots": {}},
+    "book": {"master": "masters/book.glb", "spots": {}}
+  }
+}

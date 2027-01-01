@@ -1,0 +1,134 @@
+"""Shared, deterministic Sculta authoring helpers. Metres, Z up.
+No runtime modeler or UI dependence.
+"""
+import math
+from pathlib import Path
+from collections import defaultdict
+def fmt(v):return '('+','.join(f'{x:.6f}' for x in v)+')'
+class Scene:
+ def __init__(self,palette,soft,outdir):self.palette=palette;self.soft=soft;self.outdir=Path(outdir);self.lines=['units("m")'];self.n=defaultdict(int)
+ def part(self,cat,expr,tag=None,alpha=1):
+  tag=tag or cat;self.n[tag]+=1;name=f'{tag}_{self.n[tag]:03d}'
+  roughness=0.24 if self.soft and cat=='water' else 0.68
+  self.lines.append(f'{name} = {expr} | mat("{cat}",color={fmt(self.palette[cat])},roughness={roughness},alpha={alpha})')
+  return name
+ def box(self,cat,d,p,rot=None,bevel=0,tag=None):
+  expr='box'+fmt(d)
+  if self.soft:
+   # Softness belongs to the tangible surfaces, not every micro detail.
+   # Keep the width below the shortest dimension so adjoining parts remain
+   # predictable. Rounded all-edge blocks give plaster and wood soft edges.
+   r=min(min(d)*.38,max(bevel,min(d)*.20))
+   if tag in ('house_wall','bench_cushion','bench_back','counter','roof_panel'):r=min(min(d)*.45,max(r,min(d)*.32))
+   if r>=.009:
+    # Spend roundness on broad, touchable surfaces. Tiny trim doesn't need
+    # 3x3 corner grids, and invisible back edges need no ornate tessellation.
+    if tag in ('bench_cushion','bench_back','bench_arm','bench_seat','bench_leg'):seg=3
+    elif min(d)>=.09:seg=2
+    else:seg=1
+    expr+=f' | bevel(all,{r:.5f},segs={seg})'
+  elif bevel:expr+=f' | bevel(vertical,{bevel},segs=2)'
+  if rot:expr+=' | rot'+fmt(rot)
+  return self.part(cat,expr+' | move'+fmt(p),tag)
+ def ball(self,cat,p,r,scale=(1,1,1),seg=12,rot=None,tag=None):
+  expr=f'sphere({r},segs={seg},rings=7) | scale'+fmt(scale)
+  if rot:expr+=' | rot'+fmt(rot)
+  return self.part(cat,expr+' | move'+fmt(p),tag)
+ def cyl(self,cat,p,r,h,seg=24,tag=None):
+  return self.part(cat,f'cyl({r},{h},segs={seg}) | move'+fmt(p),tag)
+ def lathe(self,cat,p,profile,seg=32,tag=None):
+  return self.part(cat,'revolve(['+','.join(fmt(q) for q in profile)+f'],segs={seg}) | move'+fmt(p),tag)
+ def beam(self,cat,a,b,w=.07,t=None,tag=None):
+  d=[b[k]-a[k] for k in range(3)];L=math.sqrt(sum(x*x for x in d));p=tuple((a[k]+b[k])/2 for k in range(3));pitch=math.degrees(math.acos(d[2]/L));yaw=math.degrees(math.atan2(d[1],d[0]))
+  return self.part(cat,f'box({w},{t or w},{L}) | rot(0,{pitch},0) | rot(0,0,{yaw}) | move'+fmt(p),tag)
+ def extrude(self,cat,pts,lo,hi,p=(0,0,0),rot=None,tag=None):
+  e='extrude2d(['+','.join(fmt(q) for q in pts)+f'],{lo},{hi})'
+  if rot:e+=' | rot'+fmt(rot)
+  return self.part(cat,e+' | move'+fmt(p),tag)
+ def write(self,name):
+  (self.outdir/(name+'.sculta')).write_text('\n'.join(self.lines)+'\n')
+
+def stock_instance(s,cat,expr,p,tag,rotation=None):
+ # Explicit source prototypes preserve local geometry through GLB export;
+ # a transformed bespoke part may otherwise store its first world pose in
+ # its vertices. The same parameterized recipe in independent assets now
+ # produces the identical reusable source mesh and only separate poses.
+ import hashlib
+ key=hashlib.sha256((cat+'|'+expr).encode()).hexdigest()[:16]
+ prototype='_stock_'+key
+ if not hasattr(s,'stock'):s.stock=set()
+ if key not in s.stock:
+  s.stock.add(key)
+  roughness=.24 if s.soft and cat=='water' else .68
+  s.lines.append(f'{prototype} = {expr} | mat("{cat}",color={fmt(s.palette[cat])},roughness={roughness},alpha=1)')
+ s.n[tag]+=1;name=f'{tag}_{s.n[tag]:03d}'
+ rot=',rot=['+fmt(rotation)+']' if rotation else ''
+ s.lines.append(f'inst({prototype},at=['+fmt(p)+']'+rot+f',name="{name}")')
+ return name
+
+def round_box(s,cat,d,p,r=None,segments=2,tag=None,rotation=None):
+ """Family of soft tangible parts: chairs, handles, cases, tablets and seats.
+ Radius constrained to physical shortest side. Unique geometry can be reused by
+ dimension/material, while positions/rotations remain independent in the GLB.
+ """
+ if r is None:r=min(d)*.25
+ assert 0<r<min(d)/2
+ expr='box'+fmt(d)+f' | bevel(all,{r:.6f},segs={segments})'
+ return stock_instance(s,cat,expr,p,tag or cat,rotation)
+
+def rounded_rect(w,d,r,segments=5):
+ assert 0<r<=min(w,d)/2
+ pts=[]
+ for sx,sy,angle in [(1,1,0),(-1,1,math.pi/2),(-1,-1,math.pi),(1,-1,3*math.pi/2)]:
+  x=sx*(w/2-r);y=sy*(d/2-r)
+  for j in range(segments+1):
+   a=angle+j*math.pi/(2*segments);pts.append((x+r*math.cos(a),y+r*math.sin(a)))
+ return pts
+
+def pillow(s,cat,d,p,tag=None,rotation=None):
+ """Inflated, flat-footed fondant-like cushion and seat pad.
+ Exact authored envelope; continuous loft, not intersecting ellipsoids.
+ """
+ w,dep,h=d
+ levels=[]
+ for z,sx,sy in [(0,.78,.78),(.09,.89,.89),(.23,.98,.98),(.42,1,1),(.62,.99,.99),(.78,.93,.93),(.91,.85,.85),(1,.66,.66)]:
+  xx=w*sx;yy=dep*sy;r=min(xx,yy)*.28
+  levels.append('('+f'{(z-.5)*h:.6f}'+',['+','.join(fmt(q) for q in rounded_rect(xx,yy,r,4))+'])')
+ e='loft(['+','.join(levels)+'])'
+ return stock_instance(s,cat,e,p,tag or cat,rotation)
+
+def turned_foot(s,x,y,z=0,cat='honey',tag='turned_foot'):
+ # A universal .10 m furniture bun foot; identical profile/finish can
+ # share one uploaded source mesh across sofas, cabinets and nightstands.
+ return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in [(0,0),(.039,0),(.046,.008),(.05,.022),(.047,.039),(.038,.061),(0,.061)])+'],segs=16)',(x,y,z),tag)
+
+def book(s,x,y,z,w=.22,depth=.28,h=.125,cat='blue',yaw=0,standing=False):
+ """A closed book assembled from transferable cover/page/spine pieces.
+ z is the bottom in local coordinates. Standing books are rotated as an
+ assembly, not separately modeled. Preserve the same source shape.
+ """
+ a=math.radians(yaw);co,si=math.cos(a),math.sin(a)
+ def pose(dx,dy,dz):
+  if standing:dy,dz=-dz,dy+depth/2
+  return (x+co*dx-si*dy,y+si*dx+co*dy,z+dz)
+ rot=(90 if standing else 0,0,yaw)
+ # Cream page block sits inside overhanging rounded covers.
+ cover_h=.022;page_h=h-2*cover_h
+ for zz in [cover_h/2,h-cover_h/2-.003]:
+  round_box(s,cat,(w,depth,cover_h),pose(0,0,zz),.009,2,'book_cover',rot)
+ round_box(s,'cream',(w-.023,depth-.020,page_h),pose(.006,0,h/2),.012,2,'book_pages',rot)
+ round_box(s,cat,(.026,depth,h),pose(-w/2+.013,0,h/2),.011,2,'book_spine',rot)
+ # A pair of restrained page edges. They sit on the exposed fore-edge
+ # rather than extending the item's footprint.
+ for zz in [h*.37,h*.60]:
+  round_box(s,'stitch',(.004,depth-.039,.005),pose(w/2-.0045,0,zz),.0015,1,'book_page_line',rot)
+ # One shallow cover label and two tactile spine bands.
+ round_box(s,'cream',(w*.46,depth*.32,.003),pose(.015,.023,h-.0025),.001,1,'book_label',rot)
+ # A tiny star emblem makes the closed book identifiable up close.
+ pts=[]
+ for j in range(10):
+  a=math.pi/2+math.pi*j/5;r=.025 if j%2==0 else .011
+  pts.append((r*math.cos(a),r*math.sin(a)))
+ s.part('gold','extrude2d(['+','.join(fmt(q) for q in pts)+'],0,0.002) | rot'+fmt(rot)+' | move'+fmt(pose(.015,.023,h-.002)),tag='book_emblem')
+ for dy in [-depth*.32,depth*.32]:
+  round_box(s,'gold',(.031,.013,h*.73),pose(-w/2+.0155,dy,h/2),.004,1,'book_spine_band',rot)
