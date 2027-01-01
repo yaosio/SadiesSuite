@@ -33,9 +33,9 @@ test('a held middle-string bend never adds rooms, and a quick pull cannot switch
  f.extend(directWorld(h,0,2.1));assert.equal(f.snapshot().places[0].flexNodes,undefined);f.extend(directWorld(h,0,3.8),{clay:true});const grown=f.end();assert.deepEqual(grown.places[0].cells.filter(c=>c[1]===1),[[0,1]]);assert.equal(grown.places[0].flexNodes,undefined)
 });
 
-test('a large unattached clay footprint slides naturally after safe local strain is exhausted',()=>{
+test('a large unattached clay footprint widens local support instead of translating the building',()=>{
  const p={...h,cells:Array.from({length:120},(_,i)=>[i%12-6,Math.floor(i/12)-5])},doc=plan(p),e=createDirectEditor(doc),grip=[13.75,0],start=directWorld(p,...grip);
  e.begin('shape',start,{houseId:p.id,shapeMode:'edge',edge:{axis:0,sign:1,cell:[5,0]}});let guided=0,blocked=0;
  for(let i=1;i<=20;i++){const target=[start[0],start[1]+i*.18],q=e.extend(target,{clay:true}).places[0],f=e.shapeFeedback();if(f.status==='guided')guided++;if(f.status==='blocked')blocked++;assert.equal(q.cells.length,p.cells.length);assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot())}
- const q=e.end().places[0],end=directWorld(q,...grip);assert.ok(q.flexNodes?.length);assert.ok(guided>0&&blocked<5,JSON.stringify({guided,blocked}));assert.ok(Math.hypot(end[0]-start[0],end[1]-start[1])>2.7);assert.ok(Math.hypot(q.anchor[0]-p.anchor[0],q.anchor[1]-p.anchor[1])>.1)
+ const q=e.end().places[0],end=directWorld(q,...grip);assert.ok(q.flexNodes?.length);assert.ok(blocked<5,JSON.stringify({guided,blocked}));assert.ok(Math.hypot(end[0]-start[0],end[1]-start[1])>2.7);assert.deepEqual(q.anchor,p.anchor);assert.equal(q.yaw,p.yaw);assert.deepEqual(directWorld(q,-15,-12.5),directWorld(p,-15,-12.5))
 });

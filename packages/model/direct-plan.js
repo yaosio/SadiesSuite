@@ -1,15 +1,15 @@
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.10';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.16.11';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.10';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.10';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.16.11';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.16.11';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.10';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.16.10';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.10';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.10';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.10';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.16.11';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.16.11';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.11';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.16.11';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.16.11';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -1042,7 +1042,12 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   sh.visual=null;
   if(!sh.clayKind)sh.clayKind=directClayAxis(p,a)!==null?'joints':'local';
   if(sh.clayKind==='joints')return moveArticulated(point);
-  const before=world(plan.places[sh.index],...a),b=directLocal(p,point),radius=p.cells.length>8?6.8:p.cells.length>1?5.5:4.5,d=sub(b,a),length=norm(d);
+  const before=world(plan.places[sh.index],...a),b=directLocal(p,point),d=sub(b,a),length=norm(d),baseRadius=p.cells.length>8?6.8:p.cells.length>1?5.5:4.5;
+  // Larger pulls recruit nearby clay gradually. Leave the far side
+  // outside the support whenever the footprint allows it, rather than
+  // translating the entire house when a tiny fixed patch reaches strain.
+  const reach=Math.max(baseRadius,...p.cells.map(c=>dist(mul(c,CELL),a))),maxRadius=Math.max(baseRadius,Math.min(20,reach*.88));
+  const radius=Math.min(maxRadius,Math.max(baseRadius,length*4+2));
   if(length<.045)return shapePreview(p);
   const delta=length>radius*.7?mul(d,radius*.7/length):d;
   // The certificate is a convex bound along the selected displacement
@@ -1057,14 +1062,8 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    const flexNodes=candidate(delta,t*fraction),next={...p,flexNodes};
    if(!validFlex(flexNodes))continue;
    const residual=sub(point,world(next,...a)),error=norm(residual);
-   // Loose clay can slide on the ground as its local safe strain reaches
-   // its limit. This preserves the pulled local shape and follows the
-   // finger rather than hitting an invisible rubber wall. A linked house
-   // must never use this translation because its doorway is fixed.
-   if(!door&&p.cells.length>8&&fraction<.98&&error>.35){
-    const drift=mul(residual,clamp((error-.35)/.55,0,1));
-    for(const scale of [1,.5]){const sliding={...next,anchor:q(add(p.anchor,mul(drift,scale)))};if(dist(world(sliding,...a),point)<originalError-.015&&shapePreview(sliding)){lastOutcome=null;clayFeedback(sh,a,point,before,true);return true}}
-   }
+   // A held Sculpt grip changes the mesh, not the whole-house pose.
+   // A quick body drag is still the deliberate move gesture.
    if(error<originalError-.015&&shapePreview(next)){lastOutcome=null;clayFeedback(sh,a,point,before);return true}
   }
   // A constrained local grip retains its last good shape and looks for
