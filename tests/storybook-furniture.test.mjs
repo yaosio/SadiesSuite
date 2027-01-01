@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -130,4 +130,39 @@ test('kitchen registry adds six distinct assets and an independently placed 2,02
  for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
  const layout=JSON.parse(await readFile(new URL('kitchen.json',base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),cabinets=layout.filter(p=>id(p)==='kitchen-cabinet');
  for(const p of layout.filter(p=>p.at[1]>0)){assert.ok(batch3.assets['kitchen-cabinet'].spots.top.allows.includes(id(p)));assert.equal(p.at[1],.845);assert.ok(cabinets.some(c=>Math.abs(c.at[0]-p.at[0])+HOUSEHOLD_CATALOG[id(p)].foot[0]/2<=.68+.001))}
+});
+
+test('crockery has real hollow vessels and a flat fruit support',async()=>{
+ const [cup,bowl,dish,platter]=await Promise.all([rayTop('cup',-.019,0),rayTop('bowl',0,0),rayTop('dish',0,0),rayTop('serving-plate',0,0)]);
+ assert.ok(cup>.025&&cup<.045,cup);assert.ok(bowl>.025&&bowl<.045,bowl);
+ assert.ok(dish>.02&&dish<.04,dish);assert.ok(Math.abs(platter-.125)<.0001,platter);
+ const layout=JSON.parse(await readFile(new URL('crockery.json',base))),fruit=layout.find(p=>p.path.endsWith('/fruit.glb')&&p.at[1]>0),plate=layout.find(p=>p.path.endsWith('/serving-plate.glb'));assert.ok(fruit);assert.equal(fruit.at[1],plate.at[1]+batch4.assets['serving-plate'].spots.top.position[1]);
+});
+test('exact leaf batches retain every triangle in the 24-type review fixture and preserve local source vertices',async()=>{
+ const review=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=review.crockery,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.deepEqual(spec.assets,Object.keys(batch4.assets));assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,33);assert.equal(meta.assetTypes,24);
+ const layouts=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base))).map(p=>({...p,at:p.at.map((v,i)=>v+q.offset[i])}))))).flat(),sourceParts=[];
+ for(const p of layouts){
+  const b=await readFile(new URL(p.path.replace('content/storybook-assets/',''),base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,outer=new T.Matrix4().makeRotationY(p.yaw??0);outer.setPosition(...p.at);
+  for(const o of g.nodes){
+   const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])).premultiply(outer),nm=new T.Matrix3().getNormalMatrix(m),pr=g.meshes[o.mesh].primitives[0],acc=i=>{const a=g.accessors[i],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0);return {a,off}},pos=acc(pr.attributes.POSITION),nor=acc(pr.attributes.NORMAL),ix=acc(pr.indices);
+   const pp=[],nn=[],v=new T.Vector3();for(let i=0;i<pos.a.count;i++){v.set(b.readFloatLE(pos.off+i*12),b.readFloatLE(pos.off+i*12+4),b.readFloatLE(pos.off+i*12+8)).applyMatrix4(m);pp.push(...v.toArray());v.set(b.readFloatLE(nor.off+i*12),b.readFloatLE(nor.off+i*12+4),b.readFloatLE(nor.off+i*12+8)).applyMatrix3(nm).normalize();nn.push(...v.toArray())}
+   const indices=Array.from({length:ix.a.count},(_,i)=>ix.a.componentType===5123?b.readUInt16LE(ix.off+i*2):b.readUInt32LE(ix.off+i*4)),color=g.materials[pr.material].pbrMetallicRoughness.baseColorFactor;
+   sourceParts.push({pp,nn,indices,color});
+  }
+ }
+ const {gunzipSync}=await import('node:zlib');let tris=0,allVertices=0,deduped=0;
+ for(const node of meta.nodes.filter(n=>n.parts)){const d=meta.leafExact[node.id],data=gunzipSync(await readFile(new URL(meta.packs[d.pack].file,new URL(spec.hierarchy,base)))),[po,no,co,io]=d.offsets,b=d.bounds;
+  assert.equal(d.triangles,node.rawTriangles);assert.equal(d.indices,d.triangles*3);tris+=d.triangles;deduped+=d.vertices;let i=0;
+  for(const id of node.parts){const p=sourceParts[id];allVertices+=p.pp.length/3;
+   for(const ix of p.indices){const j=d.index32?data.readUInt32LE(io+i*4):data.readUInt16LE(io+i*2);assert.ok(j<d.vertices);for(let k=0;k<3;k++){
+    const q=Math.round(Math.max(0,Math.min(1,(p.pp[ix*3+k]-b[k])/Math.max(b[k+3]-b[k],1e-9)))*65535);
+    // Original compiler stores transformed float32, oracle uses double.
+    assert.ok(Math.abs(data.readUInt16LE(po+6*j+2*k)-q)<=1);
+    assert.ok(Math.abs(data.readInt8(no+3*j+k)-Math.round(p.nn[3*ix+k]*127))<=1);
+    assert.equal(data.readUInt8(co+3*j+k),Math.round(p.color[k]*255));
+   }i++}
+  }assert.equal(i,d.indices)
+ }
+ assert.equal(tris,meta.opaqueTriangles);assert.equal(deduped,allVertices,'exact leaf vertices must match source');
 });

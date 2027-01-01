@@ -1,0 +1,10 @@
+[
+ {"path":"content/storybook-assets/masters/cup.glb","at":[-0.22,0,-0.02],"yaw":0.25},
+ {"path":"content/storybook-assets/masters/preserve-jar.glb","at":[-0.02,0,-0.28],"yaw":0.15},
+ {"path":"content/storybook-assets/masters/bowl.glb","at":[0.18,0,-0.09]},
+ {"path":"content/storybook-assets/masters/dish.glb","at":[-0.29,0,0.19]},
+ {"path":"content/storybook-assets/masters/serving-plate.glb","at":[0.06,0,0.22]},
+ {"path":"content/storybook-assets/masters/fruit.glb","at":[0.06,0.125,0.22],"yaw":0.25},
+ {"path":"content/storybook-assets/masters/fruit.glb","at":[0.36,0,0.14],"yaw":1.6},
+ {"path":"content/storybook-assets/masters/cup.glb","at":[-0.23,0,-0.24],"yaw":-0.5}
+]

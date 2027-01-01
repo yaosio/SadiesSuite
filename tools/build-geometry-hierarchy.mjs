@@ -72,10 +72,15 @@ const fine=meshes.map(m=>{if(m.c[3]<1)return null;if((packs[finePack]?.bytes??0)
 const mapIndex=packs.length,matrices=new Float32Array(nodes.length*16),meshrefs=new Uint16Array(nodes.length);
 for(let i=0;i<nodes.length;i++){matrices.set(nodes[i].matrix,i*16);meshrefs[i]=nodes[i].mesh}
 const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.buffer),idBytes=Buffer.from(meshrefs.buffer);packs[mapIndex]={bytes:matrixBytes.length+idBytes.length,chunks:[matrixBytes,idBytes]};
+// Optional exact leaf batches preserve every source triangle; bake local
+// poses offline so close views submit one colored mesh per spatial leaf,
+// not one draw per piece. The source representation remains selectable.
+let leafExact=null;
+if(roomSpec?.exactLeaves){sourceDigest.update('exact-leaf-v1');leafExact={};for(const node of hier)if(node.parts){const a=flattened(node.parts,0);if(a.i.length!==node.rawTriangles*3)throw Error('non-exact leaf');leafExact[node.id]={...pack(packs.length,a.p,a.n,a.c,a.i,node.bounds),triangles:node.rawTriangles}}}
 const compressed=packs.map(p=>gzipSync(Buffer.concat(p.chunks),{level:9}));
 const sourceHash=sourceDigest.digest('hex');
 const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),bytes:p.bytes,packedBytes:compressed[i].length}))};
-if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;
+if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;if(leafExact)meta.leafExact=leafExact;
 await mkdir(base,{recursive:true});const check=process.argv.includes('--check');
 if(check){const old=JSON.parse(await readFile(resolve(base,prefix+'-hierarchy.json'),'utf8'));for(let i=0;i<old.packs.length;i++){const file=await readFile(resolve(base,old.packs[i].file.split('?')[0]));if(file.length!==old.packs[i].packedBytes||!gunzipSync(file).equals(Buffer.concat(packs[i].chunks)))throw Error('stale hierarchy pack '+i);old.packs[i].packedBytes=meta.packs[i].packedBytes}if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
 else{await writeFile(resolve(base,prefix+'-hierarchy.json'),JSON.stringify(meta)+'\n');for(let i=0;i<packs.length;i++)await writeFile(resolve(base,meta.packs[i].file.split('?')[0]),compressed[i])}
