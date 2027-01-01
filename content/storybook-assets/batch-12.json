@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "batch": "sugared-woodland",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "oak-tree": {
+   "master": "masters/oak-tree.glb",
+   "spots": {}
+  },
+  "blossom-tree": {
+   "master": "masters/blossom-tree.glb",
+   "spots": {}
+  },
+  "pine-tree": {
+   "master": "masters/pine-tree.glb",
+   "spots": {}
+  },
+  "nature-shrubs": {
+   "master": "masters/nature-shrubs.glb",
+   "spots": {}
+  },
+  "mushroom-patch": {
+   "master": "masters/mushroom-patch.glb",
+   "spots": {}
+  },
+  "nature-fern": {
+   "master": "masters/nature-fern.glb",
+   "spots": {}
+  }
+ }
+}

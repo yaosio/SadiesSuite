@@ -2,7 +2,7 @@
 // The semantic model and collision/picking certificates remain CPU
 // authoritative. Float32 vertex math is only the rendered representation.
 import * as THREE from '../../vendor/three.module.min.js';
-import {jointField,flexField} from '../model/index.js?v=0.17.10';
+import {jointField,flexField} from '../model/index.js?v=0.17.11';
 const texture=(width,height)=>{
  const t=new THREE.DataTexture(new Float32Array(width*height*4),width,height,THREE.RGBAFormat,THREE.FloatType);
  t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t

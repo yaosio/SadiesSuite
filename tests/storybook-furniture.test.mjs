@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -403,4 +403,30 @@ test('village fixtures have true hollow sink, open rail, and recessed mail slots
  const m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
  assert.equal(m.assetTypes,66);assert.equal(m.objectsPerPlacement,104);assert.equal(placements.length,104);
  let tris=0;for(const p of placements)tris+=(await master(id(p))).tris;assert.equal(m.sourceTriangles,tris);
+});
+
+test('woodland crowns and foliage are grounded, attached, and independent, with no floating decorative parts',async()=>{
+ const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.woodland;
+ assert.deepEqual(spec.assets,Object.keys(batch12.assets));
+ const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.equal(meta.assetTypes,72);assert.equal(meta.objectsPerPlacement,113);
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
+ assert.equal(placements.length,113);let tris=0;for(const p of placements)tris+=(await master(p.path.split('/').at(-1).replace('.glb',''))).tris;assert.equal(meta.sourceTriangles,tris);
+ async function records(id){
+  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,out=[];
+  for(const o of g.nodes){
+   const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},pos=acc(p.attributes.POSITION),ix=acc(p.indices),verts=Array.from({length:pos.a.count},(_,j)=>new T.Vector3(...[0,4,8].map(k=>b.readFloatLE(pos.off+j*12+k))).applyMatrix4(m)),idx=Array.from({length:ix.a.count},(_,j)=>ix.a.componentType===5123?b.readUInt16LE(ix.off+j*2):b.readUInt32LE(ix.off+j*4)),tri=[];
+   for(let j=0;j<idx.length;j+=3)tri.push(idx.slice(j,j+3).map(k=>verts[k]));out.push({name:o.name,verts,tri,box:new T.Box3().setFromPoints(verts)});
+  }return out;
+ }
+ const dir=new T.Vector3(.391,.721,.57).normalize(),ray=new T.Ray(new T.Vector3(),dir),hit=new T.Vector3();
+ function inside(p,m){if(!m.box.containsPoint(p))return false;ray.origin.copy(p);let ds=[];for(const t of m.tri)if(ray.intersectTriangle(...t,false,hit)){const d=p.distanceTo(hit);if(d>1e-6)ds.push(d)}ds.sort((a,b)=>a-b);return ds.filter((d,i)=>!i||d-ds[i-1]>1e-6).length%2===1;}
+ const touches=(a,b)=>a.box.intersectsBox(b.box)&&(a.verts.some(p=>inside(p,b))||b.verts.some(p=>inside(p,a)));
+ async function check(id,child,parents){const rs=await records(id),cs=rs.filter(m=>child.test(m.name)),ps=rs.filter(m=>parents.test(m.name));assert.ok(cs.length&&ps.length);for(const a of cs)assert.ok(ps.some(b=>touches(a,b)),id+' '+a.name+' must be attached');}
+ await check('oak-tree',/^oak_leaf_relief_/,/^oak_crown_/);
+ await check('blossom-tree',/^flower_(corolla|calyx)_/,/^blossom_crown_/);
+ await check('nature-shrubs',/^shrub_leaf_relief_/,/^shrub_mound_/);
+ await check('mushroom-patch',/^mushroom_spot_/,/^mushroom_cap_/);
+ await check('nature-fern',/^fern_(leaflet|tip)_/,/^fern_rachis_/);
+ const pine=await records('pine-tree'),by=n=>pine.find(p=>p.name===n+'_001');for(const [a,b] of [['pine_stem','pine_lower'],['pine_lower','pine_middle'],['pine_middle','pine_top']])assert.ok(touches(by(a),by(b)),a+' must contact '+b);
 });

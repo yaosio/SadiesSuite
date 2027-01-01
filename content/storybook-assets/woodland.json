@@ -1,0 +1,83 @@
+[
+ {
+  "path": "content/storybook-assets/masters/oak-tree.glb",
+  "at": [
+   -1.03,
+   0,
+   -0.66
+  ],
+  "yaw": 0.25
+ },
+ {
+  "path": "content/storybook-assets/masters/blossom-tree.glb",
+  "at": [
+   0.26,
+   0,
+   -0.77
+  ],
+  "yaw": -0.3
+ },
+ {
+  "path": "content/storybook-assets/masters/pine-tree.glb",
+  "at": [
+   1.23,
+   0,
+   -0.38
+  ],
+  "yaw": 0.1
+ },
+ {
+  "path": "content/storybook-assets/masters/pine-tree.glb",
+  "at": [
+   0.98,
+   0,
+   -1.27
+  ],
+  "yaw": -0.45
+ },
+ {
+  "path": "content/storybook-assets/masters/nature-shrubs.glb",
+  "at": [
+   -0.73,
+   0,
+   0.5
+  ],
+  "yaw": 0.1
+ },
+ {
+  "path": "content/storybook-assets/masters/mushroom-patch.glb",
+  "at": [
+   0.21,
+   0,
+   0.72
+  ],
+  "yaw": 0.3
+ },
+ {
+  "path": "content/storybook-assets/masters/nature-fern.glb",
+  "at": [
+   1.13,
+   0,
+   0.66
+  ],
+  "yaw": -0.3
+ },
+ {
+  "path": "content/storybook-assets/masters/nature-fern.glb",
+  "at": [
+   -1.54,
+   0,
+   0.24
+  ],
+  "yaw": 0.4
+ },
+ {
+  "path": "content/storybook-assets/masters/mushroom-patch.glb",
+  "at": [
+   -0.38,
+   0,
+   -1.48
+  ],
+  "yaw": -0.45
+ }
+]

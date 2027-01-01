@@ -1,6 +1,6 @@
 // The exact ordinary checked model and join builder run on visible demand or after an idle
 // released edit. Nothing here changes an authored town.
-import {buildDirectAssetDetails,deriveJoinState} from '../model/index.js?v=0.17.10';
+import {buildDirectAssetDetails,deriveJoinState} from '../model/index.js?v=0.17.11';
 self.onmessage=({data})=>{
  const {id,house}=data;
  try{
