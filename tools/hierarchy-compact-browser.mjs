@@ -1,0 +1,20 @@
+import {chromium} from 'playwright-core';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';import {createServer} from 'node:http';import {resolve,extname} from 'node:path';import {fileURLToPath} from 'node:url';import assert from 'node:assert/strict';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.json':'application/json'};
+const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!p.startsWith(root+'/'))throw Error('bad');res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:true});
+try{await mkdir(resolve(root,'test-results'),{recursive:true});const results=[];
+for(const compact of [false,true]){const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1,hasTouch:false}),errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});const path='http://127.0.0.1:'+server.address().port+'/apps/workshop/hierarchy-lab.html?test'+(compact?'':'&matrix');await page.goto(path);await page.waitForFunction(()=>window.hierarchyLab?.().settled);const first=await page.evaluate(()=>hierarchyLab());assert.equal(first.compact,compact);assert.equal(first.shadowRefreshes,1);assert.equal(first.fineLoaded,0);
+ await page.addStyleTag({content:'header,footer{display:none!important}'});
+ for(const [span,mode,side] of [[100,'adaptive',9],[45,'adaptive',9],[8,'adaptive',3],[3,'full',3]]){
+  const s=await page.evaluate(q=>hierarchyTest.set(q),{span,mode,side,shadows:false,yaw:.65,pitch:.64});assert.equal(s.settled,true);await page.waitForTimeout(150);await page.screenshot({path:resolve(root,'test-results/compact-'+compact+'-'+span+'.png')});
+  const ss=[];for(let i=0;i<4;i++)ss.push(await page.evaluate(q=>hierarchyTest.set(q),{yaw:.65+i*.01}));results.push({compact,span,mode,side,...s,warmCpu:Math.max(...ss.map(v=>v.cpuMs)),warmSelection:ss.map(v=>v.selectionMs)});
+ }
+ const sh=await page.evaluate(()=>hierarchyTest.set({side:3,span:8,mode:'adaptive',shadows:true,yaw:.65,pitch:.64}));await page.screenshot({path:resolve(root,'test-results/compact-shadow-'+compact+'.png')});
+ const s2=await page.evaluate(()=>hierarchyTest.set({yaw:.95,span:5}));assert.equal(s2.shadowRefreshes,sh.shadowRefreshes);
+ if(compact){const reduced=await page.evaluate(()=>hierarchyTest.set({span:8,mode:'adaptive',tolerance:4.5,pixelRatioCap:.9,shadows:false}));assert.equal(reduced.tolerance,4.5);assert.equal(reduced.pixelRatio,.9);await page.evaluate(()=>hierarchyTest.set({tolerance:2.5,pixelRatioCap:1.35}));}
+ const coarse=await page.evaluate(()=>hierarchyTest.set({side:9,span:130,mode:'adaptive',shadows:true}));assert.equal(coarse.fineLoaded,0);await page.waitForTimeout(1700);const after=await page.evaluate(()=>hierarchyLab());assert.equal(after.packedCacheBytes,0);assert.ok(after.residentBytes<=coarse.residentBytes);assert.deepEqual(errs,[]);await page.close()}
+ for(let i=0;i<4;i++){const a=results[i],b=results[i+4];assert.equal(a.triangles,b.triangles);assert.equal(a.calls,b.calls);assert.ok(b.residentBytes<a.residentBytes);console.log(JSON.stringify({span:a.span,mode:a.mode,triangles:a.triangles,calls:a.calls,matrix:a.residentBytes,compact:b.residentBytes,matrixInstances:a.instanceBytes,compactInstances:b.instanceBytes,matrixWarmSelection:a.warmSelection,compactWarmSelection:b.warmSelection}))}
+ await writeFile(resolve(root,'test-results/hierarchy-compact-comparison.json'),JSON.stringify(results,null,2));console.log('PASS compact / matrix parity, static shadow persistence and cache eviction')
+}finally{await browser.close();server.close()}

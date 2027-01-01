@@ -25,3 +25,12 @@ export function residentHierarchyCut(nodes,root,target,has){
 export function translatedBoundsVisible(b,x,y,z,planes){
  for(const [a,c,d,e] of planes){if(a*(x+(a>=0?b[3]:b[0]))+c*(y+(c>=0?b[4]:b[1]))+d*(z+(d>=0?b[5]:b[2]))+e<0)return false}return true;
 }
+// 0 outside, 1 intersects, 2 completely inside. A contained root certifies
+// every descendant, so broad views need no per-cluster plane tests.
+export function translatedBoundsClass(b,x,y,z,planes){
+ let inside=true;
+ for(const [a,c,d,e] of planes){
+  if(a*(x+(a>=0?b[3]:b[0]))+c*(y+(c>=0?b[4]:b[1]))+d*(z+(d>=0?b[5]:b[2]))+e<0)return 0;
+  if(a*(x+(a>=0?b[0]:b[3]))+c*(y+(c>=0?b[1]:b[4]))+d*(z+(d>=0?b[2]:b[5]))+e<0)inside=false
+ }return inside?2:1
+}

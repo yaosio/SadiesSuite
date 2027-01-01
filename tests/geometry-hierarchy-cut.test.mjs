@@ -17,3 +17,12 @@ test('compressed packs cover all proxy and fine geometry with valid fixed mesh r
  for(let i=0;i<count*16;i++)assert.ok(Number.isFinite(table.readFloatLE(i*4)));
  for(const n of nodes.filter(n=>n.parts)){assert.deepEqual(n.fineMeshes,[...new Set(n.parts.map(i=>table.readUInt16LE(count*64+i*2)))].sort((a,b)=>a-b))}
 })
+test('contained root certifies every descendant in the static asset',async()=>{
+ const {translatedBoundsClass}=await import('../packages/view3d/geometry-hierarchy-cut.js'),b=nodes[root].bounds;
+ const within=q=>q.slice(0,3).every((v,k)=>v>=b[k]&&q[k+3]<=b[k+3]);assert.ok(nodes.every(n=>within(n.bounds)));assert.ok(meta.glass.every(n=>within(n.bounds)));
+ const p=[[1,0,0,2],[-1,0,0,2],[0,1,0,2],[0,-1,0,2],[0,0,1,2],[0,0,-1,2]],x=[-1,-1,-1,1,1,1];assert.equal(translatedBoundsClass(x,0,0,0,p),2);assert.equal(translatedBoundsClass(x,2,0,0,p),1);assert.equal(translatedBoundsClass(x,4,0,0,p),0)
+})
+test('compact positive TRS palette reconstructs all 693 source transforms',async()=>{
+ const {gunzipSync}=await import('node:zlib'),{encodePosePalette}=await import('../packages/view3d/hierarchy-compact.js'),T=await import('../vendor/three.module.min.js'),p=meta.packs[meta.sourceMapPack],buffer=gunzipSync(await readFile(new URL('../content/hierarchy-study/'+p.file,import.meta.url))),mat=new Float32Array(buffer.buffer,buffer.byteOffset,meta.partCount*16),encoded=encodePosePalette(mat),m=new T.Matrix4();
+ for(let i=0;i<meta.partCount;i++){const j=i*12;m.compose(new T.Vector3(...encoded.slice(j+4,j+7)),new T.Quaternion(...encoded.slice(j,j+4)),new T.Vector3(...encoded.slice(j+7,j+10)));for(let k=0;k<16;k++)assert.ok(Math.abs(m.elements[k]-mat[i*16+k])<2e-5)}
+})
