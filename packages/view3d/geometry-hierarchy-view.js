@@ -2,14 +2,18 @@ import * as T from '../../vendor/three.module.min.js';
 import {compactGeometry,materialFor,compactBatch,setCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.6';
 import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.6';
 import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.6';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.6';
+import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.6';
+import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.6';
 import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.6';
 import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.6';
 const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const bytes=g=>Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)+(g.index?.array.byteLength??0);
-export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,streamVisible=true,exactLeaves=true,multiDraw=false,codec=false,spatial=false,singleShadow=false,onStats=()=>{}}){
+export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,streamVisible=true,exactLeaves=true,multiDraw=false,portable=false,mask=false,codec=false,spatial=false,singleShadow=false,onStats=()=>{}}){
  const meta=await fetch(manifestURL).then(r=>{if(!r.ok)throw Error('hierarchy manifest unavailable');return r.json()}),nodes=meta.nodes;
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- const multiDrawSupported=renderer.extensions.has('WEBGL_multi_draw'),multiDrawAvailable=multiDrawSupported&&T.REVISION==='180';let sharedOn=compact&&multiDraw&&multiDrawAvailable,multiDrawError=null;const leafBatch=!sharedOn&&exactLeaves&&!!meta.leafExact;
+ const gpuProfile=createDirectGpuProfile(renderer.getContext());
+ const multiDrawSupported=renderer.extensions.has('WEBGL_multi_draw'),multiDrawAvailable=multiDrawSupported&&T.REVISION==='180';let maskOn=compact&&mask&&exactLeaves&&!!meta.leafExact,portableOn=compact&&portable&&!maskOn,sharedOn=maskOn||portableOn||compact&&multiDraw&&multiDrawAvailable,multiDrawError=null,portableError=null,maskError=null;const leafBatch=(maskOn||!sharedOn)&&exactLeaves&&!!meta.leafExact;
  let codecManifest=null,codecDecoder=null,codecError=null,codecDecodeMs=0,codecPacks=0;
  if(codec){try{const url=new URL(manifestURL);url.pathname=url.pathname.replace(/-hierarchy\.json$/,'-codec.json');const [spec,mod]=await Promise.all([fetch(url).then(r=>{if(!r.ok)throw Error('codec variant unavailable');return r.json()}),import('../../vendor/meshopt_decoder.mjs')]);if(spec.sourceHash!==meta.sourceHash||spec.format!=='meshopt-hierarchy-v1')throw Error('codec source mismatch');await mod.MeshoptDecoder.ready;if(!mod.MeshoptDecoder.supported)throw Error('codec unsupported');codecManifest=spec;codecDecoder=mod.MeshoptDecoder}catch(e){codecError=e.message}}
  const singleShadowOn=singleShadow&&compact&&staticShadows;
@@ -18,9 +22,9 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:'#b6caa0',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
  const palette={poses:{value:null},owners:{value:null}};let ownersSide=0,ownersBytes=0,shadowBatch=null,shadowRefreshes=0,shadowBytes=0,shadowMs=0,packedCacheBytes=0,cacheHits=0,packedCache=new Map(),cacheTimer=0;
  const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let targetCache=null,scaleCache=null,costExact=false,partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0,lastRatio=renderer.getPixelRatio();
- let shared=sharedOn?createSharedDraw(scene,palette,renderer,{castShadow:!staticShadows}):null;
- const failShared=reason=>{multiDrawError=reason;shared?.clear(known.values());shared=null;sharedOn=false;lastKey='';renderer.debug.onShaderError=null};
- if(shared)renderer.debug.onShaderError=(gl,program,vs,fs)=>{if(gl.getShaderSource(vs)?.includes('hDraw'))multiDrawError='shared shader compilation failed: '+gl.getProgramInfoLog(program);else console.error(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))};
+ let shared=sharedOn?(maskOn?createMaskBatch:portableOn?createPortableBatch:createSharedDraw)(scene,palette,renderer,{castShadow:!staticShadows}):null;
+ const failShared=reason=>{if(maskOn)maskError=reason;else if(portableOn)portableError=reason;else multiDrawError=reason;portableOn=false;maskOn=false;shared?.clear(known.values());shared=null;sharedOn=false;lastKey='';renderer.debug.onShaderError=null};
+ if(shared)renderer.debug.onShaderError=(gl,program,vs,fs)=>{if(gl.getShaderSource(vs)?.includes('hMaskBounds'))maskError='mask shader compilation failed: '+gl.getProgramInfoLog(program);else if(gl.getShaderSource(vs)?.includes('hPage'))portableError='portable shader compilation failed: '+gl.getProgramInfoLog(program);else if(gl.getShaderSource(vs)?.includes('hDraw'))multiDrawError='shared shader compilation failed: '+gl.getProgramInfoLog(program);else console.error(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))};
 
  const residentGeometryBytes=records=>{if(!shared)return [...records].reduce((s,d)=>s+bytes(d.geo),0);const buffers=new Set();for(const d of records){for(const a of Object.values(d.geo.attributes))buffers.add(a.array.buffer);if(d.geo.index)buffers.add(d.geo.index.array.buffer)}return [...buffers].reduce((s,b)=>s+b.byteLength,0)};
  let glassRecords=[],ownerTree=null,treeSide=0;
@@ -56,8 +60,8 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
   }
  }
  function glass(i){return known.get('g'+i)}
- function exactLeaf(id){const key='e'+id;if(known.has(key))return known.get(key);const a=meta.leafExact[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident exact leaf');const o=makeData(a,pack.buffer,{pack:a.pack,triangles:a.triangles});known.set(key,o);return o}
- function fine(id){const key='s'+id;if(known.has(key))return known.get(key);const a=meta.fine[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident detail mesh');const o=makeData(a,pack.buffer,{fine:true,pack:a.pack,triangles:a.triangles});known.set(key,o);return o}
+ function exactLeaf(id){const key='e'+id;if(known.has(key))return known.get(key);const a=meta.leafExact[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident exact leaf');const o=makeData(a,pack.buffer,{pack:a.pack,triangles:a.triangles});o.exact=true;known.set(key,o);return o}
+ function fine(id){const key='s'+id;if(known.has(key))return known.get(key);const a=meta.fine[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident detail mesh');const o=makeData(a,pack.buffer,{fine:true,pack:a.pack,triangles:a.triangles});o.sourceId=id;known.set(key,o);return o}
  await requestPack(0);if(!packs.has(0))throw Error(loadError??'root pack unavailable');
  proxy(meta.root);combineGlass(packs.get(0).buffer);packs.delete(0);
  const fullFrontier=nodes.filter(n=>!n.children.length).map(n=>({id:n.id,kind:'full'}));
@@ -83,8 +87,8 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  }
  function matrixBatch(data,cap){const mesh=new T.InstancedMesh(data.geo,data.material,cap);mesh.frustumCulled=false;mesh.castShadow=!staticShadows&&!data.glass;mesh.receiveShadow=!data.glass;return {mesh,capacity:cap,data}}
  function sync(groups){for(const [key,b] of batches)if(!groups.has(key))removeBatch(key);let tris=0,instances=0;
-  if(shared)try{shared.sync(groups,known.values())}catch(e){failShared(e.message)}
-  for(const [key,record] of groups){if(shared&&record.data.fine){tris+=record.data.triangles*record.count;instances+=record.count;continue}let b=batches.get(key);const count=record.count;
+  if(shared)try{shared.sync(groups,known.values(),partMap)}catch(e){failShared(e.message)}
+  for(const [key,record] of groups){if(shared&&(maskOn?record.data.exact:record.data.fine)){tris+=record.data.triangles*record.count;instances+=record.count;continue}let b=batches.get(key);const count=record.count;
    if(!b||b.capacity<count||count*4<b.capacity){removeBatch(key);const cap=count<4?count:2**Math.ceil(Math.log2(count));b=compact?compactBatch(record.data,cap):matrixBatch(record.data,cap);b.mesh.castShadow=!staticShadows&&!record.data.glass;scene.add(b.mesh);batches.set(key,b)}
    if(compact)setCompactBatch(b,record.spans,count);else{b.mesh.count=count;const a=b.mesh.instanceMatrix.array;let i=0;for(const t of record.spans){if(t.parts){for(const id of t.parts){a.set(partMap.views[id],16*i);a[16*i+12]+=t.x;a[16*i+13]+=t.y;a[16*i+14]+=t.z;i++}}else{a.set(IDENTITY,16*i);a[16*i+12]=t.x;a[16*i+13]=t.y;a[16*i+14]=t.z;i++}}b.mesh.instanceMatrix.needsUpdate=true}
    tris+=record.data.triangles*count;instances+=count;
@@ -102,7 +106,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  function frontierVisibility(frontier,owners,planes){
   if(owners.some(o=>o.cls===2))return new Set(frontier.map(f=>f.id));const pending=new Set(frontier.map(f=>f.id)),seen=new Set();for(const {a,c} of owners){for(const id of pending){if(translatedBoundsVisible(nodes[id].bounds,a,0,c,planes)){seen.add(id);pending.delete(id)}}if(!pending.size)break}return seen
  }
- function draw({yaw=.65,pitch=.64,span=100,mode='adaptive',side=9,glassOn=true,shadows=true,tolerance=2.5,pixelRatioCap=1.35}={}){
+ function draw({yaw=.65,pitch=.64,span=100,mode='adaptive',side=9,glassOn=true,shadows=true,tolerance=2.5,pixelRatioCap=1.35,gpuMeasure=false}={}){
   const start=performance.now();generation++;const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/Math.max(1,h),vertical=span/Math.min(1,aspect);
   const ratio=Math.min(devicePixelRatio||1,pixelRatioCap);if(Math.abs(lastRatio-ratio)>1e-5){renderer.setPixelRatio(ratio);lastRatio=ratio}
   if(w!==lastW||h!==lastH){renderer.setSize(w,h,false);lastW=w;lastH=h}camera.top=vertical/2;camera.bottom=-camera.top;camera.left=-camera.top*aspect;camera.right=-camera.left;camera.near=.2;camera.far=600;
@@ -149,7 +153,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
     if(partMap&&fids.length===fullFrontier.length&&actual.length===fullFrontier.length&&actual.every(f=>f.kind==='full')){
      for(const [mesh,ids] of partMap.allGroups)add('s'+mesh,fine(mesh),a,0,c,ids,index)
     }else for(const i of fids){const f=actual[i];if(f.kind==='proxy')add('p'+f.id,proxy(f.id),a,0,c);
-     else if(leafBatch)add('e'+f.id,exactLeaf(f.id),a,0,c);else if(partMap)for(const [mesh,ids] of partMap.groups.get(f.id))add('s'+mesh,fine(mesh),a,0,c,ids,index)
+     else if(leafBatch)add('e'+f.id,exactLeaf(f.id),a,0,c,null,index);else if(partMap)for(const [mesh,ids] of partMap.groups.get(f.id))add('s'+mesh,fine(mesh),a,0,c,ids,index)
     }
     for(const i of gids)add('g'+i,glass(i),a,0,c)
    }result=sync(groups);lastKey=key;
@@ -163,18 +167,19 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
   // no detailed leaf needs them, and bound unneeded cached geometry.
   for(const [key] of known)if((key.startsWith('s')&&!needMap||key.startsWith('e')&&!wanted.has(key)||key.startsWith('p')&&(mode==='full'||exactClose||actual.length===1&&actual[0].id===meta.root))&&!active.has(key)&&!wanted.has(key))dropGeometry(key);
   let retained=residentGeometryBytes(known.values());
-  for(const [key,d] of [...known.entries()].sort((a,b)=>(a[1].used??0)-(b[1].used??0))){if(retained<=320000)break;if(!active.has(key)&&!wanted.has(key)){dropGeometry(key);retained=residentGeometryBytes(known.values())}}
+  for(const [key,d] of [...known.entries()].sort((a,b)=>(a[1].used??0)-(b[1].used??0))){if(retained<=320000)break;if(!active.has(key)&&!wanted.has(key)&&!shared?.keepSource?.(d)){dropGeometry(key);retained=residentGeometryBytes(known.values())}}
   renderer.shadowMap.enabled=shadows;light.castShadow=shadows;shadowMs=0;let singleRefresh=false;
   const shadowSpan=staticShadows?Math.max(12,side*Math.max(stepX,stepZ)*.8):2**Math.ceil(Math.log2(Math.max(10,Math.min(span*.9,side*Math.max(stepX,stepZ))))),sk=staticShadows?side+'|'+shadows:key+'|'+shadowSpan+'|'+shadows;
   if(sk!==lastShadowKey){const ld=placementCount>1?Math.max(1,shadowSpan/40):1;light.position.set(20*ld,40*ld,16*ld);Object.assign(light.shadow.camera,{left:-shadowSpan,right:shadowSpan,top:shadowSpan,bottom:-shadowSpan,near:.1,far:170*ld});light.shadow.camera.updateProjectionMatrix();lastShadowKey=sk;
    if(staticShadows&&shadows){const st=performance.now();staticShadow(side);renderer.shadowMap.needsUpdate=true;shadowRefreshes++;if(singleShadowOn){singleRefresh=true;shadowMs=performance.now()-st}else{for(const b of batches.values())b.mesh.visible=false;if(shared)shared.visible=false;shadowBatch.mesh.visible=true;renderer.render(scene,camera);shadowBatch.mesh.visible=false;if(shared)shared.visible=true;for(const b of batches.values())b.mesh.visible=true;shadowMs=performance.now()-st}}
    else if(!staticShadows&&shadows){renderer.shadowMap.needsUpdate=true;shadowRefreshes++}
   }
-  const submit=performance.now();renderer.render(scene,camera);const end=performance.now();if(singleRefresh){shadowMs+=end-submit;shadowBatch.mesh.visible=false;}if(shared&&multiDrawError){failShared(multiDrawError);onReady()}
+  const gpuResults=gpuMeasure||gpuProfile.stats().pending?gpuProfile.poll():[];if(gpuMeasure)gpuProfile.start({generation,span,mode,shadow:singleRefresh});
+  const submit=performance.now();try{renderer.render(scene,camera)}finally{if(gpuMeasure)gpuProfile.end()}const end=performance.now();if(singleRefresh){shadowMs+=end-submit;shadowBatch.mesh.visible=false;}if(shared&&(multiDrawError||portableError||maskError)){failShared(multiDrawError||portableError||maskError);onReady()}
   const decoded=residentGeometryBytes(known.values()),raw=[...packs.values()].reduce((s,p)=>s+p.buffer.byteLength,0)+(partMap?.buffer.byteLength??0)+(compact?(partMap?.ids.byteLength??0)+ownersBytes:0),fineLoaded=[...known.keys()].filter(k=>k.startsWith(leafBatch?'e':'s')).length;
   const instanceBytes=[...batches.values()].reduce((s,b)=>s+(compact?compactBatchBytes(b):b.mesh.instanceMatrix.array.byteLength),0)+shadowBytes+(shared?.stats().sharedTableBytes??0);
-  lastStats={...result,mode,span,pixelsPerUnit:px,tolerance,pixelRatio:ratio,visible:visible.length,objects:side*side,objectsPerPlacement:placementCount,assetTypes:meta.assetTypes??1,visibleTargetNodes:targetVisible.size,rootTests:spatial?spatialNodes:side*side,spatial,spatialPlanes,rootInside,childTests,frontier:actual.map(f=>({id:f.id,kind:f.kind,depth:nodes[f.id].geometry.pack})),usedNodes,...counts,sourceTriangles:meta.sourceTriangles,fullEquivalent:visible.length*meta.sourceTriangles,rawBytes:raw,decodedBytes:decoded,residentBytes:raw+decoded+instanceBytes+packedCacheBytes,packedCacheBytes,cacheHits,compact,staticShadows,singleShadow:singleShadowOn,shadowPasses:singleRefresh?1:shadowMs>0?2:0,streamVisible,costExact,shadowRefreshes,shadowMs,activeGeometryBytes:residentGeometryBytes([...active].map(id=>known.get(id)).filter(Boolean))+(partMap?.buffer.byteLength??0)+(compact?(partMap?.ids.byteLength??0)+ownersBytes:0),instanceBytes,fineLoaded,fineTotal:leafBatch?Object.keys(meta.leafExact).length:meta.fine.filter(Boolean).length,fineRepresentation:sharedOn?'shared-multidraw':leafBatch?'exact-leaves':'reusable-parts',multiDrawRequested:multiDraw,multiDrawSupported,multiDrawAvailable,multiDrawError,...shared?.stats(),codecRequested:codec,codecActive:!!codecManifest,codecError,codecDecodeMs,codecPacks,masterLoaded:fineLoaded>0,packLevels:[...new Set([...known.values()].map(g=>g.pack))].sort(),pending:promises.size,loaded,streamedBytes,loadError,selectionMs:used,submitMs:end-submit,cpuMs:end-start,calls:renderer.info.render.calls,submittedTriangles:renderer.info.render.triangles,settled:ideal.length===actual.length&&ideal.every((f,i)=>f.id===actual[i].id&&f.kind===actual[i].kind)};
+  lastStats={...result,generation,gpuSupported:gpuProfile.supported,gpuResults,gpuTimerState:gpuProfile.stats(),mode,span,pixelsPerUnit:px,tolerance,pixelRatio:ratio,visible:visible.length,objects:side*side,objectsPerPlacement:placementCount,assetTypes:meta.assetTypes??1,visibleTargetNodes:targetVisible.size,rootTests:spatial?spatialNodes:side*side,spatial,spatialPlanes,rootInside,childTests,frontier:actual.map(f=>({id:f.id,kind:f.kind,depth:nodes[f.id].geometry.pack})),usedNodes,...counts,sourceTriangles:meta.sourceTriangles,fullEquivalent:visible.length*meta.sourceTriangles,rawBytes:raw,decodedBytes:decoded,residentBytes:raw+decoded+instanceBytes+packedCacheBytes,packedCacheBytes,cacheHits,compact,staticShadows,singleShadow:singleShadowOn,shadowPasses:singleRefresh?1:shadowMs>0?2:0,streamVisible,costExact,shadowRefreshes,shadowMs,activeGeometryBytes:residentGeometryBytes([...active].map(id=>known.get(id)).filter(Boolean))+(partMap?.buffer.byteLength??0)+(compact?(partMap?.ids.byteLength??0)+ownersBytes:0),instanceBytes,fineLoaded,fineTotal:leafBatch?Object.keys(meta.leafExact).length:meta.fine.filter(Boolean).length,fineRepresentation:maskOn?'mask-instanced':portableOn?'portable-paged':sharedOn?'shared-multidraw':leafBatch?'exact-leaves':'reusable-parts',multiDrawRequested:multiDraw,multiDrawSupported,multiDrawAvailable,multiDrawError,portableRequested:portable,portableError,maskRequested:mask,maskError,...shared?.stats(),codecRequested:codec,codecActive:!!codecManifest,codecError,codecDecodeMs,codecPacks,masterLoaded:fineLoaded>0,packLevels:[...new Set([...known.values()].map(g=>g.pack))].sort(),pending:promises.size,loaded,streamedBytes,loadError,selectionMs:used,submitMs:end-submit,cpuMs:end-start,calls:renderer.info.render.calls,submittedTriangles:renderer.info.render.triangles,settled:ideal.length===actual.length&&ideal.every((f,i)=>f.id===actual[i].id&&f.kind===actual[i].kind)};
   return lastStats;
  }
- return {draw,stats:()=>lastStats};
+ return {draw,stats:()=>lastStats,gpuPoll:()=>gpuProfile.poll()};
 }
