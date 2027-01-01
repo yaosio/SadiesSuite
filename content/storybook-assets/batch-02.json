@@ -1,7 +1,7 @@
 {
   "version": 1,
   "batch": "cozy-bedroom",
-  "status": "review",
+  "status": "approved",
   "units": "meters",
   "up": "Y",
   "front": "+Z",

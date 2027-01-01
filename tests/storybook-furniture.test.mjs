@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),allAssets={...batch.assets,...batch2.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -38,7 +38,7 @@ test('turned bun foot is the exact same local source mesh across furniture maste
   function data(i){const a=g.accessors[i],v=g.bufferViews[a.bufferView],start=bin+(v.byteOffset??0)+(a.byteOffset??0),count=a.count*(a.type==='SCALAR'?1:3)*(a.componentType===5126?4:2);return b.subarray(start,start+count)}
   return {position:data(p.attributes.POSITION),normal:data(p.attributes.NORMAL),index:data(p.indices),material:g.materials[p.material]}
  };
- const expected=await shape('sofa');for(const id of ['bookcase','bed','nightstand','toy-chest'])assert.deepEqual(await shape(id),expected);
+ const expected=await shape('sofa');for(const id of ['bookcase','bed','nightstand','toy-chest','kitchen-cabinet'])assert.deepEqual(await shape(id),expected);
 });
 
 test('book cover, spine and gold bands occupy distinct exterior planes; cream trim preserves usable shelves',async()=>{
@@ -94,4 +94,40 @@ test('bedroom artwork keeps attached parts, usable tops and independent toys',as
  }
  // Every ring is independent geometry with a real central aperture.
  const toy=await master('stacking-toy');assert.equal(toy.g.nodes.filter(n=>n.name.startsWith('stack_ring_')).length,4);
+});
+
+// Intersect actual world-space GLB triangles, so a shallow painted sink,
+// covered toaster slit, or floating decorative insert cannot pass.
+async function rayTop(id,x,z){
+ const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n;
+ const ray=new T.Ray(new T.Vector3(x,2,z),new T.Vector3(0,-1,0)),hit=new T.Vector3();let top=-Infinity;
+ for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0];
+  const acc=i=>{const a=g.accessors[i],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0);return {a,off}};
+  const pos=acc(p.attributes.POSITION),ix=acc(p.indices),readIdx=i=>ix.a.componentType===5123?b.readUInt16LE(ix.off+i*2):b.readUInt32LE(ix.off+i*4);
+  const vert=i=>new T.Vector3(...[0,4,8].map(k=>b.readFloatLE(pos.off+i*12+k))).applyMatrix4(m);
+  for(let i=0;i<ix.a.count;i+=3)if(ray.intersectTriangle(vert(readIdx(i)),vert(readIdx(i+1)),vert(readIdx(i+2)),false,hit))top=Math.max(top,hit.y)
+ }return top;
+}
+test('kitchen sink and toaster have genuine cavities; water mouth is over the basin',async()=>{
+ const [bowl,rim,slot1,slot2,cap]=await Promise.all([rayTop('counter-basin',0,0),rayTop('counter-basin',.219,0),rayTop('toaster',-.047,0),rayTop('toaster',.047,0),rayTop('toaster',0,0)]);
+ assert.ok(bowl>.055&&bowl<.09,bowl);assert.ok(rim>.23,rim);
+ assert.ok(slot1>.15&&slot1<.18,slot1);assert.ok(slot2>.15&&slot2<.18,slot2);assert.ok(cap>.23,cap);
+ const c=await master('kitchen-cabinet');assert.ok(Math.abs(c.nodeBounds.get('cabinet_counter_001').max.y-.845)<.0001);
+ const f=await master('counter-faucet'),mouth=f.nodeBounds.get('faucet_mouth_001');
+ // Exact production offsets of the two independent countertop objects.
+ assert.ok(mouth.min.x+.07>-.15-.245&&mouth.max.x+.07<-.15+.245);
+ assert.ok(mouth.min.y>.25,'mouth must be above the basin rim');
+});
+test('kitchen registry adds six distinct assets and an independently placed 2,025-object combined fixture',async()=>{
+ const review=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=review.kitchen;
+ assert.deepEqual(spec.assets,Object.keys(batch3.assets));
+ const fixture=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat(),m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.equal(m.objectsPerPlacement,25);assert.equal(m.assetTypes,18);assert.equal(m.defaultSide,9);assert.deepEqual(m.spacing,[10.5,3.8]);
+ let tris=0,parts=0;for(const p of fixture){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}
+ assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);assert.ok(m.nodes[m.root].triangles<.12*tris);
+ assert.ok(m.packs.every(p=>p.file.endsWith('?content='+m.sourceHash)));
+ const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);
+ for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
+ const layout=JSON.parse(await readFile(new URL('kitchen.json',base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),cabinets=layout.filter(p=>id(p)==='kitchen-cabinet');
+ for(const p of layout.filter(p=>p.at[1]>0)){assert.ok(batch3.assets['kitchen-cabinet'].spots.top.allows.includes(id(p)));assert.equal(p.at[1],.845);assert.ok(cabinets.some(c=>Math.abs(c.at[0]-p.at[0])+HOUSEHOLD_CATALOG[id(p)].foot[0]/2<=.68+.001))}
 });

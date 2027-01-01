@@ -1,0 +1,16 @@
+{
+ "version":1,
+ "batch":"cozy-kitchen",
+ "status":"review",
+ "units":"meters",
+ "up":"Y",
+ "front":"+Z",
+ "assets":{
+  "kitchen-cabinet":{"master":"masters/kitchen-cabinet.glb","spots":{"top":{"position":[0,0.845,0],"size":[1.22,0.36],"allows":["cup","book","sink","tap","toaster","counter-basin","counter-faucet","cooktop"]}}},
+  "fridge":{"master":"masters/fridge.glb","spots":{}},
+  "counter-basin":{"master":"masters/counter-basin.glb","spots":{}},
+  "counter-faucet":{"master":"masters/counter-faucet.glb","spots":{}},
+  "cooktop":{"master":"masters/cooktop.glb","spots":{}},
+  "toaster":{"master":"masters/toaster.glb","spots":{}}
+ }
+}

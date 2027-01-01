@@ -1,0 +1,10 @@
+[
+ {"path":"content/storybook-assets/masters/fridge.glb","at":[-1.61,0,-0.46]},
+ {"path":"content/storybook-assets/masters/kitchen-cabinet.glb","at":[-0.62,0,-0.46]},
+ {"path":"content/storybook-assets/masters/counter-basin.glb","at":[-0.77,0.845,-0.46]},
+ {"path":"content/storybook-assets/masters/counter-faucet.glb","at":[-0.55,0.845,-0.46]},
+ {"path":"content/storybook-assets/masters/cooktop.glb","at":[0.38,0.845,-0.46]},
+ {"path":"content/storybook-assets/masters/kitchen-cabinet.glb","at":[0.78,0,-0.46]},
+ {"path":"content/storybook-assets/masters/toaster.glb","at":[0.83,0.845,-0.46],"yaw":0.12},
+ {"path":"content/storybook-assets/masters/book.glb","at":[1.22,0.845,-0.46],"yaw":-0.12}
+]
