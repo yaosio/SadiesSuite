@@ -1,9 +1,9 @@
 // Local storage transport only. The authoritative public document remains
 // direct-town v3 and always passes the ordinary town loader after decoding.
 // Fixed field positions and appearance IDs avoid repeating property names.
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.16.11';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.0';
 const MAGIC='DT3-packed-1',STYLES=['cottage','townhouse','villa'],COLORS=['cream','sage','coral','azure','plum','ochre'];
-const OPTIONAL=['bend','flexNodes','joints','upper','link','entry','entryPinned','anchorDetached'];
+const OPTIONAL=['bend','flexNodes','joints','upper','link','entry','entryPinned','anchorDetached','cage'];
 const idNumber=id=>Number(id.slice(1));
 const id=(p,n)=>{if(!Number.isSafeInteger(n)||n<0||n>=1e9)throw Error('Invalid packed town ID.');return p+n};
 const fail=()=>{throw Error('Invalid packed town.')};
