@@ -15,7 +15,7 @@ C={
  'glass':(.45,.74,.80),'white':(.97,.94,.82),'pink':(.89,.36,.44),'gold':(.95,.72,.28),
  'leaf':(.25,.48,.29),'leaf2':(.49,.69,.31),'soil':(.25,.20,.14),'pot':(.83,.44,.30),
  'water':(.32,.72,.75),'blue':(.39,.57,.79),'peach':(.94,.64,.43),'rose':(.76,.34,.39),
- 'cushion':(.93,.76,.61),'stitch':(.82,.59,.44)
+ 'cushion':(.93,.76,.61),'stitch':(.82,.59,.44),'cherry':(.73,.19,.28)
 }
 if SOFT:C.update({'cream':(.95,.89,.78),'stone':(.75,.74,.68),'plinth':(.64,.67,.60),'teal':(.30,.49,.44),'mint':(.51,.68,.56),'wood':(.59,.42,.29),'honey':(.81,.62,.41),'roof':(.80,.45,.36),'rooflight':(.88,.55,.44),'slate':(.38,.53,.62),'glass':(.52,.75,.78),'peach':(.94,.72,.59),'rose':(.80,.43,.49)})
 def fmt(v):return '('+','.join(f'{x:.6f}' for x in v)+')'
@@ -219,8 +219,13 @@ def building(s,shop=False):
 def arch_shape(w,h,n=12):
  r=w/2
  return [(-r,0),(r,0),(r,h-r)]+[(r*math.cos(math.pi*i/n),h-r+r*math.sin(math.pi*i/n)) for i in range(1,n+1)]
-def face_profile(s,cat,pts,x,y,z,th=.075,tag='facade_part'):
- s.extrude(cat,pts,0,th,(x,y,z),rot=(90,0,0),tag=tag)
+def face_profile(s,cat,pts,x,y,z,th=.075,tag='facade_part',angle=0):
+ if not angle:s.extrude(cat,pts,0,th,(x,y,z),rot=(90,0,0),tag=tag)
+ else:s.part(cat,'extrude2d(['+','.join(fmt(q) for q in pts)+f'],0,{th}) | rot(90,0,0) | rot(0,0,{angle}) | move'+fmt((x,y,z)),tag=tag)
+def facade_frame(x,y,z,angle):
+ theta=math.radians(angle);co,si=math.cos(theta),math.sin(theta)
+ return lambda dx,dy,dz:(x+dx*co-dy*si,y+dx*si+dy*co,z+dz)
+
 def arched_window(s,x,y,z,w,h,display=False):
  face_profile(s,'cream',arch_shape(w+.17,h+.13),x,y,z-.06,.13,'arched_window_frame')
  face_profile(s,'glass',arch_shape(w,h),x,y-.133,z,.045,'arched_window_glass')
@@ -241,6 +246,30 @@ def arched_door(s,x,y,z,w=1.03,h=1.92):
   s.box('mint',(w*.64,.06,.63),(x,y-.225,z+.51),bevel=.025,tag='door_panel')
  s.ball('brass',(x+w*.31,y-.29,z+.88),.054,seg=16,tag='door_knob')
  s.box('stone',(w+.31,.47,.14),(x,y-.23,z-.07),bevel=.05,tag='doorstep')
+def rear_arch(s,x,y,z,w,h,doorway=False):
+ point=facade_frame(x,y,z,180)
+ def profile(cat,ww,hh,dy,dz,th,tag):
+  xx,yy,zz=point(0,dy,dz);face_profile(s,cat,arch_shape(ww,hh),xx,yy,zz,th,tag,180)
+ if doorway:
+  profile('cream',w+.22,h+.17,0,0,.13,'arched_door_frame')
+  profile('teal',w,h,-.14,0,.075,'arched_door')
+  profile('glass',w*.65,.57,-.22,h-.72,.035,'door_glazing')
+  if not SIMPLE:s.box('mint',(w*.64,.06,.63),point(0,-.225,.51),bevel=.025,tag='door_panel')
+  s.ball('brass',point(w*.31,-.29,.88),.054,seg=16,tag='door_knob')
+  s.box('stone',(w+.31,.47,.14),point(0,-.23,-.07),bevel=.05,tag='doorstep')
+ else:
+  profile('cream',w+.17,h+.13,0,-.06,.13,'arched_window_frame')
+  profile('glass',w,h,-.133,0,.045,'arched_window_glass')
+  s.box('cream',(.067,.09,h-.14),point(0,-.185,(h-.14)/2),bevel=.025,tag='arched_window_mullion')
+  if not SIMPLE:s.box('cream',(w-.05,.09,.065),point(0,-.185,h*.55),bevel=.026,tag='arched_window_mullion')
+  s.box('stone',(w+.26,.27,.13),point(0,-.13,-.08),bevel=.047,tag='window_sill')
+def wall_lantern(s,x,y,z,angle=180):
+ point=facade_frame(x,y,z,angle)
+ s.box('teal',(.13,.08,.24),point(0,0,0),bevel=.025,tag='lantern_mount')
+ s.beam('brass',point(0,-.024,.08),point(0,-.22,.08),.055,tag='lantern_bracket')
+ s.box('gold',(.19,.17,.24),point(0,-.22,-.07),bevel=.048,tag='lantern_glaze')
+ s.box('teal',(.24,.22,.055),point(0,-.22,.078),bevel=.02,tag='lantern_cap')
+ s.box('teal',(.22,.20,.055),point(0,-.22,-.217),bevel=.02,tag='lantern_foot')
 def curved_roof(s,outer,depth,e,cat='roof',ribs=5):
  # Closed swept cross-section, continuous eaves and ridge; the roof is a
  # silhouette rather than a pair of independent sharp slabs.
@@ -273,7 +302,12 @@ def cottage(s):
  arched_window(s,.72,-y-.015,.91,.86,1.08)
  arched_window(s,-.09,-y-.015,2.91,.45,.57)
  for sign in [-1,1]:window(s,sign*(x+.012),0,1.36,.86,.98,angle=sign*90)
- window(s,0,y+.012,1.39,.86,.98,angle=180)
+ rear_arch(s,.72,y+.015,.20,.86,1.68,True)
+ rear_arch(s,-.72,y+.015,.91,.86,1.08)
+ rear_arch(s,-.09,y+.015,2.91,.45,.57)
+ if not SIMPLE:
+  planter_box(s,-.72,y+.34,.68,1.02)
+  wall_lantern(s,1.34,y+.025,1.72)
  if not SIMPLE:
   planter_box(s,.72,-y-.34,.68,1.02)
   for side in [-1,1]:
@@ -309,7 +343,15 @@ def florist(s):
  s.ball('gold',(0,-y-.25,2.92),.065,(1,.38,1),12,tag='flower_center')
  for sign in [-1,1]:
   for yy in [-.65,.65]:window(s,sign*(x+.012),yy,1.47,.79,1.10,angle=sign*90)
- window(s,0,y+.012,1.40,.90,1.05,angle=180)
+ # A practical rear florist entrance and a flower-preparation counter;
+ # the rear wall is functional rather than another copy of the front.
+ rear_arch(s,-1.13,y+.02,.18,.90,1.85,True)
+ window(s,.80,y+.02,1.47,1.05,1.10,angle=180)
+ s.box('cream',(w+.16,.23,.19),(0,y+.035,e-.07),bevel=.06,tag='shop_cornice')
+ s.box('teal',(1.60,.46,.48),(.80,y+.43,.24),bevel=.074,tag='flower_preparation_counter')
+ s.box('honey',(1.70,.57,.11),(.80,y+.43,.535),bevel=.046,tag='flower_display_top')
+ for xx,f in [(.42,'white'),(1.15,'pink')]:pot(s,xx,y+.43,.59,f)
+ wall_lantern(s,-1.85,y+.025,1.78)
  # Distinct outdoor display with three floral buckets and a low shelf.
  s.box('teal',(2.08,.53,.54),(-.66,-y-.61,.27),bevel=.08,tag='flower_display')
  s.box('honey',(2.18,.63,.125),(-.66,-y-.61,.59),bevel=.048,tag='flower_display_top')
@@ -337,7 +379,25 @@ def story_gazebo(s):
   a=math.tau*i/count+math.pi/6;pts=[(r*math.cos(a),r*math.sin(a),z+2.18+v+.010) for r,v in [(2.00,.12),(1.86,.27),(1.63,.43),(1.36,.58),(1.05,.72),(.77,.83),(.48,.91),(.24,.97),(.10,.98)]]
   s.part('cream','tube(['+','.join(fmt(q) for q in pts)+'],r=0.029)',tag='gazebo_roof_rib')
  s.lathe('cream',(0,0,z+3.13),[(0,0),(.17,0),(.19,.05),(.13,.11),(.08,.20),(0,.23)],24,tag='gazebo_crown')
- s.ball('brass',(0,0,z+3.38),.09,seg=16,tag='finial')
+ # Piped scallops are seated on the dome profile, not suspended garnish.
+ roof_curve=[(0,1.98),(.06,2.02),(.12,2.00),(.27,1.86),(.43,1.63),(.58,1.36),(.72,1.05),(.83,.77),(.91,.48),(.97,.24),(.98,.10)]
+ def radius_at(v):
+  for (za,ra),(zb,rb) in zip(roof_curve,roof_curve[1:]):
+   if za<=v<=zb:return ra+(rb-ra)*(v-za)/(zb-za)
+  raise ValueError(v)
+ pts=[]
+ for j in range(145):
+  a=math.tau*j/144;v=.115+.092*(1+math.cos(12*a))/2;r=radius_at(v)+.012
+  pts.append((r*math.cos(a),r*math.sin(a),z+2.18+v))
+ s.part('cream','tube(['+','.join(fmt(q) for q in pts)+'],r=0.046)',tag='gazebo_icing_swags')
+ for j in range(12):
+  a=math.tau*j/12;v=.207;r=radius_at(v)+.018
+  s.ball('cream',(r*math.cos(a),r*math.sin(a),z+2.18+v),.069,(1,1,.82),12,tag='gazebo_icing_pearl')
+ # Throw a little cherry-colored ceramic crown on the icing cap. It is
+ # a real rounded finial, readable even at town scale.
+ s.ball('cherry',(0,0,z+3.40),.16,(1,1,.96),20,tag='finial')
+ s.part('teal','tube(['+','.join(fmt(p) for p in [(0,0,z+3.53),(.015,0,z+3.63),(.06,.018,z+3.71),(.13,.035,z+3.74)])+'],r=0.021)',tag='finial_stem')
+ s.ball('mint',(.088,.04,z+3.675),.09,(1,.48,.23),12,rot=(0,-22,24),tag='finial_leaf')
  # One indoor bench, rather than unrelated railing panels.
  bench(s,0,.68,z)
  # Raised entrance step, flowers frame the opening.
@@ -360,12 +420,45 @@ def story_fountain(s):
   a=i*math.tau/7
   s.ball('cream',(.12*math.cos(a),.12*math.sin(a),1.85),.12,(1.05,.63,.35),16,rot=(0,12,math.degrees(a)),tag='fountain_flower_petal')
  s.ball('brass',(0,0,1.91),.085,(1,1,.65),16,tag='fountain_flower_center')
+ # Water runs in two separate stages: the floral nozzle into the
+ # upper bowl, then a second arc from the upper pool over the rim.
+ # The previous single long arc sliced through the upper ceramic bowl.
+ upper=[(r,1.16+v) for r,v in [(0,0),(.29,0),(.39,.07),(.53,.16),(.67,.22),(.74,.26),(.77,.32),(.74,.37),(.66,.39),(.58,.34),(.55,.28),(.36,.14),(0,.14)]]
+ spire=[(r,1.45+v) for r,v in [(0,0),(.17,0),(.19,.05),(.13,.14),(.12,.31),(.18,.37),(0,.37)]]
+ basin=[(r,.16+v) for r,v in [(0,0),(1.45,0),(1.50,.04),(1.52,.12),(1.48,.22),(1.47,.36),(1.55,.43),(1.65,.46),(1.70,.51),(1.68,.57),(1.61,.61),(1.49,.61),(1.42,.56),(1.37,.44),(1.30,.14),(0,.14)]]
+ def distance(p,q,r):
+  dx,dy=r[0]-q[0],r[1]-q[1];dd=dx*dx+dy*dy;t=0 if dd==0 else max(0,min(1,((p[0]-q[0])*dx+(p[1]-q[1])*dy)/dd))
+  return math.hypot(p[0]-q[0]-dx*t,p[1]-q[1]-dy*t)
+ def clear_profile(path,rad,poly):
+  # Dense sampling and a small safety margin test the entire stream against
+  # the actual radial section, including the rim crossed by the old jet.
+  for j in range(401):
+   r,z=path(j/400);inside=False
+   for a,b in zip(poly,poly[1:]+poly[:1]):
+    if (a[1]>z)!=(b[1]>z) and r<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]:inside=not inside
+   assert not inside and min(distance((r,z),a,b) for a,b in zip(poly,poly[1:]+poly[:1]))>rad+.004,('water/ceramic contact',j,r,z)
+ def upper_flow(t):return .232+.31*t,1.805+.09*math.sin(math.pi*t)-.253*t
+ def lower_flow(t):
+  r=.60+.55*t
+  z=1.55+.125*math.sin(t/.34*math.pi/2) if t<=.34 else 1.675-1.021*((t-.34)/.66)**2
+  return r,z
+ def chord_path(path):
+  centers=[path(j/24) for j in range(25)]
+  def line(t):
+   j=min(23,int(t*24));fraction=t*24-j;a,b=centers[j],centers[j+1]
+   return tuple(x+(y-x)*fraction for x,y in zip(a,b))
+  return line
+ for profile in [upper,spire,basin]:
+  clear_profile(chord_path(upper_flow),.014,profile);clear_profile(chord_path(lower_flow),.019,profile)
+ def jet(path,angle,rad,tag):
+  pts=[]
+  for j in range(25):
+   r,z=path(j/24);pts.append((r*math.cos(angle),r*math.sin(angle),z))
+  s.part('water','tube(['+','.join(fmt(q) for q in pts)+f'],r={rad})',tag=tag)
+ for i in range(5):jet(upper_flow,math.tau*(i+.5)/5,.014,'upper_water_jet')
  for i in range(6):
-  a=math.tau*i/6;pts=[]
-  for j in range(13):
-   t=j/12;r=.13+1.02*t;pts.append((r*math.cos(a),r*math.sin(a),1.83+.24*math.sin(math.pi*t)-1.17*t))
-  s.part('water','tube(['+','.join(fmt(q) for q in pts)+'],r=0.023)',tag='water_jet')
-  # Thin concentric splash rings, scaled for the pond instead of thick rods.
+  a=math.tau*i/6;jet(lower_flow,a,.019,'lower_water_jet')
+  # Thin concentric splash rings land at the lower pool's surface.
   cx,cy=1.15*math.cos(a),1.15*math.sin(a)
   for rr in [.075,.13]:
    pts=[(cx+rr*math.cos(math.tau*j/20),cy+rr*math.sin(math.tau*j/20),.654) for j in range(21)]
@@ -426,6 +519,10 @@ for x in [-1.33,1.33]:
 s.box('teal',(2.67,.93,.79),(0,.43,.56),bevel=.05,tag='counter')
 s.box('honey',(2.80,1.04,.11),(0,.43,1.01),bevel=.025,tag='countertop')
 for a in [-1,0,1]:s.box('mint',(.78,.045,.52),(a*.85,-.06,.58),bevel=.03,tag='counter_panel')
+if SOFT:
+ for a in [-1,1]:
+  s.box('mint',(1.12,.05,.53),(a*.61,.92,.57),bevel=.045,tag='counter_rear_panel')
+  s.ball('brass',(a*.15,.961,.62),.042,(1,.55,1),12,tag='counter_rear_knob')
 for i in range(8 if SOFT else 12):
  n=8 if SOFT else 12;dx=3.18/n;x=(i-(n-1)/2)*dx;cat='cream' if i%2==0 else 'rose'
  s.box(cat,(dx+.001,1.22,.105 if SOFT else .07),(x,-.55,2.38),rot=(10,0,0),tag='awning_stripe')
