@@ -26,5 +26,5 @@ test('rear facade details and cake trim are real authored parts',async()=>{
  const names=async p=>(await read(p)).nodes.map(n=>n.name);
  for(const p of ['soft/storybook-cottage.glb','soft/storybook-shop.glb']){const n=await names(p);assert.equal(n.filter(x=>x.startsWith('arched_door_frame_')).length,2);assert.ok(n.some(x=>x.startsWith('lantern_mount_')))}
  assert.equal((await names('soft/flower-stall.glb')).filter(x=>x.startsWith('counter_rear_panel_')).length,2);
- const n=await names('soft/park-gazebo.glb');assert.ok(n.includes('gazebo_icing_swags_001'));assert.equal(n.filter(x=>x.startsWith('gazebo_icing_pearl_')).length,12);
+ const n=await names('soft/park-gazebo.glb');assert.ok(n.includes('gazebo_cake_roof_001'));assert.ok(n.includes('gazebo_icing_roof_001'));assert.ok(n.includes('finial_001'));assert.ok(!n.some(x=>x.startsWith('gazebo_icing_swags_')||x.startsWith('gazebo_dome_')));
 })

@@ -359,7 +359,7 @@ def florist(s):
  pot(s,2.0,-y-.71,0,'pink')
 def story_gazebo(s):
  # One circular pavilion language: rounded stone and painted fluted
- # columns, repeating arches and a single broad icing-like domed canopy.
+ # columns, repeating arches and a layered sculpted confection canopy.
  R=1.56;z=.29;count=6
  s.lathe('stone',(0,0,0),[(0,0),(1.90,0),(2.01,.04),(2.04,.10),(2.00,.16),(1.94,.19),(1.88,.19),(1.84,.22),(0,.22)],48,tag='gazebo_stone_base')
  s.lathe('cream',(0,0,.18),[(0,0),(1.93,0),(1.98,.035),(1.98,.075),(1.92,.11),(0,.11)],48,tag='gazebo_floor')
@@ -372,32 +372,39 @@ def story_gazebo(s):
   for j in range(13):
    t=j/12;pts.append((x+(xx-x)*t,y+(yy-y)*t,z+1.76+.24*math.sin(math.pi*t)))
   s.part('cream','tube(['+','.join(fmt(q) for q in pts)+'],r=0.085)',tag='gazebo_arch')
- # Unified scalloped cornice and domed covering.
+ # A sculpted petit-four roof, not an umbrella with applied ornament.
+ # Monotone cubic interpolation gives the ring profile round transitions
+ # without extra sculpting parts or overshooting the authored silhouette.
+ def pastry(cat,rings,tag,lobes=12):
+  def smooth_column(k):
+   ys=[r[k] for r in rings];xs=[r[0] for r in rings]
+   slopes=[(b-a)/(xb-xa) for a,b,xa,xb in zip(ys,ys[1:],xs,xs[1:])]
+   ms=[0]+[2/(1/a+1/b) if a*b>0 else 0 for a,b in zip(slopes,slopes[1:])]+[0]
+   return ys,ms
+  cols=[smooth_column(k) for k in range(1,5)];dense=[]
+  for j in range(len(rings)-1):
+   za,zb=rings[j][0],rings[j+1][0];h=zb-za
+   for sub in range(3):
+    t=sub/3;t2=t*t;t3=t2*t
+    vals=[(2*t3-3*t2+1)*ys[j]+(t3-2*t2+t)*h*ms[j]+(-2*t3+3*t2)*ys[j+1]+(t3-t2)*h*ms[j+1] for ys,ms in cols]
+    dense.append((za+h*t,*vals))
+  dense.append(rings[-1]);levels=[]
+  for level,r,amplitude,phase,offset in dense:
+   pts=[]
+   for k in range(96):
+    angle=math.tau*k/96;rr=r+amplitude*math.cos(lobes*(angle-phase))
+    pts.append((offset+rr*math.cos(angle),rr*math.sin(angle)))
+   levels.append('('+f'{level:.6f}'+',['+','.join(fmt(v) for v in pts)+'])')
+  s.part(cat,'loft(['+','.join(levels)+']) | move'+fmt((0,0,z+2.16)),tag=tag)
+ # Rose cake-like rounded scalloped layer, crowned by a pillowy ivory icing
+ # mass with the scallops made out of the actual surface. The compact
+ # silhouette is readable at town distance and elegant from every direction.
  s.lathe('cream',(0,0,z+2.03),[(0,0),(1.96,0),(2.06,.06),(2.07,.13),(2.01,.18),(1.95,.20),(0,.20)],48,tag='gazebo_cornice')
- s.lathe('rose',(0,0,z+2.18),[(0,0),(1.98,0),(2.02,.06),(2.00,.12),(1.86,.27),(1.63,.43),(1.36,.58),(1.05,.72),(.77,.83),(.48,.91),(.24,.97),(.10,.98),(0,.98)],48,tag='gazebo_dome')
- for i in range(count):
-  a=math.tau*i/count+math.pi/6;pts=[(r*math.cos(a),r*math.sin(a),z+2.18+v+.010) for r,v in [(2.00,.12),(1.86,.27),(1.63,.43),(1.36,.58),(1.05,.72),(.77,.83),(.48,.91),(.24,.97),(.10,.98)]]
-  s.part('cream','tube(['+','.join(fmt(q) for q in pts)+'],r=0.029)',tag='gazebo_roof_rib')
- s.lathe('cream',(0,0,z+3.13),[(0,0),(.17,0),(.19,.05),(.13,.11),(.08,.20),(0,.23)],24,tag='gazebo_crown')
- # Piped scallops are seated on the dome profile, not suspended garnish.
- roof_curve=[(0,1.98),(.06,2.02),(.12,2.00),(.27,1.86),(.43,1.63),(.58,1.36),(.72,1.05),(.83,.77),(.91,.48),(.97,.24),(.98,.10)]
- def radius_at(v):
-  for (za,ra),(zb,rb) in zip(roof_curve,roof_curve[1:]):
-   if za<=v<=zb:return ra+(rb-ra)*(v-za)/(zb-za)
-  raise ValueError(v)
- pts=[]
- for j in range(145):
-  a=math.tau*j/144;v=.115+.092*(1+math.cos(12*a))/2;r=radius_at(v)+.012
-  pts.append((r*math.cos(a),r*math.sin(a),z+2.18+v))
- s.part('cream','tube(['+','.join(fmt(q) for q in pts)+'],r=0.046)',tag='gazebo_icing_swags')
- for j in range(12):
-  a=math.tau*j/12;v=.207;r=radius_at(v)+.018
-  s.ball('cream',(r*math.cos(a),r*math.sin(a),z+2.18+v),.069,(1,1,.82),12,tag='gazebo_icing_pearl')
- # Throw a little cherry-colored ceramic crown on the icing cap. It is
- # a real rounded finial, readable even at town scale.
- s.ball('cherry',(0,0,z+3.40),.16,(1,1,.96),20,tag='finial')
- s.part('teal','tube(['+','.join(fmt(p) for p in [(0,0,z+3.53),(.015,0,z+3.63),(.06,.018,z+3.71),(.13,.035,z+3.74)])+'],r=0.021)',tag='finial_stem')
- s.ball('mint',(.088,.04,z+3.675),.09,(1,.48,.23),12,rot=(0,-22,24),tag='finial_leaf')
+ pastry('rose',[(0,1.91,.052,0,0),(.06,2.00,.070,0,0),(.16,2.02,.080,0,0),(.28,2.00,.080,0,0),(.40,1.96,.075,0,0),(.49,1.87,.065,0,0),(.54,1.80,.050,0,0)],'gazebo_cake_roof')
+ pastry('cream',[(.44,1.75,.050,0,0),(.51,1.89,.075,0,0),(.61,1.91,.090,0,0),(.72,1.85,.103,0,0),(.86,1.69,.105,0,0),(1.02,1.44,.094,0,0),(1.18,1.14,.076,0,0),(1.34,.79,.052,0,0),(1.47,.43,.028,0,0),(1.53,.19,.013,0,0),(1.54,.07,.003,0,0)],'gazebo_icing_roof')
+ s.ball('cherry',(0,0,z+3.83),.15,(1,1,.95),20,tag='finial')
+ s.part('teal','tube(['+','.join(fmt(p) for p in [(0,0,z+3.95),(.02,0,z+4.05),(.07,.03,z+4.12),(.14,.04,z+4.14)])+'],r=0.018)',tag='finial_stem')
+ s.ball('mint',(.09,.04,z+4.09),.082,(1,.5,.25),12,rot=(0,-20,20),tag='finial_leaf')
  # One indoor bench, rather than unrelated railing panels.
  bench(s,0,.68,z)
  # Raised entrance step, flowers frame the opening.
