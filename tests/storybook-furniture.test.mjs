@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -254,6 +254,44 @@ test('reading nook cumulative stress fixture preserves 42 assets and complete ex
  const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).reading,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
  const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
  assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,58);assert.equal(meta.assetTypes,42);assert.equal(placements.length,58);
+ let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
+ assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
+ assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
+});
+
+test('market scene reuses the same cup and crockery on two real support surfaces',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).market,layout=JSON.parse(await readFile(new URL(spec.layout,base))),id=p=>p.path.split('/').at(-1).replace('.glb','');
+ assert.deepEqual(spec.assets,Object.keys(batch8.assets));
+ const cups=layout.filter(p=>id(p)==='cup');assert.equal(cups.length,2);assert.equal(cups[0].path,cups[1].path,'one unchanged cup master');
+ for(const [furniture,spot,height] of [['market-stall','counter',.895],['picnic-table','table',.765]]){
+  const at=layout.find(p=>id(p)===furniture).at,props=layout.filter(p=>p.at[1]===height);
+  assert.deepEqual(props.map(id).sort(),['cup','preserve-jar','serving-plate']);assert.ok(batch8.assets[furniture].spots[spot].allows.includes('cup'));
+  for(const p of props){const x=p.at[0]-at[0],z=p.at[2]-at[2];
+   // Probe below the awning: the actual counter surface, not the roof.
+   const h=1.34-await firstGeometryHit(furniture,[x,1.34,z],[0,-1,0]);assert.ok(Math.abs(h-height)<1e-5,[furniture,id(p),h]);
+  }
+  const plate=props.find(p=>id(p)==='serving-plate');assert.ok(layout.some(p=>id(p)==='fruit'&&p.at[0]===plate.at[0]&&p.at[2]===plate.at[2]&&Math.abs(p.at[1]-height-.125)<1e-5));
+ }
+ const stall=await master('market-stall'),post=stall.nodeBounds.get('stall_post_001');
+ const below=1.48+await firstGeometryHit('market-stall',[-.51,1.48,-.218],[0,1,0],n=>n.startsWith('awning_stripe_'));
+ assert.ok(below<post.max.y&&post.max.y<1.74,[below,post.max.y]);
+ const table=await master('picnic-table');assert.equal(table.g.nodes.filter(n=>n.name.startsWith('picnic_top_board_')).length,3);
+ assert.ok(Math.abs(await rayTop('picnic-table',0,0)-.765)<1e-5);
+});
+test('street furniture has actual mail slot, double-sided clock, coherent foliage and arrows',async()=>{
+ const slot=await firstGeometryHit('town-postbox',[0,1.0,.45],[0,0,-1]),solid=await firstGeometryHit('town-postbox',[.24,1.0,.45],[0,0,-1]);
+ assert.ok(slot>.45&&solid<.31,[slot,solid],'real opening into mail chamber');
+ const clock=await master('street-clock'),ticks=clock.g.nodes.filter(n=>n.name.startsWith('clock_tick_')),hands=clock.g.nodes.filter(n=>n.name.startsWith('clock_hand_'));
+ assert.equal(ticks.length,24);assert.equal(hands.length,4);assert.ok(new Set(ticks.map(n=>n.mesh)).size<=2);
+ assert.equal(clock.g.nodes.filter(n=>n.name.startsWith('clock_dial_')).length,2);
+ const sign=await master('path-signpost');assert.equal(sign.g.nodes.filter(n=>n.name.startsWith('sign_inset_')).length,2);assert.ok(sign.box.max.x>.37);
+ const planter=await master('courtyard-planter');assert.equal(planter.g.nodes.filter(n=>n.name.startsWith('flower_corolla_')).length,4);const leaves=planter.g.nodes.filter(n=>n.name.startsWith('planter_leaf_'));assert.equal(leaves.length,14);assert.ok(new Set(leaves.map(n=>n.mesh)).size<leaves.length);
+ assert.ok(Math.abs(.9-await firstGeometryHit('courtyard-planter',[0,.9,0],[0,-1,0],n=>n.startsWith('planter_soil_'))-.275)<1e-5);
+});
+test('market stress fixture has 48 masters and 5,994 independently placed objects across the adaptive neighborhood',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).market,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
+ assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,74);assert.equal(meta.assetTypes,48);assert.equal(placements.length,74);
  let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
  assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
  assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);

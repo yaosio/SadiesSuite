@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "batch": "parcel-preserves-market",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "market-stall": {
+   "master": "masters/market-stall.glb",
+   "spots": {
+    "counter": {
+     "position": [
+      0,
+      0.895,
+      0
+     ],
+     "size": [
+      1.18,
+      0.59
+     ],
+     "allows": [
+      "fruit",
+      "cup",
+      "bowl",
+      "preserve-jar",
+      "serving-plate",
+      "book"
+     ]
+    }
+   }
+  },
+  "picnic-table": {
+   "master": "masters/picnic-table.glb",
+   "spots": {
+    "table": {
+     "position": [
+      0,
+      0.765,
+      0
+     ],
+     "size": [
+      1.39,
+      0.7
+     ],
+     "allows": [
+      "cup",
+      "bowl",
+      "serving-plate",
+      "fruit",
+      "preserve-jar"
+     ]
+    }
+   }
+  },
+  "town-postbox": {
+   "master": "masters/town-postbox.glb",
+   "spots": {}
+  },
+  "street-clock": {
+   "master": "masters/street-clock.glb",
+   "spots": {}
+  },
+  "path-signpost": {
+   "master": "masters/path-signpost.glb",
+   "spots": {}
+  },
+  "courtyard-planter": {
+   "master": "masters/courtyard-planter.glb",
+   "spots": {}
+  }
+ }
+}
