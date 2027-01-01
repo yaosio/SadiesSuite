@@ -1,4 +1,4 @@
-import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.17.6';
+import {dividerBetween,exteriorEntrances} from './room-layout.js?v=0.17.7';
 // Logical rooms share one continuous floor whenever their horizontal faces
 // connect. This is independent of vertical house assembly and visual camera.
 const key=(x,y,z)=>[x,y,z].join(','),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
@@ -31,11 +31,33 @@ function indexedFloorSpace({all,entrances},target,{size=2.5,wall=.16}={}){
  }
  return {rooms,rects,doors};
 }
+// A continuous-room floor may contain hundreds of disjoint rectangles.
+// A tiny navigation sample intersects only a few. Index immutable floor
+// rectangles once per recipe; maintain the original rectangle summation
+// order so the exact arithmetic and boundary acceptance stay unchanged.
+const rectGridCache=new WeakMap(),RECT_BUCKET=2.5;
+function rectBuckets(rects){
+ if(rects.length<8||!Object.isFrozen(rects))return null;
+ if(rectGridCache.has(rects))return rectGridCache.get(rects);
+ const buckets=new Map();let links=0;
+ for(let i=0;i<rects.length;i++){
+  const q=rects[i];if(!Object.isFrozen(q)||!q.every(Number.isFinite)){rectGridCache.set(rects,null);return null}
+  const [l,r,n,f]=q,x0=Math.floor(l/RECT_BUCKET),x1=Math.floor(r/RECT_BUCKET),z0=Math.floor(n/RECT_BUCKET),z1=Math.floor(f/RECT_BUCKET);
+  if(![x0,x1,z0,z1].every(Number.isSafeInteger)||(x1-x0+1)*(z1-z0+1)>32||(links+=(x1-x0+1)*(z1-z0+1))>rects.length*12){rectGridCache.set(rects,null);return null}
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const k=x+','+z;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(i)}
+ }
+ rectGridCache.set(rects,buckets);return buckets;
+}
 export function footprintOnFloor(rects,x,z,hx,hz){
  const a=x-hx,b=x+hx,c=z-hz,d=z+hz,area=(b-a)*(d-c);
- // The component rectangles have disjoint interiors, so intersection
- // areas can be summed exactly; holes and outer-wall strips remain absent.
- const covered=rects.reduce((sum,[l,r,n,f])=>sum+Math.max(0,Math.min(b,r)-Math.max(a,l))*Math.max(0,Math.min(d,f)-Math.max(c,n)),0);
+ const buckets=rectBuckets(rects),x0=Math.floor(a/RECT_BUCKET),x1=Math.floor(b/RECT_BUCKET),z0=Math.floor(c/RECT_BUCKET),z1=Math.floor(d/RECT_BUCKET);
+ let covered=0;
+ // Only use the index when the footprint is small enough to be cheaper.
+ // Mutable or non-finite caller data follows the original linear path.
+ if(buckets&&[x0,x1,z0,z1].every(Number.isSafeInteger)&&Number.isFinite(area)&&hx>=0&&hz>=0&&(x1-x0+1)*(z1-z0+1)<rects.length){
+  const ids=new Set();for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++)for(const id of buckets.get(i+','+j)??[])ids.add(id);
+  for(const id of [...ids].sort((a,b)=>a-b)){const [l,r,n,f]=rects[id];covered+=Math.max(0,Math.min(b,r)-Math.max(a,l))*Math.max(0,Math.min(d,f)-Math.max(c,n))}
+ }else for(const [l,r,n,f] of rects)covered+=Math.max(0,Math.min(b,r)-Math.max(a,l))*Math.max(0,Math.min(d,f)-Math.max(c,n));
  return Math.abs(covered-area)<=1e-7;
 }
 export function footprintBlocksDoor(doors,x,z,hx,hz){

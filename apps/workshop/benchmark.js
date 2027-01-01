@@ -1,7 +1,7 @@
-import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.6';
-import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.6';
-import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.6';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.6';
+import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.7';
+import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.7';
+import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.7';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.7';
 
 const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),bootstrap=params.has('bootstrap');
 const steps=quick?5:28,shapeSteps=quick?3:12,coarse=matchMedia('(pointer:coarse)').matches;
@@ -125,7 +125,7 @@ async function run(){
   report.seconds=round((performance.now()-start)/1000);report.stages=report.stages.map(summaryStage);running=false;$('bench-start').disabled=false;$('bench-stop').disabled=true;$('bench-download').disabled=$('bench-copy').disabled=false;$('bench-progress').value=1;status(report.complete?'Finished. Download the JSON report.':'Stopped or interrupted. Download partial report.');mapCanvas.hidden=true
  }
 }
-function reportText(){return JSON.stringify(report,null,2)}
+function reportText(){return new URLSearchParams(location.search).has('verbose')?JSON.stringify(report,null,2):JSON.stringify(report)}
 $('bench-start').onclick=run;$('bench-stop').onclick=()=>{stopping=true;status('Stopping after the current operation…')};
 $('bench-download').onclick=()=>{if(!report||running)return;const url=URL.createObjectURL(new Blob([reportText()],{type:'application/json'})),a=document.createElement('a');a.download='little-town-benchmark-'+report.version.replace(/[^0-9.]/g,'')+'.json';a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)};
 $('bench-copy').onclick=async()=>{if(!report||running)return;try{await navigator.clipboard.writeText(reportText());status('Copied report. Paste it into chat.')}catch{const t=$('bench-report');t.hidden=false;t.value=reportText();t.select();status('Select and copy the report.')}};

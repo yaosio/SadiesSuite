@@ -68,3 +68,12 @@ No multi-draw extension required. Both alternatives are opt-in and keep the ordi
 - Device comparisons: `hierarchy-lab.html?room=bathroom&codec=1&spatial=1&single-shadow=1` (exact); add `&portable=1` (paged) or `&mask=1` (diagnostic). Use fixed quality benchmark and download JSON. Retained typed-array bytes are not total GPU or process memory.
 
 Physical A36 bathroom 5.1 portable report: actual 13→6 close and 17→2 wide full-detail calls, 1.37→1.04 MB tracked wide full geometry vs prior revision 5 exact. Slight geometry changes between revisions; at 100 m full, CPU median 3→19 ms (selection 1→16 ms), close cadence 120→60 Hz, wide adaptive still ~120 Hz. No GPU timer support. Retain exact leaves as device baseline; portable remains separate.
+
+
+## Post-art hierarchy residency and diagnostics
+
+- Compact instance batches retain unchanged attributes; exact changed ranges are queued, prior pending ranges are preserved, and a resident geometry can reuse a detached batch on return. Dropping source geometry still disposes its GPU resources. The packed cache remains bounded to 96 KB and clears when detail is no longer wanted.
+- `npm run benchmark:hierarchy-pan` (optional BASELINE_ROOT) replays an identical park camera path and asserts equal triangle/call counts. `instanceUploadBytes` and `instanceUploadRanges` count queued compact attribute changes over six measured draws, excluding initial GPU buffer allocation; these are not GPU transfer timings.
+- Hierarchy downloads default to lossless v4: each stage points to a shared frontier of triples `[node id, full bit, pack depth]`; all numeric measurements are retained. Add `&verbose=1` for the old expanded v3 representation. Production benchmark downloads are minified by default; same verbose switch restores formatting.
+
+Matched portrait software-Chromium park orbit: close 3 m 89,216 triangles/31 calls, CPU median 17.9 → 1.8 ms (submit 14.9 → 0.8 ms); 176 batch reactivations, zero changed instance bytes, 1.967 MB peak tracked memory in both. 8 m first adaptive pass 8.2 → 2.6 ms; return 8 m 1.9 → 2.9 ms. All seven sweeps, every sample, preserved submitted asset triangle/draw counts. Timing strongly depends on local renderer/caching; physical A36 retest required. Prior phone file 56,835 → 9,112 bytes using compact report structure, before new counters.

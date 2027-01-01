@@ -55,10 +55,13 @@ export function compactBatch(data,capacity){
 // A span shares a list of local part IDs across every owner. No transient
 // JS object/array is allocated per fine instance on a camera change.
 export function setCompactBatch(batch,spans,count){
- const a=batch.offset?.array,p=batch.pose?.array,o=batch.owner?.array;let i=0;
- for(const t of spans){if(a){a[3*i]=t.x;a[3*i+1]=t.y;a[3*i+2]=t.z;i++}else for(const id of t.parts){p[i]=id;o[i]=t.owner;i++}}
+ const a=batch.offset?.array,p=batch.pose?.array,o=batch.owner?.array;let i=0,alo=Infinity,ahi=-1,plo=Infinity,phi=-1,olo=Infinity,ohi=-1;
+ for(const t of spans){if(a){const j=3*i,x=Math.fround(t.x),y=Math.fround(t.y),z=Math.fround(t.z);if(a[j]!==x||a[j+1]!==y||a[j+2]!==z){a[j]=x;a[j+1]=y;a[j+2]=z;alo=Math.min(alo,j);ahi=j+2}i++}else for(const id of t.parts){if(p[i]!==id){p[i]=id;plo=Math.min(plo,i);phi=i}if(o[i]!==t.owner){o[i]=t.owner;olo=Math.min(olo,i);ohi=i}i++}}
  if(i!==count)throw Error('instance count mismatch');batch.mesh.geometry.instanceCount=count;
- for(const attr of [batch.offset,batch.pose,batch.owner])if(attr){attr.clearUpdateRanges();attr.addUpdateRange(0,count*attr.itemSize);attr.needsUpdate=true}
+ let bytes=0,ranges=0;
+ // Preserve edits queued before the renderer actually uploads an attribute.
+ const update=(attr,lo,hi)=>{if(hi<lo)return;for(const r of attr.updateRanges){lo=Math.min(lo,r.start);hi=Math.max(hi,r.start+r.count-1)}attr.clearUpdateRanges();attr.addUpdateRange(lo,hi-lo+1);attr.needsUpdate=true;bytes+=(hi-lo+1)*attr.array.BYTES_PER_ELEMENT;ranges++};
+ update(batch.offset,alo,ahi);update(batch.pose,plo,phi);update(batch.owner,olo,ohi);return {bytes,ranges}
 }
 export function compactBatchBytes(b){return (b.offset?.array.byteLength??0)+(b.pose?.array.byteLength??0)+(b.owner?.array.byteLength??0)}
 

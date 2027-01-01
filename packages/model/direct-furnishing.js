@@ -1,17 +1,33 @@
 // A room program, a real wall, and clear access are more important than
 // maximizing the number of individual items. Used only by direct town.
-import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.17.6';
-import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.17.6';
+import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.17.7';
+import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.17.7';
 const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
 function rectangle(c,z){const b=zoneBlueprint(z.kind,z.seed,z.version),[hx,hz]=half(b,z.turn),x=c.x*CELL+z.x,y=c.z*CELL+z.z;return {x,z:y,hx,hz,zone:z,cell:c}}
-function blockers(c,z,minY=.2,maxY=1.6){
- const b=zoneBlueprint(z.kind,z.seed,z.version),[cos,sin]=turns[z.turn],x=c.x*CELL+z.x,zz=c.z*CELL+z.z;
- return b.pieces.filter(p=>p.position[1]+p.size[1]/2>minY&&p.position[1]-p.size[1]/2<maxY).map(p=>{
-  const [a,,d]=p.position,rot=(p.rotation+z.turn)%4,hx=p.size[rot%2?2:0]/2,hz=p.size[rot%2?0:2]/2;
-  return {x:x+a*cos+d*sin,z:zz-a*sin+d*cos,hx,hz};
+const blockerOrientations=new WeakMap();
+function blockerTemplates(blueprint,turn,door=false){
+ let variants=blockerOrientations.get(blueprint);if(!variants){variants=[];blockerOrientations.set(blueprint,variants)}
+ const key=turn+(door?4:0);if(variants[key])return variants[key];
+ const [cos,sin]=turns[turn],minY=door ? .15 : .2,maxY=door ? 1.5 : 1.6;
+ return variants[key]=blueprint.pieces.filter(p=>p.position[1]+p.size[1]/2>minY&&p.position[1]-p.size[1]/2<maxY).map(p=>{
+  const [a,,d]=p.position,rot=(p.rotation+turn)%4,hx=p.size[rot%2?2:0]/2,hz=p.size[rot%2?0:2]/2;
+  // Preserve the original ordered floating-point additions for world
+  // placement; storing separately avoids changing borderline decisions.
+  return {ax:a*cos,dx:d*sin,az:a*sin,dz:d*cos,hx,hz}
  })
+}
+function blockers(c,z){
+ const b=zoneBlueprint(z.kind,z.seed,z.version),x=c.x*CELL+z.x,zz=c.z*CELL+z.z;
+ return blockerTemplates(b,z.turn).map(p=>({x:x+p.ax+p.dx,z:zz-p.az+p.dz,hx:p.hx,hz:p.hz}))
+}
+function directDoorBlocked(c,z,doors){
+ if(!doors.length)return false;const b=zoneBlueprint(z.kind,z.seed,z.version),x=c.x*CELL+z.x,zz=c.z*CELL+z.z;
+ for(const p of blockerTemplates(b,z.turn,true)){
+  const px=x+p.ax+p.dx,pz=zz-p.az+p.dz;
+  for(const [a,b,c,d] of doors)if(px+p.hx>a-.10&&px-p.hx<b+.10&&pz+p.hz>c-.10&&pz-p.hz<d+.10)return true;
+ }return false;
 }
 const overlaps=(a,b,gap=.04)=>Math.abs(a.x-b.x)<a.hx+b.hx+gap&&Math.abs(a.z-b.z)<a.hz+b.hz+gap;
 // Fixed global lattice, but only samples inside the actual floor rectangles.
@@ -20,7 +36,7 @@ function navigationGrid(space){
  const byKey=new Map(),nodes=[];
  for(const [a,b,c,d] of space.rects)for(let i=Math.ceil(a/STEP);i<=Math.floor(b/STEP);i++)for(let j=Math.ceil(c/STEP);j<=Math.floor(d/STEP);j++){
   const x=i*STEP,z=j*STEP,k=i+','+j;
-  if(!byKey.has(k)&&footprintOnFloor(space.rects,x,z,R,R)){byKey.set(k,nodes.length);nodes.push({i,j,x,z})}
+  if(!byKey.has(k)&&((x-R>=a&&x+R<=b&&z-R>=c&&z+R<=d)||footprintOnFloor(space.rects,x,z,R,R))){byKey.set(k,nodes.length);nodes.push({i,j,x,z})}
  }
  // Room geometry is fixed during candidate selection. The exact same
  // lattice, neighbors and doorway sets can be indexed once, rather than
@@ -29,13 +45,30 @@ function navigationGrid(space){
  for(let i=0;i<nodes.length;i++)for(let j=0;j<4;j++){
   const n=nodes[i],[dx,dz]=directions[j],v=byKey.get((n.i+dx)+','+(n.j+dz));if(v!==undefined)neighbors[i*4+j]=v
  }
- const doors=space.doors.map(([a,b,c,d])=>nodes.flatMap((n,i)=>n.x>=a-.18&&n.x<=b+.18&&n.z>=c-.18&&n.z<=d+.18?[i]:[]));
- return {nodes,neighbors,doors,blocked:new Uint8Array(nodes.length),labels:new Int32Array(nodes.length),queue:new Int32Array(nodes.length),eligible:new Uint8Array(nodes.length),seen:new Uint8Array(nodes.length)}
+ const doors=space.doors.map(([a,b,c,d])=>{
+  const ids=[],ix=Math.floor((a-.18)/STEP),ex=Math.ceil((b+.18)/STEP),iz=Math.floor((c-.18)/STEP),ez=Math.ceil((d+.18)/STEP),accept=n=>n.x>=a-.18&&n.x<=b+.18&&n.z>=c-.18&&n.z<=d+.18;
+  if((ex-ix+1)*(ez-iz+1)>nodes.length)return nodes.flatMap((n,i)=>accept(n)?[i]:[]);
+  for(let i=ix;i<=ex;i++)for(let j=iz;j<=ez;j++){const k=byKey.get(i+','+j);if(k!==undefined&&accept(nodes[k]))ids.push(k)}
+  return ids.sort((a,b)=>a-b)
+ });
+ return {nodes,byKey,neighbors,doors,blocked:new Uint8Array(nodes.length),labels:new Int32Array(nodes.length),queue:new Int32Array(nodes.length),eligible:new Uint8Array(nodes.length),seen:new Uint8Array(nodes.length)}
 }
 function navigable(space,grid,groups){
- const obstacles=groups.flatMap(g=>g.obstacles??blockers(g.cell,g.zone)),{nodes,neighbors,doors,blocked,labels,queue,eligible,seen}=grid,n=nodes.length;
- labels.fill(-1);eligible.fill(0);let free=0;
- for(let i=0;i<n;i++){const v=nodes[i],hit=obstacles.some(o=>Math.abs(v.x-o.x)<=o.hx+R+.028&&Math.abs(v.z-o.z)<=o.hz+R+.028);blocked[i]=Number(hit);if(!hit)free++}
+ const {nodes,byKey,neighbors,doors,blocked,labels,queue,eligible,seen}=grid,n=nodes.length;
+ labels.fill(-1);eligible.fill(0);blocked.fill(0);let free=n;
+ // Stamp each small obstacle onto the same fixed lattice instead of
+ // asking every room node about every piece. Expand candidate integer
+ // bounds by one and use the old exact floating predicate at each node.
+ for(const g of groups){
+  let ids=g.blockedNodes;if(!ids){
+   const hits=new Set();
+   for(const o of g.obstacles??blockers(g.cell,g.zone)){
+    const hx=o.hx+R+.028,hz=o.hz+R+.028,ix=Math.floor((o.x-hx)/STEP),ex=Math.ceil((o.x+hx)/STEP),iz=Math.floor((o.z-hz)/STEP),ez=Math.ceil((o.z+hz)/STEP);
+    if((ex-ix+1)*(ez-iz+1)>n){for(let i=0;i<n;i++){const v=nodes[i];if(Math.abs(v.x-o.x)<=hx&&Math.abs(v.z-o.z)<=hz)hits.add(i)}}
+    else for(let i=ix;i<=ex;i++)for(let j=iz;j<=ez;j++){const k=byKey.get(i+','+j);if(k!==undefined){const v=nodes[k];if(Math.abs(v.x-o.x)<=hx&&Math.abs(v.z-o.z)<=hz)hits.add(k)}}
+   }ids=g.blockedNodes=Int32Array.from(hits);
+  }for(const i of ids)if(!blocked[i]){blocked[i]=1;free--}
+ }
  if(free<4)return false;
  let components=0;
  for(let i=0;i<n;i++)if(!blocked[i]&&labels[i]===-1){
@@ -48,12 +81,19 @@ function navigable(space,grid,groups){
  // original conservative free-square test. No extra through-wall paths.
  for(const door of doors){seen.fill(0,0,components);for(const i of door)if(labels[i]>=0)seen[labels[i]]=1;if(!retain())return false}
  for(const g of groups){
-  seen.fill(0,0,components);const [cos,sin]=turns[g.zone.turn],fx=sin,fz=cos,sx=cos,sz=-sin,front=g.zone.turn%2?g.hx:g.hz,side=g.zone.turn%2?g.hz:g.hx,bed=g.zone.kind.startsWith('bedroom'),dine=g.zone.kind==='dining';
-  for(let i=0;i<n;i++)if(labels[i]>=0&&eligible[labels[i]]){
-   const v=nodes[i],dx=v.x-g.x,dz=v.z-g.z,f=dx*fx+dz*fz,s=dx*sx+dz*sz;
-   const access=bed?Math.abs(s)>=side-.07&&Math.abs(s)<=side+.57&&Math.abs(f)<front+.05:dine?(Math.abs(f)>=front-.07&&Math.abs(f)<=front+.57&&Math.abs(s)<side+.08)||(Math.abs(s)>=side-.07&&Math.abs(s)<=side+.57&&Math.abs(f)<front+.08):f>=front-.08&&f<=front+.57&&Math.abs(s)<side+.08;
-   if(access)seen[labels[i]]=1
+  seen.fill(0,0,components);
+  if(!g.accessNodes){
+   const [cos,sin]=turns[g.zone.turn],fx=sin,fz=cos,sx=cos,sz=-sin,front=g.zone.turn%2?g.hx:g.hz,side=g.zone.turn%2?g.hz:g.hx,bed=g.zone.kind.startsWith('bedroom'),dine=g.zone.kind==='dining';
+   const hits=[],accept=i=>{const v=nodes[i],dx=v.x-g.x,dz=v.z-g.z,f=dx*fx+dz*fz,s=dx*sx+dz*sz;
+    const access=bed?Math.abs(s)>=side-.07&&Math.abs(s)<=side+.57&&Math.abs(f)<front+.05:dine?(Math.abs(f)>=front-.07&&Math.abs(f)<=front+.57&&Math.abs(s)<side+.08)||(Math.abs(s)>=side-.07&&Math.abs(s)<=side+.57&&Math.abs(f)<front+.08):f>=front-.08&&f<=front+.57&&Math.abs(s)<side+.08;
+    if(access)hits.push(i)};
+   // Every access predicate lies within this conservative local rectangle.
+   const ix=Math.floor((g.x-g.hx-.65)/STEP),ex=Math.ceil((g.x+g.hx+.65)/STEP),iz=Math.floor((g.z-g.hz-.65)/STEP),ez=Math.ceil((g.z+g.hz+.65)/STEP);
+   if((ex-ix+1)*(ez-iz+1)>n)for(let i=0;i<n;i++)accept(i);
+   else for(let x=ix;x<=ex;x++)for(let z=iz;z<=ez;z++){const k=byKey.get(x+','+z);if(k!==undefined)accept(k)}
+   g.accessNodes=Int32Array.from(hits);
   }
+  for(const i of g.accessNodes)if(labels[i]>=0&&eligible[labels[i]])seen[labels[i]]=1;
   if(!retain())return false
  }
  return eligible.subarray(0,components).some(Boolean)
@@ -72,7 +112,7 @@ function candidates(space,kind,seed,existing){
  const push=(x,z,turn)=>{
   const v={kind,seed,version:CURRENT_ZONE_VERSION,turn,x:round(x-c.x*CELL),z:round(z-c.z*CELL)},g=rectangle(c,v),k=[v.x,v.z,turn].join(',');
   if(seen.has(k)||existing.some(o=>overlaps(o,g)))return;
-  const obstacles=blockers(g.cell,g.zone),doorSolids=blockers(g.cell,g.zone,.15,1.5);if(doorSolids.some(o=>space.doors.some(([a,b,c,d])=>o.x+o.hx>a-.10&&o.x-o.hx<b+.10&&o.z+o.hz>c-.10&&o.z-o.hz<d+.10))||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
+  if(directDoorBlocked(g.cell,g.zone,space.doors)||!zoneSupported(space.rooms,c,v,space))return;seen.add(k);
   if(kind==='bathroom-wall'){
    const sideTurn=(turn+1)%4,sideWall=turn===0?g.x-g.hx-GAP:turn===1?g.z+g.hz+GAP:turn===2?g.x+g.hx+GAP:g.z-g.hz-GAP,center=sideTurn%2?g.z:g.x,span=sideTurn%2?g.hz:g.hx;
    if(!isWall(space,sideTurn,sideWall,center,span))return;
@@ -80,7 +120,7 @@ function candidates(space,kind,seed,existing){
   const doorDistance=space.doors.length?Math.min(...space.doors.map(([a,b,d,e])=>Math.hypot(x-(a+b)/2,z-(d+e)/2))):2;
   const sep=existing.length?Math.min(...existing.map(o=>Math.hypot(o.x-x,o.z-z))):0;
   const score=doorDistance*.55+Math.min(sep,3)*.35+(dining?-.5*Math.hypot(x-c.x*CELL,z-c.z*CELL):0);
-  out.push({...g,score,obstacles})
+  out.push({...g,score})
  };
  for(const [a,bx,c0,d] of space.rects)for(let turn=0;turn<4;turn++){
   const [hx,hz]=half(b,turn);

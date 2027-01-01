@@ -101,7 +101,9 @@
     "benchmark:occlusion": "node tools/benchmark-occlusion.mjs",
     "benchmark:cage-pairs": "node tools/benchmark-cage-pairs.mjs",
     "benchmark:cage-world": "node tools/benchmark-cage-world.mjs",
-    "check:hero-district": "node tools/hero-district-browser.mjs"
+    "check:hero-district": "node tools/hero-district-browser.mjs",
+    "benchmark:room-optimization": "node --expose-gc tools/benchmark-room-optimization.mjs",
+    "benchmark:hierarchy-pan": "node tools/hierarchy-pan-benchmark.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

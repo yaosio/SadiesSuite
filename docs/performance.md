@@ -12,6 +12,7 @@ For repeatable cross-device measurements use the [automatic device benchmark](ht
 
 | Workload | Earlier → improved | Evidence type |
 |---|---|---|
+| Furnished direct buildings, uncached full derivation | 36 rooms 72 → 71 ms; 64 rooms 395 → 202 ms; 96 rooms 604 → 363 ms; 256 rooms 1,677 → 756 ms; 320 rooms 557 → 449 ms | Matched Node, final five alternating runs each, all SHA-256 results identical; baseline batch 9; earlier paired run 64 rooms 470 → 181 ms and 256 rooms 1,391 → 562 ms |
 | 2,715-room / 30-house full-world replay | 313.39 → 8.82 ms median across 8 reloads of exact immutable records; 2,316 → 1,416 ms cold two-load fixture | Matched Node; exact plan hash; world collision and link predicates still checked |
 | 250 repeated catalog model builds | 95.27 → 7.99 ms; exact model hash | Node, 10 stock assets repeatedly instantiated; immutable cache and existing batch certificate |
 | Regular Little Town cold script startup | 82 → 70 script URLs; 7 paths instantiated under multiple cache keys → zero | Actual browser requests; one canonical runtime release stamp, isolated lab views lazy |
@@ -40,7 +41,7 @@ For repeatable cross-device measurements use the [automatic device benchmark](ht
 | A36 topology sample | 3 ms median navigation; release spike 641 ms with whole-house restyle | Owner report before stable detail budget |
 | Real shadow comparison | local CPU p95 proxy 15 ms versus real 15.6 ms; 19 actual shadow updates | Software Chromium, not physical GPU benchmark |
 
-Private inputs are not bundled. Reproducible public synthetic workloads below test the same classes of behavior. No physical-phone FPS claim from software measurements.
+Private inputs are not bundled. Reproducible public synthetic workloads below test the same classes of behavior. No physical-phone FPS claim from software measurements. Reproduce furnished derivation with `BASELINE_ROOT=/path/to/unchanged/checkout npm run benchmark:room-optimization`. The production planner caches immutable floor/rotated furnishing envelopes; navigation uses the same clearance and doorway connectivity tests on a fixed lattice, and rejects generated collisions only after the original prefix guard confirms them.
 
 ## Where to look
 

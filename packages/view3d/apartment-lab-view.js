@@ -1,10 +1,10 @@
 // Separate prototype: real checked tower shell recipes, alternate facades,
 // and slow per-room morphs. Authored plans are never changed by recognition.
 import * as THREE from '../../vendor/three.module.min.js';
-import {buildDirectAssetDetails,buildHouseholdObject,directAssetKey,directWorld,directTop,towerKey} from '../model/index.js?v=0.17.6';
-import {cameraFrame} from '../camera/index.js?v=0.17.6';
-import {createPieceLibrary} from './pieces.js?v=0.17.6';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.6';
+import {buildDirectAssetDetails,buildHouseholdObject,directAssetKey,directWorld,directTop,towerKey} from '../model/index.js?v=0.17.7';
+import {cameraFrame} from '../camera/index.js?v=0.17.7';
+import {createPieceLibrary} from './pieces.js?v=0.17.7';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.7';
 const CELL=2.5,STORY=2,STEP=355,DURATION=560;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),ease=t=>t*t*(3-2*t);
 const blockKey=(x,z,y)=>x+','+z+','+y;
