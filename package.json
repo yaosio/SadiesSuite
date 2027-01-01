@@ -115,7 +115,9 @@
     "check:flowerbeds-art": "node tools/storybook-review-browser.mjs --scene=flowerbeds",
     "check:direct-residency-pick": "node tools/direct-residency-pick-browser.mjs",
     "check:hierarchy-rapid-zoom": "node tools/hierarchy-rapid-zoom-browser.mjs",
-    "check:garden-walk-art": "node tools/storybook-review-browser.mjs --scene=garden-walk"
+    "check:garden-walk-art": "node tools/storybook-review-browser.mjs --scene=garden-walk",
+    "check:flower-arch-art": "node tools/storybook-review-browser.mjs --scene=flower-arch",
+    "check:hierarchy-zoom-out": "node tools/hierarchy-zoom-out-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

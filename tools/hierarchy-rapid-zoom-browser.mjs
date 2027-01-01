@@ -1,6 +1,7 @@
 // Actual user-facing portrait lab; slow detail responses make cancellation
 // deterministic. Exercise rapid wheel zoom and verify idle source budgets.
 import assert from 'node:assert/strict';
+import {captureHook,captureHierarchyImage,compareHierarchyImages} from './hierarchy-browser-image.mjs';
 import {chromium} from 'playwright-core';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -15,7 +16,7 @@ const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname,p=resolve(root,'.'+path);if(!p.startsWith(root+'/'))throw Error('bad');
  if(delayed.test(path))await new Promise(r=>setTimeout(r,delay));
  if(res.destroyed)return;
- res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(baseline&&path.includes('/'+scene+'-hierarchy/')?resolve(baseline,scene+'-hierarchy',path.split('/').at(-1)):p));
+ res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});let content=await readFile(baseline&&path.includes('/'+scene+'-hierarchy/')?resolve(baseline,scene+'-hierarchy',path.split('/').at(-1)):p);if(path.endsWith('/hierarchy-lab.js'))content=content.toString().replace('function update(s){','function update(s){'+captureHook);res.end(content);
 }catch{if(!res.destroyed){res.writeHead(404);res.end()}}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
 try{
@@ -25,6 +26,9 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/hierarchy-lab.html?room='+scene+'&test&fixed&span=130&codec=1&spatial=1&single-shadow=1');
  await page.waitForFunction(()=>window.hierarchyLab?.().settled&&!hierarchyLab().pending,{},{timeout:90000});
  const stats=()=>page.evaluate(()=>hierarchyLab()),slim=s=>({span:s.span,pending:s.pending,visiblePending:s.visiblePending,active:s.activeFetches,cancelled:s.cancelledPacks,frontier:s.frontier.length,triangles:s.triangles,held:s.transitionHeld,fine:s.fineLoaded,decoded:s.decodedBytes,packed:s.packedCacheBytes,warm:s.warmBytes,complete:s.completeCut,completeBudget:s.completeCutBudget,packs:s.codecPacks,streamed:s.streamedBytes});
+ // The WebGL framebuffer may be cleared after draw; capture
+ // synchronously from update(s) at an identical, explicit camera pose.
+ const imageAtFrame=()=>captureHierarchyImage(page);
  async function wheel(to){
   await page.evaluate(to=>{const from=hierarchyLab().span;document.querySelector('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:Math.log(to/from)/.0015,cancelable:true,bubbles:true}))},to);
   await page.waitForFunction(to=>Math.abs(hierarchyLab().span-to)<.002,to,{timeout:10000});return slim(await stats());
@@ -37,23 +41,23 @@ try{
    if(s.settled&&!s.pending&&!s.activeFetches){final=slim(s);break}
    await new Promise(r=>setTimeout(r,40))
   }
-  assert.ok(final&&visible);const allMs=performance.now()-start,firstImage=await page.locator('canvas').evaluate(c=>c.toDataURL()),{createHash}=await import('node:crypto');
+  assert.ok(final&&visible);const allMs=performance.now()-start,firstImage=await imageAtFrame(),{createHash}=await import('node:crypto');
   await wheel(3.9);await settle();await wheel(3);await settle();
-  assert.equal(await page.locator('canvas').evaluate(c=>c.toDataURL()),firstImage);assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({scene,delay,baseline:!!baseline,initial,visibleMs,visible,allMs,final,pixelHash:createHash('sha256').update(firstImage).digest('hex')}))
+  const pixelComparison=await compareHierarchyImages(page,firstImage,await imageAtFrame());assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({scene,delay,baseline:!!baseline,initial,visibleMs,visible,allMs,final,pixelHash:createHash('sha256').update(firstImage).digest('hex'),pixelComparison}))
  }else{
  const rapid=[];for(const span of [45,17,8,3,8,17,45,100,130])rapid.push(await wheel(span));
  assert.ok(rapid.some(s=>s.pending>6),'must exercise queued work');
  assert.ok(rapid.every(s=>s.active<=6),'active fetch/decode limit exceeded');
  assert.ok(rapid.at(-1).cancelled>0,'no obsolete requests canceled');
  assert.equal(rapid.at(-1).visiblePending,0);assert.equal(rapid.at(-1).pending,0,'wide map must not wait for obsolete packets');
- const wide=await settle();await page.waitForTimeout(1700);const quiet=slim(await stats());assert.equal(quiet.fine,0);assert.equal(quiet.warm,0);assert.equal(quiet.packed,0);assert.equal(quiet.packs,wide.packs,'stale decode appeared after quiet');
- await wheel(3);const close=await settle();assert.ok(close.complete);assert.ok(close.fine>=100);const image=await page.locator('canvas').evaluate(c=>c.toDataURL());
+ const wide=await settle();await page.waitForFunction(()=>hierarchyLab().packedCacheBytes===0,{},{timeout:5000});const quiet=slim(await stats());assert.equal(quiet.fine,0);assert.equal(quiet.warm,0);assert.equal(quiet.packed,0);assert.equal(quiet.packs,wide.packs,'stale decode appeared after quiet');
+ await wheel(3);const close=await settle();assert.ok(close.complete);assert.ok(close.fine>=100);const image=await imageAtFrame();
  const near=[];for(const span of [3.3,3.9,4.5,5.5,7,8,7,5.5,4.5,3.9,3.3,3]){const first=await wheel(span),steady=await settle();near.push({first,steady})}
  assert.ok(near.slice(0,3).every(r=>r.first.frontier>1),'near zoom should not fall back to a whole root');
  assert.ok(near.every(r=>r.first.active<=6&&r.steady.decoded<=r.steady.completeBudget+768*1024&&r.steady.packed<=1024*1024),'geometry/packet budget exceeded');
- const final=await settle(),image2=await page.locator('canvas').evaluate(c=>c.toDataURL());
- assert.equal(final.triangles,close.triangles);assert.equal(image2,image,'same pose at full detail must recover identical pixels');assert.ok((await stats()).codecActive);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({rapid,wide,quiet,close,near,final}));console.log('PASS actual portrait rapid zoom, superseded request cancellation, near detail, same-pose pixels, bounded residency');
+ const final=await settle(),image2=await imageAtFrame();
+ assert.equal(final.triangles,close.triangles);const pixelComparison=await compareHierarchyImages(page,image,image2);assert.ok((await stats()).codecActive);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({rapid,wide,quiet,close,near,final,pixelComparison}));console.log('PASS actual portrait rapid zoom, superseded request cancellation, near detail, same-pose pixels, bounded residency');
  }
 }finally{await browser?.close();server.close()}

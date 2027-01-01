@@ -26,3 +26,14 @@ test('compact positive TRS palette reconstructs all 693 source transforms',async
  const {gunzipSync}=await import('node:zlib'),{encodePosePalette}=await import('../packages/view3d/hierarchy-compact.js'),T=await import('../vendor/three.module.min.js'),p=meta.packs[meta.sourceMapPack],buffer=gunzipSync(await readFile(new URL('../content/hierarchy-study/'+p.file,import.meta.url))),mat=new Float32Array(buffer.buffer,buffer.byteOffset,meta.partCount*16),encoded=encodePosePalette(mat),m=new T.Matrix4();
  for(let i=0;i<meta.partCount;i++){const j=i*12;m.compose(new T.Vector3(...encoded.slice(j+4,j+7)),new T.Quaternion(...encoded.slice(j,j+4)),new T.Vector3(...encoded.slice(j+7,j+10)));for(let k=0;k<16;k++)assert.ok(Math.abs(m.elements[k]-mat[i*16+k])<2e-5)}
 })
+test('coarsening retains resident descendants until each parent is ready, with no holes',()=>{
+ const n=[{children:[1,2],geometry:{pack:0}},{children:[3,4],geometry:{pack:1}},{children:[5,6],geometry:{pack:2}},...Array.from({length:4},(_,i)=>({children:[],geometry:{pack:3+i}}))];
+ const target=[{id:1,kind:'proxy'},{id:2,kind:'proxy'}],resident=new Set(['p0','e3','e4','e5','e6']);
+ const available=(pack,id)=>resident.has((pack==='master'?'e':'p')+id),cut=opts=>residentHierarchyCut(n,0,target,available,opts);
+ assert.deepEqual(cut(),[{id:0,kind:'proxy'}]);
+ assert.deepEqual(cut({preferFiner:true}),[3,4,5,6].map(id=>({id,kind:'full'})));
+ resident.add('p1');assert.deepEqual(cut({preferFiner:true}),[{id:1,kind:'proxy'},{id:5,kind:'full'},{id:6,kind:'full'}]);
+ resident.delete('e6');assert.deepEqual(cut({preferFiner:true}),[{id:0,kind:'proxy'}]);
+ assert.deepEqual(cut({preferFiner:true,visible:id=>id!==6}),[{id:1,kind:'proxy'},{id:5,kind:'full'},{id:6,kind:'proxy'}]);
+ resident.add('p2');assert.deepEqual(cut({preferFiner:true}),target)
+})
