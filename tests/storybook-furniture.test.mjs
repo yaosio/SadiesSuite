@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -340,4 +340,27 @@ test('garden cumulative fixture retains all 54 masters and 6,885 object placemen
  let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
  assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
  assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
+});
+
+test('race day has independent spectators, shared wheels/axles and an open ticket window',async()=>{
+ const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=registry.race,layout=JSON.parse(await readFile(new URL(spec.layout,base))),id=p=>p.path.split('/').at(-1).replace('.glb','');
+ assert.deepEqual(spec.assets,Object.keys(batch10.assets));assert.equal(layout.filter(p=>id(p)==='storybook-racer').length,2);assert.equal(layout.filter(p=>id(p)==='race-spectator').length,3);
+ const stand=layout.find(p=>id(p)==='spectator-stand');
+ for(const cat of layout.filter(p=>id(p)==='race-spectator'))assert.ok(Math.abs(await rayTop('spectator-stand',cat.at[0]-stand.at[0],cat.at[2]-stand.at[2])-cat.at[1])<.0001);
+ const racer=await master('storybook-racer'),wheels=racer.g.nodes.filter(n=>n.name.startsWith('racer_tire_')),axles=[...racer.nodeBounds].filter(([name])=>name.startsWith('racer_axle_'));
+ assert.equal(wheels.length,4);assert.equal(new Set(wheels.map(n=>n.mesh)).size,1);assert.equal(axles.length,2);
+ for(const w of wheels){const box=racer.nodeBounds.get(w.name);assert.ok(axles.some(([,a])=>a.intersectsBox(box)),'real axle meets tire');assert.ok(Math.abs(box.min.y)<.0001)}
+ const opening=await firstGeometryHit('ticket-kiosk',[0,1.02,1],[0,0,-1]);assert.ok(opening>1.1&&opening<1.4,'real ticket window must expose interior/back wall '+opening);
+ const depths=layout.map(p=>p.at[1]);assert.equal(depths.filter(h=>h>0).length,3);
+});
+test('far district proxies preserve a representation per item and a complete fine fallback',async()=>{
+ const specs=JSON.parse(await readFile(new URL('review-scenes.json',base)));
+ for(const key of ['park','race']){const spec=specs[key],m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),far=m.nodes[m.root],detail=m.nodes[m.detailRoot];
+  assert.equal(far.objectTriangles.length,spec.objects);assert.ok(far.objectTriangles.every(n=>n>=4));assert.deepEqual(far.children,[m.detailRoot]);assert.deepEqual(far.bounds,detail.bounds);
+  assert.ok(far.triangles<detail.triangles*.3);assert.equal(far.triangles,far.objectTriangles.reduce((a,b)=>a+b,0));
+  const cut=hierarchyCut(m.nodes,m.root,2.8,{threshold:2.5});assert.deepEqual(cut.out,[{id:m.root,kind:'proxy'}]);
+  const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);assert.deepEqual([...all(m.root)].sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b));
+ }
+ const spec=specs.race,m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();assert.equal(m.assetTypes,60);assert.equal(m.objectsPerPlacement,96);assert.equal(placements.length,96);
+ let tris=0,parts=0;for(const p of placements){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);
 });

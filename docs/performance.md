@@ -6,6 +6,8 @@ Profiles are session-local, numeric only, no layouts, screenshots or automatic u
 
 Open [mesh preview profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&profile=1). Record a specific action (bend, add/retract, floor pull, cutaway, pan), release, wait briefly, stop and copy report. Copy town separately only with explicit player action. For an actual comparison, keep the same town, camera and gestures. Optional `&tiles=1` tests projected static color+depth caching; `&realShadow=1` forces live real shadows and `&proxyShadow=1` selects the cheaper proxy.
 
+Mobile direct game now starts with a 1.35× CSS-pixel cap (was 1×); desktop stays 1.5×. This does not change the mobile shadow-map size. Optional `?pixels=1` restores the earlier cap, `?pixels=2` tries a sharper image; measurements from the fixed direct benchmark retain its previous cap.
+
 For repeatable cross-device measurements use the [automatic device benchmark](https://yaosio.github.io/SadiesSuite/apps/workshop/benchmark.html). It builds 43 houses / 490 rooms / 422 path segments / 84 garden objects in memory, runs 19 stages (render, pick, bend, edge/height topology, cutaway, road/garden, save/load, atlas, tiles) and downloads numerical JSON. No user save is opened, read or modified. Keep the tab visible. Optional `&bootstrap=1` tries one-pass cold capture instead of incremental baking; faster cache completion may come with a longer first frame. Use the same workload and version when comparing; the direct benchmark calls the production model/renderer, while `npm run benchmark:direct-navigation` drives real touch events through the full app.
 
 ## Verified evidence

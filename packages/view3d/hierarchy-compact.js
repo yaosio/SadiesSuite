@@ -45,12 +45,28 @@ ${pose}
  material.customProgramCacheKey=()=> 'hierarchy-compact-'+(fine?'fine':'proxy')+(depth?'-depth':'');
  return material
 }
+function dynamicInstanceAttribute(array,itemSize){
+ const attr=new T.InstancedBufferAttribute(array,itemSize).setUsage(T.DynamicDrawUsage);
+ // Three clears update ranges after bufferSubData, but not initial
+ // bufferData. Both uploads consume every queued edit.
+ attr.onUpload(()=>attr.clearUpdateRanges());return attr;
+}
 export function compactBatch(data,capacity){
  const g=new T.InstancedBufferGeometry();for(const [key,attr] of Object.entries(data.geo.attributes))g.setAttribute(key,attr);g.setIndex(data.geo.index);
- const offset=data.fine?null:new T.InstancedBufferAttribute(new Float32Array(capacity*3),3);
- if(offset){offset.setUsage(T.DynamicDrawUsage);g.setAttribute('hOffset',offset)}
- let pose=null,owner=null;if(data.fine){pose=new T.InstancedBufferAttribute(new Uint16Array(capacity),1);owner=new T.InstancedBufferAttribute(new Uint16Array(capacity),1);pose.setUsage(T.DynamicDrawUsage);owner.setUsage(T.DynamicDrawUsage);g.setAttribute('hPart',pose);g.setAttribute('hOwner',owner)}
+ const offset=data.fine?null:dynamicInstanceAttribute(new Float32Array(capacity*3),3);
+ if(offset)g.setAttribute('hOffset',offset);
+ let pose=null,owner=null;if(data.fine){pose=dynamicInstanceAttribute(new Uint16Array(capacity),1);owner=dynamicInstanceAttribute(new Uint16Array(capacity),1);g.setAttribute('hPart',pose);g.setAttribute('hOwner',owner)}
  const mesh=new T.Mesh(g,data.material);mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!data.glass;mesh.customDepthMaterial=data.depthMaterial;return {mesh,capacity,data,offset,pose,owner}
+}
+// Source buffers may also belong to a live color or shadow batch. When
+// replacing only a batch, dispose its instance data and VAO, not the source.
+export function disposeCompactBatch(batch,{preserveSource=false}={}){
+ const g=batch.mesh.geometry,source=batch.data.geo;
+ if(preserveSource){
+  for(const [key,attr] of Object.entries(source.attributes))if(g.getAttribute(key)===attr)g.deleteAttribute(key);
+  if(g.index===source.index)g.setIndex(null)
+ }
+ g.dispose();
 }
 // A span shares a list of local part IDs across every owner. No transient
 // JS object/array is allocated per fine instance on a camera change.

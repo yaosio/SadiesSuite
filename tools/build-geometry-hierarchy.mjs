@@ -17,7 +17,7 @@ let sources;
 if(room){const layouts=roomSpec.benchmarkLayouts??[{layout:roomSpec.layout}];sources=(await Promise.all(layouts.map(async q=>JSON.parse(await readFile(resolve(storyBase,q.layout),'utf8')).map(p=>q.offset?{...p,at:p.at.map((x,i)=>x+q.offset[i])}:p)))).flat();
  if(sources.length!==roomSpec.objects||new Set(sources.map(x=>x.path)).size!==roomSpec.types)throw Error('Review fixture counts differ from registry')
 }else sources=mixed?JSON.parse(await readFile(resolve(repo,'content/hero-assets/district.json'),'utf8')):[{path:'content/sculta-study/greenhouse.glb',at:[0,0,0]}];
-const meshes=[],nodes=[],opaque=[],glass=[],sharedMeshes=new Map(),sourceDigest=createHash('sha256'),v=new T.Vector3(),normal=new T.Vector3();
+const meshes=[],nodes=[],opaque=[],glass=[],sourceGroups=[],sharedMeshes=new Map(),sourceDigest=createHash('sha256'),v=new T.Vector3(),normal=new T.Vector3();
 function bbox(p){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.length;i++) {const k=i%3;lo[k]=Math.min(lo[k],p[i]);hi[k]=Math.max(hi[k],p[i])}return [...lo.map(v=>Math.floor(v*1e5)/1e5),...hi.map(v=>Math.ceil(v*1e5)/1e5)]}
 function union(ids){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of ids){const a=nodes[id].b;for(let k=0;k<3;k++){b[k]=Math.min(b[k],a[k]);b[k+3]=Math.max(b[k+3],a[k+3])}}return b}
 const center=b=>b.slice(0,3).map((x,k)=>(x+b[k+3])/2),diam=b=>Math.hypot(...b.slice(0,3).map((x,k)=>b[k+3]-x));
@@ -28,11 +28,12 @@ for(const sourceEntry of sources){
   if(!mixed){meshes.push(a);return meshes.length-1}
   const hash=createHash('sha256');for(const arr of [a.p,a.n,a.i])hash.update(Buffer.from(arr.buffer));hash.update(JSON.stringify(c));const key=hash.digest('hex');if(sharedMeshes.has(key))return sharedMeshes.get(key);const id=meshes.length;meshes.push(a);sharedMeshes.set(key,id);return id
  });
+ const group=[];sourceGroups.push(group);
  const placement=new T.Matrix4().makeRotationY(sourceEntry.yaw??0);placement.setPosition(...sourceEntry.at);
  for(const entry of g.nodes){const mesh=remap[entry.mesh],a=meshes[mesh],mat=new T.Matrix4().compose(new T.Vector3().fromArray(entry.translation??[0,0,0]),new T.Quaternion().fromArray(entry.rotation??[0,0,0,1]),new T.Vector3().fromArray(entry.scale??[1,1,1])),nm=new T.Matrix3(),p=new Float32Array(a.p.length),n=new Float32Array(a.n.length);
  if(mixed)mat.premultiply(placement);nm.getNormalMatrix(mat);
  for(let j=0;j<p.length;j+=3){v.fromArray(a.p,j).applyMatrix4(mat).toArray(p,j);normal.fromArray(a.n,j).applyMatrix3(nm).normalize().toArray(n,j)}
- const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,b,d:diam(b),mid:center(b),mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id)
+ const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,b,d:diam(b),mid:center(b),mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id);if(a.c[3]>=1)group.push(id)
  }
 }
 // Proxy packs by hierarchy depth. All packed coordinates are local to their
@@ -60,7 +61,29 @@ function build(ids,depth=0){const b=union(ids),id=hier.length;hier.push(null);co
  if(ids.length>24&&depth<(mixed?7:5)){const d=b.slice(0,3).map((x,k)=>b[k+3]-x),axis=d.indexOf(Math.max(...d)),sorted=[...ids].sort((i,j)=>nodes[i].mid[axis]-nodes[j].mid[axis]||i-j),m=sorted.length>>1;children=[build(sorted.slice(0,m),depth+1),build(sorted.slice(m),depth+1)]}else parts=ids;
  delete data.geometry.bounds;hier[id]={id,bounds:b,children,parts,fineMeshes:parts?[...new Set(parts.map(i=>nodes[i].mesh))].sort((a,b)=>a-b):null,...data};return id;
 }
-const root=build(opaque);
+const detailRoot=build(opaque);let root=detailRoot;
+// At map scales a whole district remains a single draw, but expensive
+// fine-root triangles are disproportionate to tiny objects. Simplify
+// each individual placed asset, never the disconnected district jointly,
+// so every toy survives as a recognizable colored silhouette.
+if(roomSpec?.farProxy){
+ const p=[],n=[],c=[],ii=[],individual=[];let maxError=0;
+ for(const ids of sourceGroups){
+  if(!ids.length)continue;
+  const b=union(ids),a=flattened(ids,0),target=diam(b)<.55?36:72;
+  const [indices,error]=S.simplifySloppy(a.i,a.p,3,null,Math.min(target,a.i.length),.55);
+  // Thin rugs and other nearly planar disconnected shapes can collapse
+  // completely under sparse vertex clustering. Retain a colored bound
+  // for such an object instead of silently making it disappear.
+  if(indices.length<12){const [x,y,z,X,Y,Z]=b,major=ids.map(i=>nodes[i]).sort((a,b)=>b.d-a.d)[0],g=new T.BoxGeometry(Math.max(.001,X-x),Math.max(.001,Y-y),Math.max(.001,Z-z)),a=g.attributes.position,nn=g.attributes.normal,off=p.length/3;for(let i=0;i<a.count;i++){p.push(a.getX(i)+(x+X)/2,a.getY(i)+(y+Y)/2,a.getZ(i)+(z+Z)/2);n.push(nn.getX(i),nn.getY(i),nn.getZ(i));c.push(...major.c.slice(0,3))}for(const i of g.index.array)ii.push(i+off);g.dispose();maxError=Math.max(maxError,diam(b)*.25);individual.push(12);continue}
+  maxError=Math.max(maxError,error*S.getScale(a.p,3));
+  const unique=new Map();for(const i of indices){let j=unique.get(i);if(j===undefined){j=p.length/3;unique.set(i,j);p.push(...a.p.subarray(i*3,i*3+3));n.push(...a.n.subarray(i*3,i*3+3));c.push(...a.c.subarray(i*3,i*3+3))}ii.push(j)}
+  individual.push(indices.length/3);
+ }
+ const b=hier[detailRoot].bounds;root=hier.length;const geometry=pack(0,p,n,c,ii,b);delete geometry.bounds;
+ hier.push({id:root,bounds:b,children:[detailRoot],parts:null,fineMeshes:null,geometry,triangles:ii.length/3,error:Math.ceil(Math.max(.78,maxError+diam(b)/65535)*1e6)/1e6,rawTriangles:hier[detailRoot].rawTriangles,objectTriangles:individual});
+ sourceDigest.update('far-object-proxy-v1');
+}
 // Same-color glass is order-independent under alpha blending when it has
 // identical tint. Keep alpha variants separate; batch far panes per asset.
 const glassByAlpha=new Map();for(const id of glass){const a=nodes[id];let ids=glassByAlpha.get(a.c[3]);if(!ids)glassByAlpha.set(a.c[3],ids=[]);ids.push(id)}
@@ -80,8 +103,8 @@ if(roomSpec?.exactLeaves){sourceDigest.update('exact-leaf-v1');leafExact={};for(
 const compressed=packs.map(p=>gzipSync(Buffer.concat(p.chunks),{level:9}));
 const sourceHash=sourceDigest.digest('hex');
 const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),bytes:p.bytes,packedBytes:compressed[i].length}))};
-if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;if(leafExact)meta.leafExact=leafExact;
+if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;if(root!==detailRoot)meta.detailRoot=detailRoot;if(leafExact)meta.leafExact=leafExact;
 await mkdir(base,{recursive:true});const check=process.argv.includes('--check');
 if(check){const old=JSON.parse(await readFile(resolve(base,prefix+'-hierarchy.json'),'utf8'));for(let i=0;i<old.packs.length;i++){const file=await readFile(resolve(base,old.packs[i].file.split('?')[0]));if(file.length!==old.packs[i].packedBytes||!gunzipSync(file).equals(Buffer.concat(packs[i].chunks)))throw Error('stale hierarchy pack '+i);old.packs[i].packedBytes=meta.packs[i].packedBytes}if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
 else{await writeFile(resolve(base,prefix+'-hierarchy.json'),JSON.stringify(meta)+'\n');for(let i=0;i<packs.length;i++)await writeFile(resolve(base,meta.packs[i].file.split('?')[0]),compressed[i])}
-console.log(JSON.stringify({parts:nodes.length,nodes:hier.length,full:meta.sourceTriangles,root:hier[0].triangles,rootError:hier[0].error,levels:meta.packs,depthCounts:packs.map((_,i)=>hier.filter(n=>n.geometry.pack===i).length),allProxyTris:hier.reduce((s,n)=>s+n.triangles,0)}));
+console.log(JSON.stringify({parts:nodes.length,nodes:hier.length,full:meta.sourceTriangles,root:hier[root].triangles,rootError:hier[root].error,levels:meta.packs,depthCounts:packs.map((_,i)=>hier.filter(n=>n.geometry.pack===i).length),allProxyTris:hier.reduce((s,n)=>s+n.triangles,0)}));
