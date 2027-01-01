@@ -1,13 +1,13 @@
 {
   "bones": 28,
-  "vertices": 9289,
-  "triangles": 17788,
+  "vertices": 9042,
+  "triangles": 16042,
   "material_draws": 1,
   "coatTextureSize": 512,
   "motionReference": "Rahmati 2025 measured averaged sagittal forelimb",
-  "strideM": 0.8097938702993669,
-  "speedMps": 0.8997709669992965,
-  "periodSeconds": 0.9,
+  "strideM": 0.6721289123484745,
+  "speedMps": 0.6110262839531586,
+  "periodSeconds": 1.1,
   "idleSeconds": 3,
   "stanceFraction": 0.6368161722442759,
   "contactOrder": [

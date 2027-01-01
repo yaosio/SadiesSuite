@@ -10,7 +10,7 @@ import json,math
 from pathlib import Path
 from math import sin,cos,pi
 reference=json.loads((Path(__file__).parent/'references/forelimb-cycle.json').read_text())
-scale=1.85;period=.90;duty=reference['measuredDuty'];swing=1-duty;stride=reference['measuredStride']*scale;speed=stride/period
+scale=1.85;period=1.10;duty=reference['measuredDuty'];swing=1-duty;stride=reference['measuredStride']*scale*.83;speed=stride/period
 lengths={k:v*scale for k,v in reference['lengths'].items()}
 samples=reference['samples'][:-1];N=len(samples)
 phases={'BR':0.,'FR':.205,'BL':.5,'FL':.705}
@@ -31,13 +31,20 @@ def raw(t):
 xOrigin=.285-scale*sum(raw(i/N)[0][0] for i in range(N))/N
 floorToe=.026
 frontX=xOrigin+scale*raw(swing)[-1][0]
-rearX=frontX-(1-phases['FR'])*stride-.012
+rearX=frontX-(1-phases['FR'])*stride
+# Farrell et al. (2015), doi:10.1152/jn.00510.2014: 2.67cm/2.42cm
+# normal fore/hind stance widths. Scaled stylized width, same print track.
+track= .027
 def contact_phase(u,tag):return (u-phases[tag])%1
 def toe_curve(p,front=True):
     """Measured low-lifting swing arc and exact in-place ground velocity."""
     start=frontX if front else rearX
     if p<duty:return start-stride*p,floorToe,True
     s=(p-duty)/swing;t=s*swing
+    if not front:
+        # Fifth-order cyclic displacement: no sudden speed jump at lift/landing.
+        ease=s*s*s*(10+s*(-15+6*s))
+        return start-stride*p+stride*ease,floorToe+.068*sin(pi*s)**2,False
     toe=raw(t)[-1];a=raw(0)[-1];b=raw(swing)[-1]
     # Smooth endpoint correction maps the measured swing to the new
     # footfall interval; measured height is relative to its endpoints.
@@ -49,17 +56,20 @@ def fore_points(p,side):
     dx=tx-(xOrigin+scale*r[-1][0]);dz=tz-(scale*r[-1][1]+floorToe)
     # The measured motion is sagittal, tiny lateral shift during swing.
     widen=0 if p<duty else .008*sin(pi*(p-duty)/swing)**2
-    out=[(xOrigin+scale*x+dx,side*(.102+widen*i/5),scale*z+floorToe+dz) for i,(x,z) in enumerate(r)]
+    out=[(xOrigin+scale*x+dx,side*(.102-(.102-track)*(i/5)**1.3+widen*(i/5)**2),scale*z+floorToe+dz) for i,(x,z) in enumerate(r)]
     return out
 def toe_angle(p):return curve((swing+p)%1)[6]
-def neutral_front(side):return fore_points(duty*.51,side)
+def neutral_front(side):
+    # Author separated bind feet; animation later narrows their track.
+    return [(x,y+side*.042*(i/5)**1.3,z) for i,(x,y,z) in enumerate(fore_points(duty*.51,side))]
 
 def hind_points(p,side,hip=None):
     """Constrained digitigrade hind-leg solve, using measured segment lengths."""
-    if hip is None:hip=(-.35,.106*side,.427)
-    tx,tz,_=toe_curve(p,False);toe=(tx,side*.106,tz)
-    a=toe_angle(p);digits=lengths['HindDigitsLength'];tarsal=lengths['TarsalsLength'];femur=lengths['ThighLength'];tibia=lengths['ShankLength']
-    kn=(tx-digits*cos(a),toe[1],tz-digits*sin(a))
+    if hip is None:hip=(-.32,.106*side,.407)
+    tx,tz,_=toe_curve(p,False);toe=(tx,side*track,tz)
+    a=math.radians(-10-22*(.5-.5*cos(pi*(p/duty)))) if p<duty else math.radians(-32-20*sin(pi*((p-duty)/swing))**2+22*(.5-.5*cos(pi*((p-duty)/swing))));digits=lengths['HindDigitsLength'];tarsal=lengths['TarsalsLength'];femur=lengths['ThighLength'];tibia=lengths['ShankLength']
+    digit_planar=math.sqrt(digits*digits-.008**2);kn=(tx-digit_planar*cos(a),side*(track+.008),tz-digit_planar*sin(a))
+    ankle_y=side*(track+.035);tarsal_planar=math.sqrt(tarsal*tarsal-(ankle_y-kn[1])**2)
     # Hock flexes on swing, extends through weight support. Choose the
     # closest physically reachable ankle angle in its normal bending plane.
     if p<duty:
@@ -68,15 +78,17 @@ def hind_points(p,side,hip=None):
         s=(p-duty)/swing;preferred=math.radians(-50-40*sin(pi*s)**2-23*s)
     vx=kn[0]-hip[0];vz=kn[2]-hip[2];d=math.hypot(vx,vz);theta=math.atan2(vz,vx)
     maxReach=femur+tibia-.0015
-    bound=(d*d+tarsal*tarsal-maxReach*maxReach)/(2*d*tarsal)
+    planar_reach_sq=maxReach*maxReach-(ankle_y-hip[1])**2
+    bound=(d*d+tarsal_planar*tarsal_planar-planar_reach_sq)/(2*d*tarsal_planar)
     # Exact constrained reach; if an extreme exceeds anatomical length,
     # report the residual (never silently let a paw teleport).
     lim=math.acos(max(-1,min(1,bound)));diff=math.atan2(sin(preferred-theta),cos(preferred-theta))
     q=theta+max(-lim,min(lim,diff))
-    ankle=(kn[0]-tarsal*cos(q),toe[1],kn[2]-tarsal*sin(q))
-    x=ankle[0]-hip[0];z=ankle[2]-hip[2];dist=math.hypot(x,z);clamped=min(maxReach,max(abs(femur-tibia)+.001,dist));u=(x/dist,z/dist)
+    ankle=(kn[0]-tarsal_planar*cos(q),ankle_y,kn[2]-tarsal_planar*sin(q))
+    delta=[ankle[i]-hip[i] for i in range(3)];dist=math.sqrt(sum(v*v for v in delta));clamped=min(maxReach,max(abs(femur-tibia)+.001,dist));u=[v/dist for v in delta]
     near=(femur*femur-tibia*tibia+clamped*clamped)/(2*clamped);h=math.sqrt(max(0,femur*femur-near*near))
     # The fore-facing bend of the stifle gives the feline Z-shaped hind leg.
-    k=(hip[0]+u[0]*near-u[1]*h, (hip[1]+ankle[1])*.5,hip[2]+u[1]*near+u[0]*h)
+    bend=[(1 if i==0 else 0)-u[0]*u[i] for i in range(3)];bn=math.sqrt(sum(v*v for v in bend));bend=[v/bn for v in bend]
+    k=tuple(hip[i]+u[i]*near+bend[i]*h for i in range(3))
     return [hip,k,ankle,kn,toe],abs(clamped-dist)
-def neutral_hind(side):return hind_points(duty*.49,side)[0]
+def neutral_hind(side):return [(x,y+side*.042*(i/4)**1.3,z) for i,(x,y,z) in enumerate(hind_points(duty*.49,side)[0])]

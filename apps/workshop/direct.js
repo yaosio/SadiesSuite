@@ -1,9 +1,9 @@
-import {directPixelRatioCap} from './render-quality.js?v=0.17.18';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.18';
-import {touchAction} from './touch-action.js?v=0.17.18';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.18';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.18';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.18';
+import {directPixelRatioCap} from './render-quality.js?v=0.17.19';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.19';
+import {touchAction} from './touch-action.js?v=0.17.19';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.19';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.19';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.19';
 const params=new URLSearchParams(location.search),natureMode=location.pathname.endsWith('/nature-town.html'),natureContext=natureMode?createNatureContext():null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',storybookShowcase=natureMode&&exampleName==='storybook-cottages',natureShowcase=natureMode&&['nature-walk','nature-race','storybook-cottages'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),storage=natureMode?(natureShowcase?(storybookShowcase?'sadies-direct-storybook-cottages-v3':raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 // The game canvas occupies a stable viewport. A resize/fullscreen/scroll
@@ -181,18 +181,20 @@ function terminalRoofEdge(hit){
  const values=axis?z:x,lo=Math.min(...values),hi=Math.max(...values),sign=c[axis]===lo?-1:c[axis]===hi?1:0;
  return sign&&!jointOpenings(p,...c)?.[axis*2+':'+sign]?{axis,sign,cell:c}:null
 }
-function quickShapeIntent(e){
+function quickShapeIntent(e,held=false){
  const base=shapeBaseGrip,edge=shapeRoofEdge,dx=e.clientX-tapStart.x,dy=e.clientY-tapStart.y;
  // A clear vertical roof gesture keeps its existing height operation.
  // A clear normal wall pull grows/retracts; a transverse or ambiguous
  // pull bends. Determine this once after the finger clears the dead
  // zone, and never switch modes on later movement.
- if(base==='roof'&&Math.abs(dy)>Math.abs(dx)*2)return 'height';
- if(!edge)return base==='roof'?'move':base;
+ if(!held&&base==='roof'&&Math.abs(dy)>Math.abs(dx)*2)return 'height';
+ if(!edge)return held?'clay':base==='roof'?'move':base;
  const house=editor.snapshot().places.find(p=>p.id===shapeSelected),point=world(e);if(!house||!point||!shapeWarmPoint)return 'clay';
  const local=shapeWarmLocal??directLocal(house,shapeWarmPoint),ahead=[...local];ahead[edge.axis]+=.2*edge.sign;
  const a=directWorld(house,...local),b=directWorld(house,...ahead),nx=b[0]-a[0],nz=b[1]-a[1],mx=point[0]-shapeWarmPoint[0],mz=point[1]-shapeWarmPoint[1];
  const alignment=Math.abs(nx*mx+nz*mz)/(Math.hypot(nx,nz)*Math.hypot(mx,mz)||1);
+ // A hold is a hint, not a veto: a clearly normal pull must still grow.
+ if(held)return alignment>.90?'edge':'clay';
  return alignment>.82?'edge':'clay'
 }
 function doorGripHit(hit,e){
@@ -245,7 +247,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(brush==='shape'){
   if(!hit?.place||hit.place.kind!=='house'){gesture='navigate';shapeSelected=null;schedule();return}
   shapeSelected=hit.place.id;if(inspectionEnabled)focusHint=hit.cell?roomCenter(hit.place,...hit.cell):hit.point;dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
-  const isDoor=!mapPick&&doorGripHit(hit,e),edge=isDoor?null:shapeEdge(hit)??terminalRoofEdge(hit),mode=isDoor?'door':!mapPick&&hit.roof?'roof':edge?'edge':'move';shapeGrip=shapeBaseGrip=mode;shapeIntentSource=null;shapeCanHold=!mapPick&&!isDoor;shapeWarmPoint=hit.point;shapeWarmLocal=hit.local??null;shapeRoofEdge=edge;if(isDoor){const door=directDoor(hit.place);dragOffset=[door.step[0]-p[0],door.step[1]-p[1]]}
+  const isDoor=!mapPick&&doorGripHit(hit,e),edge=isDoor?null:terminalRoofEdge(hit)??shapeEdge(hit),mode=isDoor?'door':!mapPick&&hit.roof?'roof':edge?'edge':'move';shapeGrip=shapeBaseGrip=mode;shapeIntentSource=null;shapeCanHold=!mapPick&&!isDoor;shapeWarmPoint=hit.point;shapeWarmLocal=hit.local??null;shapeRoofEdge=edge;if(isDoor){const door=directDoor(hit.place);dragOffset=[door.step[0]-p[0],door.step[1]-p[1]]}
   if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:'grow',edge,cell:hit.cell,localGrip:hit.local})){prior=editor.snapshot();gesture='build';shapeGestureSeq++;shapeTrace={received:0,native:0,coalesced:0,applied:0,finalSamples:0,retries:0,blocked:0,partial:0,maxAge:0,lastAge:0,maxNativeAge:0,status:'tracking',distance:0,progress:0};if(diagnostic)shapePerf={last:prior,first:null,firstReconcile:null,peak:0,peakReconcile:0,changed:0,lastRooms:countedRooms,topologyPeak:0,topologyReconcile:0};if(shapeCanHold){shapeHoldTimer=setTimeout(()=>{if(gesture==='build'&&brush==='shape'&&pointers.size===1&&!dragged){shapeGrip='clay';shapePulseStart=performance.now();schedule()}},235)}schedule()}return
  }
 
@@ -261,7 +263,7 @@ function onMove(e){
  if(gesture==='inspect-pan'){const dx=e.clientX-old.x,dy=e.clientY-old.y;if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5)return;zoomRoom=null;pan(dragged?dx:e.clientX-tapStart.x,dragged?dy:e.clientY-tapStart.y,true);dragged=true;return}
  if(gesture!=='build')return;
  if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5)return;
- if(!dragged&&brush==='shape'&&shapeCanHold&&tapStart){const held=e.timeStamp-tapStart.time>=235;const mode=held?'clay':quickShapeIntent(e);shapeIntentSource=held?'hold':'motion';if(mode==='clay'&&shapeGrip!=='clay')shapePulseStart=performance.now();else if(mode!=='clay')shapePulseStart=-Infinity;shapeGrip=mode}
+ if(!dragged&&brush==='shape'&&shapeCanHold&&tapStart){const held=e.timeStamp-tapStart.time>=235;const mode=quickShapeIntent(e,held);shapeIntentSource=held&&mode==='clay'?'hold':'motion';if(mode==='clay'&&shapeGrip!=='clay')shapePulseStart=performance.now();else if(mode!=='clay')shapePulseStart=-Infinity;shapeGrip=mode}
  dragged=true;clearShapeHold();adapter.cancelShapeWarmup();
  if(brush==='shape'){queueShape(shapeSample(e));return}
  const started=performance.now(),before=editor.snapshot(),events=e.getCoalescedEvents?.()??[],samples=events.length?events:[e];

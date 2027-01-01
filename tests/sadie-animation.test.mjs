@@ -42,3 +42,29 @@ test('relaxed idle moves body and tail while all four actual soles remain plante
  let change=0;for(let i=0;i<position.length;i++){const p=deformed(i,a),q=deformed(i,z),r=deformed(i,m);assert.ok(q.distanceTo(p)<.0001);change=Math.max(change,p.distanceTo(r));if(position[i][1]<.035&&joints[i].some((j,k)=>g.nodes[skin.joints[j]].name.startsWith('paw_')&&weights[i][k]>.98))assert.ok(r.distanceTo(p)<.002)}
  assert.ok(change>.01,'idle tail/body motion');
 });
+
+test('walking paw prints directly register on a narrow track, with continuous hind swing and responsive body and tail',()=>{
+ const joint=(name,t)=>{const j=skin.joints.findIndex(i=>g.nodes[i].name===name);assert.ok(j>=0);return new T.Vector3().setFromMatrixPosition(inverse[j].clone().invert()).applyMatrix4(matrices(t)[j])};
+ const per=meta.periodSeconds,stride=meta.speedMps*per;
+ for(const [side,phase] of [['R',0],['L',.5]]){
+  const h=joint('paw_B'+side,phase*per),f=joint('paw_F'+side,(phase+.205)*per);
+  const prevFrontX=f.x+stride*(.205-1);
+  assert.ok(Math.abs(h.x-prevFrontX)<.009,side+' direct-register error '+Math.abs(h.x-prevFrontX));
+  assert.ok(Math.abs(h.z-f.z)<.009,side+' lateral footprint mismatch');
+ }
+ const lf=joint('paw_FL',.705*per),rf=joint('paw_FR',.205*per),track=Math.abs(lf.z-rf.z);
+ assert.ok(track>.035&&track<.075,'walking stance width '+track);
+ let maxHindStep=0,maxHindJerk=0,tailMin=Infinity,tailMax=-Infinity,pelvisMin=Infinity,pelvisMax=-Infinity;
+ for(let i=0;i<times.length;i++){
+  const t=times[i],tail=joint('tail_5',t),hips=joint('pelvis',t);tailMin=Math.min(tailMin,tail.z);tailMax=Math.max(tailMax,tail.z);pelvisMin=Math.min(pelvisMin,hips.z);pelvisMax=Math.max(pelvisMax,hips.z);
+  if(i>0)for(const side of ['L','R']){
+   const a=joint('paw_B'+side,times[i-1]),b=joint('paw_B'+side,t);maxHindStep=Math.max(maxHindStep,a.distanceTo(b));
+   if(i>1){const c=joint('paw_B'+side,times[i-2]);maxHindJerk=Math.max(maxHindJerk,b.clone().sub(a).sub(a.clone().sub(c)).length())}
+  }
+ }
+ console.log('Sadie direct-register, motion:',{track,tailExcursion:tailMax-tailMin,pelvisExcursion:pelvisMax-pelvisMin,maxHindStep,maxHindJerk});
+ assert.ok(maxHindStep<.065,'hind paw teleports '+maxHindStep);
+ assert.ok(maxHindJerk<.025,'hind paw velocity discontinuity '+maxHindJerk);
+ assert.ok(tailMax-tailMin>.16,'tail does not visibly swing');
+ assert.ok(pelvisMax-pelvisMin>.035,'pelvis does not shift weight');
+});

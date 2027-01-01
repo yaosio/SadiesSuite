@@ -55,12 +55,12 @@ def body_loft(levels,name):
         for i in range(N):fs.append((r*N+i,r*N+(i+1)%N,(r+1)*N+(i+1)%N,(r+1)*N+i))
     fs.extend([tuple(reversed(range(N))),tuple((len(rows)-1)*N+i for i in range(N))])
     mesh=bpy.data.meshes.new(name);mesh.from_pydata(vs,[],fs);mesh.update();o=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(o);objects.append(o)
-body_loft([(-.53,.42,.012,.02),(-.47,.42,.095,.105),(-.37,.422,.164,.16),(-.23,.405,.176,.162),(-.07,.398,.181,.166),(.10,.412,.172,.158),(.25,.431,.152,.157),(.36,.46,.112,.124),(.445,.515,.082,.079),(.49,.53,.022,.025)],'long_sculpted_torso')
+body_loft([(-.53,.42,.012,.02),(-.47,.42,.095,.105),(-.37,.414,.193,.189),(-.23,.397,.208,.199),(-.07,.395,.211,.208),(.10,.404,.204,.202),(.25,.431,.182,.193),(.36,.46,.145,.158),(.445,.515,.102,.104),(.49,.53,.022,.025)],'long_sculpted_torso')
 # Named anatomical joints follow published mean forelimb kinematics and
 # measured segment proportions. The scapulas articulate independently.
 bones={}
 def bone(name,parent,a,b):bones[name]={'parent':parent,'head':a,'tail':b}
-bone('pelvis',None,(-.35,0,.427),(-.14,0,.416))
+bone('pelvis',None,(-.32,0,.407),(-.14,0,.416))
 bone('spine','pelvis',(-.14,0,.416),(.06,0,.420))
 bone('chest','spine',(.06,0,.420),(.27,0,.45))
 bone('neck','chest',(.27,0,.45),(.43,0,.53))
@@ -70,19 +70,19 @@ for tag,side in [('L',1),('R',-1)]:
     # oriented toe→knuckle so that the distal contact is its pivot.
     a,b,c,d,e,f=fm.neutral_front(side)
     bone('scapula_F'+tag,'chest',a,b);bone('thigh_F'+tag,'scapula_F'+tag,b,c);bone('shin_F'+tag,'thigh_F'+tag,c,d);bone('carpal_F'+tag,'shin_F'+tag,d,e);bone('paw_F'+tag,'carpal_F'+tag,f,e)
-    soft_tube([a,b,c,d,e,f],[.064,.057,.044,.032,.032,.020],'foreleg',sub=6)
+    soft_tube([a,b,c,d,e,f],[.077,.067,.054,.035,.034,.019],'foreleg',sub=6)
     # sculpt paw as a single rounded wedge, not a sphere attached to a tube.
-    segment(e,f,.041,.029,'front_toes',.014)
+    segment(e,f,.038,.030,'front_toes',.018)
     a,b,c,d,e=fm.neutral_hind(side)
     bone('thigh_B'+tag,'pelvis',a,b);bone('shin_B'+tag,'thigh_B'+tag,b,c);bone('hock_B'+tag,'shin_B'+tag,c,d);bone('paw_B'+tag,'hock_B'+tag,e,d)
-    soft_tube([a,b,c,d,e],[.075,.056,.040,.034,.020],'hindleg',sub=6);segment(d,e,.042,.029,'hind_toes',.014)
+    soft_tube([a,b,c,d,e],[.089,.071,.049,.034,.019],'hindleg',sub=6);segment(d,e,.039,.030,'hind_toes',.018)
 # A lifted, curved, tapered tail with rounded continuous end.
-tail=[(-.46,0,.49),(-.60,0,.55),(-.74,.018,.66),(-.79,.048,.80),(-.76,.078,.92),(-.68,.108,.99)]
-r=[.055,.052,.047,.040,.029,.015]
+tail=[(-.46,0,.49),(-.60,0,.51),(-.77,.018,.58),(-.87,.048,.69),(-.90,.078,.81),(-.86,.108,.91)]
+r=[.072,.070,.064,.053,.039,.023]
 for i in range(len(tail)-1):
     bone('tail_'+str(i+1),'pelvis' if i==0 else 'tail_'+str(i),tail[i],tail[i+1])
-soft_tube(tail+[(-.665,.116,.993)],r+[.004],'tail',sub=6)
-blob(tail[-1],(.016,.016,.016),'tail_tip')
+soft_tube(tail+[(-.851,.116,.918)],r+[.004],'tail',sub=6)
+blob(tail[-1],(.024,.024,.026),'tail_tip')
 # Voxel merge all overlapping soft masses into one continuous skin.
 bpy.ops.object.select_all(action='DESELECT')
 for o in objects:o.select_set(True)
@@ -90,9 +90,9 @@ bpy.context.view_layer.objects.active=objects[0];bpy.ops.object.join()
 o=bpy.context.object;o.name='Sadie_body'
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 o.data.remesh_voxel_size=.0105;bpy.ops.object.voxel_remesh()
-mod=o.modifiers.new('Smooth soft silhouette','SMOOTH');mod.factor=.68;mod.iterations=7;bpy.ops.object.modifier_apply(modifier=mod.name)
+mod=o.modifiers.new('Smooth soft silhouette','SMOOTH');mod.factor=.68;mod.iterations=9;bpy.ops.object.modifier_apply(modifier=mod.name)
 # Decimation preserves a good organic silhouette with a modest game budget.
-mod=o.modifiers.new('Portable body','DECIMATE');mod.ratio=min(1,9800/max(1,len(o.data.polygons)*2));bpy.ops.object.modifier_apply(modifier=mod.name)
+mod=o.modifiers.new('Portable body','DECIMATE');mod.ratio=min(1,13500/max(1,len(o.data.polygons)*2));bpy.ops.object.modifier_apply(modifier=mod.name)
 for p in o.data.polygons:p.use_smooth=True
 mat=bpy.data.materials.new('fur-white');mat.diffuse_color=(.94,.91,.84,1);o.data.materials.append(mat)
 out=Path(sys.argv[sys.argv.index('--')+1]);out.parent.mkdir(parents=True,exist_ok=True)
