@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "id": "garden-stone-wall",
+  "foot": [
+    2.080002,
+    0.580002
+  ],
+  "height": 0.880002,
+  "parts": [
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.539,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.725,
+        0.12,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.679,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.105,
+        0.12,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.749,
+        0.24,
+        0.48
+      ],
+      "position": [
+        0.62,
+        0.12,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.349,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.82,
+        0.36,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.809,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.23,
+        0.36,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.809,
+        0.24,
+        0.48
+      ],
+      "position": [
+        0.59,
+        0.36,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.539,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.725,
+        0.6,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.679,
+        0.24,
+        0.48
+      ],
+      "position": [
+        -0.105,
+        0.6,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stone",
+      "shape": "block",
+      "size": [
+        0.749,
+        0.24,
+        0.48
+      ],
+      "position": [
+        0.62,
+        0.6,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "coping",
+      "shape": "slab",
+      "size": [
+        2.08,
+        0.16,
+        0.58
+      ],
+      "position": [
+        0,
+        0.8,
+        0
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#a49a83",
+    "sage": "#7a9870",
+    "hue": "#bcb5a2",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#88a7c5",
+    "light": "#d8cdb4",
+    "glaze": "#e1d7c4",
+    "textile": "#aa84b5"
+  }
+}

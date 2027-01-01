@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "id": "lavender-bunch",
+  "foot": [
+    1.070002,
+    1.430002
+  ],
+  "height": 1.580002,
+  "parts": [
+    {
+      "name": "stalk",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.92,
+        0.125
+      ],
+      "position": [
+        -0.35,
+        0.46,
+        -0.24
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.27,
+        0.16,
+        0.27
+      ],
+      "position": [
+        -0.35,
+        1.0,
+        -0.24
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.246,
+        0.16,
+        0.246
+      ],
+      "position": [
+        -0.35,
+        1.16,
+        -0.24
+      ],
+      "finish": "textile"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.222,
+        0.16,
+        0.222
+      ],
+      "position": [
+        -0.35,
+        1.32,
+        -0.24
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        -0.35,
+        0.07,
+        -0.455
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        -0.35,
+        0.07,
+        -0.025
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stalk",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        1.1,
+        0.125
+      ],
+      "position": [
+        0.1,
+        0.55,
+        -0.34
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.27,
+        0.16,
+        0.27
+      ],
+      "position": [
+        0.1,
+        1.18,
+        -0.34
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.246,
+        0.16,
+        0.246
+      ],
+      "position": [
+        0.1,
+        1.34,
+        -0.34
+      ],
+      "finish": "textile"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.222,
+        0.16,
+        0.222
+      ],
+      "position": [
+        0.1,
+        1.5,
+        -0.34
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0.1,
+        0.07,
+        -0.555
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0.1,
+        0.07,
+        -0.125
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stalk",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.78,
+        0.125
+      ],
+      "position": [
+        0.4,
+        0.39,
+        0.16
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.27,
+        0.16,
+        0.27
+      ],
+      "position": [
+        0.4,
+        0.86,
+        0.16
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.246,
+        0.16,
+        0.246
+      ],
+      "position": [
+        0.4,
+        1.02,
+        0.16
+      ],
+      "finish": "textile"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.222,
+        0.16,
+        0.222
+      ],
+      "position": [
+        0.4,
+        1.18,
+        0.16
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0.4,
+        0.07,
+        -0.055
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0.4,
+        0.07,
+        0.375
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stalk",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.68,
+        0.125
+      ],
+      "position": [
+        -0.22,
+        0.34,
+        0.35
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.27,
+        0.16,
+        0.27
+      ],
+      "position": [
+        -0.22,
+        0.76,
+        0.35
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.246,
+        0.16,
+        0.246
+      ],
+      "position": [
+        -0.22,
+        0.92,
+        0.35
+      ],
+      "finish": "textile"
+    },
+    {
+      "name": "flower-whorl",
+      "shape": "dome",
+      "size": [
+        0.222,
+        0.16,
+        0.222
+      ],
+      "position": [
+        -0.22,
+        1.08,
+        0.35
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.16,
+        0.125,
+        0.3
+      ],
+      "position": [
+        -0.22,
+        0.07,
+        0.565
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#668b56",
+    "hue": "#99af8c",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#7f75b4",
+    "light": "#f3e5cb",
+    "glaze": "#eed7b6",
+    "textile": "#a883c0"
+  }
+}

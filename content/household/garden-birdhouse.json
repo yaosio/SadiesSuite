@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "id": "garden-birdhouse",
+  "foot": [
+    0.880002,
+    1.040002
+  ],
+  "height": 2.680002,
+  "parts": [
+    {
+      "name": "foot",
+      "shape": "cylinder",
+      "size": [
+        0.52,
+        0.16,
+        0.52
+      ],
+      "position": [
+        0,
+        0.08,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "post",
+      "shape": "cylinder",
+      "size": [
+        0.17,
+        1.55,
+        0.17
+      ],
+      "position": [
+        0,
+        0.935,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "nest-box",
+      "shape": "block",
+      "size": [
+        0.65,
+        0.59,
+        0.58
+      ],
+      "position": [
+        0,
+        2.005,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "roof",
+      "shape": "pyramid",
+      "size": [
+        0.88,
+        0.38,
+        0.82
+      ],
+      "position": [
+        0,
+        2.49,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "perch",
+      "shape": "block",
+      "size": [
+        0.34,
+        0.125,
+        0.23
+      ],
+      "position": [
+        0,
+        1.88,
+        0.405
+      ],
+      "finish": "wood"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 2,
+      "face": 5,
+      "color": "#755744",
+      "width": 175,
+      "points": [
+        [
+          496,
+          440
+        ],
+        [
+          528,
+          440
+        ]
+      ]
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "color": "#3c433b",
+      "width": 135,
+      "points": [
+        [
+          496,
+          440
+        ],
+        [
+          528,
+          440
+        ]
+      ]
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "color": "#c9b590",
+      "width": 15,
+      "points": [
+        [
+          245,
+          150
+        ],
+        [
+          245,
+          850
+        ]
+      ]
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "color": "#c9b590",
+      "width": 15,
+      "points": [
+        [
+          775,
+          150
+        ],
+        [
+          775,
+          850
+        ]
+      ]
+    }
+  ],
+  "spots": {},
+  "tints": {
+    "wood": "#ab7850",
+    "sage": "#709377",
+    "hue": "#84a2a0",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#88a7c5",
+    "light": "#f6dfb7",
+    "glaze": "#eed7b6",
+    "textile": "#aa84b5"
+  }
+}

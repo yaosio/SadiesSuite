@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "id": "clipped-hedge",
+  "foot": [
+    2.000002,
+    0.620002
+  ],
+  "height": 0.970002,
+  "parts": [
+    {
+      "name": "dense-leaves",
+      "shape": "block",
+      "size": [
+        2.0,
+        0.7,
+        0.62
+      ],
+      "position": [
+        0,
+        0.35,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "new-growth",
+      "shape": "dome",
+      "size": [
+        0.49,
+        0.27,
+        0.62
+      ],
+      "position": [
+        -0.75,
+        0.835,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "new-growth",
+      "shape": "dome",
+      "size": [
+        0.49,
+        0.27,
+        0.62
+      ],
+      "position": [
+        -0.25,
+        0.835,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "new-growth",
+      "shape": "dome",
+      "size": [
+        0.49,
+        0.27,
+        0.62
+      ],
+      "position": [
+        0.25,
+        0.835,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "new-growth",
+      "shape": "dome",
+      "size": [
+        0.49,
+        0.27,
+        0.62
+      ],
+      "position": [
+        0.75,
+        0.835,
+        0
+      ],
+      "finish": "sage"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#567e51",
+    "hue": "#83a56b",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#88a7c5",
+    "light": "#f3e5cb",
+    "glaze": "#eed7b6",
+    "textile": "#aa84b5"
+  }
+}

@@ -138,6 +138,9 @@
     ],
     "apps/workshop/nature-town.html": [
       "apps/workshop/direct.js"
+    ],
+    "apps/workshop/garden-art.html": [
+      "apps/workshop/garden-art.js"
     ]
   },
   "vendor": {

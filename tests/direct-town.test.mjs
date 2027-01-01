@@ -120,3 +120,11 @@ test('ordinary full replays validate the entire world but share unchanged certif
  const h=before.places[0];editor.begin('shape',h.anchor,{houseId:h.id,shapeMode:'move'});editor.extend([h.anchor[0]+1,h.anchor[1]+1]);const after=editor.end();assert.notEqual(after.places[0],h);for(let i=1;i<before.places.length;i++)assert.equal(after.places[i],before.places[i]);assert.deepEqual(loadDirectPlan(after),after);
  const malformed={...after,places:[{...h,anchor:after.places[1].anchor},...after.places.slice(1)]};assert.throws(()=>loadDirectPlan(malformed));assert.deepEqual(editor.replace(before),before)
 });
+
+test('individually certified immutable rooms cannot bypass world collisions when combined',()=>{
+ const h=(id,anchor)=>({id,kind:'house',anchor,yaw:0,style:'villa',color:'cream',variant:1,cells:[[0,0],[1,0]],upper:[[0,0,1]]});
+ const a=loadDirectPlan({...emptyDirectPlan(4),nextPlace:1,places:[h('p0',[0,0])]}),b=loadDirectPlan({...emptyDirectPlan(4),nextPlace:2,places:[h('p1',[0,0])]});
+ assert.throws(()=>loadDirectPlan({...a,nextPlace:2,places:[...a.places,...b.places]}),/Invalid or overlapping town house/);
+ const c=loadDirectPlan({...emptyDirectPlan(4),nextPlace:2,places:[h('p1',[20,0])]});
+ const joined=loadDirectPlan({...a,nextPlace:2,places:[...a.places,...c.places]});assert.equal(joined.places[0],a.places[0]);assert.equal(joined.places[1],c.places[0])
+});

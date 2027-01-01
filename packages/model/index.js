@@ -1,17 +1,17 @@
-import {createRecipeBudget} from './direct-recipe-budget.js?v=0.17.5';
-import {createWeightedCache} from './derived-cache.js?v=0.17.5';
-export {createWeightedCache} from './derived-cache.js?v=0.17.5';
-export {packDirectSave,unpackDirectSave} from './direct-save.js?v=0.17.5';
-import {potentialNeighbors,curvedCandidates} from './join-neighbors.js?v=0.10.4';
-import {SHAPE_HULLS} from './shape-hulls.js?v=0.17.5';
-import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.10.4';
-import {contactPlane,collar} from './curved-join.js?v=0.10.4';
-import {aabbGridSeparated,visitGridPairs} from './aabb-certificate.js?v=0.17.5';
-import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.17.5';
-import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.17.5';
-import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.17.5';
-import {townRecipe,createTownRecipeCache,MAX_TOWN_CELLS} from './toy-town.js?v=0.17.5';
-export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.17.5';
+import {createRecipeBudget} from './direct-recipe-budget.js?v=0.17.6';
+import {createWeightedCache} from './derived-cache.js?v=0.17.6';
+export {createWeightedCache} from './derived-cache.js?v=0.17.6';
+export {packDirectSave,unpackDirectSave} from './direct-save.js?v=0.17.6';
+import {potentialNeighbors,curvedCandidates} from './join-neighbors.js?v=0.17.6';
+import {SHAPE_HULLS} from './shape-hulls.js?v=0.17.6';
+import {hull2,intersect2,dynamicJoinHull} from './partial-join.js?v=0.17.6';
+import {contactPlane,collar} from './curved-join.js?v=0.17.6';
+import {aabbGridSeparated,visitGridPairs} from './aabb-certificate.js?v=0.17.6';
+import {convexSolidOverlap,CONTACT_EPS,verticalOverlapInterval,separatingContactHint} from './solid-overlap.js?v=0.17.6';
+import {planZone,zoneAtPoint,pruneUnsupportedZones} from './toy-zones.js?v=0.17.6';
+import {planInteriorAccent as planAccent,removeUnsupportedFloorAccents} from './toy-interior.js?v=0.17.6';
+import {townRecipe,createTownRecipeCache,MAX_TOWN_CELLS} from './toy-town.js?v=0.17.6';
+export {TOWN_CELL,TOWN_STORY,MAX_TOWN_CELLS,toyAssembly,toyDrop} from './toy-town.js?v=0.17.6';
 // The editable document and commands are independent of browser and renderer.
 // Numeric values are world units. Position is the center of each piece.
 export const SHAPES=Object.freeze({block:Object.freeze([1,1,1]),slab:Object.freeze([2,.25,1]),panel:Object.freeze([2,.16,2]),cylinder:Object.freeze([1,1,1]),sphere:Object.freeze([1,1,1]),wedge:Object.freeze([1.5,1,1]),cone:Object.freeze([1,1.4,1]),dome:Object.freeze([1,.65,1]),pyramid:Object.freeze([1,1,1])});
@@ -25,8 +25,8 @@ function finishFor(color,material,tint){
  if(tint!=null&&(typeof tint!=='string'||!/^#[0-9a-f]{6}$/i.test(tint)))throw Error('Invalid custom color');
  return Object.freeze({color,material:surface,tint:tint==null?null:tint.toLowerCase()});
 }
-import {MODEL_LIMITS} from './model-limits.js?v=0.17.5';
-export {MODEL_LIMITS} from './model-limits.js?v=0.17.5';
+import {MODEL_LIMITS} from './model-limits.js?v=0.17.6';
+export {MODEL_LIMITS} from './model-limits.js?v=0.17.6';
 const {minSize,maxSize,maxPosition,maxPieces}=MODEL_LIMITS;
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
@@ -1175,50 +1175,57 @@ export function createToyTownBuilder({certificate=true,generatedDecoration=false
 export function planInteriorAccent(town,cell,hit,seed,themeSeed=cell?.furnishSeed){return planAccent(town,cell,hit,seed,halfExtents,themeSeed)}
 export {removeUnsupportedFloorAccents};
 
-export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.17.5';
+export {floorRoomCells,interiorRoomCells} from './floor-space.js?v=0.17.6';
 
 export function planInteriorZone(town,cell,hit,seed,options){return planZone(town,cell,hit,seed,halfExtents,options)}
 export {zoneAtPoint,pruneUnsupportedZones};
 
-export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.17.5';
+export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v=0.17.6';
 
-export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.17.5';
+export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.17.6';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.18-nature1';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.17.6';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.18-nature1';
+import {emitHousehold as emitCatalogObject,householdTints} from './household-objects.js?v=0.17.6';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
  glaze:{color:'cream',material:'ceramic',tint:'#f5e6ce'},textile:{color:'azure',material:'fabric',tint:'#8abfca'},blue:{color:'azure',material:'paint',tint:'#8abfca'},coral:{color:'coral',material:'paint',tint:'#d99b8e'},sage:{color:'sage',material:'paint',tint:'#a7bd92'}
 });
+const householdModelCache=createWeightedCache({maxWeight:4000,maxEntries:96,weight:v=>v.model.pieces.length+v.model.pieces.reduce((n,p)=>n+p.art.length,0)});
 export function buildHouseholdObject(kind,finishes={}){
- let model=emptyDocument();
+ const cacheable=Object.keys(finishes).length===0,prior=cacheable?householdModelCache.get(kind):undefined;if(prior)return prior;
+ let model=emptyDocument(),commands=[],ids=[];
+ const defaults={...householdDefaults};for(const [role,tint] of Object.entries(householdTints(kind)))defaults[role]={...defaults[role],tint};
  const surfaces=emitCatalogObject(kind,[0,0,0],(_part,shape,size,x,y,z,finish)=>{
   const material=finishFor(finish?.color,finish?.material,finish?.tint);
-  model=applyCommand(model,{type:'add',shape,size,position:[x,y,z],...material});
-  return model.pieces.at(-1).id;
+  commands.push({type:'add',shape,size,position:[x,y,z],...material});const id='p'+(ids.length+1);ids.push(id);return id;
  },(id,face,points,color,width)=>{
-  model=applyCommand(model,{type:'draw-stroke',segments:[{id,face,points,color,width}]});
- },{...householdDefaults,...finishes});
- if(model.pieces.length>1)model=applyCommand(model,{type:'create-group',ids:model.pieces.map(p=>p.id)});
- return Object.freeze({model,surfaces});
+  commands.push({type:'draw-stroke',segments:[{id,face,points,color,width}]});
+ },{...defaults,...finishes});
+ if(ids.length>1)commands.push({type:'create-group',ids});
+ // The same ordinary collision/paint certificate used for generated
+ // towns also applies to a static catalog recipe. Replay exact commands
+ // if the conservative certificate cannot prove the sequence.
+ const certified=commands.length>=12?certifiedTownModel({commands}):null;
+ if(certified)model=certified;else for(const cmd of commands)model=applyCommand(model,cmd);
+ const result=Object.freeze({model,surfaces});if(cacheable)householdModelCache.set(kind,result);return result;
 }
 
-export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.10.4';
+export {PRIMITIVE_PROFILES} from './primitive-profiles.js?v=0.17.6';
 
-export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.13.0';
+export {planNewHome,pruneInteriorDividers,ROOM_USES} from './room-layout.js?v=0.17.6';
 
 
 // A whole planned storey can be furnished as one undoable transaction. Plan
 // only on the selected connected house assembly, not the entire town. Each
 // candidate is still validated by the normal local builder; the caller must
 // validate the complete resulting town once before publishing it.
-import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.17.5';
-import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom,createFloorSpaceReader} from './floor-space.js?v=0.17.5';
-import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.17.5';
+import {toyAssembly as houseAssembly,TOWN_CELL as HOME_CELL,TOWN_STORY as HOME_STORY} from './toy-town.js?v=0.17.6';
+import {floorRoomCells as structuralFloor,interiorRoomCells as logicalRoom,createFloorSpaceReader} from './floor-space.js?v=0.17.6';
+import {decorThemeFromSeed as themeFromSeed} from './toy-themes.js?v=0.17.6';
 export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=false}={}){
  if(!['home','cafe','school'].includes(purpose))throw Error('Invalid room furnishing purpose.');
  if(!target||![target.x,target.y,target.z].every(Number.isInteger))throw Error('Choose a valid floor.');
@@ -1272,12 +1279,12 @@ export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=fal
  return cells.map(c=>changed.get(key(c))??c);
 }
 
-export {planToyNeighborhood} from './neighborhood.js?v=0.17.5';
+export {planToyNeighborhood} from './neighborhood.js?v=0.17.6';
 
-export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.18-nature1';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.18-nature1';
-import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.13.0';
-import {GROWTH_SITE_RECIPES} from './growth-site-recipes.js?v=0.11.0';
+export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.17.6';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.17.6';
+import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.17.6';
+import {GROWTH_SITE_RECIPES} from './growth-site-recipes.js?v=0.17.6';
 // Ordinary checked Workshop assets, transformed as rigid assemblies.
 // World footprints and door alignments account for every actual room.
 const growthAssetCache=new Map(),growthInteriorCache=new Map();
@@ -1336,23 +1343,35 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 
 // Player-directed continuous world. Its local house cells are the same
 // ordinary room recipe already used in Workshop and storybook growth.
-export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.5';
-export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
-export {jointField,jointSample,jointPoint,jointInverse,jointBounds,jointClosureExact,jointOpenings} from './direct-joints.js?v=0.17.5';
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directClayAxis,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.18-nature1';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.18-nature1';
-import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.17.5';
-import {furnishDirectRooms} from './direct-furnishing.js?v=0.17.5';
+export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.6';
+export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.17.6';
+export {jointField,jointSample,jointPoint,jointInverse,jointBounds,jointClosureExact,jointOpenings} from './direct-joints.js?v=0.17.6';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directClayAxis,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.17.6';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.17.6';
+import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.17.6';
+import {furnishDirectRooms} from './direct-furnishing.js?v=0.17.6';
 const directModelWeight=v=>v.model.pieces.length+(v.cells?.length??0);
 const directCache=(limit,maxEntries)=>createWeightedCache({maxWeight:limit,maxEntries,weight:directModelWeight});
 const directAssetModels=directCache(12000,128),directFurnishedModels=directCache(12000,32),directExteriorModels=directCache(18000,128),directShellFragments=createTownRecipeCache();
 const directArrayKeys=new WeakMap();
 function directArrayKey(a){if(!a)return '[]';if(directArrayKeys.has(a))return directArrayKeys.get(a);const value=JSON.stringify(a);if(Object.isFrozen(a)&&a.every(Object.isFrozen))directArrayKeys.set(a,value);return value}
-export const directAssetKey=p=>p.kind==='house'?'['+[JSON.stringify(p.style??null),JSON.stringify(p.color??null),JSON.stringify(p.variant??null),directArrayKey(p.cells),directArrayKey(p.upper),JSON.stringify(p.entry??null),JSON.stringify(p.joints?.closed?p.joints.axis:null)].join(',')+']':p.asset;
+// Only fully immutable key components qualify for identity caching.
+const directRecordKeys=new WeakMap();
+export function directAssetKey(p){
+ if(p.kind!=='house')return p.asset;const prior=directRecordKeys.get(p);if(prior!==undefined)return prior;
+ const key='['+[JSON.stringify(p.style??null),JSON.stringify(p.color??null),JSON.stringify(p.variant??null),directArrayKey(p.cells),directArrayKey(p.upper),JSON.stringify(p.entry??null),JSON.stringify(p.joints?.closed?p.joints.axis:null)].join(',')+']';
+ if(Object.isFrozen(p)&&directArrayKeys.has(p.cells)&&(!p.upper||directArrayKeys.has(p.upper))&&(!p.entry||Object.isFrozen(p.entry)&&Object.isFrozen(p.entry.cell))&&(!p.joints||Object.isFrozen(p.joints)))directRecordKeys.set(p,key);
+ return key
+}
+// The checked topology result is much smaller than its generated geometry.
+// Keep successful certificates independently of the evictable model cache;
+// reloading or releasing a large town must not reconstruct a cold shell just
+// to answer an already proven topology predicate. World checks still run.
+const directValidGeometry=createWeightedCache({maxWeight:800000,maxEntries:4096,weight:key=>key.length*2});
 export function buildDirectAssetDetails(p,{furnished=false,exterior=false,cacheResult=true}={}){
  if(p.kind!=='house')return buildGrowthAssetDetails({kind:'garden',asset:p.asset});
  const cache=exterior?directExteriorModels:furnished?directFurnishedModels:directAssetModels,key=directAssetKey(p);
- if(cacheResult&&cache.has(key))return cache.get(key)
+ if(cacheResult&&cache.has(key)){if(exterior)directValidGeometry.set(key,key);return cache.get(key)}
  let cells,result,alreadyFurnished=false,rootFailed=false,rootBudgeted=false,modern=null,rootProposal=null;
  const geometryFailure=e=>/overlap|enclose|budget|bounds|detailed|supported floor/i.test(e.message);
  function checkedShell(basic){
@@ -1406,6 +1425,7 @@ export function buildDirectAssetDetails(p,{furnished=false,exterior=false,cacheR
 
  }
  checkDirectEnvelope(p,result);
+ if(exterior)directValidGeometry.set(key,key);
  if(cacheResult)cache.set(key,result);return result;
 }
 function checkDirectEnvelope(p,result){
@@ -1459,6 +1479,7 @@ function geometryFailureKind(message){
 }
 function validDirectHouse(p,detail=null){
  const key=directAssetKey(p),prior=directRejectedGeometry.get(key);
+ if(directValidGeometry.get(key)!==undefined){if(detail)detail.cached=true;return true}
  if(prior){directRejectedGeometry.delete(key);directRejectedGeometry.set(key,prior);if(detail){detail.reason=prior;detail.cached=true}return false}
  try{buildDirectAssetDetails(p,{exterior:true});return true}catch(e){
   if(!/overlap|enclose|budget|bounds|detailed|envelope|supported floor/i.test(e.message))throw e;
@@ -1470,15 +1491,17 @@ export function loadDirectPlan(input){return loadDirectPlanInternal(input,validD
 export function createDirectEditor(initial=emptyDirect(),{measure=null,freeString=false,clayMesh=false,natureMode=false}={}){return createDirectEditorInternal(initial,validDirectHouse,measure,freeString,clayMesh,natureMode)}
 
 // Isolated experiment: no ordinary town record or save schema changes.
-export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validCage} from './direct-graph-lab.js?v=0.17.5';
+export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validCage} from './direct-graph-lab.js?v=0.17.6';
 
-export {cageRecord,cageField,cageSample,cageFacadeSample,cageBounds,cageFootprintBounds,cageLocalPoint,cageGripAt,cageStructure,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.5';
+export {cageRecord,cageField,cageSample,cageFacadeSample,cageBounds,cageFootprintBounds,cageLocalPoint,cageGripAt,cageStructure,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.6';
 
-export {createRaceLoop,racePose,raceCarPose,RACE_LOOP_POINTS,RACE_CARS} from './race-loop.js?v=1';
+export {createRaceLoop,racePose,raceCarPose,RACE_LOOP_POINTS,RACE_CARS} from './race-loop.js?v=0.17.6';
 
-export {createApartmentRecognizer,apartmentConfidence,towerFacts,towerKey,TOWER_RECIPES} from './apartment-recipe.js?v=0.18-nature1';
+export {createApartmentRecognizer,apartmentConfidence,towerFacts,towerKey,TOWER_RECIPES} from './apartment-recipe.js?v=0.17.6';
 
-export {compileRecipes} from './recipe-matcher.js?v=1';
-export {NATURE_RECIPES,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from './nature-recipes.js?v=1';
-export {createNatureContext} from './nature-context.js?v=1';
-export {roadLoopFacts} from './road-loop-facts.js?v=1';
+export {compileRecipes} from './recipe-matcher.js?v=0.17.6';
+export {NATURE_RECIPES,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from './nature-recipes.js?v=0.17.6';
+export {createNatureContext} from './nature-context.js?v=0.17.6';
+export {roadLoopFacts} from './road-loop-facts.js?v=0.17.6';
+
+export {GARDEN_ART_ASSETS,GARDEN_ART_LAYOUT} from './garden-art.js?v=0.17.6';

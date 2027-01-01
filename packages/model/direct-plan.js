@@ -1,17 +1,17 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.5';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.5';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.5';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.6';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.6';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.6';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.5';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.5';
-import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.5';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.18-nature1';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.5';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.5';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.5';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.6';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.6';
+import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.6';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.6';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.6';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.6';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.6';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.6';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -32,8 +32,9 @@ const normalizeYaw=y=>clamp(round(((y+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI
 const idNum=(id,prefix)=>typeof id==='string'&&new RegExp('^'+prefix+'(0|[1-9][0-9]*)$').test(id)?Number(id.slice(1)):-1;
 const validId=(id,prefix)=>{const n=idNum(id,prefix);return Number.isSafeInteger(n)&&n>=0&&n<1e9};
 // Only complete ordinary loader replays certify these normalized immutable
-// record identities. Reusing them does not skip world collision/support
-// checks; it prevents unchanged rooms and paths being copied into Undo.
+// record identities. Local structural/self-contact invariants are proven
+// for these exact immutable records; world collision and path linkage still
+// run on every replay. Reuse also prevents needless copies into Undo.
 const checkedPlaces=new WeakSet(),checkedRoads=new WeakSet(),checkedRoomRects=new WeakMap();
 const freezeRoad=r=>checkedRoads.has(r)?r:Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.autoFor?{autoFor:Object.freeze([...r.autoFor])}:{})});
 const canonicalCells=new WeakSet(),canonicalUpper=new WeakSet(),roomSummaries=new WeakMap(),upperSummaries=new WeakMap();
@@ -202,7 +203,7 @@ function stateFrom(plan,validateHouse){
   const current=houseCells.get(original.id);
   return p.cells.every(c=>{const [x,z]=mul(c,CELL);return current?.has(key(c))&&!flexAffects(changed,x-1.5,x+1.5,z-1.72,z+1.72)||roomFits(p,c,excludedRoads,contact)})
  }
- function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||!upperOK(p)||!connected(p.cells)||!shapeSafe(p)||!p.cells.every(c=>roomFits(p,c)))return null;
+ function appendHouse(p){const count=p.cells.length+(p.upper?.length??0);if(!validId(p.id,'p')||byId.has(p.id)||budget.records+count>DIRECT_LIMITS.maxRecords||(!checkedPlaces.has(p)&&(!upperOK(p)||!connected(p.cells)||!shapeSafe(p)))||!p.cells.every(c=>roomFits(p,c)))return null;
   const v=checkedPlaces.has(p)?p:freezePlace({...p,cells:sortedCells(p.cells),...(p.upper?.length?{upper:sortedUpper(p.upper)}:{})});if(!linkedEntryOK(v)||!validateHouse(v))return null;
   placePositions.set(v.id,places.length);places.push(v);placeSnapshot=null;byId.set(v.id,v);nextPlace=Math.max(nextPlace,idNum(v.id,'p')+1);houseCells.set(v.id,new Set());roomHandles.set(v.id,[]);for(const c of v.cells)indexRoom(v,c);budget.records+=count;return v
  }

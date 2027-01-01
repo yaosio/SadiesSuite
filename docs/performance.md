@@ -12,8 +12,13 @@ For repeatable cross-device measurements use the [automatic device benchmark](ht
 
 | Workload | Earlier → improved | Evidence type |
 |---|---|---|
+| 2,715-room / 30-house full-world replay | 313.39 → 8.82 ms median across 8 reloads of exact immutable records; 2,316 → 1,416 ms cold two-load fixture | Matched Node; exact plan hash; world collision and link predicates still checked |
+| 250 repeated catalog model builds | 95.27 → 7.99 ms; exact model hash | Node, 10 stock assets repeatedly instantiated; immutable cache and existing batch certificate |
+| Regular Little Town cold script startup | 82 → 70 script URLs; 7 paths instantiated under multiple cache keys → zero | Actual browser requests; one canonical runtime release stamp, isolated lab views lazy |
+| 100 exactly straight connected path segments | 15,600 → 1,344 triangles, same capsule union | Exact submitted geometry; render-only shared endpoint index, forks/turns preserved |
+| Botanical garden art study | 318,737 → 108,123 displayed triangles at matched composed view; 35 → 36 calls, 0 full-detail files fetched initially | Actual browser; compact mesh companions and lazy detail, not default town |
 | 242-room matched facade render | 3,420,780 → 1,121,168 triangles; 142 calls unchanged; stable modern shell now 570,112 triangles/136 calls | Software Chromium, private stress fixture; last comparison preserves intended style rather than whole-house fallback |
-| One path segment | 408 → 156 triangles | Same local render |
+| One isolated path segment | 408 → 156 triangles | Same local render; contiguous path interiors now omit buried caps |
 | 60 repeated hard-limit pulls | 20.29 → 0.038 ms median, 120 → 0 validation attempts | Matched local Node, private fixture |
 | 140-room furniture support | 49 → 0 escaped footprint corners, 4,776 sampled | Checked geometry, private fixture |
 | 242→206 room height retraction | 1 → 4,505 reused sources, 240 → 0 ground-world queries; whole-house restyle removed | Matched local private fixture, style intentionally preserved |

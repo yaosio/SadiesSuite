@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "id": "creeping-thyme",
+  "foot": [
+    0.990002,
+    0.990002
+  ],
+  "height": 0.335002,
+  "parts": [
+    {
+      "name": "groundcover",
+      "shape": "dome",
+      "size": [
+        0.43,
+        0.16,
+        0.43
+      ],
+      "position": [
+        -0.28,
+        0.08,
+        -0.27
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "bloom",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        -0.28,
+        0.2225,
+        -0.27
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "groundcover",
+      "shape": "dome",
+      "size": [
+        0.43,
+        0.18,
+        0.43
+      ],
+      "position": [
+        0.2,
+        0.09,
+        -0.28
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "bloom",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        0.2,
+        0.2425,
+        -0.28
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "groundcover",
+      "shape": "dome",
+      "size": [
+        0.43,
+        0.21,
+        0.43
+      ],
+      "position": [
+        -0.28,
+        0.105,
+        0.26
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "bloom",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        -0.28,
+        0.2725,
+        0.26
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "groundcover",
+      "shape": "dome",
+      "size": [
+        0.43,
+        0.17,
+        0.43
+      ],
+      "position": [
+        0.23,
+        0.085,
+        0.24
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "bloom",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.125,
+        0.125
+      ],
+      "position": [
+        0.23,
+        0.2325,
+        0.24
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#7b945e",
+    "hue": "#9cb475",
+    "metal": "#e6bb5b",
+    "coral": "#ba89b4",
+    "blue": "#88a7c5",
+    "light": "#f3e5cb",
+    "glaze": "#ece0cf",
+    "textile": "#aa84b5"
+  }
+}
