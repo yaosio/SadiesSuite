@@ -14,6 +14,8 @@ Explore the six new reusable garden ornaments in the [editable Garden Walk](http
 
 Try the [connected Sculpt preview](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&profile=1): the new corner mesh drives detailed buildings and furnished cutaways, with GPU deformation and separate autosave. It starts with a copy of your ordinary town unless you already have a mesh town. The default town retains the established solver. [Experimental depth tiles](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&tiles=1&profile=1) compose cached static color/depth with live objects. Desktop mesh preview uses bounded real shadows; ?proxyShadow=1 selects the cheaper proxy. [Task index](docs/index.md).
 
+Watch six colorful cars circulate a closed course in the [Race Day experiment](https://yaosio.github.io/SadiesSuite/apps/workshop/race-lab.html?v=1), with cat spectators, grandstands, a little market and ordinary reusable town props. It is a separate living diorama, not a competitive race or a town-save change.
+
 Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html?v=0.17.5) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).

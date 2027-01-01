@@ -129,6 +129,9 @@
     ],
     "apps/workshop/benchmark.html": [
       "apps/workshop/benchmark.js"
+    ],
+    "apps/workshop/race-lab.html": [
+      "apps/workshop/race-lab.js"
     ]
   },
   "vendor": {

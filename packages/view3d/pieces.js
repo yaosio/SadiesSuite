@@ -104,8 +104,8 @@ export function smallRoundedBlock(){
 }
 
 
-function roundedLathe(name){
- const geometry=new THREE.LatheGeometry(PRIMITIVE_PROFILES[name].map(([r,y])=>new THREE.Vector2(r,y)),24);
+function roundedLathe(name,segments=24){
+ const geometry=new THREE.LatheGeometry(PRIMITIVE_PROFILES[name].map(([r,y])=>new THREE.Vector2(r,y)),segments);
  geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
 }
 function roundedWedge(){return hullGeometry('wedge',false)}
@@ -163,6 +163,11 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
    return joined.get(piece.joinMask);
   }
   if(piece.smallFacade&&(piece.shape==="slab"||piece.shape==="block"))return geometries.smallFacade??=smallRoundedBlock();
+  if(piece.smallDetail){
+   const small=piece.shape;
+   if(small==='sphere')return geometries.smallSphere??=new THREE.SphereGeometry(.5,12,8);
+   if(['cylinder','cone','dome'].includes(small))return geometries['small-'+small]??=roundedLathe(small,12);
+  }
   const key=piece.shape==='slab'?'block':piece.shape;
   if(!geometries[key]&&Object.hasOwn(factories,key))geometries[key]=factories[key]();
   return geometries[key];

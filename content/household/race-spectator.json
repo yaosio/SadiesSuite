@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "id": "race-spectator",
+  "foot": [
+    0.62,
+    0.42
+  ],
+  "height": 0.97,
+  "parts": [
+    {
+      "name": "body",
+      "shape": "block",
+      "size": [
+        0.34,
+        0.36,
+        0.28
+      ],
+      "position": [
+        0,
+        0.18,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "head",
+      "shape": "block",
+      "size": [
+        0.43,
+        0.4,
+        0.39
+      ],
+      "position": [
+        0,
+        0.56,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "ear",
+      "shape": "pyramid",
+      "size": [
+        0.15,
+        0.21,
+        0.15
+      ],
+      "position": [
+        -0.13,
+        0.865,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "ear",
+      "shape": "pyramid",
+      "size": [
+        0.15,
+        0.21,
+        0.15
+      ],
+      "position": [
+        0.13,
+        0.865,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "paw",
+      "shape": "sphere",
+      "size": [
+        0.14,
+        0.15,
+        0.16
+      ],
+      "position": [
+        -0.24,
+        0.19,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "paw",
+      "shape": "sphere",
+      "size": [
+        0.14,
+        0.15,
+        0.16
+      ],
+      "position": [
+        0.24,
+        0.19,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          390,
+          580
+        ],
+        [
+          390,
+          600
+        ]
+      ],
+      "color": "#465453",
+      "width": 60
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          634,
+          580
+        ],
+        [
+          634,
+          600
+        ]
+      ],
+      "color": "#465453",
+      "width": 60
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          475,
+          448
+        ],
+        [
+          512,
+          412
+        ],
+        [
+          550,
+          448
+        ]
+      ],
+      "color": "#b76162",
+      "width": 40
+    }
+  ],
+  "spots": {}
+}
