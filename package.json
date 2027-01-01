@@ -106,7 +106,8 @@
     "benchmark:hierarchy-pan": "node tools/hierarchy-pan-benchmark.mjs",
     "check:race-art": "node tools/storybook-review-browser.mjs --scene=race",
     "check:hierarchy-upload": "node tools/hierarchy-upload-browser.mjs",
-    "check:hierarchy-far": "node tools/hierarchy-far-browser.mjs"
+    "check:hierarchy-far": "node tools/hierarchy-far-browser.mjs",
+    "check:hierarchy-residency": "node tools/hierarchy-residency-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -1,7 +1,7 @@
 // Local planar graph extraction. Split at actual intersections and near
 // snapped endpoints; fundamental cycles describe enclosed little places.
 // Large city-scale cycles are deliberately outside this local recipe.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.8';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.9';
 const TOL=.075;
 export function roadLoopFacts(roads){
  const n=roads.length,segments=roads.map(r=>({r,ts:[0,1]})),index=spatial(3);
