@@ -144,6 +144,9 @@
     ],
     "apps/workshop/greenhouse-lab.html": [
       "apps/workshop/greenhouse-lab.js"
+    ],
+    "apps/workshop/hierarchy-lab.html": [
+      "apps/workshop/hierarchy-lab.js"
     ]
   },
   "vendor": {
