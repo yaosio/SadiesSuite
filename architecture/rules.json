@@ -123,6 +123,9 @@
     ],
     "apps/workshop/toy-legacy.html": [
       "apps/workshop/toy.js"
+    ],
+    "apps/workshop/graph-lab.html": [
+      "apps/workshop/graph-lab.js"
     ]
   },
   "vendor": {

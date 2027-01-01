@@ -1,0 +1,138 @@
+// Experimental, pure two-dimensional building cage. Every footprint,
+// regardless of shape, uses the same connected corner graph and local
+// strain/contact constraints. The ordinary checked town format is not
+// changed by this lab. No persistent hidden pins or shape classifications.
+const CELL=2.5,EPS=1e-6;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const nodeKey=(x,z)=>x+','+z;
+const keyEdge=(a,b)=>a<b?a+':'+b:b+':'+a;
+export function makeBuildingCage(cells,map=(x,z)=>[x,z]){
+ if(!Array.isArray(cells)||!cells.length)throw Error('A cage needs connected rooms');
+ const occupied=new Set(cells.map(c=>nodeKey(...c)));
+ if(occupied.size!==cells.length||cells.some(c=>!Array.isArray(c)||c.length!==2||!c.every(Number.isInteger)))throw Error('Invalid cage footprint');
+ const reached=new Set([nodeKey(...cells[0])]),walk=[cells[0]];for(let i=0;i<walk.length;i++){const [x,z]=walk[i];for(const n of [[x-1,z],[x+1,z],[x,z-1],[x,z+1]]){const key=nodeKey(...n);if(occupied.has(key)&&!reached.has(key)){reached.add(key);walk.push(n)}}}
+ if(reached.size!==cells.length)throw Error('The cage footprint must be edge-connected');
+ const nodes=[],indices=new Map(),quads=[],edges=[],seen=new Set(),adj=[];
+ const node=(x,z)=>{const key=nodeKey(x,z);if(indices.has(key))return indices.get(key);const i=nodes.length,p=map(x*CELL/2,z*CELL/2);if(!p.every(Number.isFinite))throw Error('Non-finite cage node');nodes.push(p);indices.set(key,i);adj.push([]);return i};
+ const edge=(a,b,diagonal=false)=>{const key=keyEdge(a,b);if(seen.has(key))return;seen.add(key);const length=Math.hypot(nodes[b][0]-nodes[a][0],nodes[b][1]-nodes[a][1]);edges.push({a,b,length,min:length*(diagonal?.76:.68),max:length*(diagonal?1.28:1.32)});adj[a].push(b);adj[b].push(a)};
+ for(const [x,z] of cells){const q=[node(2*x-1,2*z-1),node(2*x+1,2*z-1),node(2*x+1,2*z+1),node(2*x-1,2*z+1)];quads.push(q);for(let i=0;i<4;i++)edge(q[i],q[(i+1)%4]);edge(q[0],q[2],true);edge(q[1],q[3],true)}
+ const initial=Float64Array.from(nodes.flat()),neighbors=quads.map(q=>new Set(q));
+ const rest=quads.map(q=>{const x=q.reduce((a,n)=>a+initial[2*n],0)/4,z=q.reduce((a,n)=>a+initial[2*n+1],0)/4;return q.map(n=>[initial[2*n]-x,initial[2*n+1]-z])});
+ const cage={cells:cells.map(c=>[...c]),quads,edges,adj,neighbors,initial,rest};
+ if(!validCage(cage,initial))throw Error('The initial cage is not a checked nonoverlapping mesh');
+ return cage
+}
+const point=(p,i)=>[p[i*2],p[i*2+1]];
+export function cageGrip(cage,cell,u=.5,v=.5){const ids=cage.quads[cell];if(!ids)throw Error('Unknown room');u=clamp(u,0,1);v=clamp(v,0,1);return {ids,weights:[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v]}}
+export function cagePoint(p,grip){const q=[0,0];grip.ids.forEach((n,i)=>{q[0]+=p[2*n]*grip.weights[i];q[1]+=p[2*n+1]*grip.weights[i]});return q}
+function convex(p,q){
+ for(let i=0;i<4;i++){const a=q[i]*2,b=q[(i+1)%4]*2,c=q[(i+2)%4]*2,ux=p[b]-p[a],uz=p[b+1]-p[a+1],vx=p[c]-p[b],vz=p[c+1]-p[b+1];if(ux*vz-uz*vx<CELL*CELL*.18)return false}return true
+}
+function pairs(cage,p,visit){
+ // A cell-sized hash keeps collision work local even for long coils.
+ const map=new Map(),boxes=cage.quads.map(q=>{let a=Infinity,b=-Infinity,c=Infinity,d=-Infinity;for(const i of q){a=Math.min(a,p[2*i]);b=Math.max(b,p[2*i]);c=Math.min(c,p[2*i+1]);d=Math.max(d,p[2*i+1])}return [a,b,c,d]});
+ for(let i=0;i<boxes.length;i++){const [a,b,c,d]=boxes[i],near=new Set();for(let x=Math.floor(a/CELL);x<=Math.floor(b/CELL);x++)for(let z=Math.floor(c/CELL);z<=Math.floor(d/CELL);z++){const k=nodeKey(x,z),list=map.get(k);if(list)for(const j of list)near.add(j);else map.set(k,[]);map.get(k).push(i)}
+  for(const j of near){const [e,f,g,h]=boxes[j],x=cage.cells[i],y=cage.cells[j];if(Math.abs(x[0]-y[0])+Math.abs(x[1]-y[1])===1)continue;if(b<e||a>f||d<g||c>h)continue;if(visit(i,j)===false)return false}
+ }return true
+}
+function sat(p,a,b){
+ let penetration=Infinity,nx=0,nz=0;
+ for(const q of [a,b])for(let k=0;k<4;k++){const i=q[k]*2,j=q[(k+1)%4]*2,dx=p[j]-p[i],dz=p[j+1]-p[i+1],l=Math.hypot(dx,dz);if(l<EPS)return null;
+  const x=-dz/l,z=dx/l;let alo=Infinity,ahi=-Infinity,blo=Infinity,bhi=-Infinity;
+  for(const n of a){const v=p[2*n]*x+p[2*n+1]*z;alo=Math.min(alo,v);ahi=Math.max(ahi,v)}
+  for(const n of b){const v=p[2*n]*x+p[2*n+1]*z;blo=Math.min(blo,v);bhi=Math.max(bhi,v)}
+  const left=ahi-blo,right=bhi-alo;if(left<=EPS||right<=EPS)return null;const d=Math.min(left,right);
+  if(d<penetration){penetration=d;const s=right<left?1:-1;nx=x*s;nz=z*s}
+ }return {penetration,nx,nz}
+}
+export function validCage(cage,p){
+ if(p.length!==cage.initial.length||p.some(n=>!Number.isFinite(n)))return false;
+ for(const e of cage.edges){const length=Math.hypot(p[e.a*2]-p[e.b*2],p[e.a*2+1]-p[e.b*2+1]);if(length<e.min-.035||length>e.max+.035)return false}
+ for(const q of cage.quads)if(!convex(p,q))return false;
+ return pairs(cage,p,(i,j)=>{const hit=sat(p,cage.quads[i],cage.quads[j]);return !hit||hit.penetration<.015})
+}
+function grasp(p,g,target,mass,strength=1){
+ const at=cagePoint(p,g),dx=target[0]-at[0],dz=target[1]-at[1],den=g.ids.reduce((sum,n,i)=>sum+mass[n]*g.weights[i]**2,0);if(den<EPS)return;
+ for(let i=0;i<g.ids.length;i++){const n=g.ids[i],w=mass[n]*g.weights[i]*strength/den;p[2*n]+=dx*w;p[2*n+1]+=dz*w}
+}
+export function beginCagePull(cage,positions,grip,pin=null){
+ // Distance through the actual connected mesh supplies smooth mobility.
+ // A far section has inertia, but is never fixed to the ground unless
+ // the player explicitly pins a real point.
+ const count=positions.length/2,dist=new Int16Array(count);dist.fill(32767);const queue=[];
+ for(const n of grip.ids){dist[n]=0;queue.push(n)}
+ for(let i=0;i<queue.length;i++)for(const n of cage.adj[queue[i]])if(dist[n]>dist[queue[i]]+1){dist[n]=dist[queue[i]]+1;queue.push(n)}
+ const mass=Float64Array.from(dist,d=>.17+.83/(1+.16*d*d)),influence=Float64Array.from(dist,d=>Math.exp(-d/2.6)),pinPoint=pin?cagePoint(positions,pin):null;
+ return {cage,positions:Float64Array.from(positions),grip,pin,pinPoint,mass,influence,lastTarget:cagePoint(positions,grip)}
+}
+function projectEdge(p,e,mass){
+ const a=e.a*2,b=e.b*2,dx=p[b]-p[a],dz=p[b+1]-p[a+1],length=Math.hypot(dx,dz);if(length<EPS)return;
+ // Within the valid strain interval maintain a soft elastic preference
+ // for the original section width. Outside it, project firmly.
+ const wanted=length<e.min?e.min:length>e.max?e.max:length+(e.length-length)*.022,
+  denom=mass[e.a]+mass[e.b],factor=(length-wanted)/(length*denom);
+ p[a]+=dx*factor*mass[e.a];p[a+1]+=dz*factor*mass[e.a];p[b]-=dx*factor*mass[e.b];p[b+1]-=dz*factor*mass[e.b]
+}
+// Compliant shape matching gives each room a preferred local rotation
+// without making its shared side an in-plane rigid hinge. The same
+// rotational constraint distributes a pull through a strip or a branch.
+function matchRooms(cage,p,mass,correction,counts){
+ correction.fill(0);counts.fill(0);
+ for(let j=0;j<cage.quads.length;j++){
+  const q=cage.quads[j],r=cage.rest[j];let x=0,z=0;
+  for(const n of q){x+=p[n*2];z+=p[n*2+1]}x/=4;z/=4;
+  let d=0,cross=0;for(let i=0;i<4;i++){const n=q[i],dx=p[n*2]-x,dz=p[n*2+1]-z;d+=r[i][0]*dx+r[i][1]*dz;cross+=r[i][0]*dz-r[i][1]*dx}
+  const angle=Math.atan2(cross,d),c=Math.cos(angle),s=Math.sin(angle);
+  for(let i=0;i<4;i++){const n=q[i],tx=x+r[i][0]*c-r[i][1]*s,tz=z+r[i][0]*s+r[i][1]*c;correction[2*n]+=tx-p[2*n];correction[2*n+1]+=tz-p[2*n+1];counts[n]++}
+ }
+ for(let i=0;i<counts.length;i++)if(counts[i]){const w=.22/counts[i];p[2*i]+=correction[2*i]*w;p[2*i+1]+=correction[2*i+1]*w}
+}
+function projectContacts(cage,p,mass){
+ let contacts=0;pairs(cage,p,(i,j)=>{const a=cage.quads[i],b=cage.quads[j],hit=sat(p,a,b);if(!hit)return true;
+  contacts++;const av=a.filter(n=>!cage.neighbors[j].has(n)),bv=b.filter(n=>!cage.neighbors[i].has(n)),ma=av.reduce((s,n)=>s+mass[n],0),mb=bv.reduce((s,n)=>s+mass[n],0),total=ma+mb;if(total<EPS)return true;
+  const move=Math.min(.8,hit.penetration+.018),dx=hit.nx*move,dz=hit.nz*move;
+  for(const n of av){p[2*n]+=dx*mass[n]*av.length/total;p[2*n+1]+=dz*mass[n]*av.length/total}
+  for(const n of bv){p[2*n]-=dx*mass[n]*bv.length/total;p[2*n+1]-=dz*mass[n]*bv.length/total}return true
+ });return contacts
+}
+export function advanceCagePull(state,target,{iterations=26,maxStep=1.0}={}){
+ const {cage,positions:old,grip,pin,pinPoint,mass,influence}=state,before=cagePoint(old,grip),wish=[target[0]-before[0],target[1]-before[1]],length=Math.hypot(...wish),step=[target[0]-state.lastTarget[0],target[1]-state.lastTarget[1]];
+ state.lastTarget=[...target];if(length<.007)return {positions:old,moved:0,blocked:false,contacts:0};
+ // Bounded substeps prevent tunneling, and the latest pointer motion
+ // offers leverage if the absolute target is trapped across a contact.
+ const goal=wish.map(v=>v*Math.min(1,maxStep/length));let best=null,contacts=0;
+ function solve(want){
+  const p=old.slice(),aim=[before[0]+want[0],before[1]+want[1]],correction=new Float64Array(p.length),counts=new Uint8Array(mass.length);
+  // Predict the deformation through graph distance before enforcing
+  // strain and contact constraints. A connected branch receives the
+  // pull gradually instead of forcing every correction through four nodes.
+  for(let i=0;i<mass.length;i++){p[i*2]+=want[0]*influence[i]*.72;p[i*2+1]+=want[1]*influence[i]*.72}
+  if(pin)grasp(p,pin,pinPoint,mass,1);
+  for(let pass=0;pass<iterations;pass++){
+   grasp(p,grip,aim,mass,.58);
+   matchRooms(cage,p,mass,correction,counts);
+   for(let i=0;i<cage.edges.length;i++)projectEdge(p,cage.edges[pass%2?cage.edges.length-1-i:i],mass);
+   contacts+=projectContacts(cage,p,mass);
+   if(pin)grasp(p,pin,pinPoint,mass,1);
+   // Tiny distributed static friction; unlike an anchor it is relative
+   // to the previous accepted frame and does not block later motion.
+   if(pass<iterations-3)for(let n=0;n<mass.length;n++){const f=.008*(1-mass[n]);p[n*2]+=(old[n*2]-p[n*2])*f;p[n*2+1]+=(old[n*2+1]-p[n*2+1])*f}
+  }
+  for(const fraction of [1,.75,.5,.25,.125]){
+   const candidate=fraction===1?p:Float64Array.from(p,(n,i)=>old[i]+(n-old[i])*fraction);
+   if(pin&&Math.hypot(...cagePoint(candidate,pin).map((n,i)=>n-pinPoint[i]))>1e-5)continue;
+   if(!validCage(cage,candidate))continue;
+   const maxMove=candidate.reduce((n,v,i)=>i%2?n:Math.max(n,Math.hypot(v-old[i],candidate[i+1]-old[i+1])),0);
+   if(maxMove>2.4||!validCage(cage,Float64Array.from(candidate,(n,i)=>(n+old[i])*.5)))continue;
+   const at=cagePoint(candidate,grip),delta=[at[0]-before[0],at[1]-before[1]],progress=Math.hypot(...delta),error=Math.hypot(target[0]-at[0],target[1]-at[1]);
+   if(progress>.007)return {candidate,progress,error,delta}
+  }return null
+ }
+ best=solve(goal);
+ if(!best||best.error>=length-.01){
+  const n=Math.hypot(...step),forward=n>.015?solve(step.map(v=>v*Math.min(1,maxStep/n))):null;
+  if(forward&&forward.delta[0]*step[0]+forward.delta[1]*step[1]>.0001&&forward.error<=length+Math.min(.2,n*.6))best=forward
+ }
+ if(!best||best.error>length+.2)return {positions:old,moved:0,blocked:true,contacts};
+ state.positions=best.candidate;return {positions:state.positions,moved:best.progress,blocked:false,contacts}
+}

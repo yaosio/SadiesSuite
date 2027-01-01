@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.10';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.11';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -235,11 +235,18 @@ function affected(section,v){
    for(let i=Math.max(0,Math.floor((lo-v.lo)/step));i<=Math.min(v.segments.length-1,Math.floor((hi-v.lo)/step));i++)out.push(v.segments[i]);if(hi>=v.hi)out.push(v.after);return out}
   const x=sections(f),y=sections(g);return x.length===y.length&&x.every((s,i)=>{const t=y[i];return s.k===t.k&&s.theta===t.theta&&s.a===t.a&&s.b===t.b&&s.lo===t.lo&&s.hi===t.hi&&s.origin===t.origin})
  }
-export function updateBentGeometry(out,source,matrix,k,visual){
+function checkedSection(out,source,matrix,k,visual,extra=false){
  const cached=geometrySections.get(out);
- if(!cached||cached.source!==source||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return false;
+ if(!cached||cached.source!==source||cached.matrix.some((v,i)=>v!==matrix.elements[i]))return null;
  if(visual?.joints&&(visual.axis!==undefined||visual.flexNodes)){cached.support??=sourceSupport(source,matrix);visual=localVisual(cached.support,visual)}
- if(cached.axes!==axesFor(k,visual).join(','))return false;
+ const axes=axesFor(k,visual),required=axes.join(',');
+ if(cached.axes!==required&&!(extra&&axes.every(a=>cached.axes.split(',').includes(String(a)))))return null;
+ return {cached,visual}
+}
+export function canReuseBentGeometry(out,source,matrix,k,visual,extra=false){return !!checkedSection(out,source,matrix,k,visual,extra)}
+export function updateBentGeometry(out,source,matrix,k,visual,extra=false){
+ const check=checkedSection(out,source,matrix,k,visual,extra);if(!check)return false;
+ const {cached}=check;visual=check.visual;
  // Keep the live mesh's exact tessellation even if an inactive source
  // section fell out of the bounded shared cache.
  const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual||sameJointSection(cached.section,cached.visual,visual));

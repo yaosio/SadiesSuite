@@ -2,7 +2,7 @@
 // The semantic model and collision/picking certificates remain CPU
 // authoritative. Float32 vertex math is only the rendered representation.
 import * as THREE from '../../vendor/three.module.min.js';
-import {jointField,flexField} from '../model/index.js?v=0.16.10';
+import {jointField,flexField} from '../model/index.js?v=0.16.11';
 const texture=(width,height)=>{
  const t=new THREE.DataTexture(new Float32Array(width*height*4),width,height,THREE.RGBAFormat,THREE.FloatType);
  t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t
@@ -15,10 +15,35 @@ uniform sampler2D sadieFlexTex;
 uniform vec4 sadieFlexInfo;
 uniform vec4 sadieFlexBounds;
 uniform float sadieFlexOn;
+uniform vec4 sadieElastic0;
+uniform vec4 sadieElastic1;
+uniform vec4 sadieElastic2;
+vec2 sadieWeight(float l,float h){
+ l=clamp(l,0.0,1.0);h=clamp(h,0.0,1.0);
+ float a=l*l*(3.0-2.0*l),b=h*h*(3.0-2.0*h);
+ return vec2(a*b,(6.0*l*(1.0-l)*b-a*6.0*h*(1.0-h))/0.35);
+}
+void sadieElastic(inout vec3 p,inout vec3 n){
+ float axis=sadieElastic0.x,sgn=sadieElastic0.y,e=sadieElastic0.z,r=sadieElastic0.w;
+ if(abs(r)<0.000001)return;
+ if(axis>1.5){
+  vec2 wx=sadieWeight((p.x-sadieElastic1.x+0.65*sadieElastic2.x)/0.35,(sadieElastic1.y+0.65*sadieElastic2.y-p.x)/0.35);
+  vec2 wz=sadieWeight((p.z-sadieElastic1.z+0.65*sadieElastic2.z)/0.35,(sadieElastic1.w+0.65*sadieElastic2.w-p.z)/0.35);
+  float progress=(p.y-e+2.0)/2.0,t=clamp(progress,0.0,1.0),w=wx.x*wz.x,dy=1.0+((progress>0.0&&progress<1.0)?r*w/2.0:0.0);
+  n.y/=dy;n.x-=r*t*wx.y*wz.x*n.y;n.z-=r*t*wx.x*wz.y*n.y;p.y+=r*t*w;
+ }else{
+  bool ax=axis<0.5;float u=ax?p.x:p.z,v=ax?p.z:p.x,nu=ax?n.x:n.z,nv=ax?n.z:n.x;
+  float progress=(sgn*(u-e)+2.5)/2.5,t=clamp(progress,0.0,1.0);
+  vec2 w=sadieWeight(sadieElastic1.z>0.5?1.0:(v-sadieElastic1.x)/0.35,sadieElastic1.w>0.5?1.0:(sadieElastic1.y-v)/0.35);
+  float du=1.0+((progress>0.0&&progress<1.0)?r*w.x/2.5:0.0),dv=sgn*r*t*w.y;
+  u+=sgn*r*t*w.x;nu/=du;nv-=dv*nu;p.xz=ax?vec2(u,v):vec2(v,u);n.xz=ax?vec2(nu,nv):vec2(nv,nu);
+ }
+}
 vec2 sadieFlexAt(vec2 grid){
  return texture2D(sadieFlexTex,(grid-sadieFlexInfo.xy+vec2(1.5))/sadieFlexInfo.zw).xy;
 }
 void sadieBackbone(inout vec3 p,inout vec3 n){
+ sadieElastic(p,n);
  if(sadieFlexOn>0.5&&p.x>sadieFlexBounds.x&&p.x<sadieFlexBounds.y&&p.z>sadieFlexBounds.z&&p.z<sadieFlexBounds.w){
   vec2 grid=p.xz/2.5+0.5,ij=floor(grid),t=fract(grid),s=t*t*(3.0-2.0*t),ds=6.0*t*(1.0-t)/2.5;
   vec2 a=sadieFlexAt(ij),b=sadieFlexAt(ij+vec2(1.0,0.0)),c=sadieFlexAt(ij+vec2(0.0,1.0)),d=sadieFlexAt(ij+1.0);
@@ -44,7 +69,7 @@ void sadieBackbone(inout vec3 p,inout vec3 n){
 `;
 export function createGpuBackbone(visual){
  let jointTex=texture(2,3),flexTex=texture(1,1),lastJoint=null,lastFlex=null;
- const uniforms={sadieJointTex:{value:jointTex},sadieJointInfo:{value:new THREE.Vector4()},sadieJointRows:{value:3},sadieFlexTex:{value:flexTex},sadieFlexInfo:{value:new THREE.Vector4(0,0,1,1)},sadieFlexBounds:{value:new THREE.Vector4()},sadieFlexOn:{value:0}};
+ const uniforms={sadieJointTex:{value:jointTex},sadieJointInfo:{value:new THREE.Vector4()},sadieJointRows:{value:3},sadieFlexTex:{value:flexTex},sadieFlexInfo:{value:new THREE.Vector4(0,0,1,1)},sadieFlexBounds:{value:new THREE.Vector4()},sadieFlexOn:{value:0},sadieElastic0:{value:new THREE.Vector4()},sadieElastic1:{value:new THREE.Vector4()},sadieElastic2:{value:new THREE.Vector4()}};
  const materials=new Map();
  function enrich(shader){
   Object.assign(shader.uniforms,uniforms);
@@ -55,6 +80,9 @@ export function createGpuBackbone(visual){
  }
  function update(v){
   const j=v.joints;if(!j)throw Error('GPU backbone requires checked joints');
+  uniforms.sadieElastic0.value.set(v.axis??0,v.sign??1,v.end??0,v.residual??0);
+  if(v.axis===2){uniforms.sadieElastic1.value.set(v.xmin,v.xmax,v.zmin,v.zmax);uniforms.sadieElastic2.value.set(+!!v.xlo,+!!v.xhi,+!!v.zlo,+!!v.zhi)}
+  else uniforms.sadieElastic1.value.set(v.crossMin??0,v.crossMax??0,+!!v.openMin,+!!v.openMax);
   if(j!==lastJoint){
    const f=jointField(j),rows=f.segments.length+2;
    if(jointTex.image.height!==rows){jointTex.dispose();jointTex=texture(2,rows);uniforms.sadieJointTex.value=jointTex}
@@ -72,10 +100,10 @@ export function createGpuBackbone(visual){
  function material(base){
   if(materials.has(base))return materials.get(base);
   const m=base.clone(),key=base.customProgramCacheKey();m.onBeforeCompile=(shader,renderer)=>{base.onBeforeCompile.call(base,shader,renderer);enrich(shader)};
-  m.customProgramCacheKey=()=>key+'|sadie-gpu-backbone-v1';materials.set(base,m);return m
+  m.customProgramCacheKey=()=>key+'|sadie-gpu-backbone-v2';materials.set(base,m);return m
  }
  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
- depth.onBeforeCompile=enrich;depth.customProgramCacheKey=()=> 'sadie-gpu-backbone-depth-v1';
+ depth.onBeforeCompile=enrich;depth.customProgramCacheKey=()=> 'sadie-gpu-backbone-depth-v2';
  update(visual);
- return {update,material,depth,dispose(){jointTex.dispose();flexTex.dispose();depth.dispose();for(const m of materials.values())m.dispose();materials.clear()}}
+ return {update,material,depth,retainMaterials(bases){const keep=new Set(bases);for(const [base,m] of materials)if(!keep.has(base)){m.dispose();materials.delete(base)}},dispose(){jointTex.dispose();flexTex.dispose();depth.dispose();for(const m of materials.values())m.dispose();materials.clear()}}
 }

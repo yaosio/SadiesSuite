@@ -1,7 +1,7 @@
 // A room program, a real wall, and clear access are more important than
 // maximizing the number of individual items. Used only by direct town.
-import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.16.10';
-import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.16.10';
+import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.16.11';
+import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.16.11';
 const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
