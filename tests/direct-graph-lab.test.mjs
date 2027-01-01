@@ -28,3 +28,18 @@ test('a U-shaped building guides its grabbed end around live self-contact using 
  for(let i=1;i<=100;i++){const target=[start[0]+(i>40?(i-40)*.14:0),start[1]-Math.min(i,40)*.13],q=advanceCagePull(state,target);contacts+=q.contacts;travel+=q.moved;blocked+=+q.blocked;assert.ok(validCage(cage,q.positions))}
  assert.ok(contacts>100);assert.ok(travel>9);assert.equal(blocked,0)
 });
+
+test('repeated tight looping pulls on a long building remain movable instead of permanently jamming',()=>{
+ let seed=0x33a1;const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32;
+ const cage=makeBuildingCage(line);let positions=cage.initial;
+ // The original solver became stuck in every direction on the fourth
+ // gesture of this deterministic randomized sequence.
+ for(let n=0;n<10;n++){
+  const cell=n%3===0?23:n%3===1?0:Math.floor(rand()*24),grip=cageGrip(cage,cell,.3+rand()*.4,.3+rand()*.4),state=beginCagePull(cage,positions,grip),start=cagePoint(positions,grip),angle=rand()*Math.PI*2,radius=5+rand()*13;
+  for(let i=1;i<=65;i++){const a=angle+i*.1,q=advanceCagePull(state,[start[0]+radius*(Math.sin(a)-Math.sin(angle)),start[1]+radius*(Math.cos(a)-Math.cos(angle))]);assert.ok(validCage(cage,q.positions))}
+  positions=state.positions;
+  const directions=[];
+  for(let k=0;k<8;k++){const trial=beginCagePull(cage,positions,grip),at=cagePoint(positions,grip);let moved=0;for(let j=1;j<=12;j++){const a=k*Math.PI/4,q=advanceCagePull(trial,[at[0]+Math.cos(a)*j*.15,at[1]+Math.sin(a)*j*.15]);moved+=q.moved;assert.ok(validCage(cage,q.positions))}directions.push(moved)}
+  assert.ok(Math.max(...directions)>.08,'All eight recovery directions were jammed after gesture '+n);
+ }
+});

@@ -1490,4 +1490,4 @@ export function loadDirectPlan(input){return loadDirectPlanInternal(input,validD
 export function createDirectEditor(initial=emptyDirect(),{measure=null,freeString=false}={}){return createDirectEditorInternal(initial,validDirectHouse,measure,freeString)}
 
 // Isolated experiment: no ordinary town record or save schema changes.
-export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validCage} from './direct-graph-lab.js?v=0.16.11';
+export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validCage} from './direct-graph-lab.js?v=0.16.12';

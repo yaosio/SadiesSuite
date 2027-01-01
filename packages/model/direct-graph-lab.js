@@ -65,27 +65,41 @@ export function beginCagePull(cage,positions,grip,pin=null){
  const mass=Float64Array.from(dist,d=>.17+.83/(1+.16*d*d)),influence=Float64Array.from(dist,d=>Math.exp(-d/2.6)),pinPoint=pin?cagePoint(positions,pin):null;
  return {cage,positions:Float64Array.from(positions),grip,pin,pinPoint,mass,influence,lastTarget:cagePoint(positions,grip)}
 }
-function projectEdge(p,e,mass){
+function projectEdge(p,e,mass,rest=e.length){
  const a=e.a*2,b=e.b*2,dx=p[b]-p[a],dz=p[b+1]-p[a+1],length=Math.hypot(dx,dz);if(length<EPS)return;
  // Within the valid strain interval maintain a soft elastic preference
  // for the original section width. Outside it, project firmly.
- const wanted=length<e.min?e.min:length>e.max?e.max:length+(e.length-length)*.022,
+ const low=e.min-.015,high=e.max+.015,wanted=length<low?low:length>high?high:length+(clamp(rest,low,high)-length)*.022,
   denom=mass[e.a]+mass[e.b],factor=(length-wanted)/(length*denom);
  p[a]+=dx*factor*mass[e.a];p[a+1]+=dz*factor*mass[e.a];p[b]-=dx*factor*mass[e.b];p[b+1]-=dz*factor*mass[e.b]
 }
 // Compliant shape matching gives each room a preferred local rotation
 // without making its shared side an in-plane rigid hinge. The same
 // rotational constraint distributes a pull through a strip or a branch.
-function matchRooms(cage,p,mass,correction,counts){
+function matchRooms(cage,p,mass,correction,counts,rest=cage.rest){
  correction.fill(0);counts.fill(0);
  for(let j=0;j<cage.quads.length;j++){
-  const q=cage.quads[j],r=cage.rest[j];let x=0,z=0;
+  const q=cage.quads[j],r=rest[j];let x=0,z=0;
   for(const n of q){x+=p[n*2];z+=p[n*2+1]}x/=4;z/=4;
   let d=0,cross=0;for(let i=0;i<4;i++){const n=q[i],dx=p[n*2]-x,dz=p[n*2+1]-z;d+=r[i][0]*dx+r[i][1]*dz;cross+=r[i][0]*dz-r[i][1]*dx}
   const angle=Math.atan2(cross,d),c=Math.cos(angle),s=Math.sin(angle);
   for(let i=0;i<4;i++){const n=q[i],tx=x+r[i][0]*c-r[i][1]*s,tz=z+r[i][0]*s+r[i][1]*c;correction[2*n]+=tx-p[2*n];correction[2*n+1]+=tz-p[2*n+1];counts[n]++}
  }
  for(let i=0;i<counts.length;i++)if(counts[i]){const w=.22/counts[i];p[2*i]+=correction[2*i]*w;p[2*i+1]+=correction[2*i+1]*w}
+}
+// The convexity certificate is also a solver constraint. Without
+// this projection a corner could approach the validity boundary and
+// every subsequent proposal (even pulling away) would be discarded.
+function projectConvex(cage,p,mass){
+ const limit=CELL*CELL*.18+.035;
+ for(const q of cage.quads)for(let j=0;j<4;j++){
+  const a=q[j],b=q[(j+1)%4],c=q[(j+2)%4],ax=p[2*a],az=p[2*a+1],bx=p[2*b],bz=p[2*b+1],cx=p[2*c],cz=p[2*c+1],area=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+  if(area>=limit)continue;
+  const ga=[bz-cz,cx-bx],gb=[cz-az,ax-cx],gc=[az-bz,bx-ax],den=mass[a]*(ga[0]**2+ga[1]**2)+mass[b]*(gb[0]**2+gb[1]**2)+mass[c]*(gc[0]**2+gc[1]**2);
+  if(den<EPS)continue;
+  const step=Math.min(.5,(limit-area)/den);
+  for(const [n,g] of [[a,ga],[b,gb],[c,gc]]){p[2*n]+=step*mass[n]*g[0];p[2*n+1]+=step*mass[n]*g[1]}
+ }
 }
 function projectContacts(cage,p,mass){
  let contacts=0;pairs(cage,p,(i,j)=>{const a=cage.quads[i],b=cage.quads[j],hit=sat(p,a,b);if(!hit)return true;
@@ -101,6 +115,12 @@ export function advanceCagePull(state,target,{iterations=26,maxStep=1.0}={}){
  // Bounded substeps prevent tunneling, and the latest pointer motion
  // offers leverage if the absolute target is trapped across a contact.
  const goal=wish.map(v=>v*Math.min(1,maxStep/length));let best=null,contacts=0;
+ // Clay retains its last accepted local shape. The rest preferences
+ // move with it; only the explicit strain and contact bounds remain
+ // tied to the original footprint. Otherwise distant compressed rooms
+ // keep fighting to straighten themselves during every unrelated grip.
+ const rest=cage.quads.map(q=>{const x=q.reduce((n,i)=>n+old[2*i],0)/4,z=q.reduce((n,i)=>n+old[2*i+1],0)/4;return q.map(i=>[old[2*i]-x,old[2*i+1]-z])}),
+ edgeRest=cage.edges.map(e=>Math.hypot(old[2*e.a]-old[2*e.b],old[2*e.a+1]-old[2*e.b+1]));
  function solve(want){
   const p=old.slice(),aim=[before[0]+want[0],before[1]+want[1]],correction=new Float64Array(p.length),counts=new Uint8Array(mass.length);
   // Predict the deformation through graph distance before enforcing
@@ -110,15 +130,24 @@ export function advanceCagePull(state,target,{iterations=26,maxStep=1.0}={}){
   if(pin)grasp(p,pin,pinPoint,mass,1);
   for(let pass=0;pass<iterations;pass++){
    grasp(p,grip,aim,mass,.58);
-   matchRooms(cage,p,mass,correction,counts);
-   for(let i=0;i<cage.edges.length;i++)projectEdge(p,cage.edges[pass%2?cage.edges.length-1-i:i],mass);
+   matchRooms(cage,p,mass,correction,counts,rest);
+   for(let i=0;i<cage.edges.length;i++){const j=pass%2?cage.edges.length-1-i:i;projectEdge(p,cage.edges[j],mass,edgeRest[j])}
+   projectConvex(cage,p,mass);
    contacts+=projectContacts(cage,p,mass);
    if(pin)grasp(p,pin,pinPoint,mass,1);
    // Tiny distributed static friction; unlike an anchor it is relative
    // to the previous accepted frame and does not block later motion.
    if(pass<iterations-3)for(let n=0;n<mass.length;n++){const f=.008*(1-mass[n]);p[n*2]+=(old[n*2]-p[n*2])*f;p[n*2+1]+=(old[n*2+1]-p[n*2+1])*f}
   }
-  for(const fraction of [1,.75,.5,.25,.125]){
+  // Finish with feasibility-only sweeps instead of applying the grip
+  // last and repeatedly stepping out of the admissible region.
+  if(!validCage(cage,p))for(let pass=0;pass<18;pass++){
+   for(let i=0;i<cage.edges.length;i++){const j=pass%2?cage.edges.length-1-i:i;projectEdge(p,cage.edges[j],mass,edgeRest[j])}
+   projectConvex(cage,p,mass);contacts+=projectContacts(cage,p,mass);
+   if(pin)grasp(p,pin,pinPoint,mass,1);
+   if(pass%3===2&&validCage(cage,p))break;
+  }
+  for(const fraction of [1,.75,.5,.25,.125,.0625,.03125]){
    const candidate=fraction===1?p:Float64Array.from(p,(n,i)=>old[i]+(n-old[i])*fraction);
    if(pin&&Math.hypot(...cagePoint(candidate,pin).map((n,i)=>n-pinPoint[i]))>1e-5)continue;
    if(!validCage(cage,candidate))continue;
