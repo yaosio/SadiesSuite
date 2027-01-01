@@ -156,7 +156,18 @@ const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.
 // poses offline so close views submit one colored mesh per spatial leaf,
 // not one draw per piece. The source representation remains selectable.
 let leafExact=null;
-if(roomSpec?.exactLeaves){sourceDigest.update('exact-leaf-v1');leafExact={};for(const node of hier)if(node.parts){const a=flattened(node.parts,0);if(a.i.length!==node.rawTriangles*3)throw Error('non-exact leaf');leafExact[node.id]={...pack(packs.length,a.p,a.n,a.c,a.i,node.bounds),triangles:node.rawTriangles}}}
+if(roomSpec?.exactLeaves){
+ sourceDigest.update('exact-leaf-v1');const pageBytes=roomSpec.leafPageBytes??0;
+ if(pageBytes){if(!Number.isInteger(pageBytes)||pageBytes<65536||pageBytes>524288)throw Error('invalid leaf page size');sourceDigest.update('leaf-page-v1:'+pageBytes)}
+ leafExact={};let page=packs.length;
+ // The hierarchy is a depth-first postorder; neighboring consecutive leaves
+ // are spatial siblings. Equal source records, fewer small HTTP requests.
+ for(const node of hier)if(node.parts){const a=flattened(node.parts,0);if(a.i.length!==node.rawTriangles*3)throw Error('non-exact leaf');
+  const predicted=a.p.length*4+a.i.length*(a.p.length/3<65536?2:4)+12;
+  if(!pageBytes||(packs[page]?.bytes??0)+predicted>pageBytes&&packs[page])page=packs.length;
+  leafExact[node.id]={...pack(page,a.p,a.n,a.c,a.i,node.bounds),triangles:node.rawTriangles}
+ }
+}
 if(preserveObjectProxies)sourceDigest.update('preserve-object-proxies-v1');
 const sourceHash=sourceDigest.digest('hex'),check=process.argv.includes('--check'),manifestPath=resolve(base,prefix+'-hierarchy.json');
 const old=check?JSON.parse(await readFile(manifestPath,'utf8')):null;
