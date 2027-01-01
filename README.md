@@ -12,7 +12,7 @@ Zoom in on exterior details, or enable **See inside** to reveal real furnished i
 
 Explore the six new reusable garden ornaments in the [editable Garden Walk](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=garden-walk), or discover them with the Garden brush. The [GPU bending lab](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?gpu=1&profile=1) is an opt-in display experiment; it preserves the ordinary Sculpt solver and saved town.
 
-Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
+Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html?v=0.16.12) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 

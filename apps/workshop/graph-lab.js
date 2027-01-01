@@ -1,7 +1,7 @@
 import {createGraphLabView} from '../../packages/view3d/index.js?v=0.16.11';
 import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.11';
-import {loadDirectPlan,unpackDirectSave,directWorld,directTop} from '../../packages/model/index.js?v=0.16.11';
-import {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull} from '../../packages/model/index.js?v=0.16.11';
+import {loadDirectPlan,unpackDirectSave,directWorld,directTop} from '../../packages/model/index.js?v=0.16.12';
+import {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull} from '../../packages/model/index.js?v=0.16.12';
 const $=id=>document.getElementById(id),canvas=$('clay'),adapter=createGraphLabView(canvas);
 const presets={
  line:{cells:Array.from({length:24},(_,i)=>[i-12,0])},
@@ -12,7 +12,7 @@ const presets={
 };
 let chosen='line',cage,positions,levels,view=initialView(),drag=null,pointers=new Map(),pin=false,pinGrip,target=null,raf=0,lastContact=0;
 function home(){const points=[];for(let i=0;i<cage.quads.length;i++)for(const n of cage.quads[i])points.push([positions[2*n],0,positions[2*n+1]],[positions[2*n],levels[i]*2+.1,positions[2*n+1]]);view=fitGrowthPoints(view,points,canvas.clientWidth/Math.max(1,canvas.clientHeight));schedule()}
-function reset(){const p=presets[chosen];cage=makeBuildingCage(p.cells,p.map);positions=cage.initial.slice();levels=p.levels??cage.cells.map(()=>1);
+function reset(){endGesture();const p=presets[chosen];cage=makeBuildingCage(p.cells,p.map);positions=cage.initial.slice();levels=p.levels??cage.cells.map(()=>1);
  const entry=p.entry,ci=entry?cage.cells.findIndex(c=>c[0]===entry.cell[0]&&c[1]===entry.cell[1]):-1,uv=entry?{'0:-1':[0,.5],'0:1':[1,.5],'2:-1':[.5,0],'2:1':[.5,1]}[entry.face]:null;
  pinGrip=cageGrip(cage,ci<0?0:ci,...(uv??[.5,0]));drag=null;target=null;adapter.grip(null);adapter.setCage(cage,positions,levels);adapter.pin(pinGrip,pin);view=viewCommand(initialView(),{type:'zoom',factor:1,range:'direct'});home();$('status').textContent=cage.cells.length+' connected rooms · '+cage.initial.length/2+' shared corners'}
 function draw(){raf=0;let again=false;if(drag&&target){let t=performance.now(),r=advanceCagePull(drag.state,target);if(r.moved>0){positions=r.positions;adapter.update(positions)}const at=cagePoint(positions,drag.state.grip);adapter.grip(at,drag.y);const error=Math.hypot(at[0]-target[0],at[1]-target[1]);
@@ -28,8 +28,9 @@ let nav=null;canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;e.preventDefault();pointers.set(e.pointerId,at(e));if(nav){const now=[...pointers.values()],cent=a=>a.length>1?[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2]:a[0],old=cent(nav),next=cent(now),distance=a=>a.length>1?Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]):1;let v=viewCommand(view,{type:'zoom',factor:distance(now)/Math.max(1,distance(nav)),range:'direct'});v=preserveScreenAnchor(view,v,canvas.getBoundingClientRect(),old[0],old[1],0);const a=screenPlanePoint(v,canvas.getBoundingClientRect(),old[0],old[1],0),b=screenPlanePoint(v,canvas.getBoundingClientRect(),next[0],next[1],0),dx=a[0]-b[0],dz=a[1]-b[1],c=Math.cos(v.yaw),s=Math.sin(v.yaw);view=viewCommand(v,{type:'pan',right:dx*c-dz*s,back:dx*s+dz*c});nav=now;schedule();return}
  if(drag){const q=world(...at(e),drag.y);target=[drag.start[0]+q[0]-drag.screen[0],drag.start[1]+q[1]-drag.screen[1]];schedule()}
 });
-function up(e){pointers.delete(e.pointerId);if(!pointers.size){drag=null;target=null;nav=null;adapter.grip(null);schedule()}else nav=[...pointers.values()]}
-canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function endGesture(){pointers.clear();drag=null;target=null;nav=null;adapter.grip(null);schedule()}
+function up(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(!pointers.size)endGesture();else{drag=null;target=null;adapter.grip(null);nav=[...pointers.values()];schedule()}}
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('lostpointercapture',up);window.addEventListener('blur',endGesture);canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('wheel',e=>{e.preventDefault();const next=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015),range:'direct'});view=preserveScreenAnchor(view,next,canvas.getBoundingClientRect(),e.clientX,e.clientY,0);schedule()},{passive:false});
 $('pin').onclick=()=>{pin=!pin;$('pin').setAttribute('aria-pressed',String(pin));adapter.pin(pinGrip,pin);schedule()};$('turn').onclick=()=>{view=viewCommand(view,{type:'turn',steps:1});schedule()};$('home').onclick=home;$('reset').onclick=reset;
 for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>{chosen=b.dataset.preset;for(const c of document.querySelectorAll('[data-preset]'))c.setAttribute('aria-pressed',String(c===b));reset()};
