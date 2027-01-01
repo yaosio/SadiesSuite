@@ -211,3 +211,32 @@ def curved_label(s,cat,inner,outer,height,z,angle=48,tag='curved_label'):
  a=[start+(end-start)*i/16 for i in range(17)]
  pts=[(outer*math.cos(t),outer*math.sin(t)) for t in a]+[(inner*math.cos(t),inner*math.sin(t)) for t in reversed(a)]
  return stock_instance(s,cat,'extrude2d(['+','.join(fmt(q) for q in pts)+'],0,'+f'{height:.6f}'+')',(0,0,z),tag)
+
+def turned_leg(s,cat,p,h,tag='turned_leg'):
+ """Same softly turned leg recipe for chairs and counter stools."""
+ levels=[(0,0),(.018,0),(.022,h*.045),(.024,h*.14),(.020,h*.25),(.017,h*.70),(.022,h*.84),(.027,h*.91),(.026,h),(0,h)]
+ return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in levels)+'],segs=16)',p,tag)
+
+def soft_back(s,cat,w,h,depth,p,tag,reverse=False):
+ # A shell with a plump, slightly domed back: rings expand from the
+ # rear to the soft edge and contract over the front. Rounded corners
+ # and gentle crown keep the biscuit silhouette instead of a flat cutout.
+ pts=rounded_rect(w,h,min(w,h)*.35,5)
+ levels=[]
+ for t,scale in [(0,.85),(.14,.96),(.35,1),(.64,.98),(.87,.88),(1,.69)]:
+  levels.append('('+f'{depth*t:.6f}'+',['+','.join(fmt((x*scale,y*scale)) for x,y in pts)+'])')
+ return stock_instance(s,cat,'loft(['+','.join(levels)+'])',p,tag,(-90 if reverse else 90,0,0))
+
+def flower_shape(r):
+ return [(r*(.77+.23*math.cos(5*a))*math.cos(a),r*(.77+.23*math.cos(5*a))*math.sin(a)) for a in [math.tau*i/40 for i in range(40)]]
+
+def leaf(s,cat,p,length,width,tilt,angle,tag='plant_leaf'):
+ # One sculpted continuous leaf with an arched tip and raised center ridge.
+ # Local geometry is stock: neighboring leaves share it and vary by pose.
+ rings=[]
+ for t,ww,th,bend in [(0,.18,.30,0),(.12,.51,.65,.0),(.34,.91,1,.045),(.59,1,1,.16),(.80,.85,.79,.27),(.94,.48,.47,.38),(1,.13,.16,.43)]:
+  pts=[]
+  for i in range(8):
+   a=math.tau*i/8;pts.append((width*.5*ww*math.cos(a),-length*.19*bend+width*.24*th*math.sin(a)))
+  rings.append('('+f'{length*t:.6f}'+',['+','.join(fmt(q) for q in pts)+'])')
+ return stock_instance(s,cat,'loft(['+','.join(rings)+'])',p,tag,(tilt,0,angle))
