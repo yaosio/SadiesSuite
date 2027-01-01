@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "batch": "strawberry-speedway",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "race-barrier": {
+   "master": "masters/race-barrier.glb",
+   "spots": {}
+  },
+  "race-spectator": {
+   "master": "masters/race-spectator.glb",
+   "spots": {}
+  },
+  "race-start-totem": {
+   "master": "masters/race-start-totem.glb",
+   "spots": {}
+  },
+  "spectator-stand": {
+   "master": "masters/spectator-stand.glb",
+   "spots": {}
+  },
+  "storybook-racer": {
+   "master": "masters/storybook-racer.glb",
+   "spots": {}
+  },
+  "ticket-kiosk": {
+   "master": "masters/ticket-kiosk.glb",
+   "spots": {}
+  }
+ }
+}
