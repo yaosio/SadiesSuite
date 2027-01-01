@@ -1,12 +1,13 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.17';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.17';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.17';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.17';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.17';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.17';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.18';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.18';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.18';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.18';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.18';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.18';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.18';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
@@ -22,14 +23,17 @@ function pointRectDistance(point,r){
 // Render a single shared capsule join at connected endpoints. Straight
 // continuations need no end cap; the same centerline still drives collision.
 function endpointJoin(r,end,roads){
- const p=r[end],other=r[end==='a'?'b':'a'],neighbors=[];let interior=false;
- const vec=sub(other,p),length=Math.hypot(...vec);
+ const p=r[end],other=r[end==='a'?'b':'a'],neighbors=[];let interior=false,nearDistinct=false;
+ const vec=sub(other,p),length=Math.hypot(...vec),minLength=DIRECT_LIMITS.roadHalf+.06;
  for(const q of roads){if(q.id===r.id)continue;let found=false;
-  for(const k of ['a','b'])if(dist(q[k],p)<.085){neighbors.push({id:q.id,v:sub(q[k==='a'?'b':'a'],p)});found=true;break}
+  for(const k of ['a','b'])if(dist(q[k],p)<.085){found=true;if(q[k][0]===p[0]&&q[k][1]===p[1])neighbors.push({id:q.id,v:sub(q[k==='a'?'b':'a'],p)});else nearDistinct=true;break}
   if(!found&&closest(p,q.a,q.b).distance<.085)interior=true;
  }
- if(!neighbors.length&&!interior)return 1;
- if(neighbors.length===1&&!interior){const v=neighbors[0].v,n=Math.hypot(...v);if(length&&n&&dot(vec,v)/(length*n)<-.985)return 0}
+ // Nearby distinct vertices still need their own original half caps:
+ // a shared disc centred on the other endpoint cannot cover both.
+ if(nearDistinct)return 1;
+ if(!neighbors.length)return 1;
+ if(neighbors.length===1&&!interior){const v=neighbors[0].v,n=Math.hypot(...v);if(length>=minLength&&n>=minLength&&dot(vec,v)<0&&Math.abs(vec[0]*v[1]-vec[1]*v[0])<=1e-10*length*n)return 0}
  return [r.id,...neighbors.map(q=>q.id)].sort()[0]===r.id?2:0;
 }
 export function createNatureContext({recipes=NATURE_RECIPES}={}){

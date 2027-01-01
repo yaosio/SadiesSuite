@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.17';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.18';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -28,6 +28,11 @@ const SURFACES = Object.freeze({
  paving:{roughness:.83,bump:.024},
  tile:{roughness:.79,bump:.021},
  mosaic:{roughness:.51,bump:.007},
+ 'storybook-roof':{roughness:.78,bump:.006},
+ 'storybook-plaster':{roughness:.88,bump:.003},
+ 'storybook-biscuit':{roughness:.88,bump:.004},
+ 'storybook-cobble':{roughness:.86,bump:.006},
+ 'storybook-paving':{roughness:.84,bump:.004},
 });
 
 // Canonical convex triangulation for rounded blocks and the wedge.
@@ -109,6 +114,37 @@ function roundedLathe(name,segments=24){
  geometry.computeBoundingBox();geometry.computeBoundingSphere();return geometry;
 }
 function roundedWedge(){return hullGeometry('wedge',false)}
+// Smooth the existing exact roof hull's bevels, without moving any
+// vertex or shrinking the rectangular eave/structural shell. Flat base
+// normals are never mixed into its top surface.
+export function fondantRoofGeometry(shape){
+ const g=hullGeometry(shape,false),p=g.attributes.position,n=g.attributes.normal,by=new Map();
+ const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',');
+ for(let i=0;i<n.count;i++){
+  const v=new THREE.Vector3().fromBufferAttribute(n,i);if(v.y<-.8)continue;
+  const k=key(i),list=by.get(k)??[];
+  if(!list.some(w=>w.dot(v)>.999999))list.push(v);
+  by.set(k,list)
+ }
+ for(let i=0;i<n.count;i++){
+  const v=new THREE.Vector3().fromBufferAttribute(n,i);if(v.y<-.8)continue;
+  const sum=new THREE.Vector3();for(const w of by.get(key(i))??[])if(w.dot(v)>.05)sum.add(w);
+  if(sum.lengthSq()>1e-8){sum.normalize();n.setXYZ(i,sum.x,sum.y,sum.z)}
+ }
+ return g
+}
+
+// One reusable arched relief for both facade axes. A shallow bevel is
+// carved inward from the same bounding cuboid, never outside a validated
+// opening. The atlas is projected from the same geometry as the base.
+export function archedFacadeGeometry(axis){
+ const shape=new THREE.Shape();shape.moveTo(-.46,-.46);shape.lineTo(.46,-.46);shape.lineTo(.46,.04);
+ for(let i=1;i<=12;i++){const a=i*Math.PI/12;shape.lineTo(.46*Math.cos(a),.04+.42*Math.sin(a))}
+ shape.lineTo(-.46,-.46);shape.closePath();
+ const g=new THREE.ExtrudeGeometry(shape,{depth:.92,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:1,steps:1});
+ g.translate(0,0,-.46);g.scale(1,.999,1);if(axis===0)g.rotateY(-Math.PI/2);g.clearGroups();g.computeBoundingBox();g.computeBoundingSphere();return g
+}
+
 
 // Three texture samples in a common physical frame. Mirrored repetition
 // makes even the original bitmap tiles continuous at repeat boundaries.
@@ -162,6 +198,8 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
    if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
    return joined.get(piece.joinMask);
   }
+  if(piece.softRoof&&['pyramid','wedge'].includes(piece.shape))return geometries['fondant-'+piece.shape]??=fondantRoofGeometry(piece.shape);
+  if(piece.archAxis!==undefined)return geometries['arch-'+piece.archAxis]??=archedFacadeGeometry(piece.archAxis);
   if(piece.smallFacade&&(piece.shape==="slab"||piece.shape==="block"))return geometries.smallFacade??=smallRoundedBlock();
   if(piece.smallDetail){
    const small=piece.shape;
@@ -183,7 +221,12 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   if(!textures.has(key)){
    pendingTextures++;
    const done=(failed=false)=>{pendingTextures--;if(failed)failedTextures++;if(!disposed)onMaterialReady()};
-   const texture=loader.load(new URL('../../content/materials/'+key+'.jpg',import.meta.url).href,()=>done(),undefined,()=>done(true));
+   const texture=loader.load(new URL('../../content/materials/'+key+'.jpg',import.meta.url).href,loaded=>{
+    // Three allocates immutable WebGL storage on the first upload. A
+    // 1px neutral placeholder cannot be sub-uploaded with a larger
+    // decoded image. Drop its obsolete GPU allocation before redraw.
+    loaded.dispose();loaded.needsUpdate=true;done()
+   },undefined,()=>done(true));
    texture.image=fallback;texture.needsUpdate=true;
 
    texture.colorSpace=THREE.SRGBColorSpace;

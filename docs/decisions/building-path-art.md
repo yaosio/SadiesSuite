@@ -1,12 +1,27 @@
-# Building and path art pass (next experiments)
-Art target: delicious fondant, soft silhouettes, purposeful detail, attractive at town scale, finished on all sides. Preserve free-form Sculpt, melding, real doors, floors, interiors, recipe discovery and existing saves. A36 is the target, not desktop GPU. The isolated object gallery is not yet the production building renderer.
+# Generated building and path art
 
-## Building experiment
-- Start with one generated cottage variant using the approved hero shape language from `content/hero-assets/make-heroes.py`: softened roof silhouette, icing-like sill/trim, arched door/window relief, coherent palette. Preserve room and face dimensions, real door aperture/entry, wall boundaries and eaves. Route decoration through the exact facade ownership system in `packages/model/toy-town.js` and `packages/view3d/direct-view.js`; no rigid whole-house GLB.
-- Static parts require a material-split adapter with the same owner/source key, paint and cage warp, CPU fallback, shadow and cutaway rules. `direct-warp.js` clips shared local-axis geometry; only position, normal and UV currently survive. No duplicate new path just for the art. Check that the overlap fallback in `packages/model/index.js` retains the requested style.
-- Exercise front/back and close/far, L footprints, eight floors, long roof runs (>7 cells), sharp coils, growing/removing rooms, real door anchors and visible furnishings. Test deformation, silhouette, roof seams, windows/doors, cutaway and unchanged save semantics. Compare matched triangle/CPU/memory budgets and physical A36 report before replacing all styles.
+Art target: delicious fondant, soft silhouettes, purposeful detail, attractive at town scale, finished on all sides. Preserve free-form Sculpt, melding, real doors, floors, interiors, discovery and existing saves. Physical A36 is the target.
 
-## Path experiment
-- Preserve the 1.04m centerline geometry, collision/snap, anchors and recipe confidence/waves. Add hand-painted biscuit trail, rounded cobble garden walk, pale paving and race edge/pigment via world-continuous shared mipmapped textures (existing `direct-render-parts.js`, `pieces.js`, `direct-view.js`). Use economical shallow rounded edge profile only as needed; never individual stone models per point; lane markings only for real race recipes.
-- Known seam issue: `nature-context.js` omits joins for angles within ~10 degrees and near-coincident endpoints, leaving a wedge or slit between strips. Match ordinary road optimization: omit only genuinely coincident collinear continuation with sufficient segment lengths; otherwise one deterministic shared join. Add actual triangle coverage tests for shallow turn, near-distinct, T and mixed recipe junctions. Existing exact-straight path optimization stays.
-- Tie path furniture/plant anchors to existing reserved markers and deterministic spacing; avoid scattering uncontrolled props along every stroke. Verify path/road-loop discovery and actual nature/race browser regressions.
+## Current isolated experiment
+
+Editable `apps/workshop/nature-town.html?example=storybook-cottages` uses its own save key, three cottages, five authored Nature patches and ten connected paths. The normal recipe system chooses garden, square and trail surfaces. Add `&storybook=1` to any ordinary toy/Nature URL to inspect the optional treatment in that town. The default renderer is unchanged except for the independent correctness fixes below.
+
+- Actual generated cottage recipe pieces, not static house GLBs. `storybookFacade` in `packages/view3d/direct-render-parts.js` uses existing face ownership at every exterior/focus/warm preparation path. It preserves original checked size, pivot, transform, shape, ownership and art/geometry cache signatures. Unchanged actual door and opening geometry; the experiment changes **window relief only** for cottage variants 0/1, rather than hiding a real rectangular door hole behind an arch.
+- Shared arched relief mesh per face axis (116 triangles, all vertices inside the original checked window cuboid). Cream mullions use the existing atlas projected onto that mesh. Keep the arch shape in distant live view; no box substitution. Existing warp handles position, normal, UV and owner face; geometry works with CPU and GPU cage transforms, floor cuts, physical door anchors and source reuse. No new persistent state or collision shape.
+- Shared fondant roof geometry changes normals only, exactly the same original pyramid/wedge hull vertices, retaining roof height/eave contact. Five small shared grayscale textures generated deterministically by `python tools/build-storybook-surfaces.py`: shingle, plaster, biscuit, rounded cobble and paving. Soft cream trim and alternating awning pigments; structural wall panels remain flush. The other building families are unchanged. No added stones or bespoke house models.
+- All path widths, authored centerline, collision and activity rules unchanged. Texture uses existing mipmapped world-continuous shader; race recipe keeps its existing pigment/style. Path edges still use the existing low-triangle strip and cap.
+
+## Verified fixes independent of visual mode
+
+- `nature-context.js`: omit both caps only when endpoint coordinates exactly equal, exactly collinear opposing directions, two sufficiently long incident segments, and no interior intersection. Exact turns/branches own one shared join disc; distinct nearby endpoints retain half-caps. The previous dot threshold (-.985) could leave a visible wedge, or near-distinct endpoints could leave a slit. Test verifies actual transformed top triangle coverage for shallow turn, near-distinct, T, and short segments, not just join IDs.
+- `pieces.js`: first render can upload the neutral 1px placeholder before JPEG decode; Three WebGL immutable storage cannot sub-upload a 256px image into that allocation. Discard the obsolete GPU allocation at successful decode before marking updated. Actual delayed (200ms) cold texture browser regression: first frame one red-channel value, decoded frame 31 distinct values, independently fresh renderer identical all 262,144 RGBA bytes and zero GL errors. Without fix the late frame stayed one value and ANGLE emitted GL_INVALID_VALUE. This restores previously missing real material surfaces.
+
+## Verification
+
+- `node --test tests/storybook-facade.test.mjs tests/nature-road-mesh.test.mjs` exact checked shell, door, geometry bounds and roof vertices, path triangle coverage and valid saved example.
+- `CHROMIUM_PATH=… node tools/storybook-texture-browser.mjs` real delayed GL reload oracle.
+- `CHROMIUM_PATH=… node tools/storybook-facade-browser.mjs` front/back, close, accepted GPU cage on 12-cell L/long building with eight-floor tower; cutaway fully furnished (36 visible pieces, zero visible roofs); real mobile growth/undo and separate editable example. The matched software-rendered cottage town uses 10,872→9,899 submitted triangles (65→67 calls), close 6,296→5,289 (38 calls). Physical A36 performance not yet measured.
+
+## Next
+
+Review the first cottage/path experiment on A36 before extending the skin to villa/townhouse, and before introducing more actual validated roof/door/corner solids. Improve geometry only with real shared edge/face ownership, no alternate copy of a whole static home. Further path visual detail should preserve width and use contextual markers rather than per-stone geometry; keep fuzzy Nature transformation rules. The asset hierarchy study remains separate from these mutable buildings.

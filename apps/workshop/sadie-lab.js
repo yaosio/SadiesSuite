@@ -1,6 +1,6 @@
-import {createSadieAnimationView} from '../../packages/view3d/index.js?v=0.17.17';
+import {createSadieAnimationView} from '../../packages/view3d/index.js?v=0.17.18';
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status'),pause=document.querySelector('#pause'),walk=document.querySelector('#walk'),idleButton=document.querySelector('#idle'),parameters=new URLSearchParams(location.search);
-const view=await createSadieAnimationView(canvas,{assetURL:new URL('../../content/character-lab/sadie-walk.glb?rev=2',import.meta.url),metaURL:new URL('../../content/character-lab/sadie-walk.json?rev=2',import.meta.url)});
+const view=await createSadieAnimationView(canvas,{assetURL:new URL('../../content/character-lab/sadie-walk.glb?rev=3',import.meta.url),metaURL:new URL('../../content/character-lab/sadie-walk.json?rev=3',import.meta.url)});
 let stopped=parameters.has('test'),moving=true,idle=false,travelTime=0,yaw=.76,pitch=.47,span=2.35,time=0,last=0,stats,pointers=new Map();
 function render(t){if(!stopped&&last){const dt=Math.min((t-last)/1000,.08);time+=dt;if(!idle&&moving)travelTime+=dt}last=t;stats=view.draw(time,{moving, idle,travelTime,angle:yaw,elevation:pitch,zoom:span});if(status.dataset.clip!==stats.clip){status.dataset.clip=stats.clip;status.textContent=(idle?'Quiet idle':'Four-beat walk')+' · '+stats.bones+' joint skin · '+stats.triangles.toLocaleString()+' triangles'}if(!stopped)requestAnimationFrame(render)}
 function redraw(){if(stopped)render(performance.now())}

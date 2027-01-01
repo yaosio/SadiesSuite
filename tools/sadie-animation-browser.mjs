@@ -7,7 +7,7 @@ try{
  const p=await browser.newPage({viewport:{width:800,height:650},deviceScaleFactor:1}),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}});
  await p.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/sadie-lab.html?test');await p.waitForFunction(()=>window.sadieLab?.stats()?.skin,{},{timeout:30000});
  await mkdir(resolve(root,'test-results'),{recursive:true});const set=q=>p.evaluate(v=>sadieLab.set(v),q),capture=name=>p.screenshot({path:resolve(root,'test-results/sadie-'+name+'.png')});
- const s=await set({time:0,moving:false,yaw:.76,pitch:.47,span:2.05});assert.equal(s.bones,24);assert.equal(s.meshCount,1);assert.ok(s.triangles>0&&s.triangles<14000);await capture('three-quarter');
+ const s=await set({time:0,moving:false,yaw:.76,pitch:.47,span:2.05});assert.equal(s.bones,28);assert.equal(s.meshCount,1);assert.ok(s.triangles>0&&s.triangles<26000);await capture('three-quarter');
  const pose0=await p.locator('canvas').screenshot();await set({time:.32});await capture('stride');const pose1=await p.locator('canvas').screenshot();assert.ok(!pose0.equals(pose1),'motion must actually change pixels');
  for(let i=0;i<6;i++){await set({time:i*s.duration/6,moving:false,yaw:0,pitch:.12,span:1.95});await capture('side-'+i)}
  await set({time:0,moving:true});const a=await set({time:.2}),b=await set({time:.85});assert.ok(Math.abs(b.x-a.x-s.speed*.65)<.0001,'travel must match gait speed');

@@ -1,0 +1,19 @@
+// Real GL cold-load regression: a texture already displayed at 1px must
+// be reallocated at the decoded image size, not illegally sub-uploaded.
+import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {fileURLToPath} from 'node:url';
+import {runtimeBrowserVersion} from './direct-browser-version.mjs';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),server=createServer(async(req,res)=>{try{const path=new URL(req.url,'http://localhost').pathname;if(path==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><canvas></canvas>');return}const p=resolve(root,'.'+path);if(!p.startsWith(root+'/'))throw Error('path');res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':'image/jpeg');res.end(await readFile(p))}catch{res.statusCode=404;res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({...process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{},args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):[],headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:300,height:300}});const warnings=[];page.on('console',m=>{if(/GL_INVALID|shader error/i.test(m.text()))warnings.push(m.text())});
+ await page.route('**/storybook-cobble.jpg',async route=>{await new Promise(r=>setTimeout(r,200));await route.continue()});await page.goto('http://127.0.0.1:'+server.address().port);
+ const stats=await page.evaluate(async version=>{
+  const THREE=await import('/vendor/three.module.min.js'),{createPieceLibrary,configureContinuousMaterial}=await import('/packages/view3d/pieces.js?v='+version),lib=createPieceLibrary();
+  const m=lib.meshFor({shape:'panel',size:[1,1,1],position:[0,0,0],color:'cream',material:'storybook-cobble'}).material,renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),preserveDrawingBuffer:true});renderer.setSize(256,256);
+  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,20);camera.position.set(0,5,.01);camera.lookAt(0,0,0);scene.add(new THREE.HemisphereLight(0xffffff,0xffffff,1.9));const g=new THREE.PlaneGeometry(3,3);g.rotateX(-Math.PI/2);scene.add(new THREE.Mesh(g,configureContinuousMaterial(m,[0,0,0])));
+  const pixels=r=>{r.render(scene,camera);const gl=r.getContext(),data=new Uint8Array(256*256*4);gl.readPixels(0,0,256,256,gl.RGBA,gl.UNSIGNED_BYTE,data);return {data,error:gl.getError()}},unique=p=>new Set(Array.from({length:p.length/4},(_,i)=>p[i*4])).size;
+  if(m.map.image.width!==1)throw Error('cold placeholder was not actually rendered');const cold=pixels(renderer),limit=performance.now()+10000;while(lib.stats().pendingTextures&&performance.now()<limit)await new Promise(r=>setTimeout(r,20));if(lib.stats().pendingTextures||lib.stats().failedTextures)throw Error('texture did not load');
+  const late=pixels(renderer),fresh=new THREE.WebGLRenderer({preserveDrawingBuffer:true});fresh.setSize(256,256);const reference=pixels(fresh);
+  const result={firstColors:unique(cold.data),lateColors:unique(late.data),freshColors:unique(reference.data),same:late.data.every((v,i)=>v===reference.data[i]),coldError:cold.error,lateError:late.error,referenceError:reference.error,width:m.map.image.width};renderer.dispose();fresh.dispose();lib.dispose();g.dispose();return result
+ },await runtimeBrowserVersion(root));assert.equal(stats.firstColors,1);assert.ok(stats.lateColors>12);assert.equal(stats.width,256);assert.equal(stats.same,true);assert.equal(stats.coldError+stats.lateError+stats.referenceError,0);assert.deepEqual(warnings,[]);console.log(JSON.stringify(stats))
+}finally{await browser.close();server.close()}
