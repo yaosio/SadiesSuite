@@ -1,0 +1,12 @@
+[
+ {"path":"content/sculta-study/greenhouse.glb","at":[-7,0,-7]},
+ {"path":"content/hero-assets/storybook-shop.glb","at":[0,0,-7]},
+ {"path":"content/hero-assets/storybook-cottage.glb","at":[7,0,-7]},
+ {"path":"content/hero-assets/flower-stall.glb","at":[-7,0,0]},
+ {"path":"content/hero-assets/garden-fountain.glb","at":[0,0,0]},
+ {"path":"content/hero-assets/park-gazebo.glb","at":[7,0,0]},
+ {"path":"content/hero-assets/garden-bench.glb","at":[-2.8,0,2.7]},
+ {"path":"content/hero-assets/storybook-cottage.glb","at":[-7,0,7],"yaw":3.141592653589793},
+ {"path":"content/hero-assets/storybook-shop.glb","at":[0,0,7],"yaw":3.141592653589793},
+ {"path":"content/hero-assets/storybook-cottage.glb","at":[7,0,7],"yaw":3.141592653589793}
+]
