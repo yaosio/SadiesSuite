@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "batch": "fondant-garden-park",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "garden-bench": {
+   "master": "masters/garden-bench.glb",
+   "spots": {}
+  },
+  "garden-fountain": {
+   "master": "masters/garden-fountain.glb",
+   "spots": {}
+  },
+  "garden-lantern": {
+   "master": "masters/garden-lantern.glb",
+   "spots": {}
+  },
+  "birdbath": {
+   "master": "masters/birdbath.glb",
+   "spots": {}
+  },
+  "wishing-well": {
+   "master": "masters/wishing-well.glb",
+   "spots": {}
+  },
+  "stone-seat": {
+   "master": "masters/stone-seat.glb",
+   "spots": {}
+  }
+ }
+}

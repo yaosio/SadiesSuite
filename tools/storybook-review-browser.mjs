@@ -9,7 +9,9 @@ try{await mkdir(resolve(root,'test-results'),{recursive:true});const p=await bro
  async function gallery(id){await p.goto(base+'greenhouse-lab.html?asset='+id+'&batch='+spec.revision);await p.waitForFunction(q=>window.greenhouseStats?.().asset===q,id);await p.waitForTimeout(120);let s=await p.evaluate(()=>greenhouseStats());assert.ok(s.triangleCount>0);return s}
  let s=await gallery(spec.scene);console.log('Gallery',JSON.stringify(s));await capture(p,'gallery');const b=await p.locator('canvas').boundingBox();await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();await p.mouse.move(b.x+b.width/2+425,b.y+b.height/2+15,{steps:10});await p.mouse.up();await p.waitForTimeout(150);await capture(p,'gallery-back');
  await p.setViewportSize({width:412,height:824});
- for(const id of spec.assets){await gallery(id);await capture(p,id)}
+ for(const id of spec.assets){await gallery(spec.assetAliases?.[id]??id);await capture(p,id)}
+ // Catalog versions of approved hero objects use aliases, leaving original hero and plaza URLs intact.
+ for(const id of Object.keys(spec.assetAliases??{})){const hero=await gallery(id);assert.equal(hero.finish,'original');assert.ok(hero.triangleCount>0)}
  assert.deepEqual(errors,[]);await p.close();
  const results=[];
  for(const [name,flags] of [['exact',''],['parts','&parts=1']]){
