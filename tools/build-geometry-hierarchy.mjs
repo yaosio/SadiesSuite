@@ -7,17 +7,27 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {MeshoptSimplifier as S} from 'meshoptimizer';
 import * as T from '../vendor/three.module.min.js';
+import {encodePosePalette} from '../packages/view3d/hierarchy-compact.js';
 await S.ready;
-const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..'),base=resolve(repo,'content/hierarchy-study'),source=await readFile(resolve(repo,'content/sculta-study/greenhouse.glb'));
-const len=source.readUInt32LE(12),g=JSON.parse(source.subarray(20,20+len)),bin=28+len,clone=x=>new x.constructor(x),read=i=>{const a=g.accessors[i],b=g.bufferViews[a.bufferView],p=source.byteOffset+bin+(b.byteOffset??0)+(a.byteOffset??0),n=a.count*(a.type==='VEC3'?3:1);return clone(a.componentType===5126?new Float32Array(source.buffer,p,n):new Uint16Array(source.buffer,p,n))};
-const meshes=g.meshes.map(m=>{const p=m.primitives[0],c=g.materials[p.material].pbrMetallicRoughness.baseColorFactor;return {p:read(p.attributes.POSITION),n:read(p.attributes.NORMAL),i:read(p.indices),c}});
-const nodes=[],opaque=[],glass=[];const v=new T.Vector3(),normal=new T.Vector3();
+const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..'),mixed=process.argv.includes('--mixed'),base=resolve(repo,mixed?'content/hero-assets/hierarchy':'content/hierarchy-study');
+const sources=mixed?JSON.parse(await readFile(resolve(repo,'content/hero-assets/district.json'),'utf8')):[{path:'content/sculta-study/greenhouse.glb',at:[0,0,0]}];
+const meshes=[],nodes=[],opaque=[],glass=[],sharedMeshes=new Map(),sourceDigest=createHash('sha256'),v=new T.Vector3(),normal=new T.Vector3();
 function bbox(p){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.length;i++) {const k=i%3;lo[k]=Math.min(lo[k],p[i]);hi[k]=Math.max(hi[k],p[i])}return [...lo.map(v=>Math.floor(v*1e5)/1e5),...hi.map(v=>Math.ceil(v*1e5)/1e5)]}
 function union(ids){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of ids){const a=nodes[id].b;for(let k=0;k<3;k++){b[k]=Math.min(b[k],a[k]);b[k+3]=Math.max(b[k+3],a[k+3])}}return b}
 const center=b=>b.slice(0,3).map((x,k)=>(x+b[k+3])/2),diam=b=>Math.hypot(...b.slice(0,3).map((x,k)=>b[k+3]-x));
-for(const entry of g.nodes){const a=meshes[entry.mesh],mat=new T.Matrix4().compose(new T.Vector3().fromArray(entry.translation??[0,0,0]),new T.Quaternion().fromArray(entry.rotation??[0,0,0,1]),new T.Vector3().fromArray(entry.scale??[1,1,1])),nm=new T.Matrix3().getNormalMatrix(mat),p=new Float32Array(a.p.length),n=new Float32Array(a.n.length);
+for(const sourceEntry of sources){
+ const source=await readFile(resolve(repo,sourceEntry.path));sourceDigest.update(source);if(mixed)sourceDigest.update(JSON.stringify(sourceEntry));
+ const len=source.readUInt32LE(12),g=JSON.parse(source.subarray(20,20+len)),bin=28+len,clone=x=>new x.constructor(x),read=i=>{const a=g.accessors[i],b=g.bufferViews[a.bufferView],p=source.byteOffset+bin+(b.byteOffset??0)+(a.byteOffset??0),n=a.count*(a.type==='VEC3'?3:1);return clone(a.componentType===5126?new Float32Array(source.buffer,p,n):new Uint16Array(source.buffer,p,n))};
+ const remap=g.meshes.map(m=>{const p=m.primitives[0],c=g.materials[p.material].pbrMetallicRoughness.baseColorFactor,a={p:read(p.attributes.POSITION),n:read(p.attributes.NORMAL),i:read(p.indices),c};
+  if(!mixed){meshes.push(a);return meshes.length-1}
+  const hash=createHash('sha256');for(const arr of [a.p,a.n,a.i])hash.update(Buffer.from(arr.buffer));hash.update(JSON.stringify(c));const key=hash.digest('hex');if(sharedMeshes.has(key))return sharedMeshes.get(key);const id=meshes.length;meshes.push(a);sharedMeshes.set(key,id);return id
+ });
+ const placement=new T.Matrix4().makeRotationY(sourceEntry.yaw??0);placement.setPosition(...sourceEntry.at);
+ for(const entry of g.nodes){const mesh=remap[entry.mesh],a=meshes[mesh],mat=new T.Matrix4().compose(new T.Vector3().fromArray(entry.translation??[0,0,0]),new T.Quaternion().fromArray(entry.rotation??[0,0,0,1]),new T.Vector3().fromArray(entry.scale??[1,1,1])),nm=new T.Matrix3(),p=new Float32Array(a.p.length),n=new Float32Array(a.n.length);
+ if(mixed)mat.premultiply(placement);nm.getNormalMatrix(mat);
  for(let j=0;j<p.length;j+=3){v.fromArray(a.p,j).applyMatrix4(mat).toArray(p,j);normal.fromArray(a.n,j).applyMatrix3(nm).normalize().toArray(n,j)}
- const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,b,d:diam(b),mid:center(b),mesh:entry.mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id)
+ const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,b,d:diam(b),mid:center(b),mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id)
+ }
 }
 // Proxy packs by hierarchy depth. All packed coordinates are local to their
 // own conservative AABB; position quantization error is added to the score.
@@ -28,7 +38,7 @@ function pack(depth,p,n,c,idx,b){const v=p.length/3,pos=new Uint16Array(p.length
  return {pack:depth,offsets,vertices:v,indices:ix.length,index32:ix instanceof Uint32Array,bounds:b}
 }
 function flattened(ids,tol){let vp=[],nn=[],cc=[],ii=[],removed=0;let kept=ids.filter(i=>nodes[i].d>tol*.64);if(!kept.length)kept=[...ids].sort((a,b)=>nodes[b].d-nodes[a].d).slice(0,1);const keep=new Set(kept);
- for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;vp.push(...x.p);nn.push(...x.n);for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
+ for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;for(const v of x.p)vp.push(v);for(const v of x.n)nn.push(v);for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
  return {p:new Float32Array(vp),n:new Float32Array(nn),c:new Float32Array(cc),i:new Uint32Array(ii),removed}
 }
 function proxy(ids,depth,b){const step=diam(b)*(.042+Math.max(0,2-depth)*.0085),a=flattened(ids,step),attrs=new Float32Array(a.p.length*2);for(let i=0;i<a.p.length/3;i++){attrs.set(a.n.subarray(i*3,i*3+3),i*6);attrs.set(a.c.subarray(i*3,i*3+3),i*6+3)}
@@ -41,7 +51,7 @@ function proxy(ids,depth,b){const step=diam(b)*(.042+Math.max(0,2-depth)*.0085),
  return {geometry:pack(depth,p,n,c,ii,b),triangles:ii.length/3,error:Math.ceil((Math.max(step*.32,a.removed,error)+diam(b)/65535)*1e6)/1e6,rawTriangles:ids.reduce((s,i)=>s+nodes[i].i.length/3,0)}
 }
 function build(ids,depth=0){const b=union(ids),id=hier.length;hier.push(null);const data=proxy(ids,depth,b);let children=[],parts=null;
- if(ids.length>24&&depth<5){const d=b.slice(0,3).map((x,k)=>b[k+3]-x),axis=d.indexOf(Math.max(...d)),sorted=[...ids].sort((i,j)=>nodes[i].mid[axis]-nodes[j].mid[axis]||i-j),m=sorted.length>>1;children=[build(sorted.slice(0,m),depth+1),build(sorted.slice(m),depth+1)]}else parts=ids;
+ if(ids.length>24&&depth<(mixed?7:5)){const d=b.slice(0,3).map((x,k)=>b[k+3]-x),axis=d.indexOf(Math.max(...d)),sorted=[...ids].sort((i,j)=>nodes[i].mid[axis]-nodes[j].mid[axis]||i-j),m=sorted.length>>1;children=[build(sorted.slice(0,m),depth+1),build(sorted.slice(m),depth+1)]}else parts=ids;
  delete data.geometry.bounds;hier[id]={id,bounds:b,children,parts,fineMeshes:parts?[...new Set(parts.map(i=>nodes[i].mesh))].sort((a,b)=>a-b):null,...data};return id;
 }
 const root=build(opaque);
@@ -52,12 +62,13 @@ const glassMeshes=[...glassByAlpha.entries()].map(([alpha,ids])=>{const a=flatte
 // Full detail is virtualized too. A compact independent transform table and
 // small packs of unique source meshes replace fetching the whole GLB for one leaf.
 let finePack=packs.length;
-const fine=meshes.map(m=>{if(m.c[3]<1)return null;if((packs[finePack]?.bytes??0)>22000)finePack++;const c=[];for(let i=0;i<m.p.length;i+=3)c.push(...m.c.slice(0,3));return {...pack(finePack,m.p,m.n,c,m.i,bbox(m.p)),triangles:m.i.length/3}});
+const fine=meshes.map(m=>{if(m.c[3]<1)return null;if((packs[finePack]?.bytes??0)>(mixed?48000:22000))finePack++;const c=[];for(let i=0;i<m.p.length;i+=3)c.push(...m.c.slice(0,3));return {...pack(finePack,m.p,m.n,c,m.i,bbox(m.p)),triangles:m.i.length/3}});
 const mapIndex=packs.length,matrices=new Float32Array(nodes.length*16),meshrefs=new Uint16Array(nodes.length);
 for(let i=0;i<nodes.length;i++){matrices.set(nodes[i].matrix,i*16);meshrefs[i]=nodes[i].mesh}
-const matrixBytes=Buffer.from(matrices.buffer),idBytes=Buffer.from(meshrefs.buffer);packs[mapIndex]={bytes:matrixBytes.length+idBytes.length,chunks:[matrixBytes,idBytes]};
+const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.buffer),idBytes=Buffer.from(meshrefs.buffer);packs[mapIndex]={bytes:matrixBytes.length+idBytes.length,chunks:[matrixBytes,idBytes]};
 const compressed=packs.map(p=>gzipSync(Buffer.concat(p.chunks),{level:9}));
-const meta={type:'geometry-hierarchy-v2',sourceHash:createHash('sha256').update(source).digest('hex'),root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:'greenhouse-level-'+i+'.bin.gz',bytes:p.bytes,packedBytes:compressed[i].length}))};
+const meta={type:'geometry-hierarchy-v2',sourceHash:sourceDigest.digest('hex'),root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:'greenhouse-level-'+i+'.bin.gz',bytes:p.bytes,packedBytes:compressed[i].length}))};
+if(mixed)Object.assign(meta,{spacing:[23,25],defaultSide:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});
 await mkdir(base,{recursive:true});const check=process.argv.includes('--check');
 if(check){const old=JSON.parse(await readFile(resolve(base,'greenhouse-hierarchy.json'),'utf8'));for(let i=0;i<old.packs.length;i++){const file=await readFile(resolve(base,old.packs[i].file));if(file.length!==old.packs[i].packedBytes||!gunzipSync(file).equals(Buffer.concat(packs[i].chunks)))throw Error('stale hierarchy pack '+i);old.packs[i].packedBytes=meta.packs[i].packedBytes}if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
 else{await writeFile(resolve(base,'greenhouse-hierarchy.json'),JSON.stringify(meta)+'\n');for(let i=0;i<packs.length;i++)await writeFile(resolve(base,meta.packs[i].file),compressed[i])}
