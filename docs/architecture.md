@@ -49,3 +49,7 @@ The advanced project/file format, optional authorized cloud storage, direct-town
 ## Verification and performance
 
 Use `npm run check` for the fast model/catalog/architecture suite. Test a changed interaction through its actual browser entry point; choose relevant browser regressions rather than repeatedly running unrelated apps. Verify a protected PR's exact head and deployed runtime bytes. Keep cache keys current through transitive imports. See [performance](performance.md) for reproducible workloads, timings and limitations.
+
+### Connected Sculpt preview
+
+The model owns an optional checked corner cage in a version-3 house record. Its topology is derived from canonical authored cells; only coordinates and a bounded migrated reference are serialized. The solver projects strain, convexity, self-contact and fixed world obstacles; the existing town validator still certifies each accepted edit. CPU picking and GPU display evaluate the same bilinear field, including ghost nodes at roof overhangs. Furniture uses a room-local similarity transform rather than deforming object geometry. GPU topology builds retain flat authored bases and defer CPU pose updates until picking or interior inspection. Invisible interiors never participate in the exterior solve. The preview uses independent local storage and preserves the standard solver.

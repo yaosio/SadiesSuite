@@ -21,7 +21,12 @@ export function rect(center,right,front,half){
  const corners=[];for(const i of [-1,1])for(const j of [-1,1])corners.push(add(center,add(mul(right,i*half[0]),mul(front,j*half[1]))));
  return {center,right,front,half,corners,box:[Math.min(...corners.map(v=>v[0])),Math.max(...corners.map(v=>v[0])),Math.min(...corners.map(v=>v[1])),Math.max(...corners.map(v=>v[1]))]};
 }
+function orderedRect(t){return t.polygon?t.corners:[t.corners[0],t.corners[2],t.corners[3],t.corners[1]]}
 export function rectOverlap(a,b,margin=.09){
+ if(a.polygon||b.polygon){
+  const A=orderedRect(a),B=orderedRect(b),pad=margin+(a.padding??0)+(b.padding??0);
+  for(const q of [A,B])for(let i=0;i<q.length;i++){const e=sub(q[(i+1)%q.length],q[i]),n=norm(e);if(n<EPS)continue;const axis=[-e[1]/n,e[0]/n],pa=A.map(v=>dot(v,axis)),pb=B.map(v=>dot(v,axis));if(Math.max(...pa)+pad<=Math.min(...pb)+EPS||Math.max(...pb)+pad<=Math.min(...pa)+EPS)return false}return true
+ }
  const d=sub(b.center,a.center);
  for(const axis of [a.right,a.front,b.right,b.front]){
   const extent=t=>Math.abs(dot(axis,t.right))*t.half[0]+Math.abs(dot(axis,t.front))*t.half[1];
@@ -30,6 +35,7 @@ export function rectOverlap(a,b,margin=.09){
  return true;
 }
 export function roadRectDistance(r,t){
+ if(t.polygon){const q=t.corners,inside=p=>q.every((v,i)=>cross(sub(q[(i+1)%q.length],v),sub(p,v))>=-EPS);if(inside(r.a)||inside(r.b))return 0;return Math.min(...q.map((p,i)=>segmentDistance(r.a,r.b,p,q[(i+1)%q.length])))}
  const local=p=>{const u=sub(p,t.center);return [dot(u,t.right),dot(u,t.front)]};
  const a=local(r.a),b=local(r.b),[x,z]=t.half,corners=[[-x,-z],[x,-z],[x,z],[-x,z]];
  if([a,b].some(p=>Math.abs(p[0])<=x&&Math.abs(p[1])<=z))return 0;

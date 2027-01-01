@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample} from '../model/index.js?v=0.16.11';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample} from '../model/index.js?v=0.17.0';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -31,9 +31,9 @@ function baseSectionGeometry(source,matrix,axes){
   const px=Math.fround(v.p[0]),py=Math.fround(v.p[1]),pz=Math.fround(v.p[2]),nx=Math.fround(v.n[0]),ny=Math.fround(v.n[1]),nz=Math.fround(v.n[2]),u=Math.fround(v.uv[0]),w=Math.fround(v.uv[1]),key=px+','+py+','+pz+','+nx+','+ny+','+nz+','+u+','+w;
   let i=vertices.get(key);if(i===undefined){i=points.length/3;vertices.set(key,i);points.push(px,py,pz);normals.push(nx,ny,nz);tex.push(u,w)}v.index=i;indices.push(i)
  }
- function bands(poly,axis){
-  let min=Infinity,max=-Infinity;for(const v of poly){min=Math.min(min,v.p[axis]);max=Math.max(max,v.p[axis])}
-  const step=axis===1?2:STEP,first=Math.floor(min/step),last=Math.max(first,Math.ceil(max/step)-1);
+ function bands(poly,encoded){
+  const axis=encoded%3;let min=Infinity,max=-Infinity;for(const v of poly){min=Math.min(min,v.p[axis]);max=Math.max(max,v.p[axis])}
+  const step=encoded>=3?.625:axis===1?2:STEP,first=Math.floor(min/step),last=Math.max(first,Math.ceil(max/step)-1);
   // Most detailed furniture triangles fit entirely inside one band.
   // Preserve the triangle without needless polygon clipping.
   if(first===last)return [poly];
@@ -48,7 +48,7 @@ function baseSectionGeometry(source,matrix,axes){
   // The vast majority of detailed triangles already sit inside every
   // required strip. Avoid temporary polygon arrays and clipping calls
   // entirely for them; the emitted triangle and dedup order are exact.
-  for(let j=0;j<axes.length;j++){const axis=axes[j],step=axis===1?2:STEP,lo=Math.min(a.p[axis],b.p[axis],c.p[axis]),hi=Math.max(a.p[axis],b.p[axis],c.p[axis]),first=Math.floor(lo/step);if(Math.max(first,Math.ceil(hi/step)-1)!==first)crossing|=1<<j}
+  for(let j=0;j<axes.length;j++){const encoded=axes[j],axis=encoded%3,step=encoded>=3?.625:axis===1?2:STEP,lo=Math.min(a.p[axis],b.p[axis],c.p[axis]),hi=Math.max(a.p[axis],b.p[axis],c.p[axis]),first=Math.floor(lo/step);if(Math.max(first,Math.ceil(hi/step)-1)!==first)crossing|=1<<j}
   if(!crossing){emit(a,b,c);continue}
   let polys=[[a,b,c]];for(let j=0;j<axes.length;j++)if(crossing&(1<<j))polys=polys.flatMap(p=>bands(p,axes[j]));
   for(const poly of polys)for(let j=1;j+1<poly.length;j++)emit(poly[0],poly[j],poly[j+1])
@@ -63,7 +63,7 @@ function baseSectionGeometry(source,matrix,axes){
  // Reuse the original indexed section in a normalized local cell and
  // translate its coordinates, while retaining normals/UVs/index data.
  function sectionBasis(source,matrix,axes){
-  const normalized=matrix.clone(),shift=[12,13,14].map(i=>{const step=i===13&&axes.includes(1)?2:STEP;return Math.round(matrix.elements[i]/step)*step});
+  const normalized=matrix.clone(),shift=[12,13,14].map(i=>{const axis=i-12,step=axes.includes(axis+3)?.625:i===13&&axes.includes(1)?2:STEP;return Math.round(matrix.elements[i]/step)*step});
   for(let i=0;i<3;i++)normalized.elements[12+i]-=shift[i];
   return {base:baseSectionGeometry(source,normalized,axes),shift}
  }
@@ -132,6 +132,8 @@ function localVisual(q,v){
  const i=flex?1:0;return variants[i]??={joints:v.joints,flexNodes:flex?v.flexNodes:undefined,scalarJoint:v.scalarJoint};
 }
 function axesFor(k,visual){
+ if(visual?.cageRigid)return [];
+ if(visual?.cage)return [3,5,1];
  if(visual?.axis===2)return [0,2,1];
  if(visual?.flexNodes)return [0,2];
  if(visual?.joints){
@@ -181,14 +183,24 @@ export function boundsFromBox(geometry){
  geometry.boundingSphere??=new THREE.Sphere();const box=geometry.boundingBox;
  box.getCenter(geometry.boundingSphere.center);geometry.boundingSphere.radius=box.isEmpty()?0:box.min.distanceTo(box.max)/2;
 }
+// Furniture components share one similarity transform. The largest
+// rotated square inscribed in the deformed room supplies a conservative
+// uniform scale; tables and chairs keep their proportions and contacts.
+export function cageFurniturePose(field,[x,z,y]){
+ const m=cageSample(field,x,z,new Float64Array(6)),angle=Math.atan2(m[4]-m[3],m[2]+m[5]),c=Math.cos(angle),s=Math.sin(angle),r=1.25,points=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([a,b])=>cageSample(field,x+a,z+b,new Float64Array(6)));
+ let scale=1;for(let i=0;i<4;i++){const a=points[i],b=points[(i+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz),nx=-dz/l,nz=dx/l,d=(m[0]-a[0])*nx+(m[1]-a[1])*nz,support=r*(Math.abs(nx*c+nz*s)+Math.abs(-nx*s+nz*c));scale=Math.min(scale,d/Math.max(1e-7,support))}
+ return {x,z,y,a:m[0],b:m[1],c,s,scale:Math.max(.01,scale)}
+}
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint?new Float64Array(6):null,terminalStretch=elastic&&joint&&!flex&&visual.axis===joint.axis&&visual.openMin&&visual.openMax&&!visual.scalarJoint,
+ const elastic=!!visual?.residual,cage=visual?.cage,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint||cage?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint||cage?new Float64Array(6):null,terminalStretch=elastic&&joint&&!flex&&visual.axis===joint.axis&&visual.openMin&&visual.openMax&&!visual.scalarJoint,
   jointCoeff=joint&&!flex&&(!elastic||terminalStretch)&&!visual?.scalarJoint?jointCoefficients(section,joint,terminalStretch?visual:null):null;
+ const rigid=visual?.cageRigid?cageFurniturePose(cage,visual.cageRigid):null;
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
   let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
-  if(elastic||flex||joint){if(elastic&&!terminalStretch){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(joint){if(jointCoeff){const index=jointCoeff.index[i/3],o=index*12,t=joint.axis===0?z:x,v=jointCoeff.coeff;
+  if(rigid){const dx=x-rigid.x,dz=z-rigid.z;a=rigid.a+rigid.scale*(dx*rigid.c-dz*rigid.s);b=rigid.b+rigid.scale*(dx*rigid.s+dz*rigid.c);y=rigid.y+(y-rigid.y)*rigid.scale;const nx=nx0*rigid.c-nz0*rigid.s;nz0=nx0*rigid.s+nz0*rigid.c;nx0=nx;c=1;s=0}
+  else if(elastic||flex||joint||cage){if(elastic&&!terminalStretch){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(cage){cageSample(cage,x,z,fieldData);a=fieldData[0];b=fieldData[1];const A=fieldData[2],B=fieldData[3],C=fieldData[4],D=fieldData[5],raw=A*D-B*C,det=Math.abs(raw)<1e-6?(raw<0?-1e-6:1e-6):raw,nx=(D*nx0-C*nz0)/det,nz=(-B*nx0+A*nz0)/det;nx0=nx;nz0=nz;c=1;s=0}else if(joint){if(jointCoeff){const index=jointCoeff.index[i/3],o=index*12,t=joint.axis===0?z:x,v=jointCoeff.coeff;
    if(terminalStretch){if(joint.axis===0)nx0*=jointCoeff.invStretch[index];else nz0*=jointCoeff.invStretch[index]}
    for(let k=0;k<6;k++)fieldData[k]=v[o+k]+t*v[o+6+k]}else jointSample(joint,x,z,fieldData);a=fieldData[0];b=fieldData[1];const A=fieldData[2],B=fieldData[3],C=fieldData[4],D=fieldData[5],det=A*D-B*C,nx=(D*nx0-C*nz0)/det,nz=(-B*nx0+A*nz0)/det;nx0=nx;nz0=nz;c=1;s=0}else if(straight){c=1;s=0;a=x;b=z}else{const t=k*x;c=Math.cos(t);s=Math.sin(t);a=s/k+z*s;b=-2*Math.sin(t/2)**2/k+z*c}}
   else{const o=section.xIndex[i/3]*4;c=coeff[o];s=coeff[o+1];a=straight?x:coeff[o+2]+z*s;b=straight?z:coeff[o+3]+z*c}
@@ -204,16 +216,16 @@ export function prepareBendVisual(source,matrix,k,visual){
  const local=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?localVisual(sourceSupport(source,matrix),visual):visual;sectionBasis(source,matrix,axesFor(k,local))
 }
 const geometrySections=new WeakMap();
-export function bendGeometry(source,matrix,k,visual=null){
+export function bendGeometry(source,matrix,k,visual=null,flatOnly=false){
  const support=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?sourceSupport(source,matrix):null;visual=support?localVisual(support,visual):visual;
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
- geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k,visual,support});out.setIndex(new THREE.BufferAttribute(section.index,1));
+ geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k:flatOnly?NaN:k,visual:flatOnly?null:visual,support});out.setIndex(new THREE.BufferAttribute(section.index,1));
  out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
  out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
- fill(out,section,k,visual);return out
+ if(flatOnly){out.attributes.position.array.set(section.points);out.attributes.normal.array.set(section.normals);const l=section.limits;out.boundingBox=new THREE.Box3(new THREE.Vector3(l[0],l[4],l[2]),new THREE.Vector3(l[1],l[5],l[3]));boundsFromBox(out)}else fill(out,section,k,visual);return out
 }
 function affected(section,v){
- const q=section.limits;if(v?.joints)return true;if(flexAffects(v?.flexNodes,q[0],q[1],q[2],q[3]))return true;if(!v?.residual)return false;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
+ const q=section.limits;if(v?.joints||v?.cage)return true;if(flexAffects(v?.flexNodes,q[0],q[1],q[2],q[3]))return true;if(!v?.residual)return false;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
  if(v.sign>0?q[a+1]<=v.end-2.5:q[a]>=v.end+2.5)return false;
  if(!v.openMin&&q[b+1]<=v.crossMin||!v.openMax&&q[b]>=v.crossMax)return false;
  return true
