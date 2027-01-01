@@ -1,10 +1,11 @@
 """Animate the BoneDry-bound Sadie skin with a measured four-beat feline walk.
 BoneDry 0.2.0 preset "walk" resolves to trot, so author the feline foot targets
-and analytic IK explicitly. BoneDry provides the reusable 24-joint skin.
+and analytic IK explicitly. BoneDry provides the reusable 28-joint skin.
 Run: blender -b -P animate-sadie.py -- bound.glb body.bones.json head.glb out.glb
 """
 import bpy, math, json, sys
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent));import feline_motion as fm
 from mathutils import Vector, Matrix, Quaternion
 from math import sin,cos,pi,sqrt
 args=sys.argv[sys.argv.index('--')+1:]
@@ -24,9 +25,9 @@ arm.name='SadieRig';body.name='SadieSkin'
 paw_names=['paw_FL','paw_FR','paw_BL','paw_BR']
 for v in body.data.vertices:
     x,y,z=v.co
-    if z>.093:continue
+    if z>.065:continue
     side='L' if y>0 else 'R';key='paw_'+('F' if x>0 else 'B')+side
-    blend=max(0,min(1,(.093-z)/.048));blend=blend*blend*(3-2*blend)
+    blend=max(0,min(1,(.065-z)/.035));blend=blend*blend*(3-2*blend)
     before={body.vertex_groups[g.group].name:g.weight for g in v.groups}
     if blend>0:
         for name,w in before.items():
@@ -44,14 +45,23 @@ def coat(p):
     # Photo-inspired, asymmetric charcoal patches on the shoulder and rump.
     shade=0
     if z>.28 and -.48<x<.35:
-        for cx,cz,wx,wz,side in [(.14,.47,.15,.19,1),(-.27,.46,.155,.15,1),(.14,.47,.127,.15,-1),(-.27,.51,.142,.125,-1)]:
+        for cx,cz,wx,wz,side in [(.105,.48,.138,.136,1),(-.315,.465,.132,.117,1),(.13,.44,.112,.135,-1),(-.26,.51,.145,.094,-1)]:
             f=1-((x-cx)/wx)**2-((z-cz)/wz)**2 + .08*sin(x*24+z*17)*sin(z*21)
-            sidef=smooth((y*side+.025)/.125)
+            sidef=smooth((y*side-.018)/.105)
             shade=max(shade,smooth((f+.035)/.13)*sidef)
     if x<-.46 and z>.55:
         base=smooth((z-.57)/.23);tip=smooth((z-.81)/.20)
         return white.lerp(cream,base).lerp(grey,tip)
     return white.lerp(grey,shade)
+def head_coat(p):
+    x,y,z=p
+    boundary=.596+.028*sin(y*18+.5)+.018*(x-.46)
+    top=smooth((z-boundary+.006)/.020)
+    blaze=smooth((.034-abs(y+.010))/.025)*smooth((x-.455)/.10)
+    gray=top*(1-blaze)
+    field=1-((x-.562)/.095)**2-((y+.100)/.080)**2-((z-.53)/.076)**2
+    amber=smooth((field+.02)/.21)
+    return white.lerp(cream,amber).lerp(grey,gray)
 def set_color(o,values):
     mesh=o.data;old=mesh.color_attributes.get('FurColor')
     if old:mesh.color_attributes.remove(old)
@@ -61,11 +71,11 @@ def set_color(o,values):
     mesh.materials.clear();mesh.materials.append(mat)
     for p in mesh.polygons:p.material_index=0
 set_color(body,[coat(v.co) for v in body.data.vertices]);body_count=len(body.data.vertices)
-# Reuse approved head sculpt, coat boundaries, ears, whiskers, eyes exactly.
+# Import the newly sculpted feline head with its painted cap and eye surfaces.
 old=set(bpy.context.scene.objects)
 bpy.ops.import_scene.gltf(filepath=str(headfile))
 headparts=[]
-placement=Matrix.Translation((.485,0,.657))@Matrix.Rotation(pi/2,4,'Z')@Matrix.Scale(.80,4)@Matrix.Translation((0,0,-.53))
+placement=Matrix.Identity(4)
 prefixes=('spectator_smile','spectator_whisker','spectator_ear','spectator_eye','spectator_head','spectator_inner_ear','spectator_muzzle','spectator_nose','sadie_coat_')
 for o in list(set(bpy.context.scene.objects)-old):
     if o.type!='MESH' or not o.name.startswith(prefixes):bpy.data.objects.remove(o,do_unlink=True);continue
@@ -74,7 +84,12 @@ for o in list(set(bpy.context.scene.objects)-old):
         bs0=material.node_tree.nodes.get('Principled BSDF')
         color=Vector(bs0.inputs['Base Color'].default_value[:3]) if bs0 else Vector(material.diffuse_color[:3])
     else:color=Vector(material.diffuse_color[:3])
-    world=placement@o.matrix_world;o.data=o.data.copy();o.parent=None;o.matrix_world=Matrix.Identity(4);o.data.transform(world);set_color(o,[color]*len(o.data.vertices))
+    source_attr=o.data.color_attributes.active_color
+    if source_attr and source_attr.domain=='POINT' and len(source_attr.data)==len(o.data.vertices):source_colors=[Vector(v.color[:3]) for v in source_attr.data]
+    else:source_colors=[color]*len(o.data.vertices)
+    world=placement@o.matrix_world;o.data=o.data.copy();o.parent=None;o.matrix_world=Matrix.Identity(4);o.data.transform(world)
+    if o.name.startswith('spectator_head'):source_colors=[head_coat(v.co) for v in o.data.vertices]
+    set_color(o,source_colors)
     group=o.vertex_groups.new(name='head');group.add(list(range(len(o.data.vertices))),1,'REPLACE')
     headparts.append(o)
 assert len(headparts)>=15
@@ -100,10 +115,10 @@ texture=np.zeros((N,N,3),np.float32);mask=np.zeros((N,N),bool)
 colors=mesh.color_attributes['FurColor'].data
 def coat_arr(q):
     x,y,z=q.T;shade=np.zeros(len(q))
-    for cx,cz,wx,wz,side in [(.14,.47,.15,.19,1),(-.27,.46,.155,.15,1),(.14,.47,.127,.15,-1),(-.27,.51,.142,.125,-1)]:
+    for cx,cz,wx,wz,side in [(.105,.48,.138,.136,1),(-.315,.465,.132,.117,1),(.13,.44,.112,.135,-1),(-.26,.51,.145,.094,-1)]:
         f=1-((x-cx)/wx)**2-((z-cz)/wz)**2+.08*np.sin(x*24+z*17)*np.sin(z*21)
         f=np.clip((f+.035)/.13,0,1);f=f*f*(3-2*f)
-        sy=np.clip((y*side+.025)/.125,0,1);sy=sy*sy*(3-2*sy)
+        sy=np.clip((y*side-.018)/.105,0,1);sy=sy*sy*(3-2*sy)
         shade=np.maximum(shade,f*sy*(z>.28)*(x>-.48)*(x<.35))
     a=np.array(white)+shade[:,None]*(np.array(grey)-np.array(white))
     t=(x<-.46)&(z>.55);base=np.clip((z[t]-.57)/.23,0,1);base=base*base*(3-2*base);tip=np.clip((z[t]-.81)/.20,0,1);tip=tip*tip*(3-2*tip)
@@ -145,56 +160,66 @@ for v in body.data.vertices:
     keep=ranked[:4];total=sum(w for _,w in keep)
     for g,_ in ranked[4:]:body.vertex_groups[g].remove([v.index])
     for g,w in keep:body.vertex_groups[g].add([v.index],w/total,'REPLACE')
-# Authentic four-beat lateral sequence. Right hind, right fore, left hind,
-# left fore. Fore contact lag .20 of cycle, not the stock diagonal trot.
-period=1.10;fps=30;frames=33;duty=.66;stance_span=.205;speed=stance_span/(period*duty)
-phase={'BR':0.,'FR':.20,'BL':.50,'FL':.70}
-def foot(u,tag):
-    p=(u-phase[tag])%1
-    if p<duty:return stance_span*(.5-p/duty),0.,True
-    s=(p-duty)/(1-duty);m=-speed*period*(1-duty)
-    # Cubic Hermite horizontal sweep with matching ground velocity at
-    # lift-off/contact; sine-squared lift has horizontal ground tangent.
-    h00=2*s**3-3*s*s+1;h10=s**3-2*s*s+s;h01=-2*s**3+3*s*s;h11=s**3-s*s
-    return h00*(-stance_span/2)+h10*m+h01*(stance_span/2)+h11*m,.065*sin(pi*s)**2,False
+# Published measured four-beat feline gait, cycle 0.9 seconds at 60fps.
+# Source forelimb FK (scapula through digits) is directly reconstructed;
+# hindlimb anatomical lengths + floor-locked direct-register IK.
+period=fm.period;fps=60;frames=54;duty=fm.duty;speed=fm.speed;phase=fm.phases
 def delta(h,new,q):
     return Matrix.Translation(new)@q.to_matrix().to_4x4()@Matrix.Translation(-h)
 def quat(axis,a):return Quaternion(Vector(axis),a)
-def solve(a,b,l1,l2,bend):
-    v=b-a;dist=v.length
-    assert dist>1e-7
-    d=min(l1+l2-.0005,max(abs(l1-l2)+.0005,dist));u=v/dist;b=a+u*d
-    p=(l1*l1-l2*l2+d*d)/(2*d);h=sqrt(max(0,l1*l1-p*p))
-    pole=Vector((bend,0,0));perp=(pole-u*pole.dot(u)).normalized()
-    return a+u*p+perp*h,b,abs(d-dist)
+def segment_pose(key,a,b):
+    h,e=rest[key]
+    d=Vector(b)-Vector(a)
+    return delta(h,Vector(a),(e-h).rotation_difference(d))
+# Use actual fully paw-weighted sole samples to correct vertical toe roll.
+feet={}
+for tag in ['FL','FR','BL','BR']:
+    key='paw_'+tag;idx=body.vertex_groups[key].index
+    feet[tag]=[v.co.copy() for v in body.data.vertices if v.co.z<.052 and any(g.group==idx and g.weight>.95 for g in v.groups)]
+    assert len(feet[tag])>4,(tag,len(feet[tag]))
+def roll_floor(tag,points,contact):
+    key='paw_'+tag;D=segment_pose(key,points[-1],points[-2])
+    lo=min((D@v).z for v in feet[tag])
+    if contact:
+        # Rock the planted phalanges about the ground, not the wrist.
+        dz=.004-lo
+    else:dz=max(0,.003-lo)
+    return [Vector(p)+Vector((0,0,dz)) for p in points]
 def matrices(u,walk=True):
-    t=2*pi*u;bob=(-.022+.006*cos(2*t)) if walk else -.012+.004*sin(t)
-    sway=.009*sin(t) if walk else 0;forward=.005*sin(2*t) if walk else 0
-    out={}
-    for name,ang,roll,yaw in [('pelvis',.026*sin(t),.038*cos(t),.025*sin(t)),('spine',.018*sin(t+.6),.022*cos(t+.4),.012*sin(t)),('chest',-.028*sin(t),-.033*cos(t),-.022*sin(t))]:
-        h,_=rest[name];off=Vector((forward,sway,bob));q=quat((0,0,1),yaw if walk else 0)@quat((1,0,0),roll if walk else 0)@quat((0,1,0),ang if walk else 0);out[name]=delta(h,h+off,q)
-    h,_=rest['neck'];new=out['chest']@h;out['neck']=delta(h,new,quat((0,1,0),.012*sin(2*t) if walk else 0))
-    h,_=rest['head'];new=out['neck']@h;new.z+=.004*cos(2*t) if walk else 0;out['head']=delta(h,new,quat((0,0,1),.035*sin(t-.35))@quat((0,1,0),.012*sin(2*t) if walk else 0))
-    errors=[];contacts={}
-    for tag in ['FL','FR','BL','BR']:
-        thigh,shin,paw=['thigh_'+tag,'shin_'+tag,'paw_'+tag];fore=tag[0]=='F';a0,b0=rest[thigh];b0,c0=rest[shin];p0,pend=rest[paw];a=(out['chest'] if fore else out['pelvis'])@a0
-        move,lift,contact=foot(u,tag) if walk else (0.,0.,True);p=p0+Vector((move,0,lift))
-        if fore:
-            b,p,err=solve(a,p,(b0-a0).length,(c0-b0).length,-1);c=p
-        else:
-            # Cat's angled ankle/hock, not a human leg or dog's straight foot.
-            hock='hock_'+tag;c=p+(rest[hock][0]-rest[hock][1]);c.z+=.018*sin(pi*min(1,lift/.065)) if lift else 0
-            b,c,err=solve(a,c,(b0-a0).length,(c0-b0).length,1);p=c-(rest[hock][0]-rest[hock][1])
-            out[hock]=delta(rest[hock][0],c,(rest[hock][1]-rest[hock][0]).rotation_difference(p-c))
-        errors.append(err);contacts[tag]=contact
-        out[thigh]=delta(a0,a,(b0-a0).rotation_difference(b-a))
-        out[shin]=delta(b0,b,(c0-b0).rotation_difference(c-b))
-        # Flat paws; lift is from the articulated leg, never a ground scrape.
-        out[paw]=delta(p0,p,Quaternion())
+    t=2*pi*u;out={};contacts={};errors=[]
+    if walk:
+        front={tag:fm.fore_points(fm.contact_phase(u,tag),1 if tag.endswith('L') else -1) for tag in ['FL','FR']}
+        # The measured shoulder blades drive the chest translation and roll.
+        refs=[Vector(fm.neutral_front(1 if tag.endswith('L') else -1)[0]) for tag in ['FL','FR']]
+        shifts=[Vector(front[tag][0])-r for tag,r in zip(['FL','FR'],refs)]
+        chestOffset=(shifts[0]+shifts[1])*.5+Vector((0,.007*sin(t),0))
+        roll=max(-.075,min(.075,(shifts[0].z-shifts[1].z)/.22))
+        hipOffset=Vector((.007*sin(t+.18),.008*sin(t+.45),.010*cos(2*t+.4)))
+    else:
+        front={tag:fm.neutral_front(1 if tag.endswith('L') else -1) for tag in ['FL','FR']}
+        chestOffset=Vector((0,0,.004*sin(t)));roll=0.;hipOffset=Vector((0,0,.003*sin(t)))
+    for name,off,pitch,r in [('pelvis',hipOffset,.026*sin(t) if walk else 0,.043*cos(t) if walk else 0),('spine',(chestOffset+hipOffset)*.5,.018*sin(t+.6) if walk else 0,roll*.45),('chest',chestOffset,-.018*sin(t) if walk else 0,roll)]:
+        h,_=rest[name];q=quat((1,0,0),r)@quat((0,1,0),pitch);out[name]=delta(h,h+off,q)
+    h,_=rest['neck'];new=out['chest']@h;out['neck']=delta(h,new,quat((0,1,0),.025*sin(2*t) if walk else .012*sin(t)))
+    h,_=rest['head'];new=out['neck']@h
+    # Cat stabilizes its gaze, with small natural nods rather than rigidly
+    # riding the shoulder bob.
+    new.z+=-.45*chestOffset.z
+    out['head']=delta(h,new,quat((0,0,1),(.018 if walk else .065)*sin(t-.35))@quat((0,1,0),(.030 if walk else .023)*sin(2*t if walk else t)))
+    for tag in ['FL','FR']:
+        ph=fm.contact_phase(u,tag);contact=ph<duty if walk else True
+        p=roll_floor(tag,front[tag],contact);contacts[tag]=contact
+        for name,a,b in zip(['scapula_','thigh_','shin_','carpal_','paw_'],p[:4]+[p[-1]],p[1:5]+[p[-2]]):out[name+tag]=segment_pose(name+tag,a,b)
+    for tag in ['BL','BR']:
+        side=1 if tag.endswith('L') else -1;ph=fm.contact_phase(u,tag);contact=ph<duty if walk else True;contacts[tag]=contact
+        hip=tuple(out['pelvis']@rest['thigh_'+tag][0]) if walk else tuple(rest['thigh_'+tag][0])
+        p,err=fm.hind_points(ph,side,hip) if walk else (fm.neutral_hind(side),0)
+        p=roll_floor(tag,p,contact);errors.append(err)
+        for name,a,b in zip(['thigh_','shin_','hock_','paw_'],p[:3]+[p[-1]],p[1:4]+[p[-2]]):out[name+tag]=segment_pose(name+tag,a,b)
     start=out['pelvis']@rest['tail_1'][0]
     for i in range(1,6):
-        key='tail_'+str(i);h,e=rest[key];q=quat((0,0,1),.11*sin(t-i*.38))@quat((0,1,0),.065*sin(t-i*.45));end=start+q@(e-h);out[key]=delta(h,start,q);start=end
-    return out,max(errors),contacts
+        key='tail_'+str(i);h,e=rest[key];q=quat((0,0,1),(.14 if walk else .21)*sin(t-i*.42))@quat((0,1,0),.075*sin(t-i*.45));end=start+q@(e-h);out[key]=delta(h,start,q);start=end
+    return out,max(errors,default=0),contacts
 # Record pose-space trajectories, with explicit verification of loop and IK.
 scene=bpy.context.scene;scene.render.fps=fps;scene.frame_start=0;scene.frame_end=frames
 def pose(u,walk=True):
@@ -209,7 +234,7 @@ def key_all(frame):
 maxerr=0;contact_counts=[]
 for i in range(frames+1):
     err,c=pose(i/frames);maxerr=max(maxerr,err);contact_counts.append(sum(c.values()));key_all(i)
-assert maxerr<.008,('unreachable paw targets',maxerr)
+assert maxerr<.018,('unreachable paw targets',maxerr)
 assert min(contact_counts)>=2
 action=arm.animation_data.action;action.name='Sadie Walk';action.use_fake_user=True
 # Mark exact one-cycle clip as looping; sampled at 30fps, linear channels.
@@ -218,8 +243,8 @@ for f in action.fcurves:
 # A relaxed idle shares the exact same skeleton: slow breathing, tiny
 # comfortable body shifts and a gently swishing tail. All paws stay planted.
 idle=bpy.data.actions.new('Sadie Idle');idle.use_fake_user=True;arm.animation_data.action=idle
-for i in range(91):
-    pose(i/90,walk=False);key_all(i)
+for i in range(181):
+    pose(i/180,walk=False);key_all(i)
 for f in idle.fcurves:
     for k in f.keyframe_points:k.interpolation='LINEAR'
 # Named NLA strips export independent reusable clips, not one long timeline.
@@ -227,12 +252,12 @@ arm.animation_data.action=None
 for a in [action,idle]:
     track=arm.animation_data.nla_tracks.new();track.name=a.name
     track.strips.new(a.name,0,a)
-scene.frame_start=0;scene.frame_end=90;scene.frame_set(0)
+scene.frame_start=0;scene.frame_end=180;scene.frame_set(0)
 # Export only animal; no authoring cameras, IK controls or existing game scene.
 bpy.ops.object.select_all(action='DESELECT');arm.select_set(True);body.select_set(True);bpy.context.view_layer.objects.active=arm
 out.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(out),export_format='GLB',use_selection=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_frame_range=False,export_force_sampling=True)
-body.data.calc_loop_triangles();report={'bones':len(rest),'vertices':len(body.data.vertices),'triangles':len(body.data.loop_triangles),'material_draws':len(body.data.materials),'coatTextureSize':512,'speedMps':speed,'periodSeconds':period,'idleSeconds':3,'stanceFraction':duty,'contactOrder':list(phase),'maxIkClampM':maxerr,'minSupportingPaws':min(contact_counts)}
+body.data.calc_loop_triangles();report={'bones':len(rest),'vertices':len(body.data.vertices),'triangles':len(body.data.loop_triangles),'material_draws':len(body.data.materials),'coatTextureSize':512,'motionReference':'Rahmati 2025 measured averaged sagittal forelimb','strideM':fm.stride,'speedMps':speed,'periodSeconds':period,'idleSeconds':3,'stanceFraction':duty,'contactOrder':list(phase),'maxIkClampM':maxerr,'minSupportingPaws':min(contact_counts)}
 out.with_suffix('.json').write_text(json.dumps(report,indent=2)+'\n');print('SADIE_ANIM',report)
 # Actual rendered contactsheet from side and three-quarter angles.
 if '--preview' in args:

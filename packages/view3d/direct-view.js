@@ -1,22 +1,22 @@
-import {createDirectAmbient} from './direct-ambient.js?v=0.17.17';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.17';
-import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.17';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.18';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.18';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.18';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.17';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.17';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.17';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.17';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.17';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.17';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.17';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.17';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.17';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.18';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.18';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.18';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.18';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.18';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.18';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.18';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.18';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.18';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
 // chunk-local instancing. Just the changed object lives in an animated
 // rigid assembly until its brief spring settles.
-export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,shadowMapSize=pixelRatioCap<=1?512:1024,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false,natureMode=false}={}){
+export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,shadowMapSize=pixelRatioCap<=1?512:1024,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false,natureMode=false,storybook=false}={}){
  let materialEpoch=0,lastDrawn=null,retainedFrame=false,coldTemplateTimer=null;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'}),gpuProfile=profiling?createDirectGpuProfile(renderer.getContext()):null;
  gpuBackbone=!!gpuBackbone&&renderer.capabilities.maxVertexTextures>=3;
@@ -123,7 +123,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(mesh.userData.warpSource)return null;
   const shape=piece.shape,part=owner?.part,small=!owner&&['sphere','cylinder','cone','dome'].includes(shape)||['window','sill','window-box','flower','flower-stem','arched-transom','entry-lantern','entry-lantern-cap','planter-flower','plant','planter','trim'].includes(part),roof=part==='roof';
   if(!small&&!(roof&&['dome','cone','cylinder'].includes(shape)))return null;
-  if(piece.joinHull||piece.joinMask)return null;
+  if(piece.joinHull||piece.joinMask||piece.archAxis!==undefined)return null;
   const key=shape+':'+(roof?'roof':'trim');if(lodGeometry.has(key))return lodGeometry.get(key);let g=null;
   if(shape==='block'||shape==='slab')g=new THREE.BoxGeometry(1,1,1);
   else if(shape==='sphere')g=new THREE.SphereGeometry(.5,10,6);
@@ -200,14 +200,22 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(!naturePads.has(color))naturePads.set(color,new THREE.MeshStandardMaterial({color:NATURE_GROUND_COLORS[color]??NATURE_GROUND_COLORS.meadow,map:naturePadTexture,transparent:true,depthWrite:false,roughness:1,alphaTest:.015}));
   return entry(naturePadGeometry,naturePads.get(color),new THREE.Matrix4().makeTranslation(0,-.009,0),false,0)
  }
+ const facade=(piece,joins,owner,house)=>storybook?storybookFacade(piece,joins,owner,house):facadeRenderPiece(piece,joins,owner);
  const roadStyles=new Map(),straightRoads=createStraightRoadJoinProjector();
  function styleMaterials(surface){
-  if(!natureMode||!surface||surface==='trail'||!NATURE_ROAD_STYLES[surface])return {edge,paving};
+  if(!storybook&&(!natureMode||!surface||surface==='trail'||!NATURE_ROAD_STYLES[surface]))return {edge,paving};
+  surface=natureMode&&NATURE_ROAD_STYLES[surface]?surface:'trail';
   if(!roadStyles.has(surface)){
-   const style=NATURE_ROAD_STYLES[surface],m=library.meshFor({shape:'slab',position:[0,0,0],size:[1,1,1],color:'cream',material:style.material??'paving',tint:style.paving}).material;
+   const base=NATURE_ROAD_STYLES[surface],style=storybook?({
+    trail:{paving:'#f0d6ad',edge:'#d3b387',material:'storybook-biscuit'},
+    garden:{paving:'#e8dcba',edge:'#a0ae86',material:'storybook-cobble'},
+    street:{paving:'#c9cbba',edge:'#aea99a',material:'storybook-paving'},
+    promenade:{paving:'#e5bfaa',edge:'#c39a82',material:'storybook-cobble'},
+    square:{paving:'#e7d2b1',edge:'#baaa90',material:'storybook-paving'}
+   }[surface]??base):base,m=library.meshFor({shape:'slab',position:[0,0,0],size:[1,1,1],color:'cream',material:style.material??'paving',tint:style.paving}).material;
    // Same world-continuous mapping and shared texture; only pigment varies.
    const top=m.clone();configureContinuousMaterial(top,[0,0,0]);
-   roadStyles.set(surface,{edge:new THREE.MeshStandardMaterial({color:style.edge,roughness:1}),paving:top,surfaceOffset:style.offset??0})
+   roadStyles.set(surface,{edge:new THREE.MeshStandardMaterial({color:style.edge,roughness:1}),paving:top,surfaceOffset:base.offset??0})
   }
   return roadStyles.get(surface)
  }
@@ -271,7 +279,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    if(nextWarm!==job)return;job.handle=null;const t=performance.now();
    if(!job.prepared){
     const d=buildDirectAssetDetails(p,{exterior:true}),joins=directJoinState(d),o=owners.get(p.id),known=new Map((focuses.get(p.id)?.meshes.filter(v=>!v.removed).map(v=>v.mesh)??o?.template?.sources??[]).map(m=>[m.userData.directSourceKey,m]));
-    job.tasks=d.model.pieces.map(piece=>({piece,render:facadeRenderPiece(piece,joins,d.owners?.[piece.id])})).filter(({render})=>!known.get(sourceKey(render))?.userData.warpSource);
+    job.tasks=d.model.pieces.map(piece=>({piece,render:facade(piece,joins,d.owners?.[piece.id],p)})).filter(({render})=>!known.get(sourceKey(render))?.userData.warpSource);
     job.prepared=true;queue();return
    }
    // Between actual finger samples, create cached section bases only.
@@ -505,7 +513,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   return mesh
  }
  function freshMesh(renderPiece,piece,k,visual,owned,key,owner=null,flatOnly=false){
-  const mesh=library.meshFor(renderPiece);mesh.updateMatrix();mesh.updateMatrixWorld(true);painter.update(mesh,piece.art);if(owner)mesh.userData.directPieceOwner=owner;warpMesh(mesh,k,owned,visual,null,flatOnly);mesh.userData.directSourceKey=key;return mesh
+  const mesh=library.meshFor(renderPiece);mesh.updateMatrix();mesh.updateMatrixWorld(true);painter.update(mesh,renderPiece.art);if(owner)mesh.userData.directPieceOwner=owner;warpMesh(mesh,k,owned,visual,null,flatOnly);mesh.userData.directSourceKey=key;return mesh
  }
  const templateKey=(p,visual)=>directAssetKey(p)+':nature:'+String(p.natureGround??'')+':bend:'+bendOf(p)+':flex:'+flexKey(p)+':joints:'+jointKey(p)+':cage:'+cageKey(p)+':elastic:'+visualTopo(visual);
  function acquire(p,visual=null,reuse=null){
@@ -515,7 +523,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    if(cageTransfer)for(const e of priorGpu.cpu)for(const v of e.mergeSources??[e])if(v.source)oldEntries.set(v.source,v);
    const sourceEntry=(m,cast,order,renderPiece,owner)=>{const prior=oldEntries.get(m);if(prior&&prior.geometry===m.geometry&&prior.material===m.material&&prior.cast===cast&&prior.order===order)return prior;return {...entry(m.geometry,m.material,m.matrix.clone(),cast,order),source:m,warped:!!m.userData.warpSource,...(order===0?{lowGeometry:lowDetail(renderPiece,owner,m)}:{})}};
    for(const piece of model.pieces){
-    const owner=details.owners?.[piece.id],renderPiece=facadeRenderPiece(piece,joins,owner);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred,gpuEligible,owner,cageTransfer);
+    const owner=details.owners?.[piece.id],renderPiece=facade(piece,joins,owner,p);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred,gpuEligible,owner,cageTransfer);
     if(mesh)retained.add(mesh);else mesh=freshMesh(renderPiece,piece,k,visual,warped,signature,owner,gpuEligible);
     mesh.userData.directPieceOwner=details.owners?.[piece.id];mesh.userData.directRenderPiece=renderPiece;sources.push(mesh);parts.push(sourceEntry(mesh,true,0,renderPiece,owner));
     if(mesh.children.length){const overlay=mesh.children[0];const prior=oldEntries.get(overlay);parts.push(prior&&prior.geometry===overlay.geometry&&prior.material===overlay.material?prior:{...entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1),source:overlay,warped:!!overlay.userData.warpSource})}}
@@ -835,7 +843,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.17',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.18',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -945,7 +953,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(keepOld.length)for(const key of reuse.geometryKeys)geometryKeys.add(key);
   for(const piece of d.model.pieces){
    const owner=focusOwner(d,piece,supports);if(!owner||owner.part==='floor'&&retainedFloors.has([owner.x,owner.y,owner.z].join(',')))continue;
-   const renderPiece=facadeRenderPiece(piece,joins,owner);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);
+   const renderPiece=facade(piece,joins,owner,p);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);
    const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,warpVisual(p,o.visual),warped,transferred,false,owner);
    if(mesh)retained.add(mesh);else{
     const candidates=exteriorPool?.get(signature),src=candidates?.pop();
@@ -993,7 +1001,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   let processed=0;
   while(j.cursor<j.queue.length&&processed<(quiet?64:28)&&(processed<1||performance.now()-start<(quiet?4:2.2))){
    const {piece,owner}=j.queue[j.cursor++];processed++;
-   const renderPiece=facadeRenderPiece(piece,j.joins,owner),signature=sourceKey(renderPiece);if(renderPiece.joinHull){f.geometryKeys.add(renderPiece.joinHull.key);j.newGeometryKeys.add(renderPiece.joinHull.key)}
+   const renderPiece=facade(piece,j.joins,owner,p),signature=sourceKey(renderPiece);if(renderPiece.joinHull){f.geometryKeys.add(renderPiece.joinHull.key);j.newGeometryKeys.add(renderPiece.joinHull.key)}
    const prior=j.pool.get(signature)?.find(v=>!v.removed&&!j.kept.has(v)&&ownerKey(v.mesh.userData.directPieceOwner)===ownerKey(owner)&&v.mesh.userData.directPieceOwner.furnitureSupport===owner.furnitureSupport);
    if(prior){j.kept.add(prior);continue}
    const detail=owner.part.startsWith('furniture-')||owner.part.startsWith('divider-');
@@ -1254,5 +1262,5 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   for(const root of [staticRoot,broadRoot,animationRoot,shapeRoot,focusRoot,...(ambient?[ambient.root]:[])])root.traverse(m=>{if(m.geometry)geom('residentRender',m.geometry);if(m.instanceMatrix)add('instanceMatrices',m.instanceMatrix.array)});
   const bytes=set=>[...set].reduce((n,b)=>n+b.byteLength,0);return {uniqueTypedArrayBytes:bytes(all),categories:Object.fromEntries([...categories].map(([k,v])=>[k,bytes(v)])),geometryObjects:seenGeometry.size,semanticOwners:owners.size,residentTemplates:templates.size,deferredOwners:[...owners.values()].filter(o=>!o.path&&!o.template).length,uploadedGeometries:renderer.info.memory.geometries,uploadedTextures:renderer.info.memory.textures,tileTargetEstimateBytes:tileCache?.stats().estimatedTargetBytes??0,note:'Distinct retained geometry ArrayBuffers; category totals overlap. Excludes JS objects, caches not referenced by live geometry, driver allocations and texture pixels.'}
  }
- return Object.freeze({memoryStats,gpuProfile,draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({...(ambient?.stats()??{}),profile,texturesPending:library.stats().pendingTextures,texturesFailed:library.stats().failedTextures,tileActive,tileCache:tileCache?.stats()??null,warmPrepared,warmTotal,lodActive,gpuOwners:gpuBackbone?[...templates.values()].filter(t=>t.gpu).length:0,...(profiling?{interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,privateSettled:!!privateSettledOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,residentBroad:broadGroups.size,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:{}),...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,privateSettled:!!privateSettledOwner,residentBroad:broadGroups.size,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped||retainedFrame?0:tileActive?tileCalls:renderer.info.render.calls,triangles:renderSkipped||retainedFrame?0:tileActive?tileTriangles:renderer.info.render.triangles,renderSkipped,retainedFrame,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){clearTimeout(coldTemplateTimer);coldTemplateTimer=null;gpuProfile?.clear();cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}shadowProxyGeometry.dispose();proxyMaterial.dispose();proxyTexture.dispose();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();tileCache?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
+ return Object.freeze({memoryStats,gpuProfile,draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({...(ambient?.stats()??{}),profile,texturesPending:library.stats().pendingTextures,texturesFailed:library.stats().failedTextures,tileActive,tileCache:tileCache?.stats()??null,warmPrepared,warmTotal,lodActive,gpuOwners:gpuBackbone?[...templates.values()].filter(t=>t.gpu).length:0,...(profiling?{interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,privateSettled:!!privateSettledOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,residentBroad:broadGroups.size,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:{}),...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,privateSettled:!!privateSettledOwner,residentBroad:broadGroups.size,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped||retainedFrame?0:tileActive?tileCalls:renderer.info.render.calls,triangles:renderSkipped||retainedFrame?0:tileActive?tileTriangles:renderer.info.render.triangles,renderSkipped,retainedFrame,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){clearTimeout(coldTemplateTimer);coldTemplateTimer=null;gpuProfile?.clear();cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}shadowProxyGeometry.dispose();proxyMaterial.dispose();proxyTexture.dispose();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();tileCache?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();roadJoin.dispose();for(const m of roadStyles.values()){m.edge.dispose();m.paving.dispose()}edge.dispose();paving.dispose();renderer.dispose()}})
 }

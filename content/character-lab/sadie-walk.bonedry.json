@@ -1,0 +1,47 @@
+{
+  "boneDryVersion": "bonedry 0.2.0",
+  "boneCount": 28,
+  "clips": [
+    {
+      "boneCount": 28,
+      "channelCount": 56,
+      "clip": "Sadie Walk",
+      "maxTranslationErrorM": 1.228781230931777e-07,
+      "maxQuaternionChordError": 3.364310793666783e-07,
+      "maxTimeErrorSeconds": 1.0331471766988898e-07,
+      "skinnedMeshes": 1,
+      "transplantMaxPoseError": 3.364310793666783e-07,
+      "quaternionHemisphereCorrections": 0,
+      "sampleCount": 55,
+      "authoredDurationSeconds": 0.8999999761581421,
+      "boneDryIntermediateDurationSeconds": 1.8,
+      "packedTranslationErrorM": 1.228781230931777e-07,
+      "packedQuaternionChordError": 3.364310793666783e-07,
+      "unchangedScaleChannels": 28
+    },
+    {
+      "boneCount": 28,
+      "channelCount": 56,
+      "clip": "Sadie Idle",
+      "maxTranslationErrorM": 1.4901161193847656e-08,
+      "maxQuaternionChordError": 4.1252535235921095e-08,
+      "maxTimeErrorSeconds": 2.2252400722067023e-07,
+      "skinnedMeshes": 1,
+      "transplantMaxPoseError": 4.1252535235921095e-08,
+      "quaternionHemisphereCorrections": 0,
+      "sampleCount": 181,
+      "authoredDurationSeconds": 3.0,
+      "boneDryIntermediateDurationSeconds": 6.0,
+      "packedTranslationErrorM": 1.4901161193847656e-08,
+      "packedQuaternionChordError": 4.1252535235921095e-08,
+      "unchangedScaleChannels": 28
+    }
+  ],
+  "geometrySkinMaterialsAndScalesUnchanged": true,
+  "originalBinaryBytes": 1023980,
+  "packedBinaryBytes": 1023980,
+  "authoredSHA256": "4081e1176f6f21e0925cb743822a5f42960d6983510ba606e080008fc2dc341b",
+  "outputSHA256": "60521e5cdf6e002fc7f92fe5fa891af8c21c93a6cdb4850cb217d26c9662d303",
+  "boneDryExports": 2,
+  "bindingLinks": 28
+}

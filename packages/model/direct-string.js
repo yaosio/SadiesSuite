@@ -3,8 +3,8 @@
 // fixed to the world: each node has friction, neighboring nodes exchange
 // tension, and the result is reconstructed in the same checked arc joints.
 // This is a bounded O(n) motion step, not a global endpoint inverse solve.
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.17';
-import {axisCoords,fromAxis,jointField,jointPoint,jointHeading,posePoint,MAX_JOINT_TURN} from './direct-joints.js?v=0.17.17';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.18';
+import {axisCoords,fromAxis,jointField,jointPoint,jointHeading,posePoint,MAX_JOINT_TURN} from './direct-joints.js?v=0.17.18';
 const CELL=DIRECT_LIMITS.room, EPS=1e-8;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const add=(a,b)=>[a[0]+b[0],a[1]+b[1]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],mul=(a,s)=>[a[0]*s,a[1]*s];

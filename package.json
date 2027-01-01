@@ -122,7 +122,9 @@
     "check:sadie-animation": "node tools/sadie-animation-browser.mjs",
     "check:object-cover": "node tools/object-cover-browser.mjs --object-mask",
     "check:object-cover-mask": "node tools/object-cover-mask-browser.mjs",
-    "check:object-cover-packs": "node tools/build-object-cover.mjs --scene=orchard-pond --check"
+    "check:object-cover-packs": "node tools/build-object-cover.mjs --scene=orchard-pond --check",
+    "check:storybook-facade": "node tools/storybook-facade-browser.mjs",
+    "check:storybook-texture": "node tools/storybook-texture-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

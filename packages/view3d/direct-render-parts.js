@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.17';
+import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.18';
 export const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
 // Compile exposed capsule surfaces independently of world/chunk state.
 const visibleFaces=(g,groups)=>{const index=g.index.array,indices=g.groups.filter(v=>groups.includes(v.materialIndex)).flatMap(v=>Array.from(index.subarray(v.start,v.start+v.count)));g.setIndex(indices);g.clearGroups();return g};
@@ -17,7 +17,30 @@ export function buildPathEntries(r,mid,{edge,paving,roadStrip,roadCap,roadJoin,s
 
  const tinyFacadeParts=new Set(['window','sill','window-cap','window-box','shutter','pilaster','base-trim','trim','entry-lantern-cap','step']);
 export const facadeRenderPiece=(piece,joins,owner)=>{const raw=joinGeometry(piece,joins);return owner&&tinyFacadeParts.has(owner.part)&&['block','slab'].includes(raw.shape)&&!raw.joinHull&&!raw.joinMask?{...raw,smallFacade:true}:raw};
-export const sourceKey=p=>JSON.stringify([p.shape,p.size,p.position,p.rotation,p.tilt,p.color,p.material,p.tint,p.joinMask,p.joinHull?.key??null,p.art,!!p.smallFacade]);
+// A render-only cottage treatment occupies the original checked owner
+// envelope. Exact room/entry/roof solids and the save are untouched.
+const archPaint=new Map();
+function archedArt(face){
+ const key=face.axis+':'+face.sign;if(archPaint.has(key))return archPaint.get(key);
+ const f=face.axis*2+(face.sign===1?1:0),xy=pts=>face.axis===0?pts.map(([x,y])=>[y,x]):pts;
+ const outline=[[104,92],[920,92],[920,522],...Array.from({length:13},(_,i)=>[Math.round(512+408*Math.cos(i*Math.PI/12)),Math.round(522+408*Math.sin(i*Math.PI/12))]),[104,92]];
+ const result=[{face:f,points:xy(outline),color:'#fff2d8',width:78},{face:f,points:xy([[512,105],[512,915]]),color:'#fff2d8',width:53},{face:f,points:xy([[110,525],[914,525]]),color:'#fff2d8',width:53}];
+ archPaint.set(key,result);return result;
+}
+export function storybookFacade(piece,joins,owner,house){
+ const raw=facadeRenderPiece(piece,joins,owner);
+ if(house?.style!=='cottage'||!owner||owner.kind||owner.part.startsWith('furniture-'))return raw;
+ const part=owner.part;
+ // The existing eave panel joins the roof without a bevel gap.
+ if(part==='roof'&&raw.shape==='panel')return {...raw,material:'paint',tint:'#fff0ce'};
+ if(part==='roof'&&['wedge','pyramid','dome'].includes(raw.shape))return {...raw,material:'storybook-roof',softRoof:true,tint:({'azure':'#669f9f','coral':'#d38e79','sage':'#82a47d','plum':'#ae92ba','ochre':'#d4ad72','stone':'#91a7b0'})[raw.color]??raw.tint};
+ if(part==='wall'||part==='lintel')return {...raw,material:'storybook-plaster'};
+ if(part==='window'&&[0,1].includes(house.variant)&&raw.art?.length&&owner.face&&raw.size[1]>.65&&raw.size[2-owner.face.axis]>.75&&!raw.joinHull&&!raw.joinMask)
+  return {...raw,archAxis:owner.face.axis,art:archedArt(owner.face),material:'paint',tint:'#77acb5'};
+ if(['sill','window-cap','shutter','awning','base-trim','window-box','step'].includes(part))return {...raw,material:'paint',tint:part==='shutter'?'#83a6a0':part==='awning'&&raw.color!=='wood'&&raw.color!=='cream'?({'azure':'#8bb9b6','coral':'#dc9a88','sage':'#a2b88a','plum':'#b4a0c1','ochre':'#ddb97d','stone':'#a4b5bd'})[raw.color]??'#fff0ce':'#fff0ce',...(['slab','block'].includes(raw.shape)&&!raw.joinHull&&!raw.joinMask?{smallFacade:true}:{})};
+ return raw;
+}
+export const sourceKey=p=>JSON.stringify([p.shape,p.size,p.position,p.rotation,p.tilt,p.color,p.material,p.tint,p.joinMask,p.joinHull?.key??null,p.art,!!p.smallFacade,p.archAxis??null,!!p.softRoof]);
 
 // Generated modern shells already use exact flush structural panels.
 // Automatic bevel melding is an authoring feature, not a requirement for
