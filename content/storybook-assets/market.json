@@ -1,0 +1,134 @@
+[
+ {
+  "path": "content/storybook-assets/masters/market-stall.glb",
+  "at": [
+   -0.8,
+   0,
+   -0.4
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/picnic-table.glb",
+  "at": [
+   0.86,
+   0,
+   0.34
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/town-postbox.glb",
+  "at": [
+   -2.12,
+   0,
+   0.46
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/street-clock.glb",
+  "at": [
+   1.52,
+   0,
+   -0.94
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/path-signpost.glb",
+  "at": [
+   -0.48,
+   0,
+   0.9
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/courtyard-planter.glb",
+  "at": [
+   0.4,
+   0,
+   -1.12
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/parcel-crate.glb",
+  "at": [
+   -1.38,
+   0,
+   0.44
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-pot.glb",
+  "at": [
+   1.85,
+   0,
+   0.95
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/cup.glb",
+  "at": [
+   -1.09,
+   0.895,
+   -0.23
+  ],
+  "yaw": -0.3
+ },
+ {
+  "path": "content/storybook-assets/masters/preserve-jar.glb",
+  "at": [
+   -0.8,
+   0.895,
+   -0.25
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/serving-plate.glb",
+  "at": [
+   -0.48,
+   0.895,
+   -0.27
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/fruit.glb",
+  "at": [
+   -0.48,
+   1.02,
+   -0.27
+  ],
+  "yaw": 0.1
+ },
+ {
+  "path": "content/storybook-assets/masters/cup.glb",
+  "at": [
+   0.55,
+   0.765,
+   0.36
+  ],
+  "yaw": 0.4
+ },
+ {
+  "path": "content/storybook-assets/masters/preserve-jar.glb",
+  "at": [
+   0.86,
+   0.765,
+   0.34
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/serving-plate.glb",
+  "at": [
+   1.17,
+   0.765,
+   0.35
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/fruit.glb",
+  "at": [
+   1.17,
+   0.89,
+   0.35
+  ],
+  "yaw": 0.5
+ }
+]

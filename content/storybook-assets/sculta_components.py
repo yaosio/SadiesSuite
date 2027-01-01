@@ -245,16 +245,18 @@ def leaf(s,cat,p,length,width,tilt,angle,tag='plant_leaf'):
 def stem(s,a,b,r=.009,tag='flower_stem'):
  s.part('leaf-deep','tube(['+fmt(a)+','+fmt(tuple((a[i]+b[i])/2 for i in range(3)))+','+fmt(b)+'],r='+str(r)+')',tag=tag)
 
-def blossom(s,p,r,tilt,angle,cat='petal'):
+def blossom(s,p,r,tilt,angle,cat='petal',detail=True):
  # One rounded flower cookie with soft raised petal edge and a separate
  # domed center. The same loft is reused for other flowers of a size.
- pts=[(r*(.82+.18*math.cos(5*a))*math.cos(a),r*(.82+.18*math.cos(5*a))*math.sin(a)) for a in [math.tau*i/40 for i in range(40)]];rings=[]
- for z,sc in [(-.019,.72),(-.014,.91),(-.005,1),(.007,.97),(.016,.80)]:
+ edges=40 if detail else 25
+ pts=[(r*(.82+.18*math.cos(5*a))*math.cos(a),r*(.82+.18*math.cos(5*a))*math.sin(a)) for a in [math.tau*i/edges for i in range(edges)]];rings=[]
+ levels=[(-.019,.72),(-.014,.91),(-.005,1),(.007,.97),(.016,.80)] if detail else [(-.019,.72),(-.006,1),(.007,.97),(.016,.80)]
+ for z,sc in levels:
   rings.append('('+f'{z*r/.085:.6f}'+',['+','.join(fmt((x*sc,y*sc)) for x,y in pts)+'])')
  stock_instance(s,cat,'loft(['+','.join(rings)+'])',p,'flower_corolla',(tilt,0,angle))
  a,t=math.radians(angle),math.radians(tilt);nn=(math.sin(a)*math.sin(t),-math.cos(a)*math.sin(t),math.cos(t))
  c=tuple(p[k]+nn[k]*.012*r/.085 for k in range(3))
- stock_instance(s,'pollen',f'sphere({r*.31:.6f},segs=14,rings=6) | scale(1,1,.47)',c,'flower_center',(tilt,0,angle))
+ stock_instance(s,'pollen',f'sphere({r*.31:.6f},segs={14 if detail else 10},rings={6 if detail else 5}) | scale(1,1,.47)',c,'flower_center',(tilt,0,angle))
  # A small green calyx finishes the back and visibly joins the stem.
  rear=tuple(p[k]-nn[k]*.014*r/.085 for k in range(3))
- stock_instance(s,'leaf-deep',f'sphere({r*.26:.6f},segs=10,rings=4) | scale(1,1,.65)',rear,'flower_calyx',(tilt,0,angle))
+ stock_instance(s,'leaf-deep',f'sphere({r*.26:.6f},segs={10 if detail else 8},rings=4) | scale(1,1,.65)',rear,'flower_calyx',(tilt,0,angle))
