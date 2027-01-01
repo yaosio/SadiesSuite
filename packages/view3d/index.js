@@ -351,3 +351,5 @@ export async function createRaceLabView(...args){const lab=await import('./race-
 export async function createApartmentLabView(...args){const lab=await import('./apartment-lab-view.js?v=0.17.6');return lab.createApartmentLabView(...args)}
 
 export async function createGardenArtView(...args){const lab=await import('./garden-art-view.js?v=0.17.6');return lab.createGardenArtView(...args)}
+
+export async function createGreenhouseLabView(...args){const lab=await import('./greenhouse-lab-view.js?v=0.17.6');return lab.createGreenhouseLabView(...args)}
