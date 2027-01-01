@@ -50,11 +50,19 @@ export function createDepthTileCache(renderer,{span=16,resolution=256,maxTiles=4
  }
  // Limit cold captures per frame. The caller renders the ordinary live
  // scene until every visible tile has a current version.
- function prepare(scene,view,frame,{maxNew=2,mainNear=.1,mainFar=frame.far??1300}={}){
+ function prepare(scene,view,frame,{maxNew=2,bootstrap=false,mainNear=.1,mainFar=frame.far??1300}={}){
   const key=view.yaw+':'+view.pitch;if(angle!==key){clear();angle=key}
   layout=tileProjection(view,frame,span);if(layout.tiles.length>maxTiles){ready=false;return false}
   const wanted=new Set(layout.tiles.map(t=>t.key)),pending=layout.tiles.filter(t=>!atlas.has(t.key)),newKeys=new Set();let remaining=maxNew;const transform=tileDepthTransform(view,frame,distance,near,far,mainNear,mainFar);
   for(const a of atlas.values())a.quad.visible=false;
+  // On a totally cold view there is no complete default framebuffer to
+  // retain. A single rectangular atlas for a modest viewport avoids
+  // drawing the entire live fallback plus rendering the same scene
+  // again into multiple separate targets. Later edits remain tile-local.
+  if(bootstrap&&maxNew>0&&pending.length===layout.tiles.length&&pending.length<=20){
+   const max=renderer.capabilities.maxTextureSize,cols=Math.max(...pending.map(t=>t.x))-Math.min(...pending.map(t=>t.x))+1,rows=Math.max(...pending.map(t=>t.y))-Math.min(...pending.map(t=>t.y))+1;
+   if(cols*resolution+2*guard<=max&&rows*resolution+2*guard<=max){capture(scene,pending,layout);for(const t of pending)newKeys.add(t.key);pending.length=0;remaining=0}
+  }
   while(remaining>0&&pending.length){
    const t=pending.shift(),group=[t],canPair=2*resolution+2*guard<=renderer.capabilities.maxTextureSize;
    if(canPair&&remaining>=4){

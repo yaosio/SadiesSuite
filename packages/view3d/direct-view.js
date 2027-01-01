@@ -14,7 +14,7 @@ import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview
 // rebuild for every added room. Settled objects use pooled geometry and
 // chunk-local instancing. Just the changed object lives in an animated
 // rigid assembly until its brief spring settles.
-export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,realShadow=false,lazyTemplates=false}={}){
+export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false}={}){
  let materialEpoch=0,lastDrawn=null,retainedFrame=false;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'}),gpuProfile=profiling?createDirectGpuProfile(renderer.getContext()):null;
  gpuBackbone=!!gpuBackbone&&renderer.capabilities.maxVertexTextures>=3;
@@ -1082,7 +1082,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   const before=performance.now(),shadowVisible=liveShadow?.visible,visibility=[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible];
   staticRoot.visible=false;broadRoot.visible=true;animationRoot.visible=shapeRoot.visible=focusRoot.visible=false;if(liveShadow)liveShadow.visible=false;
   let ready;
-  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?(prev.resident?Math.max(2,Math.min(4,Math.round(canvas.width*canvas.height/(256*256)))):2):0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
+  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?(prev.resident?Math.max(2,Math.min(4,Math.round(canvas.width*canvas.height/(256*256)))):2):0,bootstrap:bootstrapTiles&&!lastDrawn&&prev.resident===0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
   const after=tileCache.stats();if(after.bakes>prev.bakes)tileShadowReady=true;profile.tileCaptureMs=performance.now()-before;profile.tileBakes=after.bakes-prev.bakes;profile.tileCapturePasses=after.capturePasses-prev.capturePasses;profile.tileResident=after.resident;
   if(!ready){if(allowCapture&&after.visible<=40)invalidate();return false}
   for(const ch of chunks.values())dropFine(ch);if(broadGroups.size)clearBroad();renderer.shadowMap.needsUpdate=false;tileCache.render();tileCalls=renderer.info.render.calls;tileTriangles=renderer.info.render.triangles;

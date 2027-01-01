@@ -3,7 +3,7 @@ import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,
 import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.4';
 import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.4';
 
-const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),quick=new URLSearchParams(location.search).has('quick');
+const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),bootstrap=params.has('bootstrap');
 const steps=quick?5:28,shapeSteps=quick?3:12,coarse=matchMedia('(pointer:coarse)').matches;
 const round=n=>Number.isFinite(n)?Math.round(n*100)/100:null;
 const stats=v=>{const a=v.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?{n:a.length,min:round(a[0]),median:round(a[Math.floor((a.length-1)/2)]),p95:round(a[Math.ceil(a.length*.95)-1]),max:round(a.at(-1))}:{n:0}};
@@ -26,8 +26,8 @@ function summaryStage(s){const keys=['frameMs','cpuMs','renderMs','inputMs','cal
 function end(){if(!current)return;current.end=performance.now();collectGpu();current=null}
 function timed(list,fn){const a=performance.now(),v=fn();list.push(performance.now()-a);return v}
 function newAdapter(tiles=false,realShadow=!coarse){
- adapter?.dispose();rect=null;adapter=createDirectView(canvas,{viewport,diagnostic:true,profiling:true,pixelRatioCap:coarse?1:1.5,gpuBackbone:true,clayMesh:true,lazyTemplates:true,depthTiles:tiles,realShadow,animations:true});
- report.rendererRuns.push({tiles,realShadow,gpuTimerSupported:!!adapter.gpuProfile?.supported})
+ adapter?.dispose();rect=null;adapter=createDirectView(canvas,{viewport,diagnostic:true,profiling:true,pixelRatioCap:coarse?1:1.5,gpuBackbone:true,clayMesh:true,lazyTemplates:true,depthTiles:tiles,bootstrapTiles:tiles&&bootstrap,realShadow,animations:true});
+ report.rendererRuns.push({tiles,bootstrap:tiles&&bootstrap,realShadow,gpuTimerSupported:!!adapter.gpuProfile?.supported})
 }
 async function frame(plan,view,options=noInterior,work=null){
  ensure();const ts=await raf();ensure();const start=performance.now();let model=null,inputMs=0,renderPlan=plan,renderView=view,renderOpts=options;
@@ -50,7 +50,7 @@ async function buildStage(name,detail,fn){stage(name,detail);try{await fn()}catc
 async function run(){
  if(running)return;running=true;stopping=false;deviceLost=false;
  $('bench-start').disabled=true;$('bench-stop').disabled=false;$('bench-download').disabled=$('bench-copy').disabled=true;$('bench-report').hidden=true;$('bench-progress').value=0;
- report={format:'Little Town automatic benchmark v1',version:$('bench-version').textContent,workload:'public-town-43-v1',quick,complete:false,notes:'CPU wall time and display/requestAnimationFrame cadence, not utilization. GPU timings only when device timer queries are available. Rendering uses the production model and renderer directly; pointer-event dispatch is separate. Typed-array bytes exclude JS object/driver allocations. No personal world, save, coordinates or identifiers are included.',device:{viewportWidth:Math.round(viewport().width),viewportHeight:Math.round(viewport().height),pixelRatio:devicePixelRatio,coarsePointer:coarse,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null},rendererRuns:[],warnings:[],stages:[]};
+ report={format:'Little Town automatic benchmark v1',version:$('bench-version').textContent,workload:'public-town-43-v1',quick,bootstrap,complete:false,notes:'CPU wall time and display/requestAnimationFrame cadence, not utilization. GPU timings only when device timer queries are available. Rendering uses the production model and renderer directly; pointer-event dispatch is separate. Typed-array bytes exclude JS object/driver allocations. No personal world, save, coordinates or identifiers are included.',device:{viewportWidth:Math.round(viewport().width),viewportHeight:Math.round(viewport().height),pixelRatio:devicePixelRatio,coarsePointer:coarse,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null},rendererRuns:[],warnings:[],stages:[]};
  const start=performance.now();let plan,editor,giant,base,wakeLock=null;
  // Long device runs should not fail because Android dims the display.
  // The lock is temporary, optional, and released on stop or completion.
