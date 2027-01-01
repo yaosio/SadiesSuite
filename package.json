@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node --test tests/*.test.mjs",
+    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node tools/build-object-cover.mjs --scene=orchard-pond --check && node --test tests/*.test.mjs",
     "serve": "python3 -m http.server 8000",
     "check:browser": "node tools/smoke-browser.mjs && node tools/selection-regression.mjs && node tools/snap-feedback-browser.mjs && node tools/meld-browser.mjs && node tools/vertical-browser.mjs && node tools/continuous-material-browser.mjs && node tools/partial-meld-browser.mjs && node tools/curved-meld-browser.mjs && node tools/multi-face-meld-browser.mjs && node tools/look-slide-browser.mjs && node tools/toy-town-browser.mjs && node tools/dirty-cache-browser.mjs",
     "assets:build": "node tools/build-household-catalog.mjs",
@@ -117,7 +117,12 @@
     "check:hierarchy-rapid-zoom": "node tools/hierarchy-rapid-zoom-browser.mjs",
     "check:garden-walk-art": "node tools/storybook-review-browser.mjs --scene=garden-walk",
     "check:flower-arch-art": "node tools/storybook-review-browser.mjs --scene=flower-arch",
-    "check:hierarchy-zoom-out": "node tools/hierarchy-zoom-out-browser.mjs"
+    "check:orchard-pond-art": "node tools/storybook-review-browser.mjs --scene=orchard-pond",
+    "check:hierarchy-zoom-out": "node tools/hierarchy-zoom-out-browser.mjs",
+    "check:sadie-animation": "node tools/sadie-animation-browser.mjs",
+    "check:object-cover": "node tools/object-cover-browser.mjs --object-mask",
+    "check:object-cover-mask": "node tools/object-cover-mask-browser.mjs",
+    "check:object-cover-packs": "node tools/build-object-cover.mjs --scene=orchard-pond --check"
   },
   "devDependencies": {
     "acorn": "8.15.0",

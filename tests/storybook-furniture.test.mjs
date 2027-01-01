@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),batch13=JSON.parse(await readFile(new URL('batch-13.json',base))),batch14=JSON.parse(await readFile(new URL('batch-14.json',base))),batch15=JSON.parse(await readFile(new URL('batch-15.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets,...batch13.assets,...batch14.assets,...batch15.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),batch13=JSON.parse(await readFile(new URL('batch-13.json',base))),batch14=JSON.parse(await readFile(new URL('batch-14.json',base))),batch15=JSON.parse(await readFile(new URL('batch-15.json',base))),batch16=JSON.parse(await readFile(new URL('batch-16.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets,...batch13.assets,...batch14.assets,...batch15.assets,...batch16.assets};
 // All callers only inspect immutable master source geometry; cumulative
 // fixtures reuse this independently decoded summary instead of reopening
 // and transforming the same GLB for every placement.
@@ -471,7 +471,7 @@ test('flowerbeds retain real recessed soil and connected flowers, foliage and st
  }
 });
 
-for(const [scene,batch] of [['garden-walk',batch14],['flower-arch',batch15]])test(scene+' preserves authored botanical geometry and color through exact and reusable packets',async()=>{
+for(const [scene,batch] of [['garden-walk',batch14],['flower-arch',batch15],['orchard-pond',batch16]])test(scene+' preserves authored botanical geometry and color through exact and reusable packets',async()=>{
  const {decodeBotanicalMesh}=await import('../packages/view3d/botanical-meshes.js'),{gunzipSync}=await import('node:zlib');
  const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))[scene],url=new URL(spec.hierarchy,base),meta=JSON.parse(await readFile(url));
  assert.deepEqual(spec.assets,Object.keys(batch.assets));assert.equal(meta.assetTypes,spec.types);assert.equal(meta.objectsPerPlacement,spec.objects);
@@ -490,16 +490,27 @@ for(const [scene,batch] of [['garden-walk',batch14],['flower-arch',batch15]])tes
  }
 });
 
-test('flower arch keeps independent props clear of each other and neighboring districts',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['flower-arch'];
+for(const [scene,count] of [['flower-arch',7],['orchard-pond',9]])test(scene+' keeps independent props clear of each other and neighboring districts',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))[scene],layout=spec.layout;
  const props=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base))).map(p=>{
   const id=p.path.split('/').at(-1).replace('.glb',''),[w,d]=HOUSEHOLD_CATALOG[id].foot,a=p.yaw??0,o=q.offset??[0,0,0];
   const x=(Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*d)/2,z=(Math.abs(Math.sin(a))*w+Math.abs(Math.cos(a))*d)/2;
   return {id,layout:q.layout,x:[p.at[0]+o[0]-x,p.at[0]+o[0]+x],z:[p.at[2]+o[2]-z,p.at[2]+o[2]+z]};
  })))).flat();
- assert.equal(props.filter(p=>p.layout==='flower-arch.json').length,7);
- for(let i=0;i<props.length;i++)for(let j=i+1;j<props.length;j++){const a=props[i],b=props[j];if(a.layout!=='flower-arch.json'&&b.layout!=='flower-arch.json')continue;
+ assert.equal(props.filter(p=>p.layout===layout).length,count);
+ for(let i=0;i<props.length;i++)for(let j=i+1;j<props.length;j++){const a=props[i],b=props[j];if(a.layout!==layout&&b.layout!==layout)continue;
   assert.ok(Math.min(a.x[1],b.x[1])<=Math.max(a.x[0],b.x[0])||Math.min(a.z[1],b.z[1])<=Math.max(a.z[0],b.z[0]),a.id+' intersects '+b.id)
  }
  for(const [axis,k] of [['x',0],['z',1]])assert.ok(Math.max(...props.map(p=>p[axis][1]))-Math.min(...props.map(p=>p[axis][0]))<spec.spacing[k],axis+' neighboring district overlap');
+});
+
+test('the completed botanical orchard catalog covers every authored household asset in the cumulative district',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['orchard-pond'],m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.deepEqual(Object.keys(allAssets).sort(),Object.keys(HOUSEHOLD_CATALOG).sort());
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
+ const ids=placements.map(p=>p.path.split('/').at(-1).replace('.glb',''));
+ assert.deepEqual([...new Set(ids)].sort(),Object.keys(HOUSEHOLD_CATALOG).sort());assert.equal(placements.length,spec.objects);assert.equal(spec.types,92);
+ let triangles=0,parts=0;for(const id of ids){const a=await master(id);triangles+=a.tris;parts+=a.g.nodes.length}
+ assert.equal(m.sourceTriangles,triangles);assert.equal(m.partCount,parts);assert.equal(m.objectsPerPlacement,145);assert.equal(m.assetTypes,92);
+ for(const id of spec.assets){const a=(await master(id)).g,p=a.meshes[0].primitives[0],c=a.accessors[p.attributes.COLOR_0];assert.equal(c.componentType,5121);assert.ok(c.normalized)}
 });

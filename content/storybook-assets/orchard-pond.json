@@ -1,0 +1,81 @@
+[
+ {
+  "path": "content/storybook-assets/masters/orchard-apple.glb",
+  "at": [
+   -2.35,
+   0,
+   -2.15
+  ],
+  "yaw": 0.11
+ },
+ {
+  "path": "content/storybook-assets/masters/orchard-apple.glb",
+  "at": [
+   2.35,
+   0,
+   -2.15
+  ],
+  "yaw": -0.12
+ },
+ {
+  "path": "content/storybook-assets/masters/rose-hedge.glb",
+  "at": [
+   0,
+   0,
+   -1.55
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-cypress.glb",
+  "at": [
+   -2.25,
+   0,
+   0.3
+  ],
+  "yaw": 0.38
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-cypress.glb",
+  "at": [
+   2.25,
+   0,
+   0.3
+  ],
+  "yaw": -0.42
+ },
+ {
+  "path": "content/storybook-assets/masters/lily-pond.glb",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "yaw": 0.06
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-stepping-stones.glb",
+  "at": [
+   0,
+   0,
+   1.76
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-bench.glb",
+  "at": [
+   -2.0,
+   0,
+   1.82
+  ],
+  "yaw": 1.2
+ },
+ {
+  "path": "content/storybook-assets/masters/creeping-thyme.glb",
+  "at": [
+   2.0,
+   0,
+   1.85
+  ],
+  "yaw": 0.15
+ }
+]

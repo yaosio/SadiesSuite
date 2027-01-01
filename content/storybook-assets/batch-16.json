@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "batch": "storybook-orchard-pond",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "garden-cypress": {
+   "master": "masters/garden-cypress.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "lily-pond": {
+   "master": "masters/lily-pond.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "orchard-apple": {
+   "master": "masters/orchard-apple.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "rose-hedge": {
+   "master": "masters/rose-hedge.glb",
+   "spots": {},
+   "botanical": true
+  }
+ }
+}

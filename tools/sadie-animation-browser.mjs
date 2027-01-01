@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';import {chromium} from 'playwright-core';import {readFile,mkdir} from 'node:fs/promises';import {createServer} from 'node:http';import {resolve,extname} from 'node:path';import {fileURLToPath} from 'node:url';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.glb':'model/gltf-binary'};
+const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!p.startsWith(root+'/'))throw Error('bad');res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],headless:true});
+ const p=await browser.newPage({viewport:{width:800,height:650},deviceScaleFactor:1}),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}});
+ await p.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/sadie-lab.html?test');await p.waitForFunction(()=>window.sadieLab?.stats()?.skin,{},{timeout:30000});
+ await mkdir(resolve(root,'test-results'),{recursive:true});const set=q=>p.evaluate(v=>sadieLab.set(v),q),capture=name=>p.screenshot({path:resolve(root,'test-results/sadie-'+name+'.png')});
+ const s=await set({time:0,moving:false,yaw:.76,pitch:.47,span:2.05});assert.equal(s.bones,24);assert.equal(s.meshCount,1);assert.ok(s.triangles>0&&s.triangles<14000);await capture('three-quarter');
+ const pose0=await p.locator('canvas').screenshot();await set({time:.32});await capture('stride');const pose1=await p.locator('canvas').screenshot();assert.ok(!pose0.equals(pose1),'motion must actually change pixels');
+ for(let i=0;i<6;i++){await set({time:i*s.duration/6,moving:false,yaw:0,pitch:.12,span:1.95});await capture('side-'+i)}
+ await set({time:0,moving:true});const a=await set({time:.2}),b=await set({time:.85});assert.ok(Math.abs(b.x-a.x-s.speed*.65)<.0001,'travel must match gait speed');
+ await p.setViewportSize({width:390,height:780});await set({time:.4,yaw:.76,pitch:.48,span:2.05});await capture('phone');const idle0=await set({time:0,idle:true});assert.equal(idle0.clip,'Sadie Idle');const still0=await p.locator('canvas').screenshot();await set({time:.73,idle:true,travelTime:0,moving:false});const still1=await p.locator('canvas').screenshot();assert.ok(!still0.equals(still1),'idle must actually animate');await capture('idle');assert.deepEqual(errors,[]);console.log(JSON.stringify({stats:s,worldTravel:b.x-a.x}));console.log('PASS actual skinned Sadie, visible motion, side gait phases, phone layout and matched travel')
+}finally{await browser?.close();server.close()}
