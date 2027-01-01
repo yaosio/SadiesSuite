@@ -3,14 +3,9 @@ Design output is reusable named components; no human modeling UI is needed.
 """
 import math,sys
 from pathlib import Path
-from sculta_components import Scene, fmt, round_box, pillow, turned_foot, book, rounded_rect, piped_cream
+from sculta_components import Scene, fmt, round_box, pillow, turned_foot, book, rounded_rect, piped_cream, PALETTE
 OUT=Path(sys.argv[1] if len(sys.argv)>1 else '/tmp/storybook-furniture');OUT.mkdir(parents=True,exist_ok=True)
-PALETTE={
- 'cream':(.95,.89,.78),'ivory':(.98,.94,.85),'mint':(.51,.68,.56),'teal':(.30,.49,.44),
- 'rose':(.80,.43,.49),'peach':(.94,.72,.59),'cushion':(.93,.76,.61),'berry':(.71,.32,.37),
- 'wood':(.59,.42,.29),'honey':(.81,.62,.41),'gold':(.87,.64,.28),'blue':(.38,.53,.62),
- 'slate':(.27,.37,.43),'dark':(.28,.23,.20),'pink':(.89,.48,.56),'stitch':(.78,.64,.49),'brass':(.87,.64,.28)
-}
+
 def scene():return Scene(PALETTE,True,OUT)
 def sofa(s):
  # Bounds 1.30 x .67 x .83; front -Y in Sculta (+Z in game). Existing seat attachment top .455.

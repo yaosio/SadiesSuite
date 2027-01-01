@@ -4,6 +4,12 @@ No runtime modeler or UI dependence.
 import math
 from pathlib import Path
 from collections import defaultdict
+PALETTE={
+ 'cream':(.95,.89,.78),'ivory':(.98,.94,.85),'mint':(.51,.68,.56),'teal':(.30,.49,.44),
+ 'rose':(.80,.43,.49),'peach':(.94,.72,.59),'cushion':(.93,.76,.61),'berry':(.71,.32,.37),
+ 'wood':(.59,.42,.29),'honey':(.81,.62,.41),'gold':(.87,.64,.28),'blue':(.38,.53,.62),
+ 'slate':(.27,.37,.43),'dark':(.28,.23,.20),'pink':(.89,.48,.56),'stitch':(.78,.64,.49),'brass':(.87,.64,.28)
+}
 def fmt(v):return '('+','.join(f'{x:.6f}' for x in v)+')'
 class Scene:
  def __init__(self,palette,soft,outdir):self.palette=palette;self.soft=soft;self.outdir=Path(outdir);self.lines=['units("m")'];self.n=defaultdict(int)
@@ -147,3 +153,30 @@ def book(s,x,y,z,w=.22,depth=.28,h=.125,cat='blue',yaw=0,standing=False):
  s.part('gold','extrude2d(['+','.join(fmt(q) for q in pts)+'],0,0.002) | rot'+fmt(rot)+' | move'+fmt(pose(.015,.023,h-.002)),tag='book_emblem')
  for dy in [-depth*.32,depth*.32]:
   round_box(s,'gold',(.031,.013,h*.73),pose(-w/2+.0155,dy,h/2),.004,1,'book_spine_band',rot)
+
+def star_points(r,inner=.47):
+ return [(r*(1 if i%2==0 else inner)*math.cos(math.pi/2+math.pi*i/5),
+          r*(1 if i%2==0 else inner)*math.sin(math.pi/2+math.pi*i/5)) for i in range(10)]
+
+def applique(s,cat,pts,p,thick=.003,tag='applique',rotation=None):
+ # Thin raised embroidered or molded emblem, not a coplanar decal.
+ return stock_instance(s,cat,'extrude2d(['+','.join(fmt(q) for q in pts)+'],0,'+f'{thick:.6f}'+')',p,tag,rotation)
+
+def rounded_arch(s,cat,w,h,depth,p,tag='arch',bevel=.012,cloud=False):
+ # A soft, high-shouldered arch with a shallow curved crown. The
+ # stock profile works as a headboard, door, panel or cabinet inset.
+ half=w/2;rise=h*.36
+ pts=[(-half,0),(half,0),(half,h-rise)]
+ for i in range(1,21):
+  a=math.pi*i/20;shape=math.sin(a)*(1-.14*(1-math.cos(8*a))) if cloud else math.sin(a)
+  pts.append((half*math.cos(a),h-rise+rise*shape))
+ expr='extrude2d(['+','.join(fmt(q) for q in pts)+'],0,'+f'{depth:.6f}'+f') | bevel(all,{bevel:.6f},segs=2)'
+ return stock_instance(s,cat,expr,p,tag,(90,0,0))
+
+def candy_ring(s,cat,outer,inner,h,p,tag='candy_ring'):
+ # Continuous gently rounded annulus with a real bore, unlike stacked disks.
+ # Closed cross-section and shared local stock mesh.
+ rr=(outer-inner)/2;mid=(outer+inner)/2
+ points=[(mid+rr*math.cos(math.tau*i/12),h/2+h/2*math.sin(math.tau*i/12)) for i in range(12)]
+ points.append(points[0])
+ return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in points)+'],segs=24)',p,tag)

@@ -1,0 +1,4 @@
+{
+ "room":{"scene":"cozy-room","label":"Cozy living room","group":"Cozy interiors","revision":"1.1","batch":"batch-01.json","assets":["sofa","coffee-table","lamp","bookcase","cushion","book"],"layout":"room.json","hierarchy":"room-hierarchy/room-hierarchy.json","side":13,"spacing":[4.2,3.8],"focusY":0.55,"objects":9,"types":6},
+ "bedroom":{"scene":"cozy-bedroom","label":"Cozy bedroom & playroom","group":"Bedroom and playroom","revision":"2","batch":"batch-02.json","assets":["bed","nightstand","toy-chest","play-mat","stacking-toy","toy-rocket"],"layout":"bedroom.json","hierarchy":"suite-hierarchy/suite-hierarchy.json","benchmarkLayouts":[{"layout":"room.json","offset":[-1.55,0,0]},{"layout":"bedroom.json","offset":[1.55,0,0]}],"side":11,"spacing":[7,3.8],"focusY":0.55,"objects":17,"types":12}
+}

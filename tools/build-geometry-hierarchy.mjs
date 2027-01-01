@@ -9,8 +9,14 @@ import {MeshoptSimplifier as S} from 'meshoptimizer';
 import * as T from '../vendor/three.module.min.js';
 import {encodePosePalette} from '../packages/view3d/hierarchy-compact.js';
 await S.ready;
-const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..'),room=process.argv.includes('--room'),mixed=room||process.argv.includes('--mixed'),base=resolve(repo,room?'content/storybook-assets/room-hierarchy':mixed?'content/hero-assets/hierarchy':'content/hierarchy-study'),prefix=room?'room':'greenhouse';
-const sources=mixed?JSON.parse(await readFile(resolve(repo,room?'content/storybook-assets/room.json':'content/hero-assets/district.json'),'utf8')):[{path:'content/sculta-study/greenhouse.glb',at:[0,0,0]}];
+const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..'),roomArg=process.argv.find(a=>a==='--room'||a.startsWith('--room=')),room=Boolean(roomArg),mixed=room||process.argv.includes('--mixed'),storyBase=resolve(repo,'content/storybook-assets');
+const roomKey=roomArg?.split('=')[1]??'room',roomSpec=room?JSON.parse(await readFile(resolve(storyBase,'review-scenes.json'),'utf8'))[roomKey]:null;
+if(room&&!roomSpec)throw Error('Unknown review scene '+roomKey);
+const base=room?resolve(storyBase,dirname(roomSpec.hierarchy)):resolve(repo,mixed?'content/hero-assets/hierarchy':'content/hierarchy-study'),prefix=room?roomSpec.hierarchy.split('/').at(-1).replace('-hierarchy.json',''):'greenhouse';
+let sources;
+if(room){const layouts=roomSpec.benchmarkLayouts??[{layout:roomSpec.layout}];sources=(await Promise.all(layouts.map(async q=>JSON.parse(await readFile(resolve(storyBase,q.layout),'utf8')).map(p=>q.offset?{...p,at:p.at.map((x,i)=>x+q.offset[i])}:p)))).flat();
+ if(sources.length!==roomSpec.objects||new Set(sources.map(x=>x.path)).size!==roomSpec.types)throw Error('Review fixture counts differ from registry')
+}else sources=mixed?JSON.parse(await readFile(resolve(repo,'content/hero-assets/district.json'),'utf8')):[{path:'content/sculta-study/greenhouse.glb',at:[0,0,0]}];
 const meshes=[],nodes=[],opaque=[],glass=[],sharedMeshes=new Map(),sourceDigest=createHash('sha256'),v=new T.Vector3(),normal=new T.Vector3();
 function bbox(p){const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<p.length;i++) {const k=i%3;lo[k]=Math.min(lo[k],p[i]);hi[k]=Math.max(hi[k],p[i])}return [...lo.map(v=>Math.floor(v*1e5)/1e5),...hi.map(v=>Math.ceil(v*1e5)/1e5)]}
 function union(ids){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];for(const id of ids){const a=nodes[id].b;for(let k=0;k<3;k++){b[k]=Math.min(b[k],a[k]);b[k+3]=Math.max(b[k+3],a[k+3])}}return b}
@@ -69,7 +75,7 @@ const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.
 const compressed=packs.map(p=>gzipSync(Buffer.concat(p.chunks),{level:9}));
 const sourceHash=sourceDigest.digest('hex');
 const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),bytes:p.bytes,packedBytes:compressed[i].length}))};
-if(mixed)Object.assign(meta,{spacing:room?[4.2,3.8]:[23,25],defaultSide:room?13:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=.55;
+if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;
 await mkdir(base,{recursive:true});const check=process.argv.includes('--check');
 if(check){const old=JSON.parse(await readFile(resolve(base,prefix+'-hierarchy.json'),'utf8'));for(let i=0;i<old.packs.length;i++){const file=await readFile(resolve(base,old.packs[i].file.split('?')[0]));if(file.length!==old.packs[i].packedBytes||!gunzipSync(file).equals(Buffer.concat(packs[i].chunks)))throw Error('stale hierarchy pack '+i);old.packs[i].packedBytes=meta.packs[i].packedBytes}if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
 else{await writeFile(resolve(base,prefix+'-hierarchy.json'),JSON.stringify(meta)+'\n');for(let i=0;i<packs.length;i++)await writeFile(resolve(base,meta.packs[i].file.split('?')[0]),compressed[i])}
