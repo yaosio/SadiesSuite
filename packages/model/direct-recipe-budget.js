@@ -11,8 +11,8 @@ function townUsage(recipe){
  return {pieces,segments,samples};
 }
 function fitsTownBudget(usage){return usage.pieces<=maxPieces&&usage.segments<=MAX_ART_SEGMENTS&&usage.samples<=MAX_ART_SAMPLES}
-function checkedRecipeBudget(recipe){
- const {pieces,segments,samples}=townUsage(recipe);
+function checkedRecipeBudget(recipe,usage=townUsage(recipe)){
+ const {pieces,segments,samples}=usage;
  if(pieces>maxPieces)throw Error('This town is very detailed: '+pieces+' pieces (limit '+maxPieces+').');
  if(segments>MAX_ART_SEGMENTS)throw Error('This town is very detailed: '+segments+' paint strokes (limit '+MAX_ART_SEGMENTS+').');
  if(samples>MAX_ART_SAMPLES)throw Error('This town is very detailed: '+samples+' paint points (limit '+MAX_ART_SAMPLES+').');
@@ -35,13 +35,18 @@ function spatialHash(cache,cmd,owner,parts){
 }
 const optionalDirectDetail=new Map([['pilaster',0],['shutter',1],['window-cap',2],['arched-transom',3],['base-trim',4]]);
 function slimDirectRecipe(recipe,excess){
- const candidates=[];let ordinal=0;for(const cmd of recipe.commands)if(cmd.type==='add'){const id='p'+(++ordinal),o=recipe.owners[id],priority=optionalDirectDetail.get(o?.part);if(priority===undefined)continue;const hash=spatialHash(detailHash,cmd,o,()=>[o,cmd.position,cmd.size]);candidates.push({id,priority,hash})}
+ const candidates=[];let ordinal=0;
+ for(const cmd of recipe.commands)if(cmd.type==='add'){const id=++ordinal,o=recipe.owners['p'+id],priority=optionalDirectDetail.get(o?.part);if(priority===undefined)continue;const hash=spatialHash(detailHash,cmd,o,()=>[o,cmd.position,cmd.size]);candidates.push({id,priority,hash})}
  if(candidates.length<excess)return recipe;
- candidates.sort((a,b)=>a.priority-b.priority||a.hash-b.hash);const removed=new Set(candidates.slice(0,excess).map(c=>c.id)),remap=new Map(),owners={},commands=[];let before=0,after=0;
+ candidates.sort((a,b)=>a.priority-b.priority||a.hash-b.hash);
+ // IDs are exactly the sequential generated additions; a compact
+ // numeric table replaces thousands of string Map/Set operations.
+ const remap=new Int32Array(ordinal+1);remap.fill(-1);for(let i=0;i<excess;i++)remap[candidates[i].id]=0;
+ const owners={},commands=[];let before=0,after=0;
  for(const cmd of recipe.commands){
-  if(cmd.type==='add'){const id='p'+(++before);if(removed.has(id))continue;const next='p'+(++after);remap.set(id,next);owners[next]=recipe.owners[id];commands.push(cmd)}
-  else if(cmd.type==='draw-stroke'){const segments=cmd.segments.filter(s=>remap.has(s.id)).map(s=>({...s,id:remap.get(s.id)}));if(segments.length)commands.push({...cmd,segments})}
-  else if(cmd.type==='create-group'){const ids=cmd.ids.map(id=>remap.get(id)).filter(Boolean);if(ids.length>1)commands.push({...cmd,ids})}
+  if(cmd.type==='add'){const old=++before;if(remap[old]===0)continue;const next=++after;remap[old]=next;owners['p'+next]=recipe.owners['p'+old];commands.push(cmd)}
+  else if(cmd.type==='draw-stroke'){const segments=[];for(const segment of cmd.segments){const n=remap[Number(segment.id.slice(1))];if(n>0)segments.push(n===Number(segment.id.slice(1))?segment:{...segment,id:'p'+n})}if(segments.length)commands.push({...cmd,segments})}
+  else if(cmd.type==='create-group'){const ids=[];for(const id of cmd.ids){const n=remap[Number(id.slice(1))];if(n>0)ids.push('p'+n)}if(ids.length>1)commands.push({...cmd,ids})}
   else throw Error('Unexpected generated town command while fitting decoration')
  }
  return {...recipe,commands,owners}
@@ -49,9 +54,9 @@ function slimDirectRecipe(recipe,excess){
 function checkedDirectRecipe(recipe){
  let usage=townUsage(recipe);
  if(usage.pieces>maxPieces){recipe=slimDirectRecipe(recipe,usage.pieces-maxPieces);usage=townUsage(recipe)}
- if(fitsTownBudget(usage)||usage.pieces>maxPieces)return checkedRecipeBudget(recipe);
- const by=new Map(),names=new Map();let pieceIndex=0;
- for(const cmd of recipe.commands){if(cmd.type==='add')names.set('p'+(++pieceIndex),cmd);
+ if(fitsTownBudget(usage)||usage.pieces>maxPieces)return checkedRecipeBudget(recipe,usage);
+ const by=new Map(),names=[];
+ for(const cmd of recipe.commands){if(cmd.type==='add')names.push(cmd);
  if(cmd.type==='draw-stroke')for(const st of cmd.segments){
   const list=by.get(st.id)??[];list.push(st);by.set(st.id,list)
  }}
@@ -64,7 +69,7 @@ function checkedDirectRecipe(recipe){
   // Adding one room to a huge facade should only change a few marginal
   // window details, not invalidate thousands of unchanged paint meshes.
   if(count<candidates.length){
-   const score=st=>{const cmd=names.get(st.id),owner=recipe.owners[st.id];if(cmd)return spatialHash(paintHash,cmd,owner,()=>[cmd.position,cmd.size,cmd.shape,owner]);let h=2166136261;for(const c of st.id)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+   const score=st=>{const cmd=names[Number(st.id.slice(1))-1],owner=recipe.owners[st.id];if(cmd)return spatialHash(paintHash,cmd,owner,()=>[cmd.position,cmd.size,cmd.shape,owner]);let h=2166136261;for(const c of st.id)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
    const ranked=candidates.map(st=>({st,score:score(st)})).sort((a,b)=>a.score-b.score);
    candidates.splice(0,candidates.length,...ranked.map(v=>v.st))
   }

@@ -72,7 +72,8 @@
     "check:depth-impostor": "node tools/depth-impostor-browser.mjs",
     "check:direct-height-budget": "node tools/direct-height-budget-browser.mjs",
     "check:direct-benchmark": "node tools/direct-benchmark-browser.mjs",
-    "benchmark:direct-navigation": "node tools/direct-navigation-benchmark.mjs"
+    "benchmark:direct-navigation": "node tools/direct-navigation-benchmark.mjs",
+    "check:direct-tile-cold": "node tools/direct-tile-cold-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

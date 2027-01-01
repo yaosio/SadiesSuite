@@ -1,7 +1,7 @@
-import {createGraphLabView} from '../../packages/view3d/index.js?v=0.17.3';
-import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.3';
-import {loadDirectPlan,unpackDirectSave,directWorld,directTop} from '../../packages/model/index.js?v=0.17.3';
-import {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull} from '../../packages/model/index.js?v=0.17.3';
+import {createGraphLabView} from '../../packages/view3d/index.js?v=0.17.4';
+import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.4';
+import {loadDirectPlan,unpackDirectSave,directWorld,directTop} from '../../packages/model/index.js?v=0.17.4';
+import {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull} from '../../packages/model/index.js?v=0.17.4';
 const $=id=>document.getElementById(id),canvas=$('clay'),adapter=createGraphLabView(canvas);
 const presets={
  line:{cells:Array.from({length:24},(_,i)=>[i-12,0])},

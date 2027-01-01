@@ -1,26 +1,26 @@
-import {createRoadGeometry,buildPathEntries,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.3';
+import {createRoadGeometry,buildPathEntries,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.4';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.3';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.3';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.3';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.3';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.3';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.3';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.3';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.3';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.4';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.4';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.4';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.4';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.4';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.4';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.4';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
 // chunk-local instancing. Just the changed object lives in an animated
 // rigid assembly until its brief spring settles.
-export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,realShadow=false,lazyTemplates=false}={}){
+export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false}={}){
  let materialEpoch=0,lastDrawn=null,retainedFrame=false;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'}),gpuProfile=profiling?createDirectGpuProfile(renderer.getContext()):null;
  gpuBackbone=!!gpuBackbone&&renderer.capabilities.maxVertexTextures>=3;
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));renderer.setClearColor(0xbfcfbb);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- let tileCache=null,tileSpan=0,tileStaticRecords=null,tileLightKey=null,tileActive=false,tileCalls=0,tileTriangles=0;
+ let tileCache=null,tileSpan=0,tileStaticRecords=null,tileLightKey=null,tileActive=false,tileCalls=0,tileTriangles=0,tileFallback=null,tileShadowReady=false;
  let lodActive=false,overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,coarseActive=false,renderSkipped=false,overviewBakes=0,shadowUpdates=0,lastBakeCalls=0,lastBakeMs=0,lastCoarseBuildMs=0,lastCaptureBuildMs=0,captureGroups=0,captureBucket="",shadowDirty=true,lastShadowAt=-Infinity,wideShadow=false,geometryDirty=false;
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{materialEpoch++;overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
@@ -76,6 +76,40 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   testBox.max.set(bounds[2]+margin+shadow,bounds[4]+margin,bounds[3]+margin);
   return viewFrustum.intersectsBox(testBox)
  }
+ // A huge building's aggregate AABB combines its tallest tower with
+ // rooms at the opposite end. That conservative box can touch the screen
+ // while every actual room and shadow is far away. Refine only these
+ // costly owners using per-room conservative bounds in screen space.
+ const heavyBounds=new WeakMap();
+ function heavyOwner(p){return lazyTemplates&&p?.kind==='house'&&p.cells.length+(p.upper?.length??0)>48}
+ function preciseOwnerInView(p,margin){
+  if(!heavyOwner(p)||!lastCameraFrame)return true;
+  let boxes=heavyBounds.get(p);
+  if(!boxes){boxes=p.cells.map(cell=>{const q=directRoomRect(p,cell,true).box,lip=p.cage?.points?.length?.6:0;return [q[0]-lip,q[1]+lip,q[2]-lip,q[3]+lip,3.6+2*directTop(p,cell)]});heavyBounds.set(p,boxes)}
+  const f=lastCameraFrame,v=lastCameraView,[tx,ty,tz]=f.target,c=Math.cos(v.yaw),s=Math.sin(v.yaw),cp=Math.cos(v.pitch),sp=Math.sin(v.pitch),hw=f.verticalSpan*f.aspect/2+margin,hh=f.verticalSpan/2+margin;
+  for(const [x0,x1,z0,z1,h] of boxes){
+   let a=Infinity,b=-Infinity,d=Infinity,e=-Infinity;
+   for(const x of [x0-tx,x1-tx])for(const z of [z0-tz,z1-tz]){
+    const u=x*c-z*s,w=-(x*s+z*c)*sp-ty*cp,shadow=h*12/23;
+    const su=u+shadow*(c+s),sv=w-shadow*(s-c)*sp;
+    a=Math.min(a,u,su);b=Math.max(b,u,su);d=Math.min(d,w,w+h*cp,sv);e=Math.max(e,w,w+h*cp,sv)
+   }
+   if(a<=hw&&b>=-hw&&d<=hh&&e>=-hh)return true
+  }return false
+ }
+ function captureRegion(view,fr,span){
+  const projection=tileProjection(view,fr,span),guard=span/256;
+  return {right:projection.right,up:projection.up,left:Math.min(...projection.tiles.map(t=>t.x))*span-guard,rightEdge:(Math.max(...projection.tiles.map(t=>t.x))+1)*span+guard,bottom:Math.min(...projection.tiles.map(t=>t.y))*span-guard,top:(Math.max(...projection.tiles.map(t=>t.y))+1)*span+guard}
+ }
+ function inCaptureRegion(bounds,r,margin=0){
+  if(!bounds)return false;const [x0,z0,x1,z1,h]=bounds,shadow=h*12/23,[rx,,rz]=r.right,[ux,uy,uz]=r.up;
+  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+  for(const x of [x0,x1])for(const z of [z0,z1]){
+   const a=rx*x+rz*z,b=ux*x+uz*z,sa=a+shadow*(rx-rz),sb=b+shadow*(ux-uz);
+   left=Math.min(left,a,sa);right=Math.max(right,a,sa);bottom=Math.min(bottom,b,b+h*uy,sb);top=Math.max(top,b,b+h*uy,sb)
+  }
+  return left<=r.rightEdge+margin&&right>=r.left-margin&&bottom<=r.top+margin&&top>=r.bottom-margin
+ }
  function setViewFrustum(){viewFrustum.setFromProjectionMatrix(frustumMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))}
 
  // Distant ornamental details retain shape and color, but spend far
@@ -111,9 +145,11 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  // Settled owners keep a shared local recipe and a single world transform.
  // Build the instance buffer directly from these two sources. A per-piece
  // permanent world matrix and wrapper duplicates both the scene and model.
- function ownerBatches(records){
+ function ownerBatches(records,margin=Infinity){
   const bins=new Map(),group=new THREE.Group(),scratch=new THREE.Matrix4();
+  group.userData.deferredOwners=[];
   for(const o of records){
+   if(!o.template&&heavyOwner(o.record)&&!preciseOwnerInView(o.record,margin)){group.userData.deferredOwners.push(o);continue;}
    if(lazyTemplates)ensureExterior(o);o.lastResident=performance.now();const world=compose(o.origin,o.yaw,o.scale);
    for(const e of o.parts){
     const key=[e.geometry.uuid,e.lowGeometry?.uuid??'',e.material.uuid,e.cast,e.order].join(':');
@@ -285,10 +321,30 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   const v=new THREE.Vector3(),normal=name==='normal'?new THREE.Matrix3().getNormalMatrix(e.matrix):null;
   for(let i=0;i<src.count;i++){v.fromBufferAttribute(src,i);if(normal)v.applyNormalMatrix(normal);else v.applyMatrix4(e.matrix);v.toArray(array,offset+i*3)}
  }
+ // Each GPU batch uses the authored bounds of its spatial/floor tile.
+ // Previously a single huge owner box made an offscreen tower submit
+ // every roof/window from all other wings and floors. Union exact source
+ // limits once per spatial tile, then map that tile's conservative box
+ // through the same checked cage on each bend.
+ function cageBatchSpatialKey(e){
+  const owner=e.source?.userData.directPieceOwner??e.source?.parent?.userData.directPieceOwner;
+  return owner?[Math.floor(owner.x/8),Math.floor(owner.z/8),Math.floor(owner.y/8)].join(':'):'all'
+ }
+ function cageGpuBounds(parts){
+  const by=new Map();
+  for(const e of parts){const sources=e.mergeSources??[e],key=cageBatchSpatialKey(sources[0]);let q=by.get(key);
+   if(!q){q={limits:[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity],lip:0,entries:[]};by.set(key,q)}q.entries.push(e);
+   for(const source of sources){const section=flatWarpSection(source.geometry);if(!section)continue;const a=section.limits;for(const i of [0,2,4])q.limits[i]=Math.min(q.limits[i],a[i]);for(const i of [1,3,5])q.limits[i]=Math.max(q.limits[i],a[i]);if(section.facadeCode)q.lip=.6}
+  }return [...by.values()]
+ }
  function gpuBounds(t,p){
-  const d=directPlacement({...p,joints:undefined,flexNodes:undefined,cage:undefined}),[x,z]=d.localCenter,[a,b]=d.half,visual=t.gpu.visual,r=Math.abs(visual.residual??0);
-  // The shader maps the elastic source before flex and joints, so
-  // expand the authors' rectangle first and then bound the exact maps.
+  const visual=t.gpu.visual,r=Math.abs(visual.residual??0);
+  if(visual.cage&&t.gpu.boundsBuckets){
+   for(const bucket of t.gpu.boundsBuckets){const q=bucket.limits,lip=bucket.lip,[xmin,xmax,zmin,zmax]=cageBounds(visual.cage,q[0]-r,q[1]+r,q[2]-r,q[3]+r);
+    for(const e of bucket.entries){e.geometry.boundingBox??=new THREE.Box3();e.geometry.boundingBox.min.set(xmin-.03-lip,q[4]-r-.03,zmin-.03-lip);e.geometry.boundingBox.max.set(xmax+.03+lip,q[5]+r+.03,zmax+.03+lip);boundsFromBox(e.geometry)}
+   }return
+  }
+  const d=directPlacement({...p,joints:undefined,flexNodes:undefined,cage:undefined}),[x,z]=d.localCenter,[a,b]=d.half;
   const [xmin,xmax,zmin,zmax]=visual.cage?cageBounds(visual.cage,x-a-r,x+a+r,z-b-r,z+b+r):jointBounds(visual.joints,...flexBounds(visual.flexNodes,x-a-r,x+a+r,z-b-r,z+b+r));
   for(const e of t.gpu.parts){e.geometry.boundingBox??=new THREE.Box3();const lip=visual.cage?.positions?.length ? .6 : 0;e.geometry.boundingBox.min.set(xmin-.02-lip,-r-.02,zmin-.02-lip);e.geometry.boundingBox.max.set(xmax+.02+lip,d.height+r+.02,zmax+.02+lip);boundsFromBox(e.geometry)}
  }
@@ -322,7 +378,9 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    profile.gpuPrepared=(profile.gpuPrepared??0)+1
   }
   if(prior)disposeGpu(prior,kept);field.retainMaterials(cpu.map(e=>e.material));field.update(visual);
-  t.gpu={field,parts,cpu,visual};t.parts=parts;gpuBounds(t,p);return true
+  const boundsBuckets=visual.cage?cageGpuBounds(cpu):null;
+  if(boundsBuckets){const indices=new Map(cpu.map((e,i)=>[e,i]));for(const b of boundsBuckets)b.entries=b.entries.map(e=>parts[indices.get(e)])}
+  t.gpu={field,parts,cpu,visual,boundsBuckets};t.parts=parts;gpuBounds(t,p);return true
  }
  function deactivateGpu(t){const g=detachGpu(t);if(!g)return false;disposeGpu(g);return true}
  // Broad-phase exact source picking uses the room/floor first. A zoom
@@ -371,7 +429,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   // Stable eight-room tiles retain their exact merged GPU buffers. Never
   // replace a hundred-room merged surface merely to append a terminal room.
   const by=new Map(),out=[],previous=new Map(prior.filter(e=>e.mergeKey).map(e=>[e.mergeKey,e]));
-  for(const part of parts){if(!part.warped){out.push(part);continue}const owner=part.source?.userData.directPieceOwner??part.source?.parent?.userData.directPieceOwner,k=[part.material.uuid,part.cast,part.order,tiles&&owner?Math.floor(owner.x/8):0,tiles&&owner?Math.floor(owner.z/8):0].join(':'),list=by.get(k)??[];list.push(part);by.set(k,list)}
+  for(const part of parts){if(!part.warped){out.push(part);continue}const owner=part.source?.userData.directPieceOwner??part.source?.parent?.userData.directPieceOwner,k=[part.material.uuid,part.cast,part.order,tiles&&owner?Math.floor(owner.x/8):0,tiles&&owner?Math.floor(owner.z/8):0,flatOnly&&owner?Math.floor(owner.y/8):0].join(':'),list=by.get(k)??[];list.push(part);by.set(k,list)}
   for(const [key,raw] of by){let list=raw;
    if(list.length===1){out.push(list[0]);continue}
    const retained=previous.get(key);
@@ -403,19 +461,24 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  // exact source geometry, finish, transform and paint (never the mutable
  // piece ID). Exclusive active meshes can transfer to the next template.
  function sourcePool(meshes){const pool=new Map();for(const m of meshes){const key=m.userData.directSourceKey,list=pool.get(key)??[];list.push(m);pool.set(key,list)}return pool}
- function reusableMesh(pool,key,k,visual,owned,transferred,flatOnly=false,owner=null){
+ function reusableMesh(pool,key,k,visual,owned,transferred,flatOnly=false,owner=null,fastCage=false){
   const list=pool?.get(key);if(!list?.length)return null;
-  const mesh=list.pop();if(owner)mesh.userData.directPieceOwner=owner;const isWarped=!!mesh.userData.warpSource;if(!isWarped&&!k&&!visual?.joints&&!visual?.cage&&mesh.userData.noWarpTopo===visualTopo(visual))return mesh;const wantsWarp=needsWarp(mesh,k,visual);
+  const mesh=list.pop(),oldOwner=mesh.userData.directPieceOwner;if(owner)mesh.userData.directPieceOwner=owner;const isWarped=!!mesh.userData.warpSource;if(!isWarped&&!k&&!visual?.joints&&!visual?.cage&&mesh.userData.noWarpTopo===visualTopo(visual))return mesh;const wantsWarp=needsWarp(mesh,k,visual);
   if(isWarped){
    if(!wantsWarp)unwarpMesh(mesh,visual);
    else{
     // GPU batches consume the authored strip basis, not the previous
     // CPU pose. Reuse supported bases and defer CPU deformation to the
     // first actual pick/inspection or a renderer fallback.
-    const basisReady=flatOnly&&[mesh,...mesh.children].every(m=>{
+    // Production exterior cage tessellation always uses the same three
+    // authored split axes regardless of pose, height or elastic stretch.
+    // The exact source key already proves geometry/transform/paint; a
+    // matching facade code proves the same owning room continuation.
+    const sameFace=fastCage&&oldOwner&&owner&&!oldOwner.furnitureSupport&&!owner.furnitureSupport&&oldOwner.x===owner.x&&oldOwner.z===owner.z&&oldOwner.face?.axis===owner.face?.axis&&oldOwner.face?.sign===owner.face?.sign;
+    const basisReady=sameFace||flatOnly&&[mesh,...mesh.children].every(m=>{
      const src=m.userData.warpSource;return src&&canReuseBentGeometry(m.geometry,src.geometry,src.matrix,k,pieceVisual(mesh,visual),true)
     });
-    if(!basisReady&&!refreshMesh(mesh,k,visual))return null;
+    if(!basisReady&&!refreshMesh(mesh,k,visual))return null;if(sameFace)profile.fastCageSources=(profile.fastCageSources??0)+1;
     for(const m of [mesh,...mesh.children]){owned.push(m.geometry);transferred.add(m.geometry)}}
   }else warpMesh(mesh,k,owned,visual,wantsWarp,flatOnly);
   return mesh
@@ -426,16 +489,19 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  const templateKey=(p,visual)=>directAssetKey(p)+':bend:'+bendOf(p)+':flex:'+flexKey(p)+':joints:'+jointKey(p)+':cage:'+cageKey(p)+':elastic:'+visualTopo(visual);
  function acquire(p,visual=null,reuse=null){
   const key=templateKey(p,visual);visual=warpVisual(p,visual);let t=templates.get(key);const gpuEligible=gpuBackbone&&(!!p.cage||!!p.joints&&p.cells.length+(p.upper?.length??0)>=48);let priorGpu=null;if(!t&&reuse?.refs===1){if(gpuEligible)priorGpu=detachGpu(reuse);else deactivateGpu(reuse)}
-  if(!t){const start=performance.now(),details=buildDirectAssetDetails(p,{exterior:true}),model=details.model,joins=directJoinState(details),parts=[],sources=[],warped=[],geometryKeys=new Set(),pool=reuse?.refs===1?sourcePool(reuse.sources):null,transferred=new Set(),retained=new Set(),k=bendOf(p),recipeDone=performance.now();profile.templateRecipeMs=recipeDone-start;
+  if(!t){const start=performance.now(),details=buildDirectAssetDetails(p,{exterior:true}),model=details.model,joins=directJoinState(details),parts=[],sources=[],warped=[],geometryKeys=new Set(),pool=reuse?.refs===1?sourcePool(reuse.sources):null,transferred=new Set(),retained=new Set(),k=bendOf(p),recipeDone=performance.now();profile.templateRecipeMs=(profile.templateRecipeMs??0)+(recipeDone-start);
+   const cageTransfer=!!priorGpu?.visual?.cage&&!!visual?.cage,oldEntries=new Map();
+   if(cageTransfer)for(const e of priorGpu.cpu)for(const v of e.mergeSources??[e])if(v.source)oldEntries.set(v.source,v);
+   const sourceEntry=(m,cast,order,renderPiece,owner)=>{const prior=oldEntries.get(m);if(prior&&prior.geometry===m.geometry&&prior.material===m.material&&prior.cast===cast&&prior.order===order)return prior;return {...entry(m.geometry,m.material,m.matrix.clone(),cast,order),source:m,warped:!!m.userData.warpSource,...(order===0?{lowGeometry:lowDetail(renderPiece,owner,m)}:{})}};
    for(const piece of model.pieces){
-    const owner=details.owners?.[piece.id],renderPiece=facadeRenderPiece(piece,joins,owner);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred,gpuEligible,owner);
+    const owner=details.owners?.[piece.id],renderPiece=facadeRenderPiece(piece,joins,owner);if(renderPiece.joinHull)geometryKeys.add(renderPiece.joinHull.key);const signature=sourceKey(renderPiece);let mesh=reusableMesh(pool,signature,k,visual,warped,transferred,gpuEligible,owner,cageTransfer);
     if(mesh)retained.add(mesh);else mesh=freshMesh(renderPiece,piece,k,visual,warped,signature,owner,gpuEligible);
-    mesh.userData.directPieceOwner=details.owners?.[piece.id];mesh.userData.directRenderPiece=renderPiece;sources.push(mesh);parts.push({...entry(mesh.geometry,mesh.material,mesh.matrix.clone()),source:mesh,warped:!!mesh.userData.warpSource,lowGeometry:lowDetail(renderPiece,details.owners?.[piece.id],mesh)});
-    if(mesh.children.length){const overlay=mesh.children[0];parts.push({...entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1),source:overlay,warped:!!overlay.userData.warpSource})}}
+    mesh.userData.directPieceOwner=details.owners?.[piece.id];mesh.userData.directRenderPiece=renderPiece;sources.push(mesh);parts.push(sourceEntry(mesh,true,0,renderPiece,owner));
+    if(mesh.children.length){const overlay=mesh.children[0];const prior=oldEntries.get(overlay);parts.push(prior&&prior.geometry===overlay.geometry&&prior.material===overlay.material?prior:{...entry(overlay.geometry,overlay.material,mesh.matrix.clone(),false,1),source:overlay,warped:!!overlay.userData.warpSource})}}
    if(pool){reuse.sources=reuse.sources.filter(m=>!retained.has(m));profile.reusedSources=(profile.reusedSources??0)+retained.size}
    const sourcesDone=performance.now(),renderParts=k||visual?mergeBentParts(parts,warped,pool?reuse.parts:[],transferred,gpuEligible||visual?.axis!==undefined||!!pool&&reuse.parts.some(e=>e.mergeTiled),gpuEligible&&!!p.cage):parts;
    if(pool)reuse.warped=reuse.warped.filter(g=>!transferred.has(g));
-   profile.templateSourcesMs=sourcesDone-recipeDone;profile.templateMergeMs=performance.now()-sourcesDone;t={key,parts:renderParts,sources,warped,geometryKeys,visualKey:visualKey(visual),refs:0};templates.set(key,t);
+   profile.templateSourcesMs=(profile.templateSourcesMs??0)+(sourcesDone-recipeDone);profile.templateMergeMs=(profile.templateMergeMs??0)+(performance.now()-sourcesDone);t={key,parts:renderParts,sources,warped,geometryKeys,visualKey:visualKey(visual),refs:0};templates.set(key,t);
    if(gpuEligible&&!activateGpu(t,p,visual,priorGpu)&&!refreshTemplate(t,k,visual,true))throw Error('GPU fallback tessellation changed unexpectedly.');
   }else if(visual&&t.visualKey!==visualKey(visual)){if(t.gpu){t.gpu.field.update(visual);t.gpu.visual=visual;gpuBounds(t,p);t.visualKey=visualKey(visual)}else if(!refreshTemplate(t,bendOf(p),visual))throw Error('Elastic template topology changed unexpectedly.')}t.refs++;return t;
  }
@@ -595,7 +661,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    // Acquire new shared paint/template before releasing old resources.
    const priorFocus=focuses.get(id),privateRelease=!!old&&!shapeOwner&&id===privateSettledOwner,localShape=!!old&&(id===shapeOwner||privateRelease)&&!animateEdits,
     keepFocus=!!priorFocus&&!animateEdits&&(localShape||!old?.template),deferExterior=keepFocus&&(priorFocus.alpha>.25||!old?.template),
-    deferWorld=lazyTemplates&&!old&&!animateEdits&&!shapeOwner&&p.id[0]!=='r'&&!inView(ownerBounds(p),20+(lastCameraFrame?.verticalSpan??30)*.18),
+    deferWorld=lazyTemplates&&!old&&!animateEdits&&!shapeOwner&&p.id[0]!=='r'&&(heavyOwner(p)?!preciseOwnerInView(p,4+(lastCameraFrame?.verticalSpan??30)*.12):!inView(ownerBounds(p),20+(lastCameraFrame?.verticalSpan??30)*.18)),
     o=ownerFor(p,v,localShape&&!deferExterior?old.template:null,deferExterior||deferWorld);
    if(priorFocus)o.focusSeed={alpha:priorFocus.alpha,level:priorFocus.level};
    if(keepFocus)focuses.delete(id);
@@ -644,24 +710,27 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  function syncFine(margin){
   let made=0;for(const ch of chunks.values()){
    if(inView(ch.bounds,margin)){
-    if(!ch.group){const records=[];for(const id of ch.owners){const o=owners.get(id);if(o&&!o.privateSettled)records.push(o)}ch.group=ownerBatches(records);staticRoot.add(ch.group);made++}
+    if(ch.group?.userData.deferredOwners?.some(o=>preciseOwnerInView(o.record,margin)))dropFine(ch);
+    if(!ch.group){const records=[];for(const id of ch.owners){const o=owners.get(id);if(o&&!o.privateSettled)records.push(o)}ch.group=ownerBatches(records,margin);staticRoot.add(ch.group);made++}
    }else if(!inView(ch.bounds,margin*1.6))dropFine(ch)
   }return made
  }
  function clearBroad(){for(const g of broadGroups.values()){broadRoot.remove(g);disposeGroup(g)}broadGroups.clear();broadDirty.clear();for(const k of chunks.keys())broadDirty.add(broadKey(k))}
- function prepareBroad(margin=Infinity){
+ function prepareBroad(margin=Infinity,region=null,keepExtra=false){
+  const intersects=(b,pad=0)=>region?inCaptureRegion(b,region,pad):inView(b,margin+pad);
   const start=performance.now(),all=!Number.isFinite(margin);broadRebuilt=0;
+  for(const [k,g] of broadGroups)if(g.userData.deferredOwners?.some(o=>preciseOwnerInView(o.record,margin))){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}
   for(const k of [...broadDirty]){
    const [x,z]=k.split(':').map(Number),records=[];let bounds=null;
    for(let dx=0;dx<2;dx++)for(let dz=0;dz<2;dz++){
     const ch=chunks.get((2*x+dx)+':'+(2*z+dz));if(ch){bounds=includeBounds(bounds,ch.bounds);for(const id of ch.owners){const o=owners.get(id);if(o&&!o.privateSettled)records.push(o)}}
    }
    if(!bounds){broadDirty.delete(k);continue}
-   if(!all&&!inView(bounds,margin))continue;
-   if(records.length){const group=ownerBatches(records);group.userData.bounds=bounds;broadGroups.set(k,group);broadRoot.add(group);broadRebuilt++}
+   if(!all&&!intersects(bounds))continue;
+   if(records.length){const group=ownerBatches(records,margin);group.userData.bounds=bounds;broadGroups.set(k,group);broadRoot.add(group);broadRebuilt++}
    broadDirty.delete(k)
   }
-  if(!all)for(const [k,g] of broadGroups)if(!inView(g.userData.bounds,margin*1.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}
+  if(!all&&!keepExtra)for(const [k,g] of broadGroups)if(!intersects(g.userData.bounds,region?2:margin*.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}
   lastCoarseBuildMs=performance.now()-start
  }
  // The measured cold capture benefits from wider 64-unit buckets,
@@ -743,7 +812,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.3',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.4',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -999,22 +1068,22 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  }
  function refreshTileRecords(view,force=false){
   if(!tileCache)return;const lightKey=JSON.stringify([light.position.toArray(),light.target.position.toArray(),light.shadow.camera.left,light.shadow.camera.far,materialEpoch]);
-  if(tileLightKey!==lightKey){tileCache.clear();tileLightKey=lightKey;force=true}
+  if(tileLightKey!==lightKey){tileCache.clear();tileLightKey=lightKey;tileShadowReady=false;force=true}
   if(!force&&!rebuiltChunks&&!changedOwners&&tileStaticRecords)return;
   const next=new Map();for(const o of owners.values())if(o.static&&!o.privateSettled)next.set(o.id,{signature:o.signature,bounds:o.bounds});
   const rects=[];for(const [id,o] of tileStaticRecords??[])if(next.get(id)?.signature!==o.signature)rects.push(tileDirtyBounds(o.bounds,view));
   for(const [id,o] of next)if(tileStaticRecords?.get(id)?.signature!==o.signature)rects.push(tileDirtyBounds(o.bounds,view));
-  if(rects.length)tileCache.invalidate(rects);tileStaticRecords=next
+  if(rects.length){tileCache.invalidate(rects);tileShadowReady=false}tileStaticRecords=next
  }
  function tryDepthTiles(view,fr,margin,allowCapture,span){
-  if(!tileCache||tileSpan!==span){tileCache?.dispose();tileCache=createDepthTileCache(renderer,{span,resolution:256,maxTiles:40});tileSpan=span;tileStaticRecords=null;tileLightKey=null}
-  refreshTileRecords(view);const prev=tileCache.stats(),missing=tileCache.missing(view,fr);if(missing&&(!prev.ready||rebuiltChunks))renderer.shadowMap.needsUpdate=true;
-  if(allowCapture&&missing){prepareBroad(margin+span*2)}
+  if(!tileCache||tileSpan!==span){tileCache?.dispose();tileCache=createDepthTileCache(renderer,{span,resolution:256,maxTiles:40});tileSpan=span;tileStaticRecords=null;tileLightKey=null;tileShadowReady=false}
+  refreshTileRecords(view);const prev=tileCache.stats(),missing=tileCache.missing(view,fr);
+  if(allowCapture&&missing){prepareBroad(margin+span,captureRegion(view,fr,span));if(!tileShadowReady||broadRebuilt||rebuiltChunks)renderer.shadowMap.needsUpdate=true}
   const before=performance.now(),shadowVisible=liveShadow?.visible,visibility=[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible];
   staticRoot.visible=false;broadRoot.visible=true;animationRoot.visible=shapeRoot.visible=focusRoot.visible=false;if(liveShadow)liveShadow.visible=false;
   let ready;
-  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?2:0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
-  const after=tileCache.stats();profile.tileCaptureMs=performance.now()-before;profile.tileBakes=after.bakes-prev.bakes;profile.tileResident=after.resident;
+  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?(prev.resident?Math.max(2,Math.min(4,Math.round(canvas.width*canvas.height/(256*256)))):2):0,bootstrap:bootstrapTiles&&!lastDrawn&&prev.resident===0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
+  const after=tileCache.stats();if(after.bakes>prev.bakes)tileShadowReady=true;profile.tileCaptureMs=performance.now()-before;profile.tileBakes=after.bakes-prev.bakes;profile.tileCapturePasses=after.capturePasses-prev.capturePasses;profile.tileResident=after.resident;
   if(!ready){if(allowCapture&&after.visible<=40)invalidate();return false}
   for(const ch of chunks.values())dropFine(ch);if(broadGroups.size)clearBroad();renderer.shadowMap.needsUpdate=false;tileCache.render();tileCalls=renderer.info.render.calls;tileTriangles=renderer.info.render.triangles;
   // Static color/depth is already present. Live groups use exact ordinary
@@ -1039,11 +1108,11 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   const now=performance.now(),wasSkipped=renderSkipped;retainedFrame=false;profile={reusedSources:0,reusedFocusSources:0};broadRebuilt=0;
   renderSkipped=!!skipRender;tileActive=false;tileCalls=tileTriangles=0;
   if(renderSkipped){
-   if(!wasSkipped){updateLiveShadow(null);changeShapeOwner(null);if(privateSettledOwner)promotePrivate(owners.get(privateSettledOwner));for(const f of [...focuses.values()])closeFocus(f);for(const o of [...moving.values()])settle(o);for(const ch of chunks.values())dropFine(ch);clearBroad()}
+   tileFallback=null;if(!wasSkipped){updateLiveShadow(null);changeShapeOwner(null);if(privateSettledOwner)promotePrivate(owners.get(privateSettledOwner));for(const f of [...focuses.values()])closeFocus(f);for(const o of [...moving.values()])settle(o);for(const ch of chunks.values())dropFine(ch);clearBroad()}
    // A changed authored map cannot reuse the old captured texture.
    // Keep a valid unchanged capture for zooming back; otherwise free it.
    if(overview&&previous!==plan){overview.dispose();overview=null;overviewDirty=true}
-   if(tileCache&&previous!==plan){tileCache.dispose();tileCache=null;tileStaticRecords=null;tileLightKey=null}
+   if(tileCache&&previous!==plan){tileCache.dispose();tileCache=null;tileStaticRecords=null;tileLightKey=null;tileShadowReady=false}
    if(allowCapture&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());if(retiredFocuses.length)invalidate()}pruneUnusedGeometry();
    changedOwners=rebuiltChunks=0;overviewActive=coarseActive=false;Object.assign(profile,{reconcile:0,focus:0,flush:0});return
   }
@@ -1070,16 +1139,22 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(realShadow&&activeShape&&shadowDirty)invalidate();
   const ready=overview&&overviewSpan===span&&!overviewDirty&&overview.matches(view,plan);
   overviewActive=!!(!tileEligible&&cacheOverview&&allowOverview&&!moving.size&&!focuses.size&&distant&&(ready||allowCapture));
-  if(tileEligible&&tryDepthTiles(view,fr,margin,allowCapture,spanTile)){tileActive=true;coarseActive=false;if(overview){overview.dispose();overview=null;overviewDirty=true}}
+  if(tileEligible&&tryDepthTiles(view,fr,margin,allowCapture,spanTile)){tileFallback=null;tileActive=true;coarseActive=false;if(overview){overview.dispose();overview=null;overviewDirty=true}}
+  else if(tileEligible&&allowCapture&&tileCache?.stats().visible<=40&&tileFallback?.plan===plan&&tileFallback.view===view&&tileFallback.material===materialEpoch&&!moving.size&&!focuses.size&&!activeShape&&!changedOwners&&!rebuiltChunks){
+   // A quiet cold tile bake only changes offscreen color/depth targets.
+   // The last complete fallback frame is still the displayed scene, so
+   // there is no reason to submit the same full world between captures.
+   coarseActive=tileFallback.coarse;retainedFrame=true;profile.tileRetained=1;
+  }
   else if(overviewActive){
-   coarseActive=false;for(const ch of chunks.values())dropFine(ch);
+   tileFallback=null;coarseActive=false;for(const ch of chunks.values())dropFine(ch);
    if(!overview||overviewSpan!==span){overview?.dispose();overview=createOverviewCache(renderer,{partial:false,span});overviewSpan=span;overviewDirty=true}
    if(overviewDirty||!overview.matches(view,plan)){
     let temporary=null;
     if(!broadGroups.size&&broadDirty.size>16){temporary=coldCapture();scene.add(temporary)}
     else{const start=performance.now();prepareBroad();lastCaptureBuildMs=performance.now()-start;captureBucket='shared32';captureGroups=broadGroups.size;broadRoot.visible=true}
     staticRoot.visible=false;
-    const bakeStart=performance.now();try{lastBakeCalls=overview.capture(scene,view,plan,[],true).calls;lastBakeMs=performance.now()-bakeStart}
+    const bakeStart=performance.now();tileShadowReady=false;try{lastBakeCalls=overview.capture(scene,view,plan,[],true).calls;lastBakeMs=performance.now()-bakeStart}
     finally{if(temporary)releaseCapture(temporary);broadRoot.visible=false;staticRoot.visible=true}
     overviewBakes++;overviewDirty=false
    }overview.render(view,fr)
@@ -1087,8 +1162,9 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    // The shared hierarchy works during path/garden/build animations too:
    // moving and grabbed owners have independent exact render groups.
    coarseActive=!!(coarseLive&&!focuses.size&&semanticPartEstimate()>=600&&Math.min(fr.verticalSpan,fr.verticalSpan*fr.aspect)>=46);
-   if(coarseActive){for(const ch of chunks.values())dropFine(ch);prepareBroad(margin);refreshResidentShadow(broadRebuilt);staticRoot.visible=false;broadRoot.visible=true;try{renderer.render(scene,camera)}finally{broadRoot.visible=false;staticRoot.visible=true}}
-   else{refreshResidentShadow(syncFine(margin));for(const [k,g] of broadGroups)if(!inView(g.userData.bounds,margin*1.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}renderer.render(scene,camera)}
+   if(coarseActive){for(const ch of chunks.values())dropFine(ch);prepareBroad(margin,null,tileEligible);refreshResidentShadow(broadRebuilt);if(renderer.shadowMap.needsUpdate)tileShadowReady=false;staticRoot.visible=false;broadRoot.visible=true;try{renderer.render(scene,camera)}finally{broadRoot.visible=false;staticRoot.visible=true}}
+   else{refreshResidentShadow(syncFine(margin));if(renderer.shadowMap.needsUpdate)tileShadowReady=false;for(const [k,g] of broadGroups)if(!inView(g.userData.bounds,margin*1.6)){broadRoot.remove(g);disposeGroup(g);broadGroups.delete(k);broadDirty.add(k)}renderer.render(scene,camera)}
+   tileFallback=tileEligible&&!moving.size&&!focuses.size&&!activeShape?{plan,view,material:materialEpoch,coarse:coarseActive}:null;
   }
   if(allowCapture&&!activeShape&&!moving.size&&!focuses.size)evictColdTemplates(now,margin);
   lastDrawn={plan,view,owner:shapeOwner,motion:shapeMotion,visual:vkey,pulse:shapePulse,material:materialEpoch};
@@ -1134,5 +1210,5 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   for(const root of [staticRoot,broadRoot,animationRoot,shapeRoot,focusRoot])root.traverse(m=>{if(m.geometry)geom('residentRender',m.geometry);if(m.instanceMatrix)add('instanceMatrices',m.instanceMatrix.array)});
   const bytes=set=>[...set].reduce((n,b)=>n+b.byteLength,0);return {uniqueTypedArrayBytes:bytes(all),categories:Object.fromEntries([...categories].map(([k,v])=>[k,bytes(v)])),geometryObjects:seenGeometry.size,semanticOwners:owners.size,residentTemplates:templates.size,deferredOwners:[...owners.values()].filter(o=>!o.path&&!o.template).length,uploadedGeometries:renderer.info.memory.geometries,uploadedTextures:renderer.info.memory.textures,tileTargetEstimateBytes:tileCache?.stats().estimatedTargetBytes??0,note:'Distinct retained geometry ArrayBuffers; category totals overlap. Excludes JS objects, caches not referenced by live geometry, driver allocations and texture pixels.'}
  }
- return Object.freeze({memoryStats,gpuProfile,draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({profile,tileActive,tileCache:tileCache?.stats()??null,warmPrepared,warmTotal,lodActive,gpuOwners:gpuBackbone?[...templates.values()].filter(t=>t.gpu).length:0,...(profiling?{interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,privateSettled:!!privateSettledOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,residentBroad:broadGroups.size,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:{}),...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,privateSettled:!!privateSettledOwner,residentBroad:broadGroups.size,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped||retainedFrame?0:tileActive?tileCalls:renderer.info.render.calls,triangles:renderSkipped||retainedFrame?0:tileActive?tileTriangles:renderer.info.render.triangles,renderSkipped,retainedFrame,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){gpuProfile?.clear();cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}shadowProxyGeometry.dispose();proxyMaterial.dispose();proxyTexture.dispose();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();tileCache?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
+ return Object.freeze({memoryStats,gpuProfile,draw,warmShape,cancelShapeWarmup,warmNextShape,cancelNextShapeWarmup,prewarmInterior,cancelBackgroundInterior,planePoint,pickHouse,pickHouseHit,pickPlaceHit,pickShapeHit,stats:()=>({profile,texturesPending:library.stats().pendingTextures,texturesFailed:library.stats().failedTextures,tileActive,tileCache:tileCache?.stats()??null,warmPrepared,warmTotal,lodActive,gpuOwners:gpuBackbone?[...templates.values()].filter(t=>t.gpu).length:0,...(profiling?{interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,privateSettled:!!privateSettledOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,residentBroad:broadGroups.size,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures}:{}),...(diagnostic?{visibleRoofPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large?v.mesh.material.opacity>.012:v.mesh.visible)&&v.mesh.userData.directPieceOwner?.part==='roof').length,0),solidTransparent:[...focuses.values()].reduce((n,f)=>n+f.meshes.filter(v=>!v.removed&&(f.large||v.mesh.visible)&&v.mesh.material.opacity>.995&&v.mesh.material.transparent&&!v.mesh.userData.directBaseMaterial?.transparent).length,0),cachedInterior:!!cachedFocus,lensOwners:[...focuses.values()].filter(f=>f.alpha>.1).map(f=>f.o.id).join(','),interiorRequests,backgroundInterior:!!interiorJob?.background,retiredInteriors:retiredFocuses.length,liveShadow:!!liveShadowOwner,residentFine:[...chunks.values()].filter(c=>!!c.group).length,privateSettled:!!privateSettledOwner,residentBroad:broadGroups.size,lensLevels:Object.fromEntries([...focuses.values()].filter(f=>f.alpha>.1).map(f=>[f.o.id,f.level]))}:{}),interiorReady:focuses.has(focusPriority)?!focuses.get(focusPriority).deferred&&focuses.get(focusPriority).alpha>.1:[...focuses.values()].some(f=>!f.deferred&&f.alpha>.1),interiorZones:[...focuses.values()].reduce((n,f)=>n+f.details.cells.reduce((a,c)=>a+(c.zones?.length??0),0),0),interiorBusy:!!interiorJob||[...focuses.values()].some(f=>!!f.pending),interiorProgress:Math.max(0,...[...focuses.values()].map(f=>f.pending?f.pending.cursor/f.pending.queue.length:f.deferred?0:1)),interiorPieces:[...focuses.values()].reduce((n,f)=>n+f.meshes.length-(f.removedCount??0),0),lastInteriorBuildMs,lastInteriorWorker,focus:focuses.get(focusPriority)?.o.id??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.o.id??'',interiorFade:Math.max(0,...[...focuses.values()].map(f=>f.alpha)),interiorLevel:focuses.get(focusPriority)?.level??[...focuses.values()].sort((a,b)=>b.alpha-a.alpha)[0]?.level??0,instances:total,drawCalls:renderSkipped||retainedFrame?0:tileActive?tileCalls:renderer.info.render.calls,triangles:renderSkipped||retainedFrame?0:tileActive?tileTriangles:renderer.info.render.triangles,renderSkipped,retainedFrame,animations:moving.size,settled,changedOwners,rebuiltChunks,chunks:chunks.size,cachedOverview:overviewActive,overviewBakes,shadowUpdates,lastBakeCalls,lastBakeMs,lastCoarseBuildMs,lastCaptureBuildMs,captureGroups,captureBucket,coarseChunks:broadGroups.size,broadRebuilt,coarseActive,dynamicGeometries:library.stats().dynamicGeometries,templates:templates.size}),dispose(){gpuProfile?.clear();cancelShapeWarmup();cancelNextShapeWarmup();cancelInteriorJob();interiorWorker?.terminate();if(liveShadow){scene.remove(liveShadow);liveShadow.dispose()}shadowProxyGeometry.dispose();proxyMaterial.dispose();proxyTexture.dispose();interiorCache.clear();dropCachedFocus();for(const f of [...focuses.values()])closeFocus(f,false);for(const f of retiredFocuses.splice(0))destroyFocus(f);overview?.dispose();tileCache?.dispose();clearBroad();for(const o of owners.values())releaseOwner(o);flush();painter.dispose();for(const g of lodGeometry.values())g.dispose();lodGeometry.clear();library.dispose();ground.geometry.dispose();groundMaterial.dispose();roadStrip.dispose();roadCap.dispose();edge.dispose();paving.dispose();renderer.dispose()}})
 }

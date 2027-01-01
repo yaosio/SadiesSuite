@@ -16,9 +16,15 @@ try{const page=await browser.newPage({viewport:{width:680,height:680},deviceScal
   setup();let steps=0;while(!cache.prepare(staticScene,view,frame,{maxNew:2,mainNear:camera.near,mainFar:camera.far})){if(++steps>20)throw Error('cache did not finish')};const initial=cache.stats(),pairs=[];
   for(const direction of [-1,1]){const d=6*direction,normal=tileProjection(view,frame,16).toward;moving.position.set(normal[0]*d,2+normal[1]*d,normal[2]*d);actor.position.copy(moving.position);renderer.autoClear=true;renderer.render(combined,camera);const base=pixels(),original=renderer.info.render.triangles;
    cache.render();const tileTris=renderer.info.render.triangles;renderer.autoClear=false;renderer.render(dynamicScene,camera);renderer.autoClear=true;const after=pixels(),dynamicTris=renderer.info.render.triangles;let pairsResult=compare(base,after);pairs.push({...pairsResult,original,tileTris,dynamicTris});}
+  // A totally cold modest rectangle can be captured in one shared
+  // target without changing static depth, color or dynamic occlusion.
+  const bootstrap=createDepthTileCache(renderer,{span:16,resolution:256,maxTiles:20});
+  if(!bootstrap.prepare(staticScene,view,frame,{maxNew:2,bootstrap:true,mainNear:camera.near,mainFar:camera.far}))throw Error('bootstrap did not cover viewport');
+  cache.render();renderer.autoClear=false;renderer.render(dynamicScene,camera);renderer.autoClear=true;const priorPixels=pixels();
+  bootstrap.render();renderer.autoClear=false;renderer.render(dynamicScene,camera);renderer.autoClear=true;const bootstrapDifference=compare(priorPixels,pixels()),bootstrapStats=bootstrap.stats();bootstrap.dispose();
   // Camera panning reuses overlapping projected tiles; only misses bake.
   const old=cache.stats();view=viewCommand(view,{type:'pan',right:4,back:0});setup();while(!cache.prepare(staticScene,view,frame,{maxNew:2,mainNear:camera.near,mainFar:camera.far})){}const pan=cache.stats();
   cache.invalidate([[-1,1,-1,1]]);const invalid=cache.stats();while(!cache.prepare(staticScene,view,frame,{maxNew:2,mainNear:camera.near,mainFar:camera.far})){}const rebuilt=cache.stats();
-  cache.dispose();renderer.dispose();return {initial,pairs,panNew:pan.bakes-old.bakes,invalidated:invalid.invalidated,rebuilt:rebuilt.bakes-pan.bakes}
- });console.log(JSON.stringify(result));assert.deepEqual(errors,[]);assert.ok(result.pairs.every(p=>p.fraction<.02&&Math.abs(p.redA-p.redB)<Math.max(16,p.redA*.03)),JSON.stringify(result));assert.ok(result.pairs[0].redA<result.pairs[1].redA);assert.ok(result.panNew<result.initial.resident);assert.ok(result.rebuilt>0&&result.rebuilt<result.initial.resident);await page.close()
+  cache.dispose();renderer.dispose();return {initial,pairs,bootstrapStats,bootstrapDifference,panNew:pan.bakes-old.bakes,invalidated:invalid.invalidated,rebuilt:rebuilt.bakes-pan.bakes}
+ });console.log(JSON.stringify(result));assert.deepEqual(errors,[]);assert.ok(result.pairs.every(p=>p.fraction<.02&&Math.abs(p.redA-p.redB)<Math.max(16,p.redA*.03)),JSON.stringify(result));assert.ok(result.pairs[0].redA<result.pairs[1].redA);assert.ok(result.panNew<result.initial.resident);assert.equal(result.initial.capturePasses,Math.ceil(result.initial.bakes/2));assert.equal(result.bootstrapStats.capturePasses,1);assert.ok(result.bootstrapDifference.fraction<.001);assert.ok(result.rebuilt>0&&result.rebuilt<result.initial.resident);await page.close()
 }finally{await browser.close();server.close()}

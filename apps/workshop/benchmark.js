@@ -1,9 +1,9 @@
-import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.3';
-import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.3';
-import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.3';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.3';
+import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.4';
+import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.4';
+import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.4';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.4';
 
-const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),quick=new URLSearchParams(location.search).has('quick');
+const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),bootstrap=params.has('bootstrap');
 const steps=quick?5:28,shapeSteps=quick?3:12,coarse=matchMedia('(pointer:coarse)').matches;
 const round=n=>Number.isFinite(n)?Math.round(n*100)/100:null;
 const stats=v=>{const a=v.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?{n:a.length,min:round(a[0]),median:round(a[Math.floor((a.length-1)/2)]),p95:round(a[Math.ceil(a.length*.95)-1]),max:round(a.at(-1))}:{n:0}};
@@ -19,22 +19,22 @@ const ensure=()=>{if(stopping)throw new Error('Stopped by user');if(deviceLost)t
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();deviceLost=true});
 function stage(name,detail){ensure();current={name,detail,start:performance.now(),rows:[],model:[],pick:[],io:{},gpu:[],previousRaf:null};report.stages.push(current);$('bench-progress').value=Math.min(.98,report.stages.length/20);status(name+'…')}
 function collectGpu(){for(const v of adapter?.gpuProfile?.poll()??[]){const s=report.stages.find(s=>s.name===v.phase);if(s)s.gpu.push(v.ms)}}
-function summaryStage(s){const keys=['frameMs','cpuMs','renderMs','inputMs','calls','triangles','instances','geometries','textures','residentFine','residentBroad','templates','interiorPieces','interiorBuildMs','reusedSources','mergedCreated','gpuPrepared','gpuWarp','templateRecipeMs','templateSourcesMs','templateMergeMs','reconcile','focus','flush','tileCaptureMs','tileBakes','tileResident','retargetMs','background','shadowUpdates','modelMs','validationMs','selfCheckMs','attempts','worldQueries','worldCandidates','cageSolverMs','atlasMs'];
+function summaryStage(s){const keys=['frameMs','cpuMs','renderMs','inputMs','calls','triangles','instances','geometries','textures','texturesPending','texturesFailed','residentFine','residentBroad','templates','interiorPieces','interiorBuildMs','reusedSources','mergedCreated','gpuPrepared','fastCageSources','gpuWarp','templateRecipeMs','templateSourcesMs','templateMergeMs','reconcile','focus','flush','tileCaptureMs','tileBakes','tileCapturePasses','tileRetained','tileResident','retargetMs','background','shadowUpdates','modelMs','validationMs','selfCheckMs','attempts','worldQueries','worldCandidates','cageSolverMs','atlasMs'];
  const results={};for(const k of keys){const values=s.rows.map(v=>v[k]);if(values.some(Number.isFinite))results[k]=stats(values)}
  return {name:s.name,detail:s.detail,seconds:round(((s.end??performance.now())-s.start)/1000),frames:s.rows.length,metrics:results,modelMs:stats(s.model),pickMs:stats(s.pick),gpuMs:stats(s.gpu),io:s.io,worst:[...s.rows].sort((a,b)=>b.cpuMs-a.cpuMs).slice(0,5).map(row=>Object.fromEntries(Object.entries(row).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>[k,round(v)])))}
 }
 function end(){if(!current)return;current.end=performance.now();collectGpu();current=null}
 function timed(list,fn){const a=performance.now(),v=fn();list.push(performance.now()-a);return v}
 function newAdapter(tiles=false,realShadow=!coarse){
- adapter?.dispose();rect=null;adapter=createDirectView(canvas,{viewport,diagnostic:true,profiling:true,pixelRatioCap:coarse?1:1.5,gpuBackbone:true,clayMesh:true,lazyTemplates:true,depthTiles:tiles,realShadow,animations:true});
- report.rendererRuns.push({tiles,realShadow,gpuTimerSupported:!!adapter.gpuProfile?.supported})
+ adapter?.dispose();rect=null;adapter=createDirectView(canvas,{viewport,diagnostic:true,profiling:true,pixelRatioCap:coarse?1:1.5,gpuBackbone:true,clayMesh:true,lazyTemplates:true,depthTiles:tiles,bootstrapTiles:tiles&&bootstrap,realShadow,animations:true});
+ report.rendererRuns.push({tiles,bootstrap:tiles&&bootstrap,realShadow,gpuTimerSupported:!!adapter.gpuProfile?.supported})
 }
 async function frame(plan,view,options=noInterior,work=null){
  ensure();const ts=await raf();ensure();const start=performance.now();let model=null,inputMs=0,renderPlan=plan,renderView=view,renderOpts=options;
  if(work){const v=work();if(v){renderPlan=v.plan??plan;renderView=v.view??view;renderOpts=v.options??options;model=v.model??null}inputMs=performance.now()-start}
  const before=performance.now(),id=++frameNumber;collectGpu();adapter.gpuProfile?.start({t:ts,phase:current.name,frame:id});
  try{adapter.draw(renderView,renderPlan,renderOpts)}finally{adapter.gpuProfile?.end()}
- const renderMs=performance.now()-before,s=adapter.stats(),row={cpuMs:performance.now()-start,inputMs,renderMs,frameMs:current.previousRaf===null?null:ts-current.previousRaf,calls:s.drawCalls,triangles:s.triangles,instances:s.instances,geometries:s.geometries,textures:s.textures,residentFine:s.residentFine,residentBroad:s.residentBroad,templates:s.templates,interiorPieces:s.interiorPieces,interiorBuildMs:s.lastInteriorBuildMs,shadowUpdates:s.shadowUpdates,background:s.backgroundInterior?1:0,...Object.fromEntries(Object.entries(s.profile).filter(([,v])=>Number.isFinite(v)))};
+ const renderMs=performance.now()-before,s=adapter.stats(),row={cpuMs:performance.now()-start,inputMs,renderMs,frameMs:current.previousRaf===null?null:ts-current.previousRaf,calls:s.drawCalls,triangles:s.triangles,instances:s.instances,geometries:s.geometries,textures:s.textures,texturesPending:s.texturesPending,texturesFailed:s.texturesFailed,residentFine:s.residentFine,residentBroad:s.residentBroad,templates:s.templates,interiorPieces:s.interiorPieces,interiorBuildMs:s.lastInteriorBuildMs,shadowUpdates:s.shadowUpdates,background:s.backgroundInterior?1:0,...Object.fromEntries(Object.entries(s.profile).filter(([,v])=>Number.isFinite(v)))};
  if(model)Object.assign(row,{modelMs:model.ms,validationMs:model.validationMs,selfCheckMs:model.selfMs,attempts:model.attempts,worldQueries:model.worldQueries,worldCandidates:model.worldCandidates,cageSolverMs:model.cageSolverMs});
  current.previousRaf=ts;current.rows.push(row);return s
 }
@@ -50,7 +50,7 @@ async function buildStage(name,detail,fn){stage(name,detail);try{await fn()}catc
 async function run(){
  if(running)return;running=true;stopping=false;deviceLost=false;
  $('bench-start').disabled=true;$('bench-stop').disabled=false;$('bench-download').disabled=$('bench-copy').disabled=true;$('bench-report').hidden=true;$('bench-progress').value=0;
- report={format:'Little Town automatic benchmark v1',version:$('bench-version').textContent,workload:'public-town-43-v1',quick,complete:false,notes:'CPU wall time and display/requestAnimationFrame cadence, not utilization. GPU timings only when device timer queries are available. Rendering uses the production model and renderer directly; pointer-event dispatch is separate. Typed-array bytes exclude JS object/driver allocations. No personal world, save, coordinates or identifiers are included.',device:{viewportWidth:Math.round(viewport().width),viewportHeight:Math.round(viewport().height),pixelRatio:devicePixelRatio,coarsePointer:coarse,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null},rendererRuns:[],warnings:[],stages:[]};
+ report={format:'Little Town automatic benchmark v1',version:$('bench-version').textContent,workload:'public-town-43-v1',quick,bootstrap,complete:false,notes:'CPU wall time and display/requestAnimationFrame cadence, not utilization. GPU timings only when device timer queries are available. Rendering uses the production model and renderer directly; pointer-event dispatch is separate. Typed-array bytes exclude JS object/driver allocations. No personal world, save, coordinates or identifiers are included.',device:{viewportWidth:Math.round(viewport().width),viewportHeight:Math.round(viewport().height),pixelRatio:devicePixelRatio,coarsePointer:coarse,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null},rendererRuns:[],warnings:[],stages:[]};
  const start=performance.now();let plan,editor,giant,base,wakeLock=null;
  // Long device runs should not fail because Android dims the display.
  // The lock is temporary, optional, and released on stop or completion.
@@ -74,7 +74,7 @@ async function run(){
    atlas=createDirectAtlas(mapCanvas);for(let i=0;i<steps;i++){ensure();const t=await raf(),before=performance.now(),v=focus(Math.sin(i*.15)*12,-12,0,.027),map=atlas.draw(v,plan);current.rows.push({cpuMs:performance.now()-before,renderMs:map.ms,atlasMs:map.ms,frameMs:current.previousRaf===null?null:t-current.previousRaf});current.previousRaf=t}mapCanvas.hidden=true;
   });
   let tallCell=giant.cells.reduce((a,b)=>directTop(giant,a)>directTop(giant,b)?a:b),tall=directTop(giant,tallCell),tip=giant.cells.at(-1),loc=[tip[0]*2.5,tip[1]*2.5],where=directWorld(giant,...loc),tower=directWorld(giant,tallCell[0]*2.5,tallCell[1]*2.5),giantView=focus(where[0]-14,where[1],8,.42);
-  await buildStage('07 Large building cold view','Load the 163-room sculptable building and towers',async()=>{await frame(plan,giantView);await frame(plan,giantView);memory('largeBuilding')});
+  await buildStage('07 Large building cold view','Switch to the 163-room sculptable building (templates may already be warm)',async()=>{await frame(plan,giantView);await frame(plan,giantView);memory('largeBuilding')});
   await buildStage('08 Large building exact picking','Repeated roof, side and empty-space raycasts',async()=>{
    const r=viewport(),tv=focus(tower[0],tower[1],tall*2,.55);await frame(plan,tv);let hits=0;
    for(let i=0;i<steps;i++){await raf();ensure();const [x,y]=projectWorldPoint(tv,r,[tower[0],tall*2+2.4,tower[1]]),hit=timed(current.pick,()=>adapter.pickHouseHit(x+(i%5-2)*3,y+(i%4-2)*2,plan,tv));if(hit)hits++}current.io.hitCount=hits;current.io.samples=steps
