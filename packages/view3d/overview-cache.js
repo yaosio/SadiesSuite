@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {changedOverviewRecords,dirtyOverviewRegion} from './overview-dirty.js?v=0.17.8';
+import {changedOverviewRecords,dirtyOverviewRegion} from './overview-dirty.js?v=0.17.9';
 // Fixed-angle distant town image, rendered entirely on the GPU. There is
 // no readback or invented substitute geometry; the ordinary scene is the
 // exact source. The original meshes stay available to the picking adapter.

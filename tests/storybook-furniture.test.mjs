@@ -364,3 +364,22 @@ test('far district proxies preserve a representation per item and a complete fin
  const spec=specs.race,m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();assert.equal(m.assetTypes,60);assert.equal(m.objectsPerPlacement,96);assert.equal(placements.length,96);
  let tris=0,parts=0;for(const p of placements){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);
 });
+
+test('Sadie has a continuous painted head surface and every outer ear base is embedded in it',async()=>{
+ const b=await readFile(new URL(allAssets['race-spectator'].master,base)),length=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+length)),bin=28+length;
+ const records=new Map();for(const o of g.nodes){const p=g.meshes[o.mesh].primitives[0],m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},p0=acc(p.attributes.POSITION),ix=acc(p.indices),verts=Array.from({length:p0.a.count},(_,j)=>new T.Vector3(...[0,4,8].map(k=>b.readFloatLE(p0.off+j*12+k))).applyMatrix4(m)),index=Array.from({length:ix.a.count},(_,j)=>ix.a.componentType===5123?b.readUInt16LE(ix.off+j*2):b.readUInt32LE(ix.off+j*4)),tri=[];
+  for(let i=0;i<index.length;i+=3)tri.push(index.slice(i,i+3).map(j=>verts[j]));records.set(o.name,{verts,tri});
+ }
+ const head=[...records].filter(([n])=>n==='spectator_head_001'||n.startsWith('sadie_coat_')).flatMap(([,m])=>m.tri);
+ assert.ok(records.has('sadie_coat_gray')&&records.has('sadie_coat_cream'));const edges=new Map(),key=v=>v.toArray().map(x=>Math.round(x*1e7)).join(',');
+ for(const [a,b,c] of head)for(const [x,y] of [[a,b],[b,c],[c,a]]){const k=[key(x),key(y)].sort().join('|');edges.set(k,(edges.get(k)??0)+1)}
+ assert.ok([...edges.values()].every(n=>n===2),'painted head material seams are one closed welded surface, not overlapping decals');
+ const ray=new T.Ray(new T.Vector3(),new T.Vector3(.381,.723,.578).normalize()),hit=new T.Vector3();
+ function inside(v,tri){ray.origin.copy(v);const hits=[];for(const [a,b,c] of tri)if(ray.intersectTriangle(a,b,c,false,hit)){const d=hit.distanceTo(v);if(d>1e-6)hits.push(d)}
+  hits.sort((a,b)=>a-b);return hits.filter((d,i)=>!i||d-hits[i-1]>1e-6).length%2===1;
+ }
+ for(const [name,ear] of [...records].filter(([n])=>/^spectator_ear_/.test(n))){
+  const min=Math.min(...ear.verts.map(v=>v.y)),base=ear.verts.filter(v=>v.y<min+.001);
+  assert.ok(base.length>8);for(const v of base)assert.ok(inside(v,head),[name,v.toArray(),'outer ear base must be fully buried in head']);
+ }
+});
