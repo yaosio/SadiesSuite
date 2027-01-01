@@ -5,7 +5,7 @@ const requestedFinish=params.get('finish')??'original',finish=asset==='greenhous
 select.value=asset;finishSelect.value=finish;finishSelect.disabled=asset==='greenhouse';finishSelect.querySelector('[value="simple"]').disabled=!simpleAssets.has(asset);
 function navigate(key,value){const url=new URL(location.href);url.searchParams.set(key,value);if(key==='asset'&&value==='greenhouse')url.searchParams.set('finish','original');location.href=url.href}
 select.onchange=()=>navigate('asset',select.value);finishSelect.onchange=()=>navigate('finish',finishSelect.value);
-const urlFor=name=>{const url=new URL(name==='greenhouse'?'../../content/sculta-study/greenhouse.glb':'../../content/hero-assets/'+(finish==='original'?'':finish+'/')+name+'.glb',import.meta.url);if(name!=='greenhouse'&&finish!=='original')url.searchParams.set('art','3');return url};
+const urlFor=name=>{const url=new URL(name==='greenhouse'?'../../content/sculta-study/greenhouse.glb':'../../content/hero-assets/'+(finish==='original'?'':finish+'/')+name+'.glb',import.meta.url);if(name!=='greenhouse'&&finish!=='original')url.searchParams.set('art',name==='park-gazebo'&&finish==='soft'?'4':'3');return url};
 const assetURL=asset==='plaza'?null:urlFor(asset);
 const placements=asset==='plaza'?[
  ['greenhouse',0,-7.2,0],['storybook-cottage',-5.0,-4.0,.13],['storybook-shop',4.9,-4.0,-.12],['garden-fountain',0,0,0],['park-gazebo',-5.5,2.9,.25],['flower-stall',5.2,1.5,-Math.PI/2],['garden-bench',-3.04,.35,-Math.PI/2],['garden-bench',3.04,.35,Math.PI/2]

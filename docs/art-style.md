@@ -2,7 +2,7 @@
 
 ![Reference sheet, not finished assets](art-reference.jpg)
 
-- Rounded silhouettes, friendly proportions, painted clay/plaster, timber, stone, ceramics and cloth. Warm ivory, sage, coral, sky blue, plum, ochre and neutral stone; avoid a yellow-brown wash.
+- **Looks delicious, soft and cuddly.** Rounded silhouettes, friendly proportions, painted clay/plaster, timber, stone, ceramics and cloth. Warm ivory, sage, coral, sky blue, plum, ochre and neutral stone; avoid a yellow-brown wash.
 - **Silhouette invitation first:** at equal town scale, an object should make the viewer want to inspect it. Close up, reward curiosity with intentional ornament. Use smooth, fondant-like surfaces and generous radii on touchable forms, but do not round or simplify fine botanical details and useful architectural ironwork indiscriminately. Less ornament is a design choice, not an automatic LOD.
 - Detailed, reusable pieces with intentional frontages, attachment surfaces, texture continuity and readable small details. Objects should still look good when composed differently.
 - Coherent neighborhoods: paths integrate with their surroundings, grass is continuous, buildings face the approach, gardens fill useful space, streets do not feel like disconnected tiles.
