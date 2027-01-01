@@ -1,0 +1,92 @@
+[
+ {
+  "path": "content/storybook-assets/masters/garden-fountain.glb",
+  "at": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-bench.glb",
+  "at": [
+   -1.05,
+   0,
+   0.18
+  ],
+  "yaw": 1.5707963267948966
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-bench.glb",
+  "at": [
+   1.07,
+   0,
+   0.18
+  ],
+  "yaw": -1.5707963267948966
+ },
+ {
+  "path": "content/storybook-assets/masters/stone-seat.glb",
+  "at": [
+   0,
+   0,
+   1.04
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-lantern.glb",
+  "at": [
+   -1.3,
+   0,
+   -0.77
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-lantern.glb",
+  "at": [
+   1.65,
+   0,
+   1.03
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/birdbath.glb",
+  "at": [
+   1.15,
+   0,
+   -0.9
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/wishing-well.glb",
+  "at": [
+   0,
+   0,
+   -1.16
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/courtyard-planter.glb",
+  "at": [
+   -1.79,
+   0,
+   0.9
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-pot.glb",
+  "at": [
+   0.92,
+   0,
+   1.04
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/plant.glb",
+  "at": [
+   -0.72,
+   0,
+   -1.13
+  ]
+ }
+]
