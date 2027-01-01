@@ -41,24 +41,78 @@ for(const sourceEntry of sources){
 }
 // Proxy packs by hierarchy depth. All packed coordinates are local to their
 // own conservative AABB; position quantization error is added to the score.
-const packs=[],hier=[];
+const packs=[],hier=[],preserveObjectProxies=!!roomSpec?.preserveObjectProxies,partObject=[];
+if(preserveObjectProxies)sourceGroups.forEach((parts,object)=>parts.forEach(id=>partObject[id]=object));
+const RESCUE_TRIANGLES=24;
 function pack(depth,p,n,c,idx,b){const v=p.length/3,pos=new Uint16Array(p.length),nor=new Int8Array(n.length),col=new Uint8Array(c.length);
  for(let i=0;i<p.length;i++){const k=i%3;pos[i]=Math.round(Math.max(0,Math.min(1,(p[i]-b[k])/Math.max(b[k+3]-b[k],1e-9)))*65535);nor[i]=Math.round(Math.max(-1,Math.min(1,n[i]))*127);col[i]=Math.round(Math.max(0,Math.min(1,c[i]))*255)}
  const ix=v<65536?new Uint16Array(idx):new Uint32Array(idx),arrs=[pos,nor,col,ix];packs[depth]??={bytes:0,chunks:[]};const q=packs[depth],offsets=[];for(const a of arrs){const pad=(4-q.bytes%4)%4;if(pad){q.chunks.push(Buffer.alloc(pad));q.bytes+=pad}offsets.push(q.bytes);const data=Buffer.from(a.buffer,a.byteOffset,a.byteLength);q.chunks.push(data);q.bytes+=data.length}
  return {pack:depth,offsets,vertices:v,indices:ix.length,index32:ix instanceof Uint32Array,bounds:b}
 }
-function flattened(ids,tol){let vp=[],nn=[],cc=[],ii=[],removed=0;let kept=ids.filter(i=>nodes[i].d>tol*.64);if(!kept.length)kept=[...ids].sort((a,b)=>nodes[b].d-nodes[a].d).slice(0,1);const keep=new Set(kept);
- for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;for(const v of x.p)vp.push(v);for(const v of x.n)nn.push(v);if(x.vc){for(const v of x.vc)cc.push(v)}else for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
- return {p:new Float32Array(vp),n:new Float32Array(nn),c:new Float32Array(cc),i:new Uint32Array(ii),removed}
+function flattened(ids,tol,trackObjects=false){let vp=[],nn=[],cc=[],ii=[],removed=0;const objectAt=trackObjects?[]:null;let kept=ids.filter(i=>nodes[i].d>tol*.64);if(!kept.length)kept=[...ids].sort((a,b)=>nodes[b].d-nodes[a].d).slice(0,1);const keep=new Set(kept);
+ for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;if(objectAt)for(let j=0;j<x.p.length/3;j++)objectAt.push(partObject[id]);for(const v of x.p)vp.push(v);for(const v of x.n)nn.push(v);if(x.vc){for(const v of x.vc)cc.push(v)}else for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
+ return {p:new Float32Array(vp),n:new Float32Array(nn),c:new Float32Array(cc),i:new Uint32Array(ii),removed,objectAt}
 }
-function proxy(ids,depth,b){const step=diam(b)*(.042+Math.max(0,2-depth)*.0085),a=flattened(ids,step),attrs=new Float32Array(a.p.length*2);for(let i=0;i<a.p.length/3;i++){attrs.set(a.n.subarray(i*3,i*3+3),i*6);attrs.set(a.c.subarray(i*3,i*3+3),i*6+3)}
+// A retained triangle must have visible area after the same quantization
+// used by pack(). In particular, an isolated degenerate vertex is not an
+// object's representation. The flag keeps the older experiments byte exact.
+function quantizedTriangleArea(p,a,b,c,box){
+ const q=(i,k)=>Math.round(Math.max(0,Math.min(1,(p[i*3+k]-box[k])/Math.max(box[k+3]-box[k],1e-9)))*65535);
+ const x=q(b,0)-q(a,0),y=q(b,1)-q(a,1),z=q(b,2)-q(a,2),X=q(c,0)-q(a,0),Y=q(c,1)-q(a,1),Z=q(c,2)-q(a,2);
+ return (y*Z-z*Y)**2+(z*X-x*Z)**2+(x*Y-y*X)**2
+}
+function proxyVertexKey(a,i,bounds){
+ let key='';for(let k=0;k<3;k++){const j=i*3+k;
+  key+=Math.round(Math.max(0,Math.min(1,(a.p[j]-bounds[k])/Math.max(bounds[k+3]-bounds[k],1e-9)))*65535)+','+Math.round(Math.max(-1,Math.min(1,a.n[j]))*127)+','+Math.round(Math.max(0,Math.min(1,a.c[j]))*255)+';';
+ }return key
+}
+const proxyTriangleKey=(a,x,y,z,b)=>[proxyVertexKey(a,x,b),proxyVertexKey(a,y,b),proxyVertexKey(a,z,b)].sort().join('|');
+function rescueProxyParts(ids,bounds,errorBudget){
+ const a=flattened(ids,0),limit=Math.min(RESCUE_TRIANGLES,a.i.length/3),target=limit*3;
+ const [reduced,error]=S.simplifySloppy(a.i,a.p,3,null,target,.55);
+ function candidates(ix){const seen=new Set(),out=[];for(let j=0;j<ix.length;j+=3){
+  const tri=[ix[j],ix[j+1],ix[j+2]],key=[...tri].sort((a,b)=>a-b).join(','),area=quantizedTriangleArea(a.p,...tri,bounds);
+  if(area&&!seen.has(key)){seen.add(key);out.push({tri,area})}
+ }return out}
+ let kept=candidates(reduced),absoluteError=error*S.getScale(a.p,3);
+ // Sloppy simplification can collapse thin source parts or miss its target.
+ // In that case choose actual nondegenerate source faces, never a floating
+ // invented box, or a new error beyond the existing proxy score.
+ if(kept.length<Math.min(4,limit)||kept.length>limit||!Number.isFinite(absoluteError)||absoluteError>errorBudget){
+  kept=candidates(a.i).sort((a,b)=>b.area-a.area).slice(0,limit);
+  // These faces are an exact source subset, not a new approximating
+  // surface. Adding them cannot worsen the existing proxy distance.
+  absoluteError=0;
+ }
+ if(!kept.length)throw Error('No quantized source triangle can represent retained object');
+ return {a,indices:kept.flatMap(t=>t.tri),error:absoluteError}
+}
+function retainProxyObjects(ids,bounds,a,indices,p,n,c,ii,errorBudget){
+ const byObject=new Map(),covered=new Set();for(const id of ids){const owner=partObject[id];let g=byObject.get(owner);if(!g)byObject.set(owner,g=[]);g.push(id)}
+ for(let i=0;i<indices.length;i+=3){const x=indices[i],y=indices[i+1],z=indices[i+2],owner=a.objectAt[x];if(owner===a.objectAt[y]&&owner===a.objectAt[z]&&quantizedTriangleArea(a.p,x,y,z,bounds))covered.add(owner)}
+ let rescuedObjects=0,rescuedTriangles=0,rescueError=0,existingTriangles=null;
+ for(const [owner,parts] of byObject){if(covered.has(owner))continue;
+  const r=rescueProxyParts(parts,bounds,errorBudget),map=new Map();
+  // Only objects missing from the existing proxy receive rescue faces.
+  // All vertices, colors and normals are drawn from their own source
+  // parts inside this exact logical node; no cross-node duplicates.
+  if(!existingTriangles){existingTriangles=new Set();for(let j=0;j<indices.length;j+=3)existingTriangles.add(proxyTriangleKey(a,indices[j],indices[j+1],indices[j+2],bounds))}
+  for(let j=0;j<r.indices.length;j+=3){const tri=r.indices.slice(j,j+3),key=proxyTriangleKey(r.a,...tri,bounds);if(existingTriangles.has(key))continue;existingTriangles.add(key);
+   for(const x of tri){let k=map.get(x);if(k===undefined){k=p.length/3;map.set(x,k);p.push(...r.a.p.subarray(x*3,x*3+3));n.push(...r.a.n.subarray(x*3,x*3+3));c.push(...r.a.c.subarray(x*3,x*3+3))}ii.push(k)}rescuedTriangles++;
+  }
+  rescuedObjects++;rescueError=Math.max(rescueError,r.error);
+ }
+ return {objectCount:byObject.size,rescuedObjects,rescuedTriangles,rescueError}
+}
+function proxy(ids,depth,b){const step=diam(b)*(.042+Math.max(0,2-depth)*.0085),a=flattened(ids,step,preserveObjectProxies),attrs=new Float32Array(a.p.length*2);for(let i=0;i<a.p.length/3;i++){attrs.set(a.n.subarray(i*3,i*3+3),i*6);attrs.set(a.c.subarray(i*3,i*3+3),i*6+3)}
  const target=Math.max(12,Math.floor(a.i.length*(depth===0?.12:depth<=2?.20:.30)/3)*3);
  const [indices,error]=S.simplifyWithAttributes(a.i,a.p,3,attrs,6,[.35,.35,.35,.9,.9,.9],null,target,step,['ErrorAbsolute','Permissive']);
  // A simplifier may drop disconnected details with a low quadrics score.
  // Use a fraction of the requested tolerance as a conservative score floor.
  const unique=new Map(),p=[],n=[],c=[],ii=[];
  for(const x of indices){let k=unique.get(x);if(k===undefined){k=unique.size;unique.set(x,k);p.push(...a.p.subarray(3*x,3*x+3));n.push(...a.n.subarray(3*x,3*x+3));c.push(...a.c.subarray(3*x,3*x+3))}ii.push(k)}
- return {geometry:pack(depth,p,n,c,ii,b),triangles:ii.length/3,error:Math.ceil((Math.max(step*.32,a.removed,error)+diam(b)/65535)*1e6)/1e6,rawTriangles:ids.reduce((s,i)=>s+nodes[i].i.length/3,0)}
+ const errorBudget=Math.max(step*.32,a.removed,error),retained=preserveObjectProxies?retainProxyObjects(ids,b,a,indices,p,n,c,ii,errorBudget):null;
+ return {geometry:pack(depth,p,n,c,ii,b),triangles:ii.length/3,error:Math.ceil((Math.max(step*.32,a.removed,error,retained?.rescueError??0)+diam(b)/65535)*1e6)/1e6,rawTriangles:ids.reduce((s,i)=>s+nodes[i].i.length/3,0),...(retained?{objectCount:retained.objectCount,rescuedObjects:retained.rescuedObjects,rescuedTriangles:retained.rescuedTriangles}:{})}
 }
 function build(ids,depth=0){const b=union(ids),id=hier.length;hier.push(null);const data=proxy(ids,depth,b);let children=[],parts=null;
  if(ids.length>24&&depth<(mixed?7:5)){const d=b.slice(0,3).map((x,k)=>b[k+3]-x),axis=d.indexOf(Math.max(...d)),sorted=[...ids].sort((i,j)=>nodes[i].mid[axis]-nodes[j].mid[axis]||i-j),m=sorted.length>>1;children=[build(sorted.slice(0,m),depth+1),build(sorted.slice(m),depth+1)]}else parts=ids;
@@ -103,6 +157,7 @@ const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.
 // not one draw per piece. The source representation remains selectable.
 let leafExact=null;
 if(roomSpec?.exactLeaves){sourceDigest.update('exact-leaf-v1');leafExact={};for(const node of hier)if(node.parts){const a=flattened(node.parts,0);if(a.i.length!==node.rawTriangles*3)throw Error('non-exact leaf');leafExact[node.id]={...pack(packs.length,a.p,a.n,a.c,a.i,node.bounds),triangles:node.rawTriangles}}}
+if(preserveObjectProxies)sourceDigest.update('preserve-object-proxies-v1');
 const sourceHash=sourceDigest.digest('hex'),check=process.argv.includes('--check'),manifestPath=resolve(base,prefix+'-hierarchy.json');
 const old=check?JSON.parse(await readFile(manifestPath,'utf8')):null;
 if(check&&old.packs.length!==packs.length)throw Error('stale hierarchy pack count');

@@ -1,12 +1,12 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.12';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.12';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.12';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.12';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.12';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.12';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.13';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.13';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.13';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.13';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.13';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.13';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';

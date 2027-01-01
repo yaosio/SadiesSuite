@@ -1,3 +1,4 @@
+import {runtimeBrowserVersion} from './direct-browser-version.mjs';
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -14,8 +15,8 @@ try{
  const modes=JSON.parse(process.env.MODES??'["gpu"]'),results=[];
  for(const mode of modes){
   const page=await browser.newPage({viewport:{width:1000,height:700},deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});await page.goto('http://127.0.0.1:'+server.address().port+'/test');
-  await page.evaluate(async({fixture,gpu,kind})=>{
-   const {createDirectView}=await import('/packages/view3d/direct-view.js?v=0.17.5'),api=await import('/packages/model/index.js?v=0.17.5'),camera=await import('/packages/camera/index.js?v=0.17.5');
+  await page.evaluate(async({fixture,gpu,kind,version})=>{
+   const {createDirectView}=await import('/packages/view3d/direct-view.js?v='+version),api=await import('/packages/model/index.js?v='+version),camera=await import('/packages/camera/index.js?v='+version);
    const initial=api.loadDirectPlan(fixture),p=api.loadDirectPlan({...initial,places:[api.cageRecord(initial.places[0]),...initial.places.slice(1)]}),house=p.places[0],editor=api.createDirectEditor(p,{clayMesh:true,measure:()=>performance.now()}),adapter=createDirectView(document.querySelector('canvas'),{pixelRatioCap:1,animations:false,cacheOverview:false,gpuBackbone:gpu,clayMesh:true,diagnostic:true});
    const end=kind==='edge'?house.cells.reduce((a,b)=>a[0]<b[0]?a:b):house.cells.find(c=>c[0]===6&&c[1]===0)??house.cells[Math.floor(house.cells.length/2)],local=kind==='edge'?[end[0]*2.5-1.24,end[1]*2.5]:[end[0]*2.5,end[1]*2.5+(kind==='wing'?1.24:0)],start=api.directWorld(house,...local),ahead=api.directWorld(house,local[0]+(kind==='edge'?-.1:0),local[1]+(kind==='wing'?.1:0)),d=ahead.map((x,i)=>(x-start[i])/.1),edge=kind==='edge'?{axis:0,sign:-1,cell:end}:{axis:1,sign:1,cell:end};
    let view=camera.viewCommand(camera.initialView(),{type:'focus',x:start[0],z:start[1],height:kind==='height'?(api.directTop(house,end)+1)*2:1.15,zoom:.6,range:'direct'}),opts={allowInterior:false,animateEdits:false},samples=[];
@@ -24,7 +25,7 @@ try{
    if(!editor.begin('shape',start,{houseId:house.id,shapeMode:kind==='height'?'roof':'edge',shapeIntent:'grow',edge,cell:end,localGrip:local}))throw Error('Could not grab terminal edge');
    window.sample=f=>{const L=window.lab;let t=performance.now(),plan=L.editor.extend(L.start.map((x,i)=>x+L.d[i]*f),L.kind==='height'?{heightDelta:f}:{}),visual=L.editor.visualPreview();L.adapter.draw(L.view,plan,{...L.opts,shapeOwner:L.house.id,shapeEpoch:1,shapeMotion:'edge',visual});const s=L.adapter.stats(),row={f,ms:performance.now()-t,rooms:plan.places[0].cells.length+(plan.places[0].upper?.length??0),residual:visual?.residual??0,gpuOwners:s.gpuOwners,triangles:s.triangles,...s.profile};L.samples.push(row);return row};
    window.finish=()=>{const L=window.lab;const before=L.editor.snapshot();L.editor.extend(L.start.map((x,i)=>x+L.d[i]*6.0),L.kind==='height'?{heightDelta:6}:{});const plan=L.editor.end(),t=performance.now();L.adapter.draw(L.view,plan,L.opts);const s=L.adapter.stats(),result={before:before.places[0].cells.length+(before.places[0].upper?.length??0),after:plan.places[0].cells.length+(plan.places[0].upper?.length??0),ms:performance.now()-t,private:s.privateSettled,gpuOwners:s.gpuOwners,triangles:s.triangles,...s.profile};return {samples:L.samples,result,plan: L.api.loadDirectPlan(plan)}};
-  },{fixture,gpu:mode==='gpu',kind:process.env.BEND_CASE??'edge'});
+  },{fixture,gpu:mode==='gpu',kind:process.env.BEND_CASE??'edge',version:process.env.TEST_VERSION??await runtimeBrowserVersion(root)});
   await page.waitForTimeout(800);let row;
   for(const f of [.25,.6,1.0,1.4,2.2,3.7,4.9]){row=await page.evaluate(f=>window.sample(f),f);assert.ok(row.gpuOwners||mode==='cpu',JSON.stringify(row))}
   await page.waitForTimeout(500);await page.evaluate(()=>window.sample(4.9));const png=await page.screenshot({path:resolve(root,'test-results/cage-topology-'+mode+'.png'),timeout:90000});

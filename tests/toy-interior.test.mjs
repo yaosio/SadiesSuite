@@ -64,9 +64,11 @@ test('distance-budget pruning preserves the exhaustive nearest-point oracle',asy
   let best=null,dist=maxDistance*maxDistance;
   for(const x0 of xs)for(const z0 of zs){
    const x=Math.round(x0*1000)/1000,z=Math.round(z0*1000)/1000;
-   if(x<xmin-.001||x>xmax+.001||z<zmin-.001||z>zmax+.001||obstacles.some(([a,b,c,d])=>x>a+.001&&x<b-.001&&z>c+.001&&z<d-.001))continue;
+   if(x<xmin-.001||x>xmax+.001||z<zmin-.001||z>zmax+.001)continue;
+   // Still enumerate every Cartesian pair independently of production's
+   // axis pruning; only test collision for a strictly improving distance.
    const delta=(x-touch[0])**2+(z-touch[1])**2;
-   if(delta<=dist&&support(x,z)&&(best===null||delta<dist)){best=[x,z];dist=delta}
+   if(delta<=dist&&(best===null||delta<dist)&&!obstacles.some(([a,b,c,d])=>x>a+.001&&x<b-.001&&z>c+.001&&z<d-.001)&&support(x,z)){best=[x,z];dist=delta}
   }return best;
  }
  let seed=17;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),rnd=n=>(rng()-.5)*n;

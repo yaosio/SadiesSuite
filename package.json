@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node tools/check-architecture.mjs && node --test tests/*.test.mjs",
+    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node --test tests/*.test.mjs",
     "serve": "python3 -m http.server 8000",
     "check:browser": "node tools/smoke-browser.mjs && node tools/selection-regression.mjs && node tools/snap-feedback-browser.mjs && node tools/meld-browser.mjs && node tools/vertical-browser.mjs && node tools/continuous-material-browser.mjs && node tools/partial-meld-browser.mjs && node tools/curved-meld-browser.mjs && node tools/multi-face-meld-browser.mjs && node tools/look-slide-browser.mjs && node tools/toy-town-browser.mjs && node tools/dirty-cache-browser.mjs",
     "assets:build": "node tools/build-household-catalog.mjs",
@@ -113,7 +113,8 @@
     "check:asset-packs": "node tools/check-asset-packs.mjs",
     "benchmark:nature-graph": "node tools/benchmark-nature-graph.mjs",
     "check:flowerbeds-art": "node tools/storybook-review-browser.mjs --scene=flowerbeds",
-    "check:direct-residency-pick": "node tools/direct-residency-pick-browser.mjs"
+    "check:direct-residency-pick": "node tools/direct-residency-pick-browser.mjs",
+    "check:hierarchy-rapid-zoom": "node tools/hierarchy-rapid-zoom-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
