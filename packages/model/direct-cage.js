@@ -1,12 +1,12 @@
 // The production clay map uses the same checked connected corner cage as
 // the lab. Geometry, interaction and disk transport share one authored
 // cell coordinate system; only node positions vary with a sculpt gesture.
-import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.2';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.2';
-import {flexPoint} from './direct-flex.js?v=0.17.2';
-import {jointPoint} from './direct-joints.js?v=0.17.2';
+import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.3';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.3';
+import {flexPoint} from './direct-flex.js?v=0.17.3';
+import {jointPoint} from './direct-joints.js?v=0.17.3';
 import {arcPoint,bendOf} from './direct-arc.js?v=0.13.0';
-const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),checkedPoses=new WeakMap(),EPS=1e-7;
+const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),checkedPoses=new WeakMap(),footprintBounds=new WeakMap(),EPS=1e-7;
 const key=(x,z)=>x+','+z,sorted=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*1e6)/1e6;
 const weights=(u,v)=>[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v];
 const finiteArray=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<=DIRECT_LIMITS.bound*3);
@@ -119,7 +119,11 @@ export function cageBounds(f,xmin,xmax,zmin,zmax,theta=0){
  for(const x of bands(xmin,xmax))for(const z of bands(zmin,zmax)){cageSample(f,x,z,out);const a=c*out[0]-s*out[1],b=s*out[0]+c*out[1];box[0]=Math.min(box[0],a);box[1]=Math.max(box[1],a);box[2]=Math.min(box[2],b);box[3]=Math.max(box[3],b)}
  return box
 }
-export function cageFootprintBounds(p,theta=0){const f=cageField(p),out=[Infinity,-Infinity,Infinity,-Infinity];for(const [x,z] of p.cells){const b=cageBounds(f,x*C-1.5,x*C+1.5,z*C-1.72,z*C+1.72,theta);out[0]=Math.min(out[0],b[0]);out[1]=Math.max(out[1],b[1]);out[2]=Math.min(out[2],b[2]);out[3]=Math.max(out[3],b[3])}return out}
+export function cageFootprintBounds(p,theta=0){
+ const f=cageField(p),canonical=theta===0&&Object.isFrozen(p.cage)&&Object.isFrozen(p.cells)&&p.cells.every(Object.isFrozen),cached=canonical?footprintBounds.get(f):null;if(cached)return cached.slice();
+ const out=[Infinity,-Infinity,Infinity,-Infinity];for(const [x,z] of p.cells){const b=cageBounds(f,x*C-1.5,x*C+1.5,z*C-1.72,z*C+1.72,theta);out[0]=Math.min(out[0],b[0]);out[1]=Math.max(out[1],b[1]);out[2]=Math.min(out[2],b[2]);out[3]=Math.max(out[3],b[3])}
+ if(canonical)footprintBounds.set(f,out.slice());return out
+}
 export function resizeProductionCage(p,cells){
  if(!p.cage)return undefined;const before=topology(p.cells),next=topology(cells);
  function resize(source){

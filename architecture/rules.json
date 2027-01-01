@@ -126,6 +126,9 @@
     ],
     "apps/workshop/graph-lab.html": [
       "apps/workshop/graph-lab.js"
+    ],
+    "apps/workshop/benchmark.html": [
+      "apps/workshop/benchmark.js"
     ]
   },
   "vendor": {
