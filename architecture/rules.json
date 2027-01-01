@@ -141,6 +141,9 @@
     ],
     "apps/workshop/garden-art.html": [
       "apps/workshop/garden-art.js"
+    ],
+    "apps/workshop/greenhouse-lab.html": [
+      "apps/workshop/greenhouse-lab.js"
     ]
   },
   "vendor": {
