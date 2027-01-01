@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -382,4 +382,25 @@ test('Sadie has a continuous painted head surface and every outer ear base is em
   const min=Math.min(...ear.verts.map(v=>v.y)),base=ear.verts.filter(v=>v.y<min+.001);
   assert.ok(base.length>8);for(const v of base)assert.ok(inside(v,head),[name,v.toArray(),'outer ear base must be fully buried in head']);
  }
+});
+
+test('village fixtures have true hollow sink, open rail, and recessed mail slots',async()=>{
+ const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.village,layout=JSON.parse(await readFile(new URL(spec.layout,base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),at=k=>layout.find(p=>id(p)===k).at;
+ assert.deepEqual(spec.assets,Object.keys(batch11.assets));
+ const sink=await master('sink'),tap=await master('tap'),bowl=await rayTop('sink',0,0),rim=await rayTop('sink',.177,0);
+ assert.ok(bowl<.045&&rim>.11,[bowl,rim]);const mouth=tap.nodeBounds.get('tap_outlet_001'),mouthCenter=mouth.getCenter(new T.Vector3());
+ const [sx,sy,sz]=at('sink'),[tx,ty,tz]=at('tap'),[cx,cy,cz]=at('kitchen-cabinet');
+ assert.equal(sy,ty);assert.ok(Math.abs(await rayTop('kitchen-cabinet',sx-cx,sz-cz)-sy)<1e-5);
+ assert.ok(Math.abs(await rayTop('kitchen-cabinet',tx-cx,tz-cz)-ty)<1e-5);
+ assert.ok(mouth.min.y>sink.box.max.y&&await rayTop('sink',tx+mouthCenter.x-sx,tz+mouthCenter.z-sz)<.11,'mouth sits over bowl recess');
+ const rail=await master('apartment-balcony'),balusters=rail.g.nodes.filter(n=>n.name.startsWith('balcony_baluster_'));assert.equal(balusters.length,6);assert.equal(new Set(balusters.map(n=>n.mesh)).size,1);
+ const platform=rail.nodeBounds.get('balcony_icing_001'),rails=[...rail.nodeBounds].filter(([n])=>n.startsWith('balcony_rail_')||n.startsWith('balcony_return_'));
+ for(const n of balusters){const b=rail.nodeBounds.get(n.name);assert.ok(b.intersectsBox(platform)&&rails.some(([,q])=>b.intersectsBox(q)),n.name+' connects platform to railing')}
+ assert.equal(await firstGeometryHit('apartment-balcony',[.095,.26,1],[0,0,-1]),Infinity,'railing gap must stay open');
+ for(const z of [.267,.52,.773])for(const x of [-.198,.198]){
+  const from=[x,z+.044,1],front=await firstGeometryHit('apartment-mailboxes',[x,z-.005,1],[0,0,-1]),slot=await firstGeometryHit('apartment-mailboxes',from,[0,0,-1]);assert.ok(slot>front+.02,[x,z,slot,front]);assert.equal(await firstGeometryHit('apartment-mailboxes',from,[0,0,-1],n=>n.startsWith('locker_door_')),Infinity);
+ }
+ const m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
+ assert.equal(m.assetTypes,66);assert.equal(m.objectsPerPlacement,104);assert.equal(placements.length,104);
+ let tris=0;for(const p of placements)tris+=(await master(id(p))).tris;assert.equal(m.sourceTriangles,tris);
 });

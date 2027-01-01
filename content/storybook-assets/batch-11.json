@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "batch": "vanilla-village-fixtures",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "sink": {
+   "master": "masters/sink.glb",
+   "spots": {}
+  },
+  "tap": {
+   "master": "masters/tap.glb",
+   "spots": {}
+  },
+  "cafe-sign": {
+   "master": "masters/cafe-sign.glb",
+   "spots": {}
+  },
+  "school-sign": {
+   "master": "masters/school-sign.glb",
+   "spots": {}
+  },
+  "apartment-balcony": {
+   "master": "masters/apartment-balcony.glb",
+   "spots": {}
+  },
+  "apartment-mailboxes": {
+   "master": "masters/apartment-mailboxes.glb",
+   "spots": {}
+  }
+ }
+}

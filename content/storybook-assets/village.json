@@ -1,0 +1,68 @@
+[
+ {
+  "path": "content/storybook-assets/masters/kitchen-cabinet.glb",
+  "at": [
+   -1.2,
+   0,
+   -0.55
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/sink.glb",
+  "at": [
+   -1.42,
+   0.845,
+   -0.52
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/tap.glb",
+  "at": [
+   -1.42,
+   0.845,
+   -0.672
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/cup.glb",
+  "at": [
+   -0.82,
+   0.845,
+   -0.55
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/apartment-mailboxes.glb",
+  "at": [
+   0.95,
+   0,
+   -0.55
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/apartment-balcony.glb",
+  "at": [
+   0.72,
+   0,
+   0.48
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/cafe-sign.glb",
+  "at": [
+   -1.12,
+   0,
+   0.37
+  ],
+  "yaw": -0.1
+ },
+ {
+  "path": "content/storybook-assets/masters/school-sign.glb",
+  "at": [
+   -1.12,
+   0,
+   0.78
+  ],
+  "yaw": 0.1
+ }
+]
