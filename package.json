@@ -90,6 +90,7 @@
     "check:hierarchy-lab": "node tools/hierarchy-lab-browser.mjs",
     "check:hierarchy-compact": "node tools/hierarchy-compact-browser.mjs",
     "check:bathroom-art": "node tools/bathroom-art-browser.mjs",
+    "check:hierarchy-portable": "node tools/hierarchy-portable-browser.mjs",
     "check:hierarchy-research": "node tools/hierarchy-research-browser.mjs",
     "benchmark:hierarchy-locality": "node tools/benchmark-hierarchy-locality.mjs",
     "benchmark:hierarchy-spatial": "node tools/benchmark-hierarchy-spatial.mjs",
