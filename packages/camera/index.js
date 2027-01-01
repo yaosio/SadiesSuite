@@ -58,12 +58,23 @@ export function viewCommand(s,c){
 export function cameraFrame(s,aspect){
  if(!Number.isFinite(aspect)||aspect<=0)throw Error('Invalid viewport aspect ratio');
  const verticalSpan=13/s.zoom*Math.max(1,1.05/aspect),fov=42;
- const distance=s.mode==='free'?verticalSpan/2/Math.tan(fov*Math.PI/360):(s.range==='toy'||s.range==='growth'||s.range==='direct')?Math.max(25,verticalSpan*.9):25;
+ let distance=s.mode==='free'?verticalSpan/2/Math.tan(fov*Math.PI/360):(s.range==='toy'||s.range==='growth'||s.range==='direct')?Math.max(25,verticalSpan*.9):25;
  const targetHeight=s.targetHeight??0;
+ let far;
+ if(s.mode==='restricted'&&s.range==='direct'){
+  // Orthographic projection does not depend on distance. For a visible
+  // point at screen-up u, its depth toward the camera equals
+  // (y-targetHeight)/sin(pitch) - u*cot(pitch). Cover the entire playable
+  // height envelope and the ground for EVERY screen position, including
+  // a tower whose top is in view while its footprint is far offscreen.
+  const sp=Math.sin(s.pitch),halfDepth=verticalSpan/2*Math.cos(s.pitch)/sp,margin=2;
+  distance=Math.max(distance,(focusHeightLimit('direct')-targetHeight)/sp+halfDepth+margin);
+  far=distance+(targetHeight+1)/sp+halfDepth+margin;
+ }
  const h=distance*Math.cos(s.pitch);
  return Object.freeze({projection:s.mode==='free'?'perspective':'orthographic',verticalSpan,fov,
   position:Object.freeze([s.target[0]+h*Math.sin(s.yaw),targetHeight+distance*Math.sin(s.pitch),s.target[1]+h*Math.cos(s.yaw)]),
-  target:Object.freeze([s.target[0],targetHeight,s.target[1]]),aspect,distance});
+  target:Object.freeze([s.target[0],targetHeight,s.target[1]]),aspect,distance,...(far!==undefined?{far}:{})});
 }
 
 // All app gestures use these same orthographic projection equations;

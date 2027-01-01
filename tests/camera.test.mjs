@@ -68,3 +68,16 @@ test('gesture projection and inverse agree across viewport offsets, floor height
   }
  }
 });
+
+test('direct orthographic depth covers every visible ground and tower point when panned, turned or zoomed',()=>{
+ for(const aspect of [.4,1,2])for(const height of [0,12,55,99,100])for(const zoom of [.015,.2,.7,2,8])for(let turn=0;turn<4;turn++){
+  let v=viewCommand(initialView(),{type:'focus',x:5,z:-9,height,zoom,range:'direct'});v=viewCommand(v,{type:'turn',steps:turn});
+  const fr=cameraFrame(v,aspect),sp=Math.sin(v.pitch),cp=Math.cos(v.pitch),sin=Math.sin(v.yaw),cos=Math.cos(v.yaw);
+  for(const y of [-.015,0,25,50,99,100])for(const u of [-fr.verticalSpan/2,0,fr.verticalSpan/2]){
+   const back=((y-height)*cp-u)/sp,world=[v.target[0]+back*sin,y,v.target[1]+back*cos],toward=(world[0]-v.target[0])*sin*cp+(y-height)*sp+(world[2]-v.target[1])*cos*cp;
+   const depth=fr.distance-toward;
+   assert.ok(depth>.1&&depth<fr.far,JSON.stringify({height,zoom,turn,y,u,depth,fr}));
+   near(projectWorldPoint(v,{width:aspect*100,height:100},world)[1],50-u/fr.verticalSpan*100);
+  }
+ }
+});
