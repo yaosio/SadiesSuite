@@ -16,6 +16,8 @@ Try the [connected Sculpt preview](https://yaosio.github.io/SadiesSuite/apps/wor
 
 Watch six colorful cars circulate a closed course in the [Race Day experiment](https://yaosio.github.io/SadiesSuite/apps/workshop/race-lab.html?v=1), with cat spectators, grandstands, a little market and ordinary reusable town props. It is a separate living diorama, not a competitive race or a town-save change.
 
+Try the isolated [Apartment Discovery experiment](https://yaosio.github.io/SadiesSuite/apps/workshop/apartment-lab.html?v=1): grow towers close together to watch a reversible facade wave, retaining the original shapes and colors. Compare the original facades without undoing the building. This is a design experiment, not automatic transformation in normal Little Town.
+
 Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html?v=0.17.5) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).

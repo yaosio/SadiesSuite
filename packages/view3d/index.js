@@ -347,3 +347,5 @@ export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.17.5';
 export {createGraphLabView} from './direct-graph-view.js?v=0.17.5';
 
 export {createRaceLabView} from './race-lab-view.js?v=1';
+
+export {createApartmentLabView} from './apartment-lab-view.js?v=1';

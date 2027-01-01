@@ -1184,11 +1184,11 @@ export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v
 
 export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.17.5';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.17.5-race1';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.17.5-apartment1';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.17.5-race1';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.17.5-apartment1';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1475,3 +1475,5 @@ export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validC
 export {cageRecord,cageField,cageSample,cageFacadeSample,cageBounds,cageFootprintBounds,cageLocalPoint,cageGripAt,cageStructure,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.5';
 
 export {createRaceLoop,racePose,raceCarPose,RACE_LOOP_POINTS,RACE_CARS} from './race-loop.js?v=1';
+
+export {createApartmentRecognizer,apartmentConfidence,towerFacts,towerKey} from './apartment-recipe.js?v=1';
