@@ -14,3 +14,21 @@ node tools/build-geometry-hierarchy.mjs --mixed
 ```
 
 `district.json` defines a reusable heterogeneous 10-object block; the mixed hierarchy lab places 25 blocks (250 objects, seven asset types including the greenhouse). The compiler deduplicates exactly matching position, normal, index and material arrays across the individual GLB files and placements: 357 source mesh definitions across the block -> 220 unique definitions including glass (216 opaque). The runtime renders a shared hierarchy of the block, not one separate GLB or renderer per object. This is **still a repeated block fixture**, not evidence of independent arbitrary asset/freeform world scaling. A future world renderer should index separately authored asset definitions and placements, then apply the same streaming/visibility rules per shared asset and build chunk-level boundaries for melded structures.
+
+## Art direction studies
+
+The gallery's **Storybook** finish is a separately authored redesign, not a lower-detail rendering setting. Select it with `greenhouse-lab.html?asset=storybook-cottage&finish=soft`. **Original** preserves the previous assets and mixed benchmark. **Simpler** is available for the cottage and bench, with fewer deliberate accents (not a decimated mesh). The **Storybook square** composes the same asset files without baking bespoke duplicates. **Town scale** uses a fixed 28 m orthographic span, so objects can be judged at equal distance rather than individually enlarged; close inspection restores the fitted view.
+
+Redesigns: cottage with crooked sweeping roof, asymmetrical arched facade and planted window box; actual flower shop with broad display window, scalloped awning and flower counter; unified pink domed pavilion with fluted columns and interior bench; rounded ceramic fountain with flower crown, relief band and splash rings; curved bench supports and frosting-like cushion; wider scalloped stall canopy. Share stock arch shapes, window ring, pot/flower, bench, box and roof profiles. No normal town, save data or hierarchy benchmark changes. Sculta performs every mesh construction, and Blender independently imports each exported asset.
+
+Reproduce variants (same pinned Sculta tool as above):
+```sh
+python3 content/hero-assets/make-heroes.py /tmp/hero-soft --soft
+python3 content/hero-assets/make-heroes.py /tmp/hero-simple --simple
+for f in /tmp/hero-soft/*.sculta; do
+  npx --yes sculta-3d@0.6.0 eval --scene --out "content/hero-assets/soft/$(basename "$f" .sculta).glb" "$f"
+done
+for id in storybook-cottage garden-bench; do
+  npx --yes sculta-3d@0.6.0 eval --scene --out "content/hero-assets/simple/$id.glb" "/tmp/hero-simple/$id.sculta"
+done
+```
