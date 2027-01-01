@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "batch": "mushroom-reading-nook",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "desk": {
+   "master": "masters/desk.glb",
+   "spots": {
+    "top": {
+     "position": [
+      0,
+      0.745,
+      0
+     ],
+     "size": [
+      1.05,
+      0.46
+     ],
+     "allows": [
+      "cup",
+      "book",
+      "lamp",
+      "mushroom-lamp"
+     ]
+    }
+   }
+  },
+  "book-wide": {
+   "master": "masters/book-wide.glb",
+   "spots": {}
+  },
+  "mushroom-lamp": {
+   "master": "masters/mushroom-lamp.glb",
+   "spots": {}
+  },
+  "stool": {
+   "master": "masters/stool.glb",
+   "spots": {}
+  },
+  "parcel-crate": {
+   "master": "masters/parcel-crate.glb",
+   "spots": {}
+  },
+  "flower-pot": {
+   "master": "masters/flower-pot.glb",
+   "spots": {}
+  }
+ }
+}

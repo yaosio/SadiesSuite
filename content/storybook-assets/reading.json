@@ -1,0 +1,60 @@
+[
+ {
+  "path": "content/storybook-assets/masters/desk.glb",
+  "at": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/stool.glb",
+  "at": [
+   -0.05,
+   0,
+   0.49
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/parcel-crate.glb",
+  "at": [
+   -0.96,
+   0,
+   0.13
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-pot.glb",
+  "at": [
+   0.91,
+   0,
+   -0.11
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/mushroom-lamp.glb",
+  "at": [
+   -0.33,
+   0.745,
+   -0.015
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/book-wide.glb",
+  "at": [
+   0.075,
+   0.745,
+   0.02
+  ],
+  "yaw": 0.12
+ },
+ {
+  "path": "content/storybook-assets/masters/cup.glb",
+  "at": [
+   0.39,
+   0.745,
+   0.06
+  ],
+  "yaw": -0.32
+ }
+]

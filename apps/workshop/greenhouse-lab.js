@@ -1,7 +1,7 @@
 import {createGreenhouseLabView} from '../../packages/view3d/index.js?v=0.17.6';
 const canvas=document.querySelector('canvas'),stats=document.querySelector('#stats');
 const params=new URLSearchParams(location.search),select=document.querySelector('#hero'),finishSelect=document.querySelector('#finish'),requested=params.get('asset')??'greenhouse',simpleAssets=new Set(['garden-bench','storybook-cottage']);
-const storyBase=new URL('../../content/storybook-assets/',import.meta.url),review=await fetch(new URL('review-scenes.json?revision=6',storyBase)).then(r=>{if(!r.ok)throw Error('Review registry unavailable');return r.json()}),sceneByAsset=new Map(),masterByAsset=new Map();
+const storyBase=new URL('../../content/storybook-assets/',import.meta.url),review=await fetch(new URL('review-scenes.json?revision=7',storyBase)).then(r=>{if(!r.ok)throw Error('Review registry unavailable');return r.json()}),sceneByAsset=new Map(),masterByAsset=new Map();
 select.querySelector('[data-review-fallback]')?.remove();
 const label=id=>id.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
 for(const spec of Object.values(review).reverse()){const group=document.createElement('optgroup');group.label=spec.group;const options=[[spec.scene,spec.label],...spec.assets.map(id=>[id,label(id)])];for(const [id,title] of options){const opt=document.createElement('option');opt.value=id;opt.textContent=title;group.append(opt)}select.prepend(group);sceneByAsset.set(spec.scene,spec);for(const id of spec.assets)masterByAsset.set(id,spec)}
