@@ -1,0 +1,10 @@
+[
+ {"path":"content/storybook-assets/masters/bed.glb","at":[-0.4,0,-0.36]},
+ {"path":"content/storybook-assets/masters/nightstand.glb","at":[0.29,0,-0.75]},
+ {"path":"content/storybook-assets/masters/lamp.glb","at":[0.29,0.48,-0.75]},
+ {"path":"content/storybook-assets/masters/toy-chest.glb","at":[0.84,0,-0.72],"yaw":-0.10},
+ {"path":"content/storybook-assets/masters/book.glb","at":[0.84,0.43,-0.72],"yaw":0.13},
+ {"path":"content/storybook-assets/masters/play-mat.glb","at":[0.79,0,0.24]},
+ {"path":"content/storybook-assets/masters/stacking-toy.glb","at":[0.56,0.125,0.32]},
+ {"path":"content/storybook-assets/masters/toy-rocket.glb","at":[0.99,0.125,0.28],"yaw":0.18}
+]

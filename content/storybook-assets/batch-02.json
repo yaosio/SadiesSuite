@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "batch": "cozy-bedroom",
+  "status": "review",
+  "units": "meters",
+  "up": "Y",
+  "front": "+Z",
+  "assets": {
+    "bed": {"master": "masters/bed.glb", "spots": {}},
+    "nightstand": {"master": "masters/nightstand.glb", "spots": {"top":{"position":[0,0.48,0],"size":[0.33,0.33],"allows":["cup","book","lamp"]}}},
+    "toy-chest": {"master":"masters/toy-chest.glb","spots":{"top":{"position":[0,0.43,0],"size":[0.52,0.31],"allows":["toy-rocket","stacking-toy","book","cup"]}}},
+    "play-mat": {"master":"masters/play-mat.glb","spots":{"top":{"position":[0,0.125,0],"size":[0.72,0.67],"allows":["toy-rocket","stacking-toy","fruit"]}}},
+    "stacking-toy": {"master":"masters/stacking-toy.glb","spots":{}},
+    "toy-rocket": {"master":"masters/toy-rocket.glb","spots":{}}
+  }
+}
