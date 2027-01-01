@@ -51,7 +51,7 @@ for y in [-Y,Y]:
         box('limestone',(1.16 if y<0 else 3.68,.21,.45),(x,y,B+.225),bev=.028)
 # entry stone step
 box('limestone',(1.3,.53,.16),(0,-3.68,.08),bev=.07)
-box('stone',(1.17,.34,.15),(0,-3.47,.225),bev=.05)
+box('stone',(1.17,.34,.12),(0,-3.53,.18),bev=.05)
 # pavers
 for i in range(10):
     for j in range(6):
@@ -89,8 +89,8 @@ for sign in [-1,1]:
     box('frameLight',(.15,5.30,.12),(sign*X,0,E+.05),bev=.02)
 box('frameLight',(.13,5.30,.14),(0,0,R+.04),bev=.025)
 # door frame with arched transom; open middle actual entrance
-for x in [-.66,.66]:box('frameLight',(.13,.15,2.10),(x,-Y,1.43),bev=.018)
-box('frameLight',(1.42,.15,.105),(0,-Y,2.43),bev=.015)
+for x in [-.66,.66]:box('frameLight',(.13,.15,2.00),(x,-Y,1.38),bev=.018)
+box('frameLight',(1.42,.17,.105),(0,-Y,2.43),bev=.015)
 # door swung open 25 degrees, built as independent rotated assembly (basic straight door)
 def doorpt(x,z,dd=0):
     th=math.radians(32);return(-.61+x*math.cos(th)+dd*math.sin(th),-Y-x*math.sin(th)+dd*math.cos(th),z)
