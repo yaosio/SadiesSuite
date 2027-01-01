@@ -1,0 +1,11 @@
+[
+ {"path":"content/storybook-assets/masters/sofa.glb","at":[0,0,-0.70]},
+ {"path":"content/storybook-assets/masters/cushion.glb","at":[0.25,0.455,-0.60],"yaw":0.16},
+ {"path":"content/storybook-assets/masters/coffee-table.glb","at":[0,0,0.23]},
+ {"path":"content/storybook-assets/masters/book.glb","at":[0.01,0.445,0.23],"yaw":0.18},
+ {"path":"content/storybook-assets/masters/coffee-table.glb","at":[1.04,0,-0.63]},
+ {"path":"content/storybook-assets/masters/lamp.glb","at":[1.04,0.445,-0.63]},
+ {"path":"content/storybook-assets/masters/bookcase.glb","at":[-1.18,0,-0.66]},
+ {"path":"content/storybook-assets/masters/book.glb","at":[-1.18,0.125,-0.60]},
+ {"path":"content/storybook-assets/masters/book.glb","at":[-1.18,0.625,-0.60],"yaw":-0.10}
+]
