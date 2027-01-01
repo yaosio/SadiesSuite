@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -186,4 +186,41 @@ test('bathroom gallery placements do not intersect and the cumulative fixture co
  for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){const a=layout[i],b=layout[j],id=p=>p.path.split('/').at(-1).replace('.glb',''),A=HOUSEHOLD_CATALOG[id(a)].foot,B=HOUSEHOLD_CATALOG[id(b)].foot;
   assert.ok(Math.abs(a.at[0]-b.at[0])>=(A[0]+B[0])/2-.001||Math.abs(a.at[2]-b.at[2])>=(A[1]+B[1])/2-.001,[id(a),id(b)])}
  const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));assert.equal(meta.assetTypes,30);assert.equal(meta.objectsPerPlacement,39);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<meta.sourceTriangles*.10);
+});
+
+test('tea room supports real independent tableware and maintains usable seating clearances',async()=>{
+ const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=registry.dining,{assets}=batch6;
+ assert.deepEqual(spec.assets,Object.keys(assets));
+ const layout=JSON.parse(await readFile(new URL(spec.layout,base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),table=layout.find(p=>id(p)==='dining-table'),rug=layout.find(p=>id(p)==='dining-rug');
+ assert.equal(table.at[1],.035);assert.equal(rug.at[1],0);
+ const tableMaster=await master('dining-table');assert.ok(Math.abs(tableMaster.nodeBounds.get('table_top_001').max.y-.625)<1e-5);
+ for(const p of layout.filter(p=>assets['dining-table'].spots.top.allows.includes(id(p)))){
+  assert.ok(Math.abs(p.at[1]-table.at[1]-.625)<1e-5);
+  const h=await rayTop('dining-table',p.at[0]-table.at[0],p.at[2]-table.at[2]);assert.ok(Math.abs(h-.625)<1e-5,[id(p),h]);
+ }
+ const plate=layout.find(p=>id(p)==='serving-plate'),fruit=layout.find(p=>id(p)==='fruit');assert.ok(Math.abs(fruit.at[1]-plate.at[1]-.125)<1e-5);
+ const chairMaster=await master('chair'),stoolMaster=await master('kitchen-stool');
+ for(const m of [chairMaster,stoolMaster]){
+  const legs=m.g.nodes.filter(n=>n.name.startsWith('turned_leg_'));
+  assert.equal(legs.length,4);assert.equal(new Set(legs.map(n=>n.mesh)).size,1,'leg prototypes must share their geometry')
+ }
+ for(const chair of layout.filter(p=>id(p)==='chair')){
+  assert.equal(chair.at[1],.035);
+  assert.ok(chairMaster.nodeBounds.get('chair_seat_001').max.y<tableMaster.nodeBounds.get('table_biscuit_001').min.y,'space for seat below table');
+  // All feet rest on the same actual rug top; no suspended corner leg.
+  for(const node of chairMaster.g.nodes.filter(n=>n.name.startsWith('turned_leg_'))){
+   const v=new T.Vector3().fromArray(node.translation).applyAxisAngle(new T.Vector3(0,1,0),chair.yaw).add(new T.Vector3().fromArray(chair.at));
+   assert.ok(Math.abs(await rayTop('dining-rug',v.x,v.z)-.035)<1e-5,[v.x,v.z]);
+  }
+ }
+ const plant=await master('plant');assert.ok(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')||n.name.startsWith('plant_crown_leaf_')).length===13);
+ assert.ok(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')).length>new Set(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')).map(n=>n.mesh)).size,'leaf meshes reused');
+});
+test('tea-room cumulative stress fixture uses 36 reusable masters and exact full-detail leaves',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).dining,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
+ assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,51);assert.equal(meta.assetTypes,36);assert.equal(placements.length,51);
+ let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
+ assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
+ assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
 });

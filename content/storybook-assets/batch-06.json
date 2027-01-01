@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "batch": "shortbread-tea-room",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "dining-table": {
+   "master": "masters/dining-table.glb",
+   "spots": {
+    "top": {
+     "position": [
+      0,
+      0.625,
+      0
+     ],
+     "size": [
+      0.88,
+      0.46
+     ],
+     "allows": [
+      "dish",
+      "bowl",
+      "cup",
+      "book",
+      "serving-plate"
+     ]
+    }
+   }
+  },
+  "chair": {
+   "master": "masters/chair.glb",
+   "spots": {}
+  },
+  "dining-stool": {
+   "master": "masters/dining-stool.glb",
+   "spots": {}
+  },
+  "kitchen-stool": {
+   "master": "masters/kitchen-stool.glb",
+   "spots": {}
+  },
+  "dining-rug": {
+   "master": "masters/dining-rug.glb",
+   "spots": {}
+  },
+  "plant": {
+   "master": "masters/plant.glb",
+   "spots": {}
+  }
+ }
+}
