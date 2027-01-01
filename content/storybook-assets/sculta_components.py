@@ -97,6 +97,19 @@ def pillow(s,cat,d,p,tag=None,rotation=None):
  e='loft(['+','.join(levels)+'])'
  return stock_instance(s,cat,e,p,tag or cat,rotation)
 
+def piped_cream(s,p,h,cat='cream',radius=.018,tag='piped_cream'):
+ # A continuous soft icing rope with subtle rounded flutes (not separate
+ # beads). Ends can be buried in adjacent shelf moldings. Local mesh is
+ # reused at each matching length and material.
+ levels=[]
+ for i in range(9):
+  z=(i/8-.5)*h
+  r=radius*(.91+.09*math.cos(math.tau*i/4))
+  ring=[(r*math.cos(math.tau*j/12),r*math.sin(math.tau*j/12)) for j in range(12)]
+  levels.append('('+f'{z:.6f}'+',['+','.join(fmt(q) for q in ring)+'])')
+ return stock_instance(s,cat,'loft(['+','.join(levels)+'])',p,tag)
+
+
 def turned_foot(s,x,y,z=0,cat='honey',tag='turned_foot'):
  # A universal .10 m furniture bun foot; identical profile/finish can
  # share one uploaded source mesh across sofas, cabinets and nightstands.
@@ -114,10 +127,12 @@ def book(s,x,y,z,w=.22,depth=.28,h=.125,cat='blue',yaw=0,standing=False):
  rot=(90 if standing else 0,0,yaw)
  # Cream page block sits inside overhanging rounded covers.
  cover_h=.022;page_h=h-2*cover_h
+ # Leave the spine and covers genuinely joined, but never coplanar:
+ # their formerly identical outer planes caused depth-buffer flicker.
  for zz in [cover_h/2,h-cover_h/2-.003]:
-  round_box(s,cat,(w,depth,cover_h),pose(0,0,zz),.009,2,'book_cover',rot)
+  round_box(s,cat,(w-.008,depth,cover_h),pose(.004,0,zz),.009,2,'book_cover',rot)
  round_box(s,'cream',(w-.023,depth-.020,page_h),pose(.006,0,h/2),.012,2,'book_pages',rot)
- round_box(s,cat,(.026,depth,h),pose(-w/2+.013,0,h/2),.011,2,'book_spine',rot)
+ round_box(s,cat,(.026,depth-.006,h-.002),pose(-w/2+.015,0,h/2),.011,2,'book_spine',rot)
  # A pair of restrained page edges. They sit on the exposed fore-edge
  # rather than extending the item's footprint.
  for zz in [h*.37,h*.60]:

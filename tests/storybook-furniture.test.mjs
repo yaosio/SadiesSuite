@@ -39,3 +39,23 @@ test('turned bun foot is the exact same local source mesh across furniture maste
  };
  assert.deepEqual(await shape('sofa'),await shape('bookcase'));
 });
+
+test('book cover, spine and gold bands occupy distinct exterior planes; cream trim preserves usable shelves',async()=>{
+ const {nodeBounds:b}=await master('book'),spine=b.get('book_spine_001');
+ for(const [name,cover] of b)if(name.startsWith('book_cover_')){
+  assert.ok(cover.min.x>spine.min.x+.004,'cover must not share outside spine plane');
+  assert.ok(cover.min.x<spine.max.x-.005,'cover must remain joined to spine');
+  assert.ok(cover.max.z>spine.max.z+.002&&cover.min.z<spine.min.z-.002,'cover ends remain distinct');
+ }
+ for(const [name,band] of b)if(name.startsWith('book_spine_band_')){
+  assert.ok(band.min.x<spine.min.x-.001&&band.max.x>spine.min.x+.005,'gold band must be raised above spine');
+ }
+ const {nodeBounds:c}=await master('bookcase'),icing=c.get('bookcase_bottom_icing_001');
+ assert.ok(Math.abs(icing.max.y-.125)<.0001);
+ for(const [name,side] of c)if(name.startsWith('bookcase_side_')){
+  assert.ok(side.max.x<icing.max.x-.005&&side.min.x>icing.min.x+.005,'rounded layers extend past sides');
+ }
+ for(const [name,trim] of c)if(name.startsWith('bookcase_piped_upright_')){
+  assert.ok(trim.min.x>.205||trim.max.x<-.205,'uprights must stay outside shelf support area');
+ }
+});
