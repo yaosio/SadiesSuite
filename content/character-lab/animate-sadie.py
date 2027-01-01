@@ -20,6 +20,20 @@ assert len(arm.data.bones)==len(rest)==len(body.vertex_groups)
 # Rest matrices come directly from BoneDry's inverse bind pose.
 for name,(h,t) in rest.items():assert (arm.data.bones[name].head_local-h).length<.0001,name
 arm.name='SadieRig';body.name='SadieSkin'
+# BoneDry's geodesic skin is the starting point. Preserve the soft barrel
+# when individual legs swing by stabilizing upper-body weights along the
+# axial skeleton; blend continuously into its original limb weights.
+def smoothstep(t):
+    t=max(0,min(1,t));return t*t*(3-2*t)
+axis=[(-.39,'pelvis'),(-.20,'spine'),(.06,'chest'),(.29,'neck'),(.445,'head')]
+for v in body.data.vertices:
+    x,y,z=v.co
+    blend=smoothstep((z-.20)/.19)*smoothstep((x+.50)/.10)*smoothstep((.50-x)/.08)
+    if blend<1e-5:continue
+    values={body.vertex_groups[g.group].name:g.weight*(1-blend) for g in v.groups}
+    a,b=next(((a,b) for a,b in zip(axis,axis[1:]) if a[0]<=x<=b[0]),(axis[0],axis[1]) if x<axis[0][0] else (axis[-2],axis[-1]))
+    u=smoothstep((x-a[0])/(b[0]-a[0]));values[a[1]]=values.get(a[1],0)+blend*(1-u);values[b[1]]=values.get(b[1],0)+blend*u
+    for name,w in values.items():body.vertex_groups[name].add([v.index],w,'REPLACE')
 # Near the ground, an actual paw should stay flat and planted; retain the
 # diffuse BoneDry weights above the distal paw and blend into a rigid sole.
 paw_names=['paw_FL','paw_FR','paw_BL','paw_BR']
@@ -53,15 +67,6 @@ def coat(p):
         base=smooth((z-.57)/.23);tip=smooth((z-.81)/.20)
         return white.lerp(cream,base).lerp(grey,tip)
     return white.lerp(grey,shade)
-def head_coat(p):
-    x,y,z=p
-    boundary=.596+.028*sin(y*18+.5)+.018*(x-.46)
-    top=smooth((z-boundary+.006)/.020)
-    blaze=smooth((.034-abs(y+.010))/.025)*smooth((x-.455)/.10)
-    gray=top*(1-blaze)
-    field=1-((x-.562)/.095)**2-((y+.100)/.080)**2-((z-.53)/.076)**2
-    amber=smooth((field+.02)/.21)
-    return white.lerp(cream,amber).lerp(grey,gray)
 def set_color(o,values):
     mesh=o.data;old=mesh.color_attributes.get('FurColor')
     if old:mesh.color_attributes.remove(old)
@@ -75,7 +80,7 @@ set_color(body,[coat(v.co) for v in body.data.vertices]);body_count=len(body.dat
 old=set(bpy.context.scene.objects)
 bpy.ops.import_scene.gltf(filepath=str(headfile))
 headparts=[]
-placement=Matrix.Identity(4)
+placement=Matrix.Translation((.41,0,.58))@Matrix.Rotation(pi/2,4,'Z')@Matrix.Scale(.88,4)@Matrix.Translation((0,0,-.53))
 prefixes=('spectator_smile','spectator_whisker','spectator_ear','spectator_eye','spectator_head','spectator_inner_ear','spectator_muzzle','spectator_nose','sadie_coat_')
 for o in list(set(bpy.context.scene.objects)-old):
     if o.type!='MESH' or not o.name.startswith(prefixes):bpy.data.objects.remove(o,do_unlink=True);continue
@@ -88,7 +93,6 @@ for o in list(set(bpy.context.scene.objects)-old):
     if source_attr and source_attr.domain=='POINT' and len(source_attr.data)==len(o.data.vertices):source_colors=[Vector(v.color[:3]) for v in source_attr.data]
     else:source_colors=[color]*len(o.data.vertices)
     world=placement@o.matrix_world;o.data=o.data.copy();o.parent=None;o.matrix_world=Matrix.Identity(4);o.data.transform(world)
-    if o.name.startswith('spectator_head'):source_colors=[head_coat(v.co) for v in o.data.vertices]
     set_color(o,source_colors)
     group=o.vertex_groups.new(name='head');group.add(list(range(len(o.data.vertices))),1,'REPLACE')
     headparts.append(o)
@@ -163,7 +167,7 @@ for v in body.data.vertices:
 # Published measured four-beat feline gait, cycle 0.9 seconds at 60fps.
 # Source forelimb FK (scapula through digits) is directly reconstructed;
 # hindlimb anatomical lengths + floor-locked direct-register IK.
-period=fm.period;fps=60;frames=54;duty=fm.duty;speed=fm.speed;phase=fm.phases
+period=fm.period;fps=60;frames=round(period*fps);duty=fm.duty;speed=fm.speed;phase=fm.phases
 def delta(h,new,q):
     return Matrix.Translation(new)@q.to_matrix().to_4x4()@Matrix.Translation(-h)
 def quat(axis,a):return Quaternion(Vector(axis),a)
@@ -192,19 +196,20 @@ def matrices(u,walk=True):
         # The measured shoulder blades drive the chest translation and roll.
         refs=[Vector(fm.neutral_front(1 if tag.endswith('L') else -1)[0]) for tag in ['FL','FR']]
         shifts=[Vector(front[tag][0])-r for tag,r in zip(['FL','FR'],refs)]
-        chestOffset=(shifts[0]+shifts[1])*.5+Vector((0,.007*sin(t),0))
-        roll=max(-.075,min(.075,(shifts[0].z-shifts[1].z)/.22))
-        hipOffset=Vector((.007*sin(t+.18),.008*sin(t+.45),.010*cos(2*t+.4)))
+        chestOffset=(shifts[0]+shifts[1])*.5+Vector((.008*sin(t+.7),.024*sin(t+.9),.009*cos(2*t+.9)))
+        roll=max(-.12,min(.12,(shifts[0].z-shifts[1].z)/.22+.05*sin(t+.4)))
+        hipOffset=Vector((.014*sin(t+.18),.027*sin(t-.65),.019*cos(2*t+.4)))
     else:
         front={tag:fm.neutral_front(1 if tag.endswith('L') else -1) for tag in ['FL','FR']}
         chestOffset=Vector((0,0,.004*sin(t)));roll=0.;hipOffset=Vector((0,0,.003*sin(t)))
-    for name,off,pitch,r in [('pelvis',hipOffset,.026*sin(t) if walk else 0,.043*cos(t) if walk else 0),('spine',(chestOffset+hipOffset)*.5,.018*sin(t+.6) if walk else 0,roll*.45),('chest',chestOffset,-.018*sin(t) if walk else 0,roll)]:
-        h,_=rest[name];q=quat((1,0,0),r)@quat((0,1,0),pitch);out[name]=delta(h,h+off,q)
+    for name,off,pitch,r in [('pelvis',hipOffset,.044*sin(t) if walk else 0,.085*cos(t-.55) if walk else 0),('spine',(chestOffset+hipOffset)*.5+Vector((0,.012*sin(t+.2),0)) if walk else (chestOffset+hipOffset)*.5,.025*sin(t+.6) if walk else 0,roll*.45),('chest',chestOffset,-.028*sin(t) if walk else 0,roll)]:
+        h,_=rest[name];yaw=({'pelvis':.085*sin(t-.65),'spine':.025*sin(t+.2),'chest':-.075*sin(t+.9)}[name] if walk else 0);q=quat((0,0,1),yaw)@quat((1,0,0),r)@quat((0,1,0),pitch);out[name]=delta(h,h+off,q)
     h,_=rest['neck'];new=out['chest']@h;out['neck']=delta(h,new,quat((0,1,0),.025*sin(2*t) if walk else .012*sin(t)))
     h,_=rest['head'];new=out['neck']@h
     # Cat stabilizes its gaze, with small natural nods rather than rigidly
     # riding the shoulder bob.
-    new.z+=-.45*chestOffset.z
+    new.z+=-.60*chestOffset.z
+    new.y-=.55*chestOffset.y
     out['head']=delta(h,new,quat((0,0,1),(.018 if walk else .065)*sin(t-.35))@quat((0,1,0),(.030 if walk else .023)*sin(2*t if walk else t)))
     for tag in ['FL','FR']:
         ph=fm.contact_phase(u,tag);contact=ph<duty if walk else True
@@ -218,7 +223,7 @@ def matrices(u,walk=True):
         for name,a,b in zip(['thigh_','shin_','hock_','paw_'],p[:3]+[p[-1]],p[1:4]+[p[-2]]):out[name+tag]=segment_pose(name+tag,a,b)
     start=out['pelvis']@rest['tail_1'][0]
     for i in range(1,6):
-        key='tail_'+str(i);h,e=rest[key];q=quat((0,0,1),(.14 if walk else .21)*sin(t-i*.42))@quat((0,1,0),.075*sin(t-i*.45));end=start+q@(e-h);out[key]=delta(h,start,q);start=end
+        key='tail_'+str(i);h,e=rest[key];q=quat((0,0,1),(.36 if walk else .26)*sin(t-i*.7))@quat((0,1,0),.14*sin(t-i*.56));end=start+q@(e-h);out[key]=delta(h,start,q);start=end
     return out,max(errors,default=0),contacts
 # Record pose-space trajectories, with explicit verification of loop and IK.
 scene=bpy.context.scene;scene.render.fps=fps;scene.frame_start=0;scene.frame_end=frames

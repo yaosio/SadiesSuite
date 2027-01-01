@@ -1,16 +1,16 @@
-import {createDirectAmbient} from './direct-ambient.js?v=0.17.18';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.18';
-import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.18';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.19';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.19';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.19';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.18';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.18';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.18';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.18';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.18';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.18';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.18';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.18';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.18';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.19';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.19';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.19';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.19';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.19';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.19';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.19';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.19';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.19';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
@@ -843,7 +843,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.18',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.19',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
