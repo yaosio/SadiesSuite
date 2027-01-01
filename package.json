@@ -87,7 +87,8 @@
     "assets:export-botanical": "node tools/export-botanical-gltf.mjs",
     "benchmark:warp-basis": "node tools/benchmark-warp-basis.mjs",
     "assets:build-hierarchy": "node tools/build-geometry-hierarchy.mjs",
-    "check:hierarchy-lab": "node tools/hierarchy-lab-browser.mjs"
+    "check:hierarchy-lab": "node tools/hierarchy-lab-browser.mjs",
+    "check:hierarchy-compact": "node tools/hierarchy-compact-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

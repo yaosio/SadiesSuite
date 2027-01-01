@@ -1,87 +1,149 @@
 import * as T from '../../vendor/three.module.min.js';
-import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible} from './geometry-hierarchy-cut.js?v=0.17.6';
+import {compactGeometry,materialFor,compactBatch,setCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.6';
+import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.6';
 const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const bytes=g=>Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)+(g.index?.array.byteLength??0);
-export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{}}){
+export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,onStats=()=>{}}){
  const meta=await fetch(manifestURL).then(r=>{if(!r.ok)throw Error('hierarchy manifest unavailable');return r.json()}),nodes=meta.nodes;
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
  const scene=new T.Scene(),camera=new T.OrthographicCamera();scene.background=new T.Color('#e4e9d9');scene.add(new T.HemisphereLight(0xfff9e9,0x8eaa91,1.85));
  const light=new T.DirectionalLight(0xfff0cf,2.2);light.position.set(20,40,16);light.castShadow=true;scene.add(light);light.shadow.mapSize.set(1024,1024);light.shadow.normalBias=.02;
  const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:'#b6caa0',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
- const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0;
+ const palette={poses:{value:null},owners:{value:null}};let ownersSide=0,ownersBytes=0,shadowBatch=null,shadowRefreshes=0,shadowBytes=0,shadowMs=0,packedCacheBytes=0,cacheHits=0,packedCache=new Map(),cacheTimer=0;
+ const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let targetCache=null,scaleCache=null,costExact=false,partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0,lastRatio=renderer.getPixelRatio();
+ let glassRecords=[];
  const root=nodes[meta.root],frustum=new T.Frustum(),clip=new T.Matrix4();
- function packedGeometry(desc,buffer){const o=desc.offsets,b=desc.bounds,n=desc.vertices*3,q=new Uint16Array(buffer,o[0],n),p=new Float32Array(n);for(let i=0;i<n;i++){const k=i%3;p[i]=b[k]+q[i]/65535*(b[k+3]-b[k])}
+ function packedGeometry(desc,buffer,fine=false){if(compact)return compactGeometry(desc,buffer,{uniformColor:fine});const o=desc.offsets,b=desc.bounds,n=desc.vertices*3,q=new Uint16Array(buffer,o[0],n),p=new Float32Array(n);for(let i=0;i<n;i++){const k=i%3;p[i]=b[k]+q[i]/65535*(b[k+3]-b[k])}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(p,3));geo.setAttribute('normal',new T.BufferAttribute(new Int8Array(new Int8Array(buffer,o[1],n)),3,true));geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(new Uint8Array(buffer,o[2],n)),3,true));geo.setIndex(new T.BufferAttribute(desc.index32?new Uint32Array(new Uint32Array(buffer,o[3],desc.indices)):new Uint16Array(new Uint16Array(buffer,o[3],desc.indices)),1));geo.computeBoundingSphere();return geo}
- function requestPack(id){if(packs.has(id)||promises.has(id))return;const p=meta.packs[id];const task=fetch(new URL(p.file,manifestURL)).then(r=>{if(!r.ok)throw Error('detail pack unavailable');return r.arrayBuffer()}).then(async packed=>{let buffer=packed;if(new Uint8Array(packed,0,2)[0]===31&&new Uint8Array(packed,0,2)[1]===139){if(typeof DecompressionStream!=='function')throw Error('This browser does not support compressed geometry streaming');buffer=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}streamedBytes+=packed.byteLength;if(buffer.byteLength!==p.bytes)throw Error('invalid detail pack length');packs.set(id,{buffer,used:generation});loaded++;promises.delete(id);onReady()}).catch(e=>{loadError=e.message;promises.delete(id);onReady()});promises.set(id,task);return task}
- function proxy(id){const key='p'+id;if(known.has(key))return known.get(key);const n=nodes[id],pack=packs.get(n.geometry.pack);if(!pack)throw Error('unresident proxy');const o={geo:packedGeometry({...n.geometry,bounds:n.bounds},pack.buffer),material:common,pack:n.geometry.pack,triangles:n.triangles,used:generation};known.set(key,o);return o}
- function glass(i){const key='g'+i;if(known.has(key))return known.get(key);const a=meta.glass[i],m=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,transparent:true,opacity:a.alpha,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});const o={geo:packedGeometry(a,packs.get(0).buffer),material:m,pack:0,triangles:a.triangles,glass:true};known.set(key,o);return o}
- function fine(id){const key='s'+id;if(known.has(key))return known.get(key);const a=meta.fine[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident detail mesh');const o={geo:packedGeometry(a,pack.buffer),material:common,pack:a.pack,triangles:a.triangles,used:generation};known.set(key,o);return o}
+ function requestPack(id){if(packs.has(id)||promises.has(id))return;const p=meta.packs[id],cached=packedCache.get(id);
+  if(cached){packedCache.delete(id);packedCache.set(id,cached);cacheHits++}
+  const task=(cached?Promise.resolve(cached):fetch(new URL(p.file,manifestURL)).then(r=>{if(!r.ok)throw Error('detail pack unavailable');return r.arrayBuffer()})).then(async packed=>{let buffer=packed;
+   if(!cached){streamedBytes+=packed.byteLength;if(id>=6&&compact&&packed.byteLength<=96000){packedCache.set(id,packed);packedCacheBytes+=packed.byteLength;while(packedCacheBytes>96000){const [key,b]=packedCache.entries().next().value;packedCache.delete(key);packedCacheBytes-=b.byteLength}}}
+   if(new Uint8Array(packed,0,2)[0]===31&&new Uint8Array(packed,0,2)[1]===139){if(typeof DecompressionStream!=='function')throw Error('This browser does not support compressed geometry streaming');buffer=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+   if(buffer.byteLength!==p.bytes)throw Error('invalid detail pack length');packs.set(id,{buffer,used:generation});loaded++;promises.delete(id);onReady()
+  }).catch(e=>{loadError=e.message;promises.delete(id);onReady()});promises.set(id,task);return task}
+ function makeData(desc,buffer,{fine=false,alpha=1,pack,triangles}){
+  let color=null;if(compact&&fine){const c=new Uint8Array(buffer,desc.offsets[2],desc.vertices*3);if(c.some((v,i)=>v!==c[i%3]))throw Error('fine mesh is not uniform-color');color=[c[0]/255,c[1]/255,c[2]/255]}
+  const o={geo:packedGeometry(desc,buffer,fine),material:compact?materialFor(desc.bounds,palette,{fine,alpha,color}):alpha<1?new T.MeshStandardMaterial({vertexColors:true,roughness:.68,transparent:true,opacity:alpha,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}):common,pack,triangles,glass:alpha<1,fine,used:generation};
+  if(compact&&alpha===1)o.depthMaterial=materialFor(desc.bounds,palette,{fine,depth:true});return o
+ }
+ function proxy(id){const key='p'+id;if(known.has(key))return known.get(key);const n=nodes[id],pack=packs.get(n.geometry.pack);if(!pack)throw Error('unresident proxy');const o=makeData({...n.geometry,bounds:n.bounds},pack.buffer,{pack:n.geometry.pack,triangles:n.triangles});known.set(key,o);return o}
+ // Equal tint alpha layers commute when blending over opaque depth. Store
+ // per-vertex opacity and batch these panes together; different tints stay
+ // separate. This is intentionally not a general transparent compositor.
+ function combineGlass(buffer){
+  const groups=new Map();for(const d of meta.glass){const c=new Uint8Array(buffer,d.offsets[2],d.vertices*3),tint=[...c.slice(0,3)];if(c.some((v,i)=>v!==tint[i%3]))throw Error('glass requires constant tint');const key=tint.join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(d)}
+  for(const ds of groups.values()){const b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];let count=0,indices=0;for(const d of ds){for(let k=0;k<3;k++){b[k]=Math.min(b[k],d.bounds[k]);b[k+3]=Math.max(b[k+3],d.bounds[k+3])}count+=d.vertices;indices+=d.indices}
+   const p=compact?new Uint16Array(count*3):new Float32Array(count*3),n=new Int8Array(count*3),c=new Uint8Array(count*4),ix=count<65536?new Uint16Array(indices):new Uint32Array(indices);
+   let vo=0,io=0;for(const d of ds){const q=new Uint16Array(buffer,d.offsets[0],d.vertices*3),nc=new Int8Array(buffer,d.offsets[1],d.vertices*3),cl=new Uint8Array(buffer,d.offsets[2],d.vertices*3),ids=d.index32?new Uint32Array(buffer,d.offsets[3],d.indices):new Uint16Array(buffer,d.offsets[3],d.indices);n.set(nc,vo*3);for(let i=0;i<q.length;i++){const k=i%3,v=d.bounds[k]+q[i]/65535*(d.bounds[k+3]-d.bounds[k]);p[vo*3+i]=compact?Math.round(65535*(v-b[k])/Math.max(1e-9,b[k+3]-b[k])):v}for(let i=0;i<d.vertices;i++)c.set([cl[3*i],cl[3*i+1],cl[3*i+2],Math.round(d.alpha*255)],4*(vo+i));for(let i=0;i<ids.length;i++)ix[io+i]=vo+ids[i];vo+=d.vertices;io+=ids.length}
+   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(p,3,compact));geo.setAttribute('normal',new T.BufferAttribute(n,3,true));geo.setAttribute('color',new T.BufferAttribute(c,4,true));geo.setIndex(new T.BufferAttribute(ix,1));const material=compact?materialFor(b,palette,{translucent:true}):new T.MeshStandardMaterial({vertexColors:true,roughness:.68,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true});
+   const id=glassRecords.length;glassRecords.push({bounds:b,triangles:indices/3});known.set('g'+id,{geo,material,pack:0,triangles:indices/3,glass:true,used:generation})
+  }
+ }
+ function glass(i){return known.get('g'+i)}
+ function fine(id){const key='s'+id;if(known.has(key))return known.get(key);const a=meta.fine[id],pack=packs.get(a.pack);if(!pack)throw Error('unresident detail mesh');const o=makeData(a,pack.buffer,{fine:true,pack:a.pack,triangles:a.triangles});known.set(key,o);return o}
  await requestPack(0);if(!packs.has(0))throw Error(loadError??'root pack unavailable');
- proxy(meta.root);for(let i=0;i<meta.glass.length;i++)glass(i);packs.delete(0);
+ proxy(meta.root);combineGlass(packs.get(0).buffer);packs.delete(0);
  const fullFrontier=nodes.filter(n=>!n.children.length).map(n=>({id:n.id,kind:'full'}));
- function removeBatch(key){const b=batches.get(key);if(b){scene.remove(b.mesh);b.mesh.dispose();batches.delete(key)}}
- function dropGeometry(key){const d=known.get(key);if(!d)return;removeBatch(key);d.geo.dispose();known.delete(key)}
+ function removeBatch(key){const b=batches.get(key);if(b){scene.remove(b.mesh);if(compact)b.mesh.geometry.dispose();else b.mesh.dispose();batches.delete(key)}}
+ function dropGeometry(key){const d=known.get(key);if(!d)return;removeBatch(key);d.geo.dispose();if(compact){d.material.dispose();d.depthMaterial?.dispose()}known.delete(key)}
  const has=(pack,id)=>pack==='master'?!!partMap&&nodes[id].fineMeshes.every(m=>known.has('s'+m)):known.has('p'+id);
  function prepare(target){
-  const wanted=new Set(['p'+meta.root]);for(let i=0;i<meta.glass.length;i++)wanted.add('g'+i);
+  const wanted=new Set(['p'+meta.root]);for(let i=0;i<glassRecords.length;i++)wanted.add('g'+i);
   let needMap=false;for(const f of target){if(f.kind==='proxy'){const key='p'+f.id,desc=nodes[f.id].geometry;wanted.add(key);if(!known.has(key)){if(packs.has(desc.pack))proxy(f.id);else requestPack(desc.pack)}}else{
    needMap=true;for(const mesh of nodes[f.id].fineMeshes){const key='s'+mesh,desc=meta.fine[mesh];wanted.add(key);if(!known.has(key)){if(packs.has(desc.pack))fine(mesh);else requestPack(desc.pack)}}
   }}
-  if(needMap&&!partMap){const id=meta.sourceMapPack;if(packs.has(id)){const b=packs.get(id).buffer,off=meta.partCount*16*4;const matrices=new Float32Array(b,0,meta.partCount*16);partMap={buffer:b,matrices,views:Array.from({length:meta.partCount},(_,i)=>matrices.subarray(i*16,i*16+16)),ids:new Uint16Array(b,off,meta.partCount)}}else requestPack(id)}
+  if(needMap&&!partMap){const id=meta.sourceMapPack;if(packs.has(id)){const b=packs.get(id).buffer,off=meta.partCount*16*4;const matrices=new Float32Array(b,0,meta.partCount*16);if(compact){const encoded=encodePosePalette(matrices),ids=new Uint16Array(new Uint16Array(b,off,meta.partCount));partMap={buffer:encoded.buffer,ids};const tex=new T.DataTexture(encoded,3,meta.partCount,T.RGBAFormat,T.FloatType);tex.needsUpdate=true;palette.poses.value=tex}else partMap={buffer:b,matrices,views:Array.from({length:meta.partCount},(_,i)=>matrices.subarray(i*16,i*16+16)),ids:new Uint16Array(b,off,meta.partCount)};
+   const groupIds=ids=>{const map=new Map();for(const p of ids){const mesh=partMap.ids[p];let group=map.get(mesh);if(!group)map.set(mesh,group=[]);group.push(p)}return [...map.entries()]};
+   partMap.groups=new Map(nodes.filter(n=>n.parts).map(n=>[n.id,groupIds(n.parts)]));partMap.allGroups=groupIds(meta.opaqueParts);
+  }else requestPack(id)}
   // All geometry views own only their exact decoded arrays. Once requested
   // records are decoded, drop raw pack buffers; HTTP cache handles revisits.
   packs.clear();
   return {wanted,needMap};
  }
+ function matrixBatch(data,cap){const mesh=new T.InstancedMesh(data.geo,data.material,cap);mesh.frustumCulled=false;mesh.castShadow=!staticShadows&&!data.glass;mesh.receiveShadow=!data.glass;return {mesh,capacity:cap,data}}
  function sync(groups){for(const [key,b] of batches)if(!groups.has(key))removeBatch(key);let tris=0,instances=0;
-  for(const [key,record] of groups){let b=batches.get(key);const count=record.transforms.length;
-   if(!b||b.capacity<count||count*4<b.capacity){removeBatch(key);const cap=count<4?count:2**Math.ceil(Math.log2(count)),mesh=new T.InstancedMesh(record.data.geo,record.data.material,cap);mesh.frustumCulled=false;mesh.castShadow=!record.data.glass;mesh.receiveShadow=!record.data.glass;scene.add(mesh);b={mesh,capacity:cap,data:record.data};batches.set(key,b)}
-   b.mesh.count=count;const a=b.mesh.instanceMatrix.array;
-   for(let i=0;i<count;i++){const t=record.transforms[i],m=t[3]??IDENTITY;a.set(m,16*i);a[16*i+12]+=t[0];a[16*i+13]+=t[1];a[16*i+14]+=t[2]}b.mesh.instanceMatrix.needsUpdate=true;tris+=record.data.triangles*count;instances+=count;
-  }
-  return {triangles:tris,batches:groups.size,instances}
+  for(const [key,record] of groups){let b=batches.get(key);const count=record.count;
+   if(!b||b.capacity<count||count*4<b.capacity){removeBatch(key);const cap=count<4?count:2**Math.ceil(Math.log2(count));b=compact?compactBatch(record.data,cap):matrixBatch(record.data,cap);b.mesh.castShadow=!staticShadows&&!record.data.glass;scene.add(b.mesh);batches.set(key,b)}
+   if(compact)setCompactBatch(b,record.spans,count);else{b.mesh.count=count;const a=b.mesh.instanceMatrix.array;let i=0;for(const t of record.spans){if(t.parts){for(const id of t.parts){a.set(partMap.views[id],16*i);a[16*i+12]+=t.x;a[16*i+13]+=t.y;a[16*i+14]+=t.z;i++}}else{a.set(IDENTITY,16*i);a[16*i+12]=t.x;a[16*i+13]=t.y;a[16*i+14]=t.z;i++}}b.mesh.instanceMatrix.needsUpdate=true}
+   tris+=record.data.triangles*count;instances+=count;
+  }return {triangles:tris,batches:groups.size,instances}
  }
- function draw({yaw=.65,pitch=.64,span=100,mode='adaptive',side=9,glassOn=true,shadows=true,tolerance=2.5}={}){
+ function staticShadow(side){
+  if(shadowBatch){scene.remove(shadowBatch.mesh);if(compact)shadowBatch.mesh.geometry.dispose();else shadowBatch.mesh.dispose()}
+  const data=proxy(meta.root),transforms=[];for(let z=0;z<side;z++)for(let x=0;x<side;x++)transforms.push({x:(x-(side-1)/2)*9,y:0,z:(z-(side-1)/2)*10});
+  shadowBatch=compact?compactBatch(data,transforms.length):matrixBatch(data,transforms.length);
+  if(compact)setCompactBatch(shadowBatch,transforms,transforms.length);else{for(let i=0;i<transforms.length;i++)shadowBatch.mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(transforms[i].x,transforms[i].y,transforms[i].z));shadowBatch.mesh.instanceMatrix.needsUpdate=true}
+  shadowBatch.mesh.castShadow=true;shadowBatch.mesh.receiveShadow=false;scene.add(shadowBatch.mesh);shadowBatch.mesh.visible=false;
+  shadowBytes=compact?compactBatchBytes(shadowBatch):shadowBatch.mesh.instanceMatrix.array.byteLength;
+ }
+ function draw({yaw=.65,pitch=.64,span=100,mode='adaptive',side=9,glassOn=true,shadows=true,tolerance=2.5,pixelRatioCap=1.35}={}){
   const start=performance.now();generation++;const w=canvas.clientWidth,h=canvas.clientHeight,aspect=w/Math.max(1,h),vertical=span/Math.min(1,aspect);
+  const ratio=Math.min(devicePixelRatio||1,pixelRatioCap);if(Math.abs(lastRatio-ratio)>1e-5){renderer.setPixelRatio(ratio);lastRatio=ratio}
   if(w!==lastW||h!==lastH){renderer.setSize(w,h,false);lastW=w;lastH=h}camera.top=vertical/2;camera.bottom=-camera.top;camera.left=-camera.top*aspect;camera.right=-camera.left;camera.near=.2;camera.far=600;
   camera.position.set(Math.sin(yaw)*Math.cos(pitch)*180,1.9+Math.sin(pitch)*180,Math.cos(yaw)*Math.cos(pitch)*180);camera.lookAt(0,1.9,0);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(clip);
-  const planes=frustum.planes.map(p=>[p.normal.x,p.normal.y,p.normal.z,p.constant]),px=h/vertical,cut=hierarchyCut(nodes,meta.root,px,{threshold:tolerance,previous:prev});prev=cut.split;
-  const exactClose=px>=160,ideal=mode==='full'||exactClose?fullFrontier:cut.out,{wanted,needMap}=prepare(ideal),actual=residentHierarchyCut(nodes,meta.root,ideal,has);
-  const visible=[],planning=[],groups=new Map(),counts={proxy:0,full:0,culled:0},active=new Set(['p'+meta.root,...meta.glass.map((_,i)=>'g'+i)]);let usedNodes=0;
-  const add=(key,data,x,y,z,m)=>{let b=groups.get(key);if(!b){b={data,transforms:[]};groups.set(key,b)}b.transforms.push([x,y,z,m]);active.add(key)};
-  for(let z=0;z<side;z++)for(let x=0;x<side;x++){const a=(x-(side-1)/2)*9.0,c=(z-(side-1)/2)*10.0;if(!translatedBoundsVisible(root.bounds,a,0,c,planes))continue;visible.push([a,0,c]);const fids=[],gids=[];
-   for(let i=0;i<actual.length;i++){const f=actual[i],n=nodes[f.id];if(!translatedBoundsVisible(n.bounds,a,0,c,planes)){counts.culled++;continue}usedNodes++;fids.push(i);
-    if(f.kind==='proxy'){counts.proxy++;active.add('p'+f.id)}else if(partMap){counts.full++;for(const mesh of n.fineMeshes)active.add('s'+mesh)}
-   }
-   if(glassOn)for(let i=0;i<meta.glass.length;i++)if(translatedBoundsVisible(meta.glass[i].bounds,a,0,c,planes))gids.push(i);
-   planning.push({a,c,fids,gids,index:z*side+x})
+  const planes=frustum.planes.map(p=>[p.normal.x,p.normal.y,p.normal.z,p.constant]),px=h/vertical,owners=[];
+  for(let z=0;z<side;z++)for(let x=0;x<side;x++){const a=(x-(side-1)/2)*9,c=(z-(side-1)/2)*10,cls=translatedBoundsClass(root.bounds,a,0,c,planes);if(cls)owners.push({a,c,index:z*side+x,cls})}
+  const scaleKey=px+'|'+tolerance;
+  if(scaleCache?.key!==scaleKey){const cut=hierarchyCut(nodes,meta.root,px,{threshold:tolerance,previous:prev});prev=cut.split;const fineIds=new Set();let proxyBytes=0;
+   for(const f of cut.out){const n=nodes[f.id];if(f.kind==='proxy')proxyBytes+=n.geometry.vertices*12+n.geometry.indices*(n.geometry.index32?4:2);else for(const m of n.fineMeshes)fineIds.add(m)}
+   const fineBytes=[...fineIds].reduce((s,id)=>{const d=meta.fine[id];return s+d.vertices*9+d.indices*(d.index32?4:2)},0),allFineBytes=meta.fine.reduce((s,d)=>s+(d?d.vertices*9+d.indices*(d.index32?4:2):0),0);
+   scaleCache={key:scaleKey,cut,proxyBytes,fineBytes,allFineBytes};
   }
+  // On small near views, exact reusable meshes may cost less memory than
+  // a mixture of many proxy levels. Only choose exact when the unculled
+  // source triangle budget is conservative; hysteresis prevents bouncing.
+  const mixedBytes=scaleCache.proxyBytes+scaleCache.fineBytes,sourceBudget=owners.length*meta.sourceTriangles;
+  costExact=tolerance<=2.5&&px>=35&&sourceBudget<=(costExact?470000:390000)&&mixedBytes>scaleCache.allFineBytes*(costExact?1.05:1.15);
+  const exactClose=px>=110*tolerance/2.5||costExact,full=mode==='full'||exactClose,targetKey=full?'full':scaleKey;
+  if(targetCache?.key!==targetKey){targetCache={key:targetKey,ideal:full?fullFrontier:scaleCache.cut.out,loaded:-1}}
+  if(targetCache.loaded!==loaded){const {wanted,needMap}=prepare(targetCache.ideal),actual=residentHierarchyCut(nodes,meta.root,targetCache.ideal,has);Object.assign(targetCache,{wanted,needMap,actual,loaded})}
+  const {ideal,wanted,needMap,actual}=targetCache;
+  if(compact&&partMap&&ownersSide!==side){if(palette.owners.value)palette.owners.value.dispose();const offsets=new Float32Array(side*side*4);for(let z=0;z<side;z++)for(let x=0;x<side;x++)offsets.set([(x-(side-1)/2)*9,0,(z-(side-1)/2)*10,0],(z*side+x)*4);const tex=new T.DataTexture(offsets,1,side*side,T.RGBAFormat,T.FloatType);tex.needsUpdate=true;palette.owners.value=tex;ownersSide=side;ownersBytes=offsets.byteLength}
+  const visible=[],planning=[],groups=new Map(),counts={proxy:0,full:0,culled:0},active=new Set(['p'+meta.root,...glassRecords.map((_,i)=>'g'+i)]),seen=new Set();
+  const allFids=actual.map((_,i)=>i),allGids=glassOn?glassRecords.map((_,i)=>i):[],allProxy=actual.filter(f=>f.kind==='proxy').length;let usedNodes=0,rootInside=0,childTests=0;
+  const add=(key,data,x,y,z,parts,owner)=>{let b=groups.get(key);if(!b){b={data,spans:[],count:0};groups.set(key,b)}b.spans.push({x,y,z,parts,owner});b.count+=parts?.length??1;active.add(key)};
+  for(const {a,c,index,cls} of owners){visible.push([a,0,c]);let fids,gids;
+   if(cls===2){rootInside++;fids=allFids;gids=allGids;counts.proxy+=allProxy;counts.full+=actual.length-allProxy;usedNodes+=actual.length;for(const i of fids)seen.add(i)}else{
+    fids=[];gids=[];for(let i=0;i<actual.length;i++){const f=actual[i],n=nodes[f.id];childTests++;if(!translatedBoundsVisible(n.bounds,a,0,c,planes)){counts.culled++;continue}usedNodes++;fids.push(i);seen.add(i);if(f.kind==='proxy')counts.proxy++;else counts.full++}
+    if(glassOn)for(let i=0;i<glassRecords.length;i++)if(translatedBoundsVisible(glassRecords[i].bounds,a,0,c,planes))gids.push(i)
+   }planning.push({a,c,fids,gids,index,contained:cls===2})
+  }
+  for(const i of seen){const f=actual[i],n=nodes[f.id];if(f.kind==='proxy')active.add('p'+f.id);else for(const mesh of n.fineMeshes)active.add('s'+mesh)}
   // Expand source instances and upload only when the visible cluster cut
   // changes. Repeated camera draws with the same cut do not scan 693 parts.
-  const key=side+'|'+actual.map(f=>f.id+f.kind).join(',')+'|'+planning.map(p=>p.index+':'+p.fids.join(',')+'/'+p.gids.join(',')).join(';');
+  const key=side+'|'+actual.map(f=>f.id+f.kind).join(',')+'|'+planning.map(p=>p.index+(p.contained?'*'+Number(glassOn):':'+p.fids.join(',')+'/'+p.gids.join(','))).join(';');
   let result;if(key===lastKey){result={triangles:lastStats.triangles,batches:lastStats.batches,instances:lastStats.instances}}else{
-   for(const {a,c,fids,gids} of planning){
-    for(const i of fids){const f=actual[i],n=nodes[f.id];if(f.kind==='proxy')add('p'+f.id,proxy(f.id),a,0,c);
-     else if(partMap){for(const p of n.parts){const mesh=partMap.ids[p],matrix=partMap.views[p];add('s'+mesh,fine(mesh),a,0,c,matrix)}}
+   for(const {a,c,fids,gids,index} of planning){
+    if(partMap&&fids.length===fullFrontier.length&&actual.length===fullFrontier.length&&actual.every(f=>f.kind==='full')){
+     for(const [mesh,ids] of partMap.allGroups)add('s'+mesh,fine(mesh),a,0,c,ids,index)
+    }else for(const i of fids){const f=actual[i];if(f.kind==='proxy')add('p'+f.id,proxy(f.id),a,0,c);
+     else if(partMap)for(const [mesh,ids] of partMap.groups.get(f.id))add('s'+mesh,fine(mesh),a,0,c,ids,index)
     }
     for(const i of gids)add('g'+i,glass(i),a,0,c)
    }result=sync(groups);lastKey=key;
   }
   const used=performance.now()-start;
   for(const id of active){const p=known.get(id);if(p)p.used=generation}
-  if(partMap&&!needMap)partMap=null;
+  if(needMap&&cacheTimer){clearTimeout(cacheTimer);cacheTimer=0}
+  if(!needMap&&packedCacheBytes&&!cacheTimer){cacheTimer=setTimeout(()=>{cacheTimer=0;const freed=packedCacheBytes;packedCache.clear();packedCacheBytes=0;if(lastStats.residentBytes!==undefined){lastStats={...lastStats,residentBytes:lastStats.residentBytes-freed,packedCacheBytes:0};onStats(lastStats)}},1500)}
+  if(partMap&&!needMap){partMap=null;if(palette.poses.value){palette.poses.value.dispose();palette.poses.value=null;if(palette.owners.value)palette.owners.value.dispose();palette.owners.value=null;ownersSide=0;ownersBytes=0}}
   // The active cut plus root fallback is protected. Drop all fine meshes when
   // no detailed leaf needs them, and bound unneeded cached geometry.
   for(const [key] of known)if((key.startsWith('s')&&!needMap||key.startsWith('p')&&(mode==='full'||exactClose||actual.length===1&&actual[0].id===meta.root))&&!active.has(key)&&!wanted.has(key))dropGeometry(key);
   let retained=[...known.values()].reduce((s,d)=>s+bytes(d.geo),0);
   for(const [key,d] of [...known.entries()].sort((a,b)=>(a[1].used??0)-(b[1].used??0))){if(retained<=320000)break;if(!active.has(key)&&!wanted.has(key)){retained-=bytes(d.geo);dropGeometry(key)}}
-  renderer.shadowMap.enabled=shadows;light.castShadow=shadows;
-  const shadowSpan=2**Math.ceil(Math.log2(Math.max(10,Math.min(span*.9,side*10)))),sk=key+'|'+shadowSpan+'|'+shadows;
-  if(sk!==lastShadowKey){Object.assign(light.shadow.camera,{left:-shadowSpan,right:shadowSpan,top:shadowSpan,bottom:-shadowSpan,near:.1,far:170});light.shadow.camera.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;lastShadowKey=sk}
+  renderer.shadowMap.enabled=shadows;light.castShadow=shadows;shadowMs=0;
+  const shadowSpan=staticShadows?Math.max(12,side*8):2**Math.ceil(Math.log2(Math.max(10,Math.min(span*.9,side*10)))),sk=staticShadows?side+'|'+shadows:key+'|'+shadowSpan+'|'+shadows;
+  if(sk!==lastShadowKey){Object.assign(light.shadow.camera,{left:-shadowSpan,right:shadowSpan,top:shadowSpan,bottom:-shadowSpan,near:.1,far:170});light.shadow.camera.updateProjectionMatrix();lastShadowKey=sk;
+   if(staticShadows&&shadows){const st=performance.now();staticShadow(side);for(const b of batches.values())b.mesh.visible=false;shadowBatch.mesh.visible=true;renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);shadowBatch.mesh.visible=false;for(const b of batches.values())b.mesh.visible=true;shadowRefreshes++;shadowMs=performance.now()-st}
+   else if(!staticShadows&&shadows){renderer.shadowMap.needsUpdate=true;shadowRefreshes++}
+  }
   const submit=performance.now();renderer.render(scene,camera);const end=performance.now();
-  const decoded=[...known.values()].reduce((s,g)=>s+bytes(g.geo),0),raw=[...packs.values()].reduce((s,p)=>s+p.buffer.byteLength,0)+(partMap?.buffer.byteLength??0),fineLoaded=[...known.keys()].filter(k=>k.startsWith('s')).length;
-  const instanceBytes=[...batches.values()].reduce((s,b)=>s+b.mesh.instanceMatrix.array.byteLength,0);
-  lastStats={...result,mode,span,pixelsPerUnit:px,visible:visible.length,objects:side*side,rootTests:side*side,frontier:actual.map(f=>({id:f.id,kind:f.kind,depth:nodes[f.id].geometry.pack})),usedNodes,...counts,sourceTriangles:meta.sourceTriangles,fullEquivalent:visible.length*meta.sourceTriangles,rawBytes:raw,decodedBytes:decoded,residentBytes:raw+decoded+instanceBytes,activeGeometryBytes:[...active].reduce((s,id)=>s+(known.has(id)?bytes(known.get(id).geo):0),0)+(partMap?.buffer.byteLength??0),instanceBytes,fineLoaded,fineTotal:meta.fine.filter(Boolean).length,masterLoaded:fineLoaded>0,packLevels:[...new Set([...known.values()].map(g=>g.pack))].sort(),pending:promises.size,loaded,streamedBytes,loadError,selectionMs:used,submitMs:end-submit,cpuMs:end-start,calls:renderer.info.render.calls,submittedTriangles:renderer.info.render.triangles,settled:ideal.length===actual.length&&ideal.every((f,i)=>f.id===actual[i].id&&f.kind===actual[i].kind)};
+  const decoded=[...known.values()].reduce((s,g)=>s+bytes(g.geo),0),raw=[...packs.values()].reduce((s,p)=>s+p.buffer.byteLength,0)+(partMap?.buffer.byteLength??0)+(compact?(partMap?.ids.byteLength??0)+ownersBytes:0),fineLoaded=[...known.keys()].filter(k=>k.startsWith('s')).length;
+  const instanceBytes=[...batches.values()].reduce((s,b)=>s+(compact?compactBatchBytes(b):b.mesh.instanceMatrix.array.byteLength),0)+shadowBytes;
+  lastStats={...result,mode,span,pixelsPerUnit:px,tolerance,pixelRatio:ratio,visible:visible.length,objects:side*side,rootTests:side*side,rootInside,childTests,frontier:actual.map(f=>({id:f.id,kind:f.kind,depth:nodes[f.id].geometry.pack})),usedNodes,...counts,sourceTriangles:meta.sourceTriangles,fullEquivalent:visible.length*meta.sourceTriangles,rawBytes:raw,decodedBytes:decoded,residentBytes:raw+decoded+instanceBytes+packedCacheBytes,packedCacheBytes,cacheHits,compact,staticShadows,costExact,shadowRefreshes,shadowMs,activeGeometryBytes:[...active].reduce((s,id)=>s+(known.has(id)?bytes(known.get(id).geo):0),0)+(partMap?.buffer.byteLength??0)+(compact?(partMap?.ids.byteLength??0)+ownersBytes:0),instanceBytes,fineLoaded,fineTotal:meta.fine.filter(Boolean).length,masterLoaded:fineLoaded>0,packLevels:[...new Set([...known.values()].map(g=>g.pack))].sort(),pending:promises.size,loaded,streamedBytes,loadError,selectionMs:used,submitMs:end-submit,cpuMs:end-start,calls:renderer.info.render.calls,submittedTriangles:renderer.info.render.triangles,settled:ideal.length===actual.length&&ideal.every((f,i)=>f.id===actual[i].id&&f.kind===actual[i].kind)};
   return lastStats;
  }
  return {draw,stats:()=>lastStats};
