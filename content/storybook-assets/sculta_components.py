@@ -198,3 +198,16 @@ def round_annulus(s,cat,p,outer,inner,h,tag='annulus',segments=24):
  r=outer-inner
  pts=[(inner,0),(outer-r*.26,0),(outer,h*.27),(outer,h*.73),(outer-r*.26,h),(inner,h),(inner,0)]
  return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in pts)+f'],segs={segments})',p,tag)
+
+def ceramic_profile(s,cat,profile,p=(0,0,0),segments=40,tag='ceramic_profile'):
+ """Named lathed ceramic used by actual hollow cups, bowls and plates.
+ Profile starts and ends on axis for a solid concave vessel."""
+ return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in profile)+f'],segs={segments})',p,tag)
+
+def curved_label(s,cat,inner,outer,height,z,angle=48,tag='curved_label'):
+ """Raised label sector hugging a cylindrical surface. No flat floating
+ decal or coincident outer face."""
+ start=-math.pi/2-math.radians(angle);end=-math.pi/2+math.radians(angle)
+ a=[start+(end-start)*i/16 for i in range(17)]
+ pts=[(outer*math.cos(t),outer*math.sin(t)) for t in a]+[(inner*math.cos(t),inner*math.sin(t)) for t in reversed(a)]
+ return stock_instance(s,cat,'extrude2d(['+','.join(fmt(q) for q in pts)+'],0,'+f'{height:.6f}'+')',(0,0,z),tag)

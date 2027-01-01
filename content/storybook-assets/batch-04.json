@@ -1,0 +1,16 @@
+{
+ "version":1,
+ "batch":"tea-party",
+ "status":"review",
+ "units":"meters",
+ "up":"Y",
+ "front":"+Z",
+ "assets":{
+  "cup":{"master":"masters/cup.glb","spots":{}},
+  "bowl":{"master":"masters/bowl.glb","spots":{}},
+  "dish":{"master":"masters/dish.glb","spots":{}},
+  "serving-plate":{"master":"masters/serving-plate.glb","spots":{"top":{"position":[0,0.125,0],"size":[0.28,0.27],"allows":["fruit"]}}},
+  "fruit":{"master":"masters/fruit.glb","spots":{}},
+  "preserve-jar":{"master":"masters/preserve-jar.glb","spots":{}}
+ }
+}
