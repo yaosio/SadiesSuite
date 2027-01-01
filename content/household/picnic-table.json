@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "id": "picnic-table",
+  "foot": [
+    1.48,
+    1.44
+  ],
+  "height": 0.765,
+  "parts": [
+    {
+      "name": "table-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.64,
+        0.24
+      ],
+      "position": [
+        -0.52,
+        0.32,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "table-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.64,
+        0.24
+      ],
+      "position": [
+        0.52,
+        0.32,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "table-top",
+      "shape": "slab",
+      "size": [
+        1.48,
+        0.125,
+        0.75
+      ],
+      "position": [
+        0,
+        0.7025,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.34,
+        0.19
+      ],
+      "position": [
+        -0.52,
+        0.17,
+        -0.57
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.34,
+        0.19
+      ],
+      "position": [
+        0.52,
+        0.17,
+        -0.57
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat",
+      "shape": "slab",
+      "size": [
+        1.48,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.4025,
+        -0.57
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "seat-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.34,
+        0.19
+      ],
+      "position": [
+        -0.52,
+        0.17,
+        0.57
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat-leg",
+      "shape": "block",
+      "size": [
+        0.15,
+        0.34,
+        0.19
+      ],
+      "position": [
+        0.52,
+        0.17,
+        0.57
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "seat",
+      "shape": "slab",
+      "size": [
+        1.48,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.4025,
+        0.57
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [],
+  "spots": {
+    "table": {
+      "part": 2,
+      "allows": [
+        "cup",
+        "bowl",
+        "serving-plate",
+        "fruit",
+        "preserve-jar"
+      ]
+    }
+  }
+}

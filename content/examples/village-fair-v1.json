@@ -1,0 +1,554 @@
+{
+  "type": "direct-town",
+  "version": 3,
+  "seed": 975,
+  "nextRoad": 24,
+  "nextPlace": 23,
+  "roads": [
+    {
+      "id": "r0",
+      "a": [
+        -7,
+        -4
+      ],
+      "b": [
+        -4,
+        -4
+      ]
+    },
+    {
+      "id": "r1",
+      "a": [
+        -4,
+        -4
+      ],
+      "b": [
+        -1,
+        -4
+      ]
+    },
+    {
+      "id": "r2",
+      "a": [
+        -1,
+        -4
+      ],
+      "b": [
+        2,
+        -4
+      ]
+    },
+    {
+      "id": "r3",
+      "a": [
+        2,
+        -4
+      ],
+      "b": [
+        5,
+        -4
+      ]
+    },
+    {
+      "id": "r4",
+      "a": [
+        5,
+        -4
+      ],
+      "b": [
+        7,
+        -2
+      ]
+    },
+    {
+      "id": "r5",
+      "a": [
+        7,
+        -2
+      ],
+      "b": [
+        7,
+        1
+      ]
+    },
+    {
+      "id": "r6",
+      "a": [
+        7,
+        1
+      ],
+      "b": [
+        7,
+        4
+      ]
+    },
+    {
+      "id": "r7",
+      "a": [
+        7,
+        4
+      ],
+      "b": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "r8",
+      "a": [
+        4,
+        4
+      ],
+      "b": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "r9",
+      "a": [
+        1,
+        4
+      ],
+      "b": [
+        -2,
+        4
+      ]
+    },
+    {
+      "id": "r10",
+      "a": [
+        -2,
+        4
+      ],
+      "b": [
+        -5,
+        4
+      ]
+    },
+    {
+      "id": "r11",
+      "a": [
+        -5,
+        4
+      ],
+      "b": [
+        -7,
+        2
+      ]
+    },
+    {
+      "id": "r12",
+      "a": [
+        -7,
+        2
+      ],
+      "b": [
+        -7,
+        -1
+      ]
+    },
+    {
+      "id": "r13",
+      "a": [
+        -7,
+        -1
+      ],
+      "b": [
+        -7,
+        -4
+      ]
+    },
+    {
+      "id": "r14",
+      "a": [
+        -8,
+        7
+      ],
+      "b": [
+        -6,
+        7
+      ]
+    },
+    {
+      "id": "r15",
+      "a": [
+        -6,
+        7
+      ],
+      "b": [
+        -4,
+        7
+      ]
+    },
+    {
+      "id": "r16",
+      "a": [
+        -4,
+        7
+      ],
+      "b": [
+        -2,
+        7
+      ]
+    },
+    {
+      "id": "r17",
+      "a": [
+        -2,
+        7
+      ],
+      "b": [
+        0,
+        7
+      ]
+    },
+    {
+      "id": "r18",
+      "a": [
+        0,
+        7
+      ],
+      "b": [
+        2,
+        7
+      ]
+    },
+    {
+      "id": "r19",
+      "a": [
+        2,
+        7
+      ],
+      "b": [
+        4,
+        7
+      ]
+    },
+    {
+      "id": "r20",
+      "a": [
+        4,
+        7
+      ],
+      "b": [
+        6,
+        7
+      ]
+    },
+    {
+      "id": "r21",
+      "a": [
+        6,
+        7
+      ],
+      "b": [
+        8,
+        7
+      ]
+    },
+    {
+      "id": "r22",
+      "a": [
+        -7,
+        4
+      ],
+      "b": [
+        -7,
+        7
+      ]
+    },
+    {
+      "id": "r23",
+      "a": [
+        7,
+        4
+      ],
+      "b": [
+        7,
+        7
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "p0",
+      "kind": "garden",
+      "anchor": [
+        -3,
+        -5.1
+      ],
+      "yaw": 0,
+      "asset": "race-barrier",
+      "scale": 1
+    },
+    {
+      "id": "p1",
+      "kind": "garden",
+      "anchor": [
+        0,
+        -5.1
+      ],
+      "yaw": 0,
+      "asset": "race-barrier",
+      "scale": 1
+    },
+    {
+      "id": "p2",
+      "kind": "garden",
+      "anchor": [
+        3,
+        -5.1
+      ],
+      "yaw": 0,
+      "asset": "race-barrier",
+      "scale": 1
+    },
+    {
+      "id": "p3",
+      "kind": "garden",
+      "anchor": [
+        5,
+        -5.3
+      ],
+      "yaw": 0,
+      "asset": "race-start-totem",
+      "scale": 1
+    },
+    {
+      "id": "p4",
+      "kind": "garden",
+      "anchor": [
+        0,
+        2.5
+      ],
+      "yaw": 0,
+      "asset": "spectator-stand",
+      "scale": 1
+    },
+    {
+      "id": "p5",
+      "kind": "garden",
+      "anchor": [
+        2,
+        2.5
+      ],
+      "yaw": 0,
+      "asset": "spectator-stand",
+      "scale": 1
+    },
+    {
+      "id": "p6",
+      "kind": "garden",
+      "anchor": [
+        -4,
+        1.8
+      ],
+      "yaw": 0,
+      "asset": "ticket-kiosk",
+      "scale": 1
+    },
+    {
+      "id": "p7",
+      "kind": "garden",
+      "anchor": [
+        -4,
+        -2.7
+      ],
+      "yaw": 1.570796,
+      "asset": "storybook-racer",
+      "scale": 1
+    },
+    {
+      "id": "p8",
+      "kind": "garden",
+      "anchor": [
+        -2.6,
+        -2.65
+      ],
+      "yaw": 0,
+      "asset": "parcel-crate",
+      "scale": 1
+    },
+    {
+      "id": "p9",
+      "kind": "garden",
+      "anchor": [
+        -3,
+        5.5
+      ],
+      "yaw": 0,
+      "asset": "market-stall",
+      "scale": 1
+    },
+    {
+      "id": "p10",
+      "kind": "garden",
+      "anchor": [
+        1,
+        5.5
+      ],
+      "yaw": 0,
+      "asset": "market-stall",
+      "scale": 1
+    },
+    {
+      "id": "p11",
+      "kind": "garden",
+      "anchor": [
+        4.4,
+        5.5
+      ],
+      "yaw": 0,
+      "asset": "picnic-table",
+      "scale": 1
+    },
+    {
+      "id": "p12",
+      "kind": "garden",
+      "anchor": [
+        -1,
+        5.5
+      ],
+      "yaw": 0,
+      "asset": "planter-trough",
+      "scale": 1
+    },
+    {
+      "id": "p13",
+      "kind": "garden",
+      "anchor": [
+        -6,
+        8.3
+      ],
+      "yaw": 0,
+      "asset": "town-postbox",
+      "scale": 1
+    },
+    {
+      "id": "p14",
+      "kind": "garden",
+      "anchor": [
+        0,
+        8.4
+      ],
+      "yaw": 0,
+      "asset": "street-clock",
+      "scale": 1
+    },
+    {
+      "id": "p15",
+      "kind": "garden",
+      "anchor": [
+        3.4,
+        8.6
+      ],
+      "yaw": 0,
+      "asset": "apartment-mailboxes",
+      "scale": 1
+    },
+    {
+      "id": "p16",
+      "kind": "garden",
+      "anchor": [
+        6,
+        8.5
+      ],
+      "yaw": 0,
+      "asset": "flower-barrel",
+      "scale": 1
+    },
+    {
+      "id": "p17",
+      "kind": "garden",
+      "anchor": [
+        -9,
+        -3
+      ],
+      "yaw": 0,
+      "asset": "blossom-tree",
+      "scale": 1
+    },
+    {
+      "id": "p18",
+      "kind": "garden",
+      "anchor": [
+        9,
+        2
+      ],
+      "yaw": 0,
+      "asset": "oak-tree",
+      "scale": 1
+    },
+    {
+      "id": "p19",
+      "kind": "garden",
+      "anchor": [
+        -1.5,
+        -0.75
+      ],
+      "yaw": 0,
+      "asset": "birdbath",
+      "scale": 1
+    },
+    {
+      "id": "p20",
+      "kind": "garden",
+      "anchor": [
+        1.2,
+        -0.8
+      ],
+      "yaw": 0,
+      "asset": "blossom-tree",
+      "scale": 1
+    },
+    {
+      "id": "p21",
+      "kind": "house",
+      "style": "cottage",
+      "color": "sage",
+      "variant": 1,
+      "anchor": [
+        -4,
+        12
+      ],
+      "yaw": 3.141592,
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "p22",
+      "kind": "house",
+      "style": "villa",
+      "color": "coral",
+      "variant": 1,
+      "anchor": [
+        4,
+        12
+      ],
+      "yaw": 3.141592,
+      "cells": [
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ]
+    }
+  ]
+}

@@ -1,11 +1,11 @@
 // Continuous storybook growth plan. The index is only a broad-phase lookup;
 // object placement, frontage, and street geometry use real coordinates.
 import {EPS,clamp,add,sub,mul,dot,cross,norm,dist,unit,near,round,q,freezePoint,closest,segmentDistance,roadBox,pad,spatial,rectOverlap,roadRectDistance} from "./continuous-space.js?v=0.12.0";
-import {householdSpecs} from './household-objects.js?v=0.17.4';
+import {householdSpecs} from './household-objects.js?v=0.17.5';
 const BOUND=58,STEP=3.6,ROAD_HALF=.58,HOUSE_HALF=[1.50,1.72],CLEAR=.09;
 export const GROWTH_STYLES=Object.freeze(['cottage','townhouse','villa']);
 export const GROWTH_COLORS=Object.freeze(['cream','sage','coral','azure','plum','ochre']);
-const newGardenAssets=['garden-lantern','birdbath','blossom-tree','flower-barrel','mushroom-patch','wishing-well'];
+const newGardenAssets=['garden-lantern','birdbath','blossom-tree','flower-barrel','mushroom-patch','wishing-well','town-postbox','picnic-table','planter-trough','street-clock','market-stall','ticket-kiosk','spectator-stand','race-barrier','race-start-totem','storybook-racer','apartment-mailboxes','parcel-crate'];
 export const GROWTH_ASSETS=Object.freeze(['oak-tree','pine-tree','garden-bench','garden-fountain','flower-pot',...newGardenAssets]);
 export const GROWTH_GARDEN_HALF=Object.freeze(Object.fromEntries(Object.entries({'oak-tree':[.56,.56],'pine-tree':[.37,.37],'garden-bench':[.59,.28],'garden-fountain':[.57,.57],'flower-pot':[.18,.18],...Object.fromEntries(newGardenAssets.map(id=>[id,householdSpecs[id].foot.map(n=>n/2+.01)]))}).map(([k,v])=>[k,Object.freeze(v)])));
 export const GROWTH_SITE_ASSETS=Object.freeze(['village-square','pocket-park','orchard']);

@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "id": "race-barrier",
+  "foot": [
+    1.24,
+    0.34
+  ],
+  "height": 0.425,
+  "parts": [
+    {
+      "name": "base",
+      "shape": "slab",
+      "size": [
+        1.24,
+        0.125,
+        0.34
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rail",
+      "shape": "block",
+      "size": [
+        1.16,
+        0.3,
+        0.2
+      ],
+      "position": [
+        0,
+        0.275,
+        0
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          110,
+          180
+        ],
+        [
+          110,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          430,
+          180
+        ],
+        [
+          430,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "points": [
+        [
+          750,
+          180
+        ],
+        [
+          750,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          110,
+          180
+        ],
+        [
+          110,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          430,
+          180
+        ],
+        [
+          430,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          750,
+          180
+        ],
+        [
+          750,
+          844
+        ]
+      ],
+      "color": "#fff5de",
+      "width": 125
+    }
+  ],
+  "spots": {}
+}

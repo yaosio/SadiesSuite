@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "id": "town-postbox",
+  "foot": [
+    0.7,
+    0.48
+  ],
+  "height": 1.31,
+  "parts": [
+    {
+      "name": "stone-plinth",
+      "shape": "cylinder",
+      "size": [
+        0.48,
+        0.14,
+        0.48
+      ],
+      "position": [
+        0,
+        0.07,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "post",
+      "shape": "cylinder",
+      "size": [
+        0.16,
+        0.48,
+        0.16
+      ],
+      "position": [
+        0,
+        0.38,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "mail-box",
+      "shape": "block",
+      "size": [
+        0.66,
+        0.48,
+        0.41
+      ],
+      "position": [
+        0,
+        0.86,
+        0
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "curved-roof",
+      "shape": "dome",
+      "size": [
+        0.7,
+        0.21,
+        0.43
+      ],
+      "position": [
+        0,
+        1.205,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          150,
+          250
+        ],
+        [
+          874,
+          250
+        ],
+        [
+          874,
+          774
+        ],
+        [
+          150,
+          774
+        ],
+        [
+          150,
+          250
+        ]
+      ],
+      "color": "#f5e9cf",
+      "width": 55
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          150,
+          774
+        ],
+        [
+          512,
+          455
+        ],
+        [
+          874,
+          774
+        ]
+      ],
+      "color": "#f5e9cf",
+      "width": 55
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          150,
+          250
+        ],
+        [
+          368,
+          477
+        ]
+      ],
+      "color": "#f5e9cf",
+      "width": 45
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          874,
+          250
+        ],
+        [
+          656,
+          477
+        ]
+      ],
+      "color": "#f5e9cf",
+      "width": 45
+    },
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          330,
+          830
+        ],
+        [
+          694,
+          830
+        ]
+      ],
+      "color": "#405c67",
+      "width": 62
+    }
+  ],
+  "spots": {}
+}

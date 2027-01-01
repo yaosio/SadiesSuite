@@ -70,3 +70,19 @@ test('GPU-only sources share immutable authored buffers until their first CPU pi
  assert.ok(updateBentGeometry(g,g0,m,0,visual,true));assert.notEqual(g.attributes.position.array,basis.position);assert.notEqual(g.attributes.normal.array,basis.normal);assert.deepEqual(basis.position,before);assert.deepEqual(g.attributes.position.array,before);
  g.dispose();g0.dispose()
 });
+
+test('GPU-only translated cage sources retain one normalized array and copy exact authored vertices',async()=>{
+ const {copyFlatWarpAttribute,warpBasisArrays}=await import('../packages/view3d/direct-warp.js');
+ const p=cageRecord(house(Array.from({length:10},(_,i)=>[i,0]))),visual={cage:cageField(p)},src=new THREE.BoxGeometry(.9,.4,.2);
+ const matrices=[0,2.5,5,7.5].map(x=>new THREE.Matrix4().makeTranslation(x,2,0));
+ const gpu=matrices.map(m=>bendGeometry(src,m,0,visual,true));
+ const bases=gpu.map(g=>flatWarpSection(g));assert.equal(new Set(bases.map(s=>s.position.buffer)).size,1,'normalized source allocation shared');
+ for(let i=0;i<gpu.length;i++){
+  const s=bases[i],flat=new Float32Array(s.position.length);assert.ok(copyFlatWarpAttribute(gpu[i],'position',flat));
+  const ref=bendGeometry(src,matrices[i],0,visual,false);assert.ok(updateBentGeometry(gpu[i],src,matrices[i],0,visual,true));assert.deepEqual(gpu[i].attributes.position.array,ref.attributes.position.array);assert.deepEqual(gpu[i].attributes.normal.array,ref.attributes.normal.array);
+  // The shared display basis never receives the actual CPU pose.
+  assert.equal(flatWarpSection(gpu[i]).position.buffer,bases[0].position.buffer);
+  assert.ok(warpBasisArrays(gpu[i]).includes(s.position));assert.ok(flat.every(Number.isFinite));ref.dispose();gpu[i].dispose()
+ }
+ src.dispose();
+});

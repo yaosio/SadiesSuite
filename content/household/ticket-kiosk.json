@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "id": "ticket-kiosk",
+  "foot": [
+    1.05,
+    1.09
+  ],
+  "height": 1.705,
+  "parts": [
+    {
+      "name": "foot",
+      "shape": "slab",
+      "size": [
+        0.98,
+        0.125,
+        0.82
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "ticket-room",
+      "shape": "block",
+      "size": [
+        0.87,
+        1.18,
+        0.71
+      ],
+      "position": [
+        0,
+        0.715,
+        0
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "counter",
+      "shape": "slab",
+      "size": [
+        0.66,
+        0.125,
+        0.19
+      ],
+      "position": [
+        0,
+        0.66,
+        0.45
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "awning",
+      "shape": "slab",
+      "size": [
+        1.05,
+        0.16,
+        0.9
+      ],
+      "position": [
+        0,
+        1.385,
+        0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "roof",
+      "shape": "pyramid",
+      "size": [
+        0.92,
+        0.24,
+        0.76
+      ],
+      "position": [
+        0,
+        1.585,
+        0
+      ],
+      "finish": "light"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          130,
+          420
+        ],
+        [
+          894,
+          420
+        ],
+        [
+          894,
+          850
+        ],
+        [
+          130,
+          850
+        ],
+        [
+          130,
+          420
+        ]
+      ],
+      "color": "#f7edd7",
+      "width": 75
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          512,
+          430
+        ],
+        [
+          512,
+          840
+        ]
+      ],
+      "color": "#f7edd7",
+      "width": 45
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "points": [
+        [
+          160,
+          885
+        ],
+        [
+          864,
+          885
+        ]
+      ],
+      "color": "#e8bc8f",
+      "width": 65
+    }
+  ],
+  "spots": {}
+}

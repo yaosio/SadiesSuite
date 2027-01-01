@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "id": "storybook-racer",
+  "foot": [
+    1.05,
+    0.98
+  ],
+  "height": 0.61,
+  "parts": [
+    {
+      "name": "chassis",
+      "shape": "block",
+      "size": [
+        0.55,
+        0.2,
+        0.98
+      ],
+      "position": [
+        0,
+        0.27,
+        0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "driver-canopy",
+      "shape": "dome",
+      "size": [
+        0.37,
+        0.24,
+        0.42
+      ],
+      "position": [
+        0,
+        0.49,
+        -0.045
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "nose",
+      "shape": "slab",
+      "size": [
+        0.48,
+        0.125,
+        0.3
+      ],
+      "position": [
+        0,
+        0.4325,
+        0.32
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "tyre",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "position": [
+        -0.4,
+        0.125,
+        -0.31
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "tyre",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "position": [
+        -0.4,
+        0.125,
+        0.31
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "tyre",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "position": [
+        0.4,
+        0.125,
+        -0.31
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "tyre",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.25,
+        0.25
+      ],
+      "position": [
+        0.4,
+        0.125,
+        0.31
+      ],
+      "finish": "metal"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 3,
+      "points": [
+        [
+          510,
+          40
+        ],
+        [
+          510,
+          984
+        ]
+      ],
+      "color": "#fff2d0",
+      "width": 120
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          697,
+          500
+        ],
+        [
+          672,
+          592
+        ],
+        [
+          604,
+          660
+        ],
+        [
+          512,
+          685
+        ],
+        [
+          420,
+          660
+        ],
+        [
+          352,
+          592
+        ],
+        [
+          327,
+          500
+        ],
+        [
+          352,
+          408
+        ],
+        [
+          419,
+          340
+        ],
+        [
+          512,
+          315
+        ],
+        [
+          604,
+          340
+        ],
+        [
+          672,
+          407
+        ],
+        [
+          697,
+          500
+        ]
+      ],
+      "color": "#fff4d7",
+      "width": 78
+    },
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          470,
+          630
+        ],
+        [
+          545,
+          630
+        ],
+        [
+          485,
+          350
+        ]
+      ],
+      "color": "#425b65",
+      "width": 55
+    }
+  ],
+  "spots": {}
+}
