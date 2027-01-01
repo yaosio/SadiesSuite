@@ -1,8 +1,14 @@
 // First rule in an incremental recipe system. Spatial facts are shared;
 // edited columns invalidate their old and new neighborhoods, not the town.
+import {compileRecipes} from './recipe-matcher.js?v=1';
 import {spatial} from './continuous-space.js?v=0.17.5';
-import {directWorld,directTop} from './direct-plan.js?v=0.17.5';
+import {directWorld,directTop} from './direct-plan.js?v=0.18-nature1';
 const RADIUS=8.5,CELL=2.5;
+export const TOWER_RECIPES=Object.freeze([
+ {id:'tower-original',subject:'tower',slot:'appearance',base:.20,gate:{fact:'type',op:'eq',value:'tower'},output:'original'},
+ {id:'tower-apartment',subject:'tower',slot:'appearance',base:0,gate:{fact:'confidence',op:'gte',value:0},terms:[{fact:'confidence',from:0,to:1,weight:1}],output:'apartment'}
+]);
+const matcher=compileRecipes(TOWER_RECIPES,{margin:.04}),initialMatch=matcher.choose('tower',{type:'tower',confidence:0});
 const box=([x,z],r=0)=>[x-r,x+r,z-r,z+r];
 export const towerKey=(place,cell)=>place+':'+cell[0]+','+cell[1];
 export function towerFacts(place){
@@ -22,7 +28,7 @@ export function apartmentConfidence(tower,neighbors){
  return Math.min(1,support*Math.min(1.2,(tower.floors-2)/2));
 }
 export function createApartmentRecognizer(){
- const index=spatial(RADIUS),facts=new Map(),places=new Map(),states=new Map();
+ const index=spatial(RADIUS),facts=new Map(),places=new Map(),states=new Map(),matches=new Map();
  let checked=0;
  const nearby=t=>index.query(box(t.center,RADIUS));
  function update(placeId,place=null){
@@ -35,10 +41,10 @@ export function createApartmentRecognizer(){
   const changes=[];checked=0;
   for(const key of dirty){
    const t=facts.get(key)?.fact,prev=states.get(key)?.apartment??false;
-   if(!t){if(states.has(key))changes.push({key,apartment:false,removed:true});states.delete(key);continue}
+   if(!t){if(states.has(key))changes.push({key,apartment:false,removed:true});states.delete(key);matches.delete(key);continue}
    const neighbors=nearby(t);checked++;const confidence=apartmentConfidence(t,neighbors);
    // Separate enter/leave thresholds keep tiny edits from causing flicker.
-   const apartment=confidence>=(prev ? .16 : .24);const state={...t,apartment,confidence};states.set(key,state);
+   const match=matcher.choose('tower',{type:'tower',confidence},matches.get(key)??initialMatch);matches.set(key,match);const apartment=match.winners.get('appearance')?.output==='apartment';const state={...t,apartment,confidence};states.set(key,state);
    if(apartment!==prev)changes.push(state);
   }
   return changes

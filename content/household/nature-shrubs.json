@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "nature-shrubs",
+  "foot": [
+    1.04,
+    0.84
+  ],
+  "height": 0.55,
+  "parts": [
+    {
+      "name": "shrub",
+      "shape": "dome",
+      "size": [
+        0.48,
+        0.55,
+        0.47
+      ],
+      "position": [
+        -0.26,
+        0.275,
+        -0.12
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "shrub",
+      "shape": "dome",
+      "size": [
+        0.45,
+        0.4,
+        0.43
+      ],
+      "position": [
+        0.25,
+        0.2,
+        0.1
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

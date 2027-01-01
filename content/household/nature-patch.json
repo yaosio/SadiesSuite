@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "nature-patch",
+  "foot": [
+    1.24,
+    1.24
+  ],
+  "height": 0.21,
+  "parts": [
+    {
+      "name": "grass",
+      "shape": "dome",
+      "size": [
+        0.45,
+        0.21,
+        0.36
+      ],
+      "position": [
+        -0.18,
+        0.105,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.24,
+        0.15,
+        0.25
+      ],
+      "position": [
+        0.22,
+        0.075,
+        0.11
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

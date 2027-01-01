@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#c4d6b3">
+ <title>Little Town · Nature &amp; Paths</title><link rel="stylesheet" href="./growth.css?v=0.17.5">
+</head>
+<body>
+ <main aria-label="Sadie's Little Town">
+  <canvas id="town" aria-label="Drag to grow a little town"></canvas>
+  <canvas id="town-atlas" aria-hidden="true" hidden></canvas>
+  <header id="town-controls" aria-label="Town controls">
+   <div class="brand"><span aria-hidden="true" class="cat">🐱</span><span><b>Nature &amp; Paths</b><small id="app-version">v0.17.5</small></span></div>
+   <nav><button id="undo" title="Undo your last swipe" aria-label="Undo" disabled>↶</button><button id="turn" title="Turn the view" aria-label="Turn view">↻</button><button id="home" title="Fit town" aria-label="Fit town">⌂</button><button id="fullscreen" title="Fullscreen" aria-label="Fullscreen" hidden>⛶</button><button id="new-town" title="Start a new little town" aria-label="New town">＋</button></nav>
+  </header>
+  <header id="inside-controls" aria-label="House controls" hidden>
+   <div class="brand"><span class="cat" aria-hidden="true">🏠</span><span><b id="inside-title">Look inside</b><small id="inside-rooms"></small></span></div>
+   <nav><button id="inside-turn" aria-label="Turn house" title="Turn house">↻</button><button id="inside-back" aria-label="Back to town" title="Back to town">↩</button></nav>
+  </header>
+  <button id="door-grab" type="button" aria-label="Door attachment" hidden></button>
+  <div id="atlas-tag" hidden>Town map · pale outlines are unlinked</div>
+  <div id="welcome"><b>Let's grow a little town!</b><span>Drag your finger across the grass.</span></div>
+  <div id="brushes" role="group" aria-label="Creative brushes" hidden>
+   <button data-brush="building" aria-label="Building brush" aria-pressed="true"><span aria-hidden="true">🏠</span><small>Build</small></button>
+   <button data-brush="path" aria-label="Path brush" aria-pressed="false"><span aria-hidden="true">🛤️</span><small>Path</small></button>
+   <button data-brush="garden" aria-label="Nature brush" aria-pressed="false"><span aria-hidden="true">🌳</span><small>Nature</small></button>
+   <button data-brush="shape" aria-label="Sculpt brush" aria-pressed="false"><span aria-hidden="true">✋</span><small>Sculpt</small></button>
+   <button data-brush="erase" aria-label="Erase brush" aria-pressed="false"><span aria-hidden="true">🧽</span><small>Erase</small></button>
+  </div>
+
+  <button id="town-files-menu" type="button" aria-expanded="false" aria-controls="town-files" hidden>📁 Town files</button>
+  <div id="town-files" role="group" aria-label="Town files" hidden>
+   <button id="town-save" type="button">Save town</button>
+   <button id="town-open" type="button">Open town</button>
+   <input id="town-open-file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <button id="roof-view" type="button" aria-pressed="false" aria-label="Toggle interior cutaway" title="Toggle interior cutaway">👁 See inside</button>
+  <div id="direct-floors" aria-label="Choose floor" hidden><button id="direct-floor-down" aria-label="Lower floor">↓</button><small id="direct-floor-label">Floor 1</small><button id="direct-floor-up" aria-label="Higher floor">↑</button></div>
+  <div id="hint">Drag to grow · Two fingers to explore</div>
+  <div id="growth-note" role="status" hidden></div>
+ </main>
+ <script type="module" src="./direct.js?v=0.18-nature1"></script>
+</body>
+</html>

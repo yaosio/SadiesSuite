@@ -8,7 +8,7 @@ import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roa
 import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.5';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
 import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.5';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.5';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.18-nature1';
 import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.5';
 import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.5';
 export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.5';
@@ -284,7 +284,7 @@ export function loadDirectPlanInternal(input,validateHouse){return checkedDirect
 // Stroke transactions use world-distance sampling, not device event rate.
 // A local house can only grow from its actual connected footprint; another
 // house never gets absorbed just because its neighbor was brushed.
-export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false,clayMesh=false){
+export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false,clayMesh=false,natureMode=false){
  let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records,lastOutcome=null,shapeProbe=null;
  const rebuild=next=>{s=checkedDirectState(next,validateHouse);plan=s.snapshot();syncedRecords=s.budget.records;stroke=null;return plan};
  function sync(){if(s.budget.records!==syncedRecords){plan=s.snapshot();syncedRecords=s.budget.records}return plan}
@@ -1218,6 +1218,10 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }return false
  }
  function brushGarden(point){
+  if(natureMode){
+   const h=hash(plan.seed,s.nextPlace()),p={id:'p'+s.nextPlace(),kind:'garden',anchor:q(point),yaw:along(point,null),asset:'nature-patch',scale:.88+(h%3)*.08};
+   return !!s.appendGarden(p)
+  }
   const h=hash(plan.seed,s.nextPlace()),n=s.nearestPath(point,2.3),nearHome=s.nearbyHouse(point,3.8);
   // Front gardens, roadside ornaments and woodland plantings use
   // the same reusable catalog with context-weighted choices.
@@ -1233,12 +1237,30 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }return best
  }
  function brushPath(from,to){
+  if(natureMode){
+   // Snap the cursor to existing centerlines and move along them without
+   // stamping parallel strips. Once a path starts, blocked input cannot
+   // teleport the next accepted segment to the far side of an obstacle.
+   const nearStart=s.nearestPath(from,.98),a=stroke.pathCursor??(nearStart?q(nearStart.point):q(from));
+   const delta=sub(to,a),length=norm(delta);if(length<.16)return false;
+   const target=length>1.95?add(a,mul(delta,1.95/length)):to,n=s.nearestPath(target,.98),b=q(n?n.point:target);
+   if(dist(a,b)<.32){if(n){stroke.pathCursor=b;return true}return false}
+   const at=s.nearestPath(a,.16);
+   if(at&&n&&[.2,.4,.6,.8].every(t=>s.nearestPath(add(a,mul(sub(b,a),t)),.18))){
+    stroke.pathCursor=b;return true
+   }
+   const accept=p=>{if(dist(a,p)<.32)return false;const r={id:'r'+s.nextRoad(),a,b:q(p)};if(!s.appendRoad(r))return false;stroke.pathCursor=r.b;return true};
+   if(accept(b))return true;
+   // Preserve a checked connected partial path near an obstacle.
+   if(!n)for(const fraction of [.72,.46])if(accept(add(a,mul(sub(b,a),fraction))))return true;
+   stroke.pathCursor=a;return false
+  }
   if(dist(from,to)<.32)return false;
   const n=s.nearestPath(from,.35),a=n?q(n.point):q(from),r={id:'r'+s.nextRoad(),a,b:q(to)};
   return !!s.appendRoad(r);
  }
  function step(a,b){if(stroke.brush==='building')return;else if(stroke.brush==='erase'){if(!stroke.started){eraseAt(stroke.start,stroke.hit);stroke.started=true}eraseAt(b)}else if(stroke.brush==='garden'){if(!stroke.started){brushGarden(stroke.start);stroke.started=true}brushGarden(b)}else brushPath(a,b)}
- const spacing=()=>stroke?.brush==='garden'?1.35:stroke?.brush==='path'?1.55:stroke?.brush==='erase'?.72:.85;
+ const spacing=()=>stroke?.brush==='garden'?(natureMode?1.49:1.35):stroke?.brush==='path'?1.55:stroke?.brush==='erase'?.72:.85;
  return Object.freeze({
   snapshot:()=>plan,
   toggleAnchor(id){toggleAnchor(id);return sync()},
