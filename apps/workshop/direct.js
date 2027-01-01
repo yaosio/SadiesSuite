@@ -1,9 +1,9 @@
-import {directPixelRatioCap} from './render-quality.js?v=0.17.13';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.13';
-import {touchAction} from './touch-action.js?v=0.17.13';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.13';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.13';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.13';
+import {directPixelRatioCap} from './render-quality.js?v=0.17.14';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.14';
+import {touchAction} from './touch-action.js?v=0.17.14';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.14';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.14';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.14';
 const params=new URLSearchParams(location.search),natureMode=location.pathname.endsWith('/nature-town.html'),natureContext=natureMode?createNatureContext():null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',natureShowcase=natureMode&&['nature-walk','nature-race'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),storage=natureMode?(natureShowcase?(raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 // The game canvas occupies a stable viewport. A resize/fullscreen/scroll

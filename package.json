@@ -114,7 +114,8 @@
     "benchmark:nature-graph": "node tools/benchmark-nature-graph.mjs",
     "check:flowerbeds-art": "node tools/storybook-review-browser.mjs --scene=flowerbeds",
     "check:direct-residency-pick": "node tools/direct-residency-pick-browser.mjs",
-    "check:hierarchy-rapid-zoom": "node tools/hierarchy-rapid-zoom-browser.mjs"
+    "check:hierarchy-rapid-zoom": "node tools/hierarchy-rapid-zoom-browser.mjs",
+    "check:garden-walk-art": "node tools/storybook-review-browser.mjs --scene=garden-walk"
   },
   "devDependencies": {
     "acorn": "8.15.0",
