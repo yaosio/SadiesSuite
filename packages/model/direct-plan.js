@@ -196,6 +196,15 @@ function stateFrom(plan,validateHouse){
   // Roof/storey edits do not change a connected cage's horizontal pose.
   // Its already certified ground rooms cannot acquire new world contacts.
   if(p.cage&&p.cage===original.cage&&p.cells===original.cells&&p.anchor[0]===original.anchor[0]&&p.anchor[1]===original.anchor[1]&&p.yaw===original.yaw)return true;
+  if(p.cage){
+   // The checked cage's actual corners are exactly its authored nodes.
+   // One conservative union certifies every room when no foreign geometry
+   // intersects it. The ordinary narrow predicates still decide contacts.
+   const {right,front}=basis(p.yaw),pts=p.cage.points,box=[Infinity,-Infinity,Infinity,-Infinity];
+   for(let i=0;i<pts.length;i+=2){const x=p.anchor[0]+(right[0]*pts[i]+front[0]*pts[i+1]),z=p.anchor[1]+(right[1]*pts[i]+front[1]*pts[i+1]);if(!Number.isFinite(x)||!Number.isFinite(z))return false;box[0]=Math.min(box[0],x);box[1]=Math.max(box[1],x);box[2]=Math.min(box[2],z);box[3]=Math.max(box[3],z)}
+   const edge=pad(box,.26);if(edge.some(x=>Math.abs(x)>B))return false;
+   if((places.length===1||query(roomIndex,pad(edge,MARGIN)).every(v=>v.owner===p.id)&&!query(gardenIndex,pad(edge,MARGIN)).length)&&(!roads.length||query(pathIndex,pad(box,W+MARGIN)).every(r=>excludedRoads?.has(r.id))))return true
+  }
   if(p.cage!==original.cage||p.anchor[0]!==original.anchor[0]||p.anchor[1]!==original.anchor[1]||p.yaw!==original.yaw||bendOf(p)!==bendOf(original)||JSON.stringify(p.joints??null)!==JSON.stringify(original.joints??null))return canHouse(p,excludedRoads,contact);
   const old=new Map((original.flexNodes??[]).map(n=>[key(n.slice(0,2)),n])),changed=[];
   for(const n of p.flexNodes??[]){const k=key(n.slice(0,2)),prev=old.get(k);if(!prev||prev[2]!==n[2]||prev[3]!==n[3])changed.push([...n.slice(0,2),1,1]);old.delete(k)}

@@ -43,3 +43,11 @@ test('repeated tight looping pulls on a long building remain movable instead of 
   assert.ok(Math.max(...directions)>.08,'All eight recovery directions were jammed after gesture '+n);
  }
 });
+
+test('swept cage pair reuse produces exact baseline motion, including contacts and pin',()=>{
+ for(const cells of [line,branch,wide,[...Array.from({length:12},(_,i)=>[i,0]),[11,1],[11,2],...Array.from({length:11},(_,i)=>[10-i,2])]]){
+  const cage=makeBuildingCage(cells),grip=cageGrip(cage,cells.length-1),pin=cageGrip(cage,0,.5,0),a=beginCagePull(cage,cage.initial,grip,pin),b=beginCagePull(cage,cage.initial,grip,pin),at=cagePoint(a.positions,grip);a.contactCache=null;
+  for(let i=1;i<=60;i++){const point=[at[0]+4*Math.sin(i*.07),at[1]-5*(1-Math.cos(i*.07))];assert.deepEqual(advanceCagePull(a,point),advanceCagePull(b,point));assert.ok(validCage(cage,b.positions))}
+  assert.ok(b.contactCache.stats().rebuilds<60*26)
+ }
+});
