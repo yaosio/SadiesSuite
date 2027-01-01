@@ -3,7 +3,7 @@ Design output is reusable named components; no human modeling UI is needed.
 """
 import math,sys
 from pathlib import Path
-from sculta_components import Scene, fmt, round_box, pillow, turned_foot, book, rounded_rect
+from sculta_components import Scene, fmt, round_box, pillow, turned_foot, book, rounded_rect, piped_cream
 OUT=Path(sys.argv[1] if len(sys.argv)>1 else '/tmp/storybook-furniture');OUT.mkdir(parents=True,exist_ok=True)
 PALETTE={
  'cream':(.95,.89,.78),'ivory':(.98,.94,.85),'mint':(.51,.68,.56),'teal':(.30,.49,.44),
@@ -64,9 +64,15 @@ def bookcase(s):
  # original semantic heights .125, .625 and 1.16, with an open front -Y in Sculta (+Z in game).
  for x in [-.25,.25]:
   for y in [-.145,.145]:turned_foot(s,x,y)
- round_box(s,'wood',(.66,.42,.065),(0,0,.0925),.026,2,'bookcase_bottom')
+ round_box(s,'wood',(.642,.415,.047),(0,0,.0795),.021,2,'bookcase_bottom')
+ round_box(s,'cream',(.66,.445,.054),(0,0,.098),.024,3,'bookcase_bottom_icing')
  # Soft painted cabinet sides; same corner family repeated on both sides.
- for x in [-.278,.278]:round_box(s,'mint',(.104,.42,1.015),(x,0,.6175),.043,3,'bookcase_side')
+ for x in [-.272,.272]:
+  round_box(s,'mint',(.104,.412,1.015),(x,0,.6175),.043,3,'bookcase_side')
+  # Piped cream in the two recessed front uprights, clear of shelf surfaces.
+  # The ends disappear into the horizontal rounded layers.
+  for z,h in [(.336,.44),(.852,.49)]:
+   piped_cream(s,(x,-.196,z),h,radius=.024,tag='bookcase_piped_upright')
  # Rear back panel stays fully finished and avoids see-through furniture.
  round_box(s,'mint',(.47,.09,1.015),(0,.165,.6175),.034,2,'bookcase_back')
  # A recessed-looking warm panel on the closed rear; nothing protrudes
