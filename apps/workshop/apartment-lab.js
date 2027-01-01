@@ -1,7 +1,7 @@
-import {createApartmentLabView} from '../../packages/view3d/index.js?v=0.17.5-apartment1';
-import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.5';
-import {createDirectEditor,createApartmentRecognizer,directWorld,directTop} from '../../packages/model/index.js?v=0.17.5-apartment1';
-const $=id=>document.getElementById(id),canvas=$('town'),pointers=new Map(),adapter=createApartmentLabView(canvas,schedule);
+import {createApartmentLabView} from '../../packages/view3d/index.js?v=0.17.6';
+import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.6';
+import {createDirectEditor,createApartmentRecognizer,directWorld,directTop} from '../../packages/model/index.js?v=0.17.6';
+const $=id=>document.getElementById(id),canvas=$('town'),pointers=new Map(),adapter=await createApartmentLabView(canvas,schedule);
 const seed=216;let editor,index,view=initialView(),history=[],brush='building',raf=0,nav=null,start=null,dragged=false,origin=[0,0],preview=true;
 const tower=(id,x,z,h,style,color,variant)=>({id,kind:'house',anchor:[x,z],yaw:0,style,color,variant,cells:[[0,0]],upper:Array.from({length:h-1},(_,i)=>[0,0,i+1])});
 function fixture(){return {type:'direct-town',version:3,seed,nextRoad:0,nextPlace:4,roads:[],places:[tower('p0',-4,-1,5,'cottage','coral',1),tower('p1',1,-1,2,'villa','sage',0),tower('p2',.6,4,2,'cottage','cream',2),tower('p3',11,2,5,'villa','azure',5)]}}

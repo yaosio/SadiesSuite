@@ -1,0 +1,699 @@
+{
+  "version": 1,
+  "id": "cosmos-border",
+  "foot": [
+    2.450002,
+    0.880002
+  ],
+  "height": 1.020002,
+  "parts": [
+    {
+      "name": "earth",
+      "shape": "slab",
+      "size": [
+        2.45,
+        0.125,
+        0.88
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.44,
+        0.125
+      ],
+      "position": [
+        -0.87,
+        0.345,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "calyx",
+      "shape": "cylinder",
+      "size": [
+        0.28875,
+        0.125,
+        0.28875
+      ],
+      "position": [
+        -0.87,
+        0.6275,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "pollen",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.15,
+        0.125
+      ],
+      "position": [
+        -0.87,
+        0.765,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.695,
+        0.77,
+        0.0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.7825,
+        0.77,
+        0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.9575,
+        0.77,
+        0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -1.045,
+        0.77,
+        0.0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.9575,
+        0.77,
+        -0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.7825,
+        0.77,
+        -0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        -0.7,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        -1.04,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.61,
+        0.125
+      ],
+      "position": [
+        -0.29,
+        0.43,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "calyx",
+      "shape": "cylinder",
+      "size": [
+        0.28875,
+        0.125,
+        0.28875
+      ],
+      "position": [
+        -0.29,
+        0.7975,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "pollen",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.15,
+        0.125
+      ],
+      "position": [
+        -0.29,
+        0.935,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.115,
+        0.94,
+        0.0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.2025,
+        0.94,
+        0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.3775,
+        0.94,
+        0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.465,
+        0.94,
+        0.0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.3775,
+        0.94,
+        -0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        -0.2025,
+        0.94,
+        -0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        -0.12,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        -0.46,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.44,
+        0.125
+      ],
+      "position": [
+        0.29,
+        0.345,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "calyx",
+      "shape": "cylinder",
+      "size": [
+        0.28875,
+        0.125,
+        0.28875
+      ],
+      "position": [
+        0.29,
+        0.6275,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "pollen",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.15,
+        0.125
+      ],
+      "position": [
+        0.29,
+        0.765,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.465,
+        0.77,
+        0.0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.3775,
+        0.77,
+        0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.2025,
+        0.77,
+        0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.115,
+        0.77,
+        0.0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.2025,
+        0.77,
+        -0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.3775,
+        0.77,
+        -0.151554
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        0.46,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        0.12,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.61,
+        0.125
+      ],
+      "position": [
+        0.87,
+        0.43,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "calyx",
+      "shape": "cylinder",
+      "size": [
+        0.28875,
+        0.125,
+        0.28875
+      ],
+      "position": [
+        0.87,
+        0.7975,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "pollen",
+      "shape": "sphere",
+      "size": [
+        0.125,
+        0.15,
+        0.125
+      ],
+      "position": [
+        0.87,
+        0.935,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        1.045,
+        0.94,
+        0.0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.9575,
+        0.94,
+        0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.7825,
+        0.94,
+        0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.695,
+        0.94,
+        0.0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.7825,
+        0.94,
+        -0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "petal",
+      "shape": "sphere",
+      "size": [
+        0.161,
+        0.16,
+        0.161
+      ],
+      "position": [
+        0.9575,
+        0.94,
+        -0.151554
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        1.04,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "sphere",
+      "size": [
+        0.2,
+        0.125,
+        0.16
+      ],
+      "position": [
+        0.7,
+        0.1875,
+        0
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#668b56",
+    "hue": "#91ad65",
+    "metal": "#e5b74d",
+    "coral": "#e791a6",
+    "blue": "#88a7c5",
+    "light": "#f3e5cb",
+    "glaze": "#f7dfce",
+    "textile": "#aa84b5"
+  }
+}

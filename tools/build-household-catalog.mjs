@@ -9,7 +9,7 @@ for(const file of files){
  catalog[asset.id]=asset;
 }
 const target=new URL('packages/model/household-catalog.js',root);
-const output='// Generated from content/household/*.json by npm run assets:build. Do not edit.\nexport const HOUSEHOLD_CATALOG='+JSON.stringify(catalog,null,2)+';\n';
+const output='// Generated from content/household/*.json by npm run assets:build. Do not edit.\nexport const HOUSEHOLD_CATALOG='+JSON.stringify(catalog)+';\n';
 if(process.argv.includes('--check')){
  if(await readFile(target,'utf8')!==output)throw Error('Household asset bundle is stale. Run npm run assets:build.');
 }else await writeFile(target,output);

@@ -1,0 +1,267 @@
+{
+  "orchard-apple": {
+    "kind": "orchard",
+    "seed": 71,
+    "fruit": [
+      "#ba5249",
+      "#eab64f"
+    ],
+    "foliage": [
+      "#416d47",
+      "#618d50",
+      "#8dab59",
+      "#a5bb6e"
+    ],
+    "bark": "#8f674b"
+  },
+  "garden-cypress": {
+    "kind": "cypress",
+    "seed": 9,
+    "foliage": [
+      "#3e6858",
+      "#577e66",
+      "#719674",
+      "#93ac83"
+    ],
+    "bark": "#856b50"
+  },
+  "daisy-meadow": {
+    "kind": "flower",
+    "seed": 37,
+    "stems": [
+      [
+        -0.54,
+        -0.3,
+        0.58
+      ],
+      [
+        0.31,
+        -0.4,
+        0.74
+      ],
+      [
+        -0.08,
+        0.49,
+        0.47
+      ]
+    ],
+    "radius": 0.32,
+    "petals": 11,
+    "colors": [
+      "#fff3d8",
+      "#f9f0db"
+    ],
+    "pollen": "#e4a43a",
+    "leaf": "#609052"
+  },
+  "cosmos-border": {
+    "kind": "flower",
+    "seed": 19,
+    "stems": [
+      [
+        -0.87,
+        0,
+        0.44
+      ],
+      [
+        -0.29,
+        0,
+        0.61
+      ],
+      [
+        0.29,
+        0,
+        0.44
+      ],
+      [
+        0.87,
+        0,
+        0.61
+      ]
+    ],
+    "radius": 0.24,
+    "petals": 8,
+    "colors": [
+      "#f6c3cb",
+      "#d96a90",
+      "#f7e3d4",
+      "#ce749c"
+    ],
+    "pollen": "#dca133",
+    "leaf": "#60894c",
+    "border": true
+  },
+  "lavender-bunch": {
+    "kind": "spikes",
+    "seed": 13,
+    "stems": [
+      [
+        -0.35,
+        -0.24,
+        0.92
+      ],
+      [
+        0.1,
+        -0.34,
+        1.1
+      ],
+      [
+        0.4,
+        0.16,
+        0.78
+      ],
+      [
+        -0.22,
+        0.35,
+        0.68
+      ]
+    ],
+    "colors": [
+      "#6f65aa",
+      "#9981c1",
+      "#bea4d7"
+    ],
+    "leaf": "#7c9a78"
+  },
+  "hydrangea-shrub": {
+    "kind": "flowering-shrub",
+    "seed": 90,
+    "heads": [
+      [
+        -0.4,
+        -0.28,
+        0.68
+      ],
+      [
+        0.38,
+        -0.29,
+        0.78
+      ],
+      [
+        0,
+        0.42,
+        0.59
+      ]
+    ],
+    "colors": [
+      "#81afce",
+      "#a9cce3",
+      "#8a9fc9",
+      "#b0a0ce"
+    ],
+    "leaf": "#577e52"
+  },
+  "clipped-hedge": {
+    "kind": "hedge",
+    "seed": 67,
+    "foliage": [
+      "#47744b",
+      "#63904e",
+      "#7ea765",
+      "#a3bc76"
+    ],
+    "width": 2.0
+  },
+  "rose-hedge": {
+    "kind": "hedge",
+    "seed": 41,
+    "foliage": [
+      "#476e4d",
+      "#6a985c",
+      "#8ab575"
+    ],
+    "width": 2.1,
+    "roses": [
+      "#c65f78",
+      "#e3a1ac",
+      "#f6c8b2"
+    ]
+  },
+  "lily-pond": {
+    "kind": "pond",
+    "seed": 11,
+    "water": [
+      "#638f9a",
+      "#7eafb1",
+      "#97c3b6"
+    ],
+    "stone": [
+      "#c9bcaa",
+      "#dbd0b5",
+      "#e4d9c0"
+    ],
+    "lilies": [
+      "#72934c",
+      "#a2bd6c"
+    ],
+    "blossom": [
+      "#f8dacd",
+      "#f0a9bd"
+    ]
+  },
+  "garden-stone-wall": {
+    "kind": "wall",
+    "seed": 29,
+    "stone": [
+      "#c9bda9",
+      "#b3aea0",
+      "#ddd2bd",
+      "#b5a58c"
+    ],
+    "mortar": "#a89a85",
+    "leaf": "#6f925e"
+  },
+  "garden-trellis": {
+    "kind": "trellis",
+    "seed": 34,
+    "wood": "#a9734e",
+    "light": "#d4b794",
+    "leaf": "#5c8c56",
+    "flowers": [
+      "#d77d95",
+      "#f2c2b4"
+    ]
+  },
+  "garden-birdhouse": {
+    "kind": "birdhouse",
+    "seed": 51,
+    "wood": "#a47956",
+    "light": "#e5cdaa",
+    "roof": "#75a49c",
+    "trim": "#f7e8c9"
+  },
+  "woodland-fern": {
+    "kind": "fern",
+    "seed": 62,
+    "fronds": 7,
+    "foliage": [
+      "#3f805a",
+      "#72a76a",
+      "#9cb778"
+    ]
+  },
+  "creeping-thyme": {
+    "kind": "groundcover",
+    "seed": 15,
+    "foliage": [
+      "#5c8555",
+      "#7a9b5f",
+      "#9db475"
+    ],
+    "flowers": [
+      "#bb86ba",
+      "#d9bfd7",
+      "#eddccc"
+    ]
+  },
+  "garden-stepping-stones": {
+    "kind": "stepping",
+    "seed": 21,
+    "stone": [
+      "#bdad8d",
+      "#d0c2a7",
+      "#a99e90"
+    ],
+    "leaf": "#819e65"
+  }
+}

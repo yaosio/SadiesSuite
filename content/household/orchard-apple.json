@@ -1,0 +1,529 @@
+{
+  "version": 1,
+  "id": "orchard-apple",
+  "foot": [
+    2.050002,
+    1.950002
+  ],
+  "height": 2.430002,
+  "parts": [
+    {
+      "name": "trunk",
+      "shape": "cylinder",
+      "size": [
+        0.31,
+        1.03,
+        0.31
+      ],
+      "position": [
+        0,
+        0.515,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "canopy",
+      "shape": "sphere",
+      "size": [
+        1.55,
+        1.3,
+        1.45
+      ],
+      "position": [
+        0,
+        1.68,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        0.9,
+        1.66,
+        0
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        -0.9,
+        1.66,
+        0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        0,
+        1.68,
+        0.85
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        0,
+        1.68,
+        -0.85
+      ],
+      "finish": "metal"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        0.58,
+        2.3,
+        0.0
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "apple",
+      "shape": "sphere",
+      "size": [
+        0.25,
+        0.26,
+        0.25
+      ],
+      "position": [
+        -0.58,
+        2.3,
+        0
+      ],
+      "finish": "coral"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          237,
+          364
+        ],
+        [
+          298,
+          318
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          352,
+          514
+        ],
+        [
+          413,
+          468
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          617,
+          324
+        ],
+        [
+          678,
+          278
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          687,
+          604
+        ],
+        [
+          748,
+          558
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          437,
+          724
+        ],
+        [
+          498,
+          678
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 0,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          522,
+          479
+        ],
+        [
+          583,
+          433
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          237,
+          364
+        ],
+        [
+          298,
+          318
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          352,
+          514
+        ],
+        [
+          413,
+          468
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          617,
+          324
+        ],
+        [
+          678,
+          278
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          687,
+          604
+        ],
+        [
+          748,
+          558
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          437,
+          724
+        ],
+        [
+          498,
+          678
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 1,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          522,
+          479
+        ],
+        [
+          583,
+          433
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          237,
+          364
+        ],
+        [
+          298,
+          318
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          352,
+          514
+        ],
+        [
+          413,
+          468
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          617,
+          324
+        ],
+        [
+          678,
+          278
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          687,
+          604
+        ],
+        [
+          748,
+          558
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          437,
+          724
+        ],
+        [
+          498,
+          678
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 4,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          522,
+          479
+        ],
+        [
+          583,
+          433
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          237,
+          364
+        ],
+        [
+          298,
+          318
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          352,
+          514
+        ],
+        [
+          413,
+          468
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          617,
+          324
+        ],
+        [
+          678,
+          278
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          687,
+          604
+        ],
+        [
+          748,
+          558
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          437,
+          724
+        ],
+        [
+          498,
+          678
+        ]
+      ]
+    },
+    {
+      "part": 1,
+      "face": 5,
+      "color": "#a6bd70",
+      "width": 45,
+      "points": [
+        [
+          522,
+          479
+        ],
+        [
+          583,
+          433
+        ]
+      ]
+    }
+  ],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#587e4c",
+    "hue": "#82a861",
+    "metal": "#e0a64e",
+    "coral": "#bc5750",
+    "blue": "#88a7c5",
+    "light": "#f3e5cb",
+    "glaze": "#eed7b6",
+    "textile": "#aa84b5"
+  }
+}

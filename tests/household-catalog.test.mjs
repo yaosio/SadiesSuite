@@ -62,3 +62,11 @@ test('counter fixtures are independent editable assets; basin has a real open ca
  const faucet=buildHouseholdObject('counter-faucet').model;
  assert.equal(faucet.groups.length,1);assert.equal(faucet.pieces.length,3);
 });
+
+test('asset-local tint is validated, caller override stays authoritative and cached models are immutable',()=>{
+ const original=buildHouseholdObject('orchard-apple'),same=buildHouseholdObject('orchard-apple');assert.equal(original,same);
+ assert.ok(original.model.pieces.some(p=>p.tint==='#bc5750'));
+ const edited=buildHouseholdObject('orchard-apple',{coral:{color:'coral',material:'paint',tint:'#c05090'}});
+ assert.ok(edited.model.pieces.some(p=>p.tint==='#c05090'));assert.equal(buildHouseholdObject('orchard-apple'),original);
+ const bad=structuredClone(HOUSEHOLD_CATALOG);bad['orchard-apple'].tints.coral='url(elsewhere)';assert.throws(()=>validateHouseholdCatalog(bad),/Invalid household asset/);
+});

@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "id": "garden-stepping-stones",
+  "foot": [
+    0.838614,
+    1.210002
+  ],
+  "height": 0.125002,
+  "parts": [
+    {
+      "name": "stone",
+      "shape": "dome",
+      "size": [
+        0.62,
+        0.125,
+        0.37
+      ],
+      "position": [
+        0.0,
+        0.0625,
+        -0.42
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "stone",
+      "shape": "dome",
+      "size": [
+        0.62,
+        0.125,
+        0.37
+      ],
+      "position": [
+        0.082028,
+        0.0625,
+        0.0
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "stone",
+      "shape": "dome",
+      "size": [
+        0.62,
+        0.125,
+        0.37
+      ],
+      "position": [
+        -0.109306,
+        0.0625,
+        0.42
+      ],
+      "finish": "wood"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#b9a88c",
+    "sage": "#668b56",
+    "hue": "#b6ada0",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#88a7c5",
+    "light": "#d8c7af",
+    "glaze": "#eed7b6",
+    "textile": "#aa84b5"
+  }
+}

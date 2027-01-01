@@ -2,7 +2,7 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.17.5
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.17.6
 
 Use five brushes: **Building, Path, Garden, Sculpt and Erase**. Tap to place a building piece or add a supported floor on a roof. Draw paths and gardens directly under your finger. Buildings connect their actual doors to nearby paths, with stable roofs and architectural details.
 
@@ -15,6 +15,8 @@ Explore the six new reusable garden ornaments in the [editable Garden Walk](http
 Try the [connected Sculpt preview](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&profile=1): the new corner mesh drives detailed buildings and furnished cutaways, with GPU deformation and separate autosave. It starts with a copy of your ordinary town unless you already have a mesh town. The default town retains the established solver. [Experimental depth tiles](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&tiles=1&profile=1) compose cached static color/depth with live objects. Desktop mesh preview uses bounded real shadows; ?proxyShadow=1 selects the cheaper proxy. [Task index](docs/index.md).
 
 Watch six colorful cars circulate a closed course in the [Race Day experiment](https://yaosio.github.io/SadiesSuite/apps/workshop/race-lab.html?v=1), with cat spectators, grandstands, a little market and ordinary reusable town props. It is a separate living diorama, not a competitive race or a town-save change.
+
+Inspect fifteen new detailed reusable objects in the [Botanical garden art study](https://yaosio.github.io/SadiesSuite/apps/workshop/garden-art.html): sculpted apple trees, cypresses, daisies, cosmos, lavender, hydrangeas, hedges, stone walls, rose trellises, a lily pond, birdhouse, fern, groundcover and stepping stones. Choose an object to load its full-detail mesh. Garden overview uses compact static meshes; the original town and Nature discovery experiment are untouched. [Asset format and export](docs/decisions/botanical-assets.md).
 
 Try the isolated [Apartment Discovery experiment](https://yaosio.github.io/SadiesSuite/apps/workshop/apartment-lab.html?v=1): grow towers close together to watch a reversible facade wave, retaining the original shapes and colors. Compare the original facades without undoing the building. This is a design experiment, not automatic transformation in normal Little Town.
 

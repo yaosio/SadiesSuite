@@ -1,16 +1,16 @@
-import {createDirectAmbient} from './direct-ambient.js?v=1';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.18-nature1';
-import {createRoadGeometry,buildPathEntries,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.18-nature1';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.6';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.6';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.6';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.5';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.5';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.5';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.18-nature1';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.5';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.5';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.5';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.5';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.6';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.6';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.6';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.6';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.6';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.6';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.6';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.6';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.6';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
@@ -120,8 +120,8 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  // meshes remain in use for picking and all near views.
  const lodGeometry=new Map();
  function lowDetail(piece,owner,mesh){
-  if(mesh.userData.warpSource||!owner)return null;
-  const shape=piece.shape,part=owner.part,small=['window','sill','window-box','flower','flower-stem','arched-transom','entry-lantern','entry-lantern-cap','planter-flower','plant','planter','trim'].includes(part),roof=part==='roof';
+  if(mesh.userData.warpSource)return null;
+  const shape=piece.shape,part=owner?.part,small=!owner&&['sphere','cylinder','cone','dome'].includes(shape)||['window','sill','window-box','flower','flower-stem','arched-transom','entry-lantern','entry-lantern-cap','planter-flower','plant','planter','trim'].includes(part),roof=part==='roof';
   if(!small&&!(roof&&['dome','cone','cylinder'].includes(shape)))return null;
   if(piece.joinHull||piece.joinMask)return null;
   const key=shape+':'+(roof?'roof':'trim');if(lodGeometry.has(key))return lodGeometry.get(key);let g=null;
@@ -200,7 +200,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(!naturePads.has(color))naturePads.set(color,new THREE.MeshStandardMaterial({color:NATURE_GROUND_COLORS[color]??NATURE_GROUND_COLORS.meadow,map:naturePadTexture,transparent:true,depthWrite:false,roughness:1,alphaTest:.015}));
   return entry(naturePadGeometry,naturePads.get(color),new THREE.Matrix4().makeTranslation(0,-.009,0),false,0)
  }
- const roadStyles=new Map();
+ const roadStyles=new Map(),straightRoads=createStraightRoadJoinProjector();
  function styleMaterials(surface){
   if(!natureMode||!surface||surface==='trail'||!NATURE_ROAD_STYLES[surface])return {edge,paving};
   if(!roadStyles.has(surface)){
@@ -670,7 +670,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   // not changed. Release and exceptional collections still replay the
   // ordinary full difference; changed road ownership is checked separately.
   const roadsChanged=previous?.roads!==plan.roads,placesChanged=previous?.places!==plan.places,
-   next=new Map((localRecipe?recipeRecords:roadsChanged?plan.roads:[]).map(p=>[p.id,p]));
+   next=new Map((localRecipe?recipeRecords:roadsChanged?(natureMode?plan.roads:straightRoads.project(plan.roads)):[]).map(p=>[p.id,p]));
   if(placesChanged&&!localRecipe){if(localPreview)next.set(shapeOwner,plan.places[shapeIndex]);else for(const p of plan.places)next.set(p.id,p)}
   if(!placesChanged&&previousVisual!==vk)for(const id of new Set([previousVisualOwner,visual?.id]))if(id){const p=localPreview&&id===shapeOwner?plan.places[shapeIndex]:plan.places.find(v=>v.id===id);if(p)next.set(id,p)}
   for(const p of localRecipe?[]:[...(roadsChanged?previous?.roads??[]:[]),...(placesChanged&&!localPreview?previous?.places??[]:[])])if(!next.has(p.id)){const o=owners.get(p.id);if(o){releaseOwner(o);owners.delete(p.id);changedOwners++}}
@@ -690,7 +690,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    if(keepFocus)focuses.delete(id);
    if(localShape&&!deferExterior&&old?.shapeGroup){o.shapeGroup=shapeBatches(o.parts,old.shapeGroup);old.shapeGroup=null;updateShapeGroup(o,true)}
    if(old)releaseOwner(old);owners.set(id,o);total+=o.parts.length;changedOwners++;if(!o.path)shadowDirty=true;
-   if(animations&&animateEdits&&!(natureMode&&old?.path&&old.record.a===p.a&&old.record.b===p.b))animate(o,!!old,now,old);else if(localShape&&!deferExterior){if(!o.shapeGroup)attachShapeGroup(o);if(privateRelease&&o.shapeGroup)settlePrivate(o)}else if(!deferExterior)settle(o,deferWorld);
+   if(animations&&animateEdits&&!(old?.path&&old.record.a===p.a&&old.record.b===p.b))animate(o,!!old,now,old);else if(localShape&&!deferExterior){if(!o.shapeGroup)attachShapeGroup(o);if(privateRelease&&o.shapeGroup)settlePrivate(o)}else if(!deferExterior)settle(o,deferWorld);
    if(keepFocus)openFocus(o,now,priorFocus.level,priorFocus);
 
   }
@@ -835,7 +835,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.5',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.6',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }

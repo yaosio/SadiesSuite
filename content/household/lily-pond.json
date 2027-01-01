@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "id": "lily-pond",
+  "foot": [
+    2.500002,
+    1.840002
+  ],
+  "height": 0.525002,
+  "parts": [
+    {
+      "name": "basin-bottom",
+      "shape": "slab",
+      "size": [
+        2.5,
+        0.125,
+        1.84
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "water",
+      "shape": "slab",
+      "size": [
+        2.12,
+        0.125,
+        1.46
+      ],
+      "position": [
+        0,
+        0.1875,
+        0
+      ],
+      "finish": "blue"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        -0.82,
+        0.255,
+        -0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        0,
+        0.255,
+        -0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        0.82,
+        0.255,
+        -0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        -0.82,
+        0.255,
+        0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        0,
+        0.255,
+        0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.8,
+        0.26,
+        0.19
+      ],
+      "position": [
+        0.82,
+        0.255,
+        0.825
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.19,
+        0.26,
+        0.7
+      ],
+      "position": [
+        -1.155,
+        0.255,
+        -0.36
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.19,
+        0.26,
+        0.7
+      ],
+      "position": [
+        -1.155,
+        0.255,
+        0.36
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.19,
+        0.26,
+        0.7
+      ],
+      "position": [
+        1.155,
+        0.255,
+        -0.36
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "rim-stone",
+      "shape": "block",
+      "size": [
+        0.19,
+        0.26,
+        0.7
+      ],
+      "position": [
+        1.155,
+        0.255,
+        0.36
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "lily-pad",
+      "shape": "cylinder",
+      "size": [
+        0.34,
+        0.125,
+        0.34
+      ],
+      "position": [
+        -0.64,
+        0.3125,
+        0.24
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "water-lily",
+      "shape": "dome",
+      "size": [
+        0.221,
+        0.15,
+        0.221
+      ],
+      "position": [
+        -0.64,
+        0.45,
+        0.24
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "lily-pad",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.125,
+        0.4
+      ],
+      "position": [
+        0.22,
+        0.3125,
+        -0.36
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "water-lily",
+      "shape": "dome",
+      "size": [
+        0.26,
+        0.15,
+        0.26
+      ],
+      "position": [
+        0.22,
+        0.45,
+        -0.36
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "lily-pad",
+      "shape": "cylinder",
+      "size": [
+        0.29,
+        0.125,
+        0.29
+      ],
+      "position": [
+        0.65,
+        0.3125,
+        0.31
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "lily-pad",
+      "shape": "cylinder",
+      "size": [
+        0.24,
+        0.125,
+        0.24
+      ],
+      "position": [
+        -0.48,
+        0.3125,
+        -0.42
+      ],
+      "finish": "sage"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#a9997f",
+    "sage": "#74945a",
+    "hue": "#9cbf75",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#6cabad",
+    "light": "#dfd3bb",
+    "glaze": "#fcdfd7",
+    "textile": "#aa84b5"
+  }
+}

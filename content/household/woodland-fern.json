@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "id": "woodland-fern",
+  "foot": [
+    1.030002,
+    1.000002
+  ],
+  "height": 0.480002,
+  "parts": [
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.39,
+        0.32,
+        0.4
+      ],
+      "position": [
+        -0.3,
+        0.16,
+        -0.22
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.39,
+        0.48,
+        0.4
+      ],
+      "position": [
+        0.27,
+        0.24,
+        -0.25
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.39,
+        0.42,
+        0.4
+      ],
+      "position": [
+        -0.19,
+        0.21,
+        0.3
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.39,
+        0.29,
+        0.4
+      ],
+      "position": [
+        0.32,
+        0.145,
+        0.25
+      ],
+      "finish": "sage"
+    }
+  ],
+  "strokes": [],
+  "spots": {},
+  "tints": {
+    "wood": "#8b634c",
+    "sage": "#537f52",
+    "hue": "#86b16e",
+    "metal": "#e6bb5b",
+    "coral": "#d18178",
+    "blue": "#88a7c5",
+    "light": "#f3e5cb",
+    "glaze": "#eed7b6",
+    "textile": "#aa84b5"
+  }
+}

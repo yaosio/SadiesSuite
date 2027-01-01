@@ -42,3 +42,7 @@ Model/camera have no DOM, renderer or random/clock dependencies. Apps use public
 `npm run check` is the protected fast suite. Run relevant actual browser regression from [index](index.md), not every historical experiment. Architecture checker enforces dependency rules, approved worker/HTML entries and pinned vendor hashes. Do not weaken invariants to pass tests. Benchmarks record hardware/context, not thresholds. [Performance](performance.md) is current evidence and reproducible commands, not a changelog.
 
 Persist only current checked semantic records. Ordinary town, mesh preview, references and advanced cloud saves retain separate keys. User town files/profiles stay private. Validate exact published head/tree and all changed runtime bytes. [Saving](saving.md).
+
+## Runtime URL identity
+
+All local script/CSS imports and HTML/worker entry URLs share `runtime-version.json`. Run `npm run runtime:stamp` when releasing; `npm run check` rejects incompatible stamps. Different query strings represent different ES module instances, duplicating caches and invalidating identity-based fast paths. Isolated art, apartment, and race views load dynamically only when requested.

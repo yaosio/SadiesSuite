@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.5';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.6';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -21,9 +21,15 @@ function baseSectionGeometry(source,matrix,axes){
  const key=matrix.elements.map(n=>Math.round(n*1e7)).join(',')+':'+axes.join(',');if(cached.has(key)){const old=cached.get(key);cached.delete(key);cached.set(key,old);return old}
  // Preserve original indexed input. Transform and read each source
  // vertex once, not again for every triangle that references it.
- const g=source.clone();g.applyMatrix4(matrix);
- const pos=g.getAttribute('position'),norm=g.getAttribute('normal'),uv=g.getAttribute('uv'),points=[],normals=[],tex=[],indices=[],vertices=new Map(),index=g.index?.array;
- const input=Array.from({length:pos.count},(_,i)=>({p:[pos.getX(i),pos.getY(i),pos.getZ(i)],n:norm?[norm.getX(i),norm.getY(i),norm.getZ(i)]:[0,1,0],uv:uv?[uv.getX(i),uv.getY(i)]:[0,0],index:undefined}));
+ const pos=source.getAttribute('position'),norm=source.getAttribute('normal'),uv=source.getAttribute('uv'),points=[],normals=[],tex=[],indices=[],vertices=new Map(),index=source.index?.array,vector=new THREE.Vector3(),normalMatrix=norm?new THREE.Matrix3().getNormalMatrix(matrix):null;
+ // Transform directly into the section input, with the same Float32
+ // rounding as BufferGeometry.applyMatrix4. No cloned geometry or
+ // temporary copied attribute/index arrays are needed on a cache miss.
+ const input=Array.from({length:pos.count},(_,i)=>{
+  vector.fromBufferAttribute(pos,i).applyMatrix4(matrix);const p=[Math.fround(vector.x),Math.fround(vector.y),Math.fround(vector.z)];
+  let n=[0,1,0];if(norm){vector.fromBufferAttribute(norm,i).applyNormalMatrix(normalMatrix);n=[Math.fround(vector.x),Math.fround(vector.y),Math.fround(vector.z)]}
+  return {p,n,uv:uv?[uv.getX(i),uv.getY(i)]:[0,0],index:undefined}
+ });
  // Identical Float32 position, normal and UV triples are one vertex.
  // Hard edges and texture seams remain distinct by construction.
  function add(v){
@@ -53,10 +59,10 @@ function baseSectionGeometry(source,matrix,axes){
   let polys=[[a,b,c]];for(let j=0;j<axes.length;j++)if(crossing&(1<<j))polys=polys.flatMap(p=>bands(p,axes[j]));
   for(const poly of polys)for(let j=1;j+1<poly.length;j++)emit(poly[0],poly[j],poly[j+1])
  }
- g.dispose();const pts=new Float32Array(points),xs=[],map=new Map(),xIndex=new Uint32Array(pts.length/3);
- for(let i=0;i<pts.length;i+=3){const x=pts[i];let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
- const limits=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];for(let i=0;i<pts.length;i+=3){limits[0]=Math.min(limits[0],pts[i]);limits[1]=Math.max(limits[1],pts[i]);limits[2]=Math.min(limits[2],pts[i+2]);limits[3]=Math.max(limits[3],pts[i+2]);limits[4]=Math.min(limits[4],pts[i+1]);limits[5]=Math.max(limits[5],pts[i+1])}
- const result={limits,points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),xs:new Float64Array(xs),xIndex,index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
+ const pts=new Float32Array(points),limits=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];for(let i=0;i<pts.length;i+=3){limits[0]=Math.min(limits[0],pts[i]);limits[1]=Math.max(limits[1],pts[i]);limits[2]=Math.min(limits[2],pts[i+2]);limits[3]=Math.max(limits[3],pts[i+2]);limits[4]=Math.min(limits[4],pts[i+1]);limits[5]=Math.max(limits[5],pts[i+1])}
+ // Cage GPU sections and cage CPU picking never consume longitudinal
+ // arc/joint coefficient tables. Allocate them only when actually used.
+ const result={limits,points:pts,normals:new Float32Array(normals),tex:new Float32Array(tex),index:new (pts.length/3>65535?Uint32Array:Uint16Array)(indices),trig:null};cached.set(key,result);if(cached.size>64)cached.delete(cached.keys().next().value);return result;
 }
  // Strip planes repeat every STEP. Translating a local source by
  // a whole strip width cannot change which triangles the planes cut.
@@ -75,10 +81,10 @@ function baseSectionGeometry(source,matrix,axes){
   // display buffer. CPU raycasts apply the same Float32 addition when
   // they need the exact authored position. No private translated array
   // of positions or longitudinal coefficients is retained per window.
-  if(deferTranslation)return {...base,shift,limits,trig:null,jointAxis:null};
+  if(deferTranslation)return {...base,shift,limits,normalizedBasis:base,translationX:shift[0],xs:undefined,xIndex:undefined,trig:null,jointAxis:null};
   const points=new Float32Array(base.points.length);
   for(let i=0;i<points.length;i+=3){points[i]=base.points[i]+shift[0];points[i+1]=base.points[i+1]+shift[1];points[i+2]=base.points[i+2]+shift[2]}
-  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits,trig:null,jointAxis:null}
+  return {...base,points,normalizedBasis:base,translationX:shift[0],xs:base.xs?Float64Array.from(base.xs,x=>Math.fround(x+shift[0])):undefined,limits,trig:null,jointAxis:null}
  }
 
 const clamp01=t=>Math.max(0,Math.min(1,t));
@@ -160,7 +166,14 @@ function axesFor(k,visual){
 // One exact trigonometric evaluation per distinct section x (many
 // vertices share each strip band), and no per-vertex vector allocation
 // on ordinary bending. Compute a conservative sphere from the same box.
+function ensureXIndex(section){
+ if(section.xs)return;if(section.normalizedBasis){const base=section.normalizedBasis;ensureXIndex(base);section.xs=Float64Array.from(base.xs,x=>Math.fround(x+section.translationX));section.xIndex=base.xIndex;return}
+ const xs=[],map=new Map(),points=section.points,xIndex=new Uint32Array(points.length/3),shift=section.shift?.[0]??0;
+ for(let i=0;i<points.length;i+=3){const x=Math.fround(points[i]+shift);let k=map.get(x);if(k===undefined){k=xs.length;map.set(x,k);xs.push(x)}xIndex[i/3]=k}
+ section.xs=new Float64Array(xs);section.xIndex=xIndex
+}
 function bendCoefficients(section,k){
+ ensureXIndex(section);
  if(section.trig?.k===k)return section.trig;
  const a=new Float64Array(section.xs.length*4);
  for(let i=0;i<section.xs.length;i++){const x=section.xs[i],t=k*x,c=Math.cos(t),s=Math.sin(t),o=i*4;
@@ -173,7 +186,7 @@ function bendCoefficients(section,k){
 function jointCoefficients(section,field,stretch=null){
  let axisIndex=section.jointAxis?.axis===field.axis?section.jointAxis:null;
  if(!axisIndex){
-  if(field.axis===0)axisIndex={axis:0,values:section.xs,index:section.xIndex};
+  if(field.axis===0){ensureXIndex(section);axisIndex={axis:0,values:section.xs,index:section.xIndex}}
   else{const seen=new Map(),values=[],index=new Uint32Array(section.points.length/3);
    for(let i=0;i<section.points.length;i+=3){const z=section.points[i+2];let k=seen.get(z);if(k===undefined){k=values.length;seen.set(z,k);values.push(z)}index[i/3]=k}
    axisIndex={axis:1,values,index}
