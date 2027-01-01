@@ -1,0 +1,19 @@
+{
+  "bones": 24,
+  "vertices": 7192,
+  "triangles": 12342,
+  "material_draws": 1,
+  "coatTextureSize": 512,
+  "speedMps": 0.2823691460055096,
+  "periodSeconds": 1.1,
+  "idleSeconds": 3,
+  "stanceFraction": 0.66,
+  "contactOrder": [
+    "BR",
+    "FR",
+    "BL",
+    "FL"
+  ],
+  "maxIkClampM": 0,
+  "minSupportingPaws": 2
+}

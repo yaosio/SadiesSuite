@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.16';
+import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.17';
 export const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
 // Compile exposed capsule surfaces independently of world/chunk state.
 const visibleFaces=(g,groups)=>{const index=g.index.array,indices=g.groups.filter(v=>groups.includes(v.materialIndex)).flatMap(v=>Array.from(index.subarray(v.start,v.start+v.count)));g.setIndex(indices);g.clearGroups();return g};

@@ -96,7 +96,8 @@
         "packages/model/index.js",
         "packages/camera/index.js",
         "vendor/three.module.min.js",
-        "vendor/meshopt_decoder.mjs"
+        "vendor/meshopt_decoder.mjs",
+        "vendor/three-r180/GLTFLoader.js"
       ],
       "forbidGlobals": []
     },
@@ -148,6 +149,9 @@
     ],
     "apps/workshop/hierarchy-lab.html": [
       "apps/workshop/hierarchy-lab.js"
+    ],
+    "apps/workshop/sadie-lab.html": [
+      "apps/workshop/sadie-lab.js"
     ]
   },
   "vendor": {
@@ -159,7 +163,9 @@
     "vendor/firebase-firestore-lite.js": "f84e80d635bb2789053bcace7c18229dc5ae4c70cb7a5bcd19798ed806fcd4b3",
     "vendor/FIREBASE-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "vendor/MESHOPT-LICENSE.md": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634",
-    "vendor/meshopt_decoder.mjs": "97901fb3d2d296eeea2a57348a734ef0a17e35f2d4aea5a65223635d3f0e1709"
+    "vendor/meshopt_decoder.mjs": "97901fb3d2d296eeea2a57348a734ef0a17e35f2d4aea5a65223635d3f0e1709",
+    "vendor/three-r180/GLTFLoader.js": "2d04a70511b28451332d0861cf3f48bc073bff5bdcd45711a74acb110db8feac",
+    "vendor/three-r180/BufferGeometryUtils.js": "8bc775b53574a67c61c94c61ab0951d09612d1cc07a9d405e965263ff0059f12"
   },
   "forbiddenAll": [
     "eval",
