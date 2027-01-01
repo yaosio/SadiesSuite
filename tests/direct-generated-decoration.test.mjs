@@ -32,6 +32,17 @@ test('Garden Walk uses independently checked catalog assets and is exactly reloa
  }
 });
 
+test('Village Fair assembles reusable assets without introducing rules or special save data',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {buildGrowthAsset,householdSpecs,directPlacement}=await import('../packages/model/index.js');
+ const p=loadDirectPlan(JSON.parse(await readFile(new URL('../content/examples/village-fair-v1.json',import.meta.url),'utf8')));
+ assert.deepEqual(loadDirectPlan(p),p);assert.equal(p.places.length,23);
+ for(const asset of ['town-postbox','picnic-table','planter-trough','street-clock','market-stall','ticket-kiosk','spectator-stand','race-barrier','race-start-totem','storybook-racer','apartment-mailboxes','parcel-crate']){
+  const place=p.places.find(v=>v.asset===asset);assert.ok(place&&householdSpecs[asset]);
+  assert.ok(buildGrowthAsset(place).pieces.length>0,asset);
+  assert.ok(directPlacement(place).half.every((r,i)=>r>=householdSpecs[asset].foot[i]/2));
+ }
+});
 test('large modern facade retains its style and structural geometry across the detail budget',()=>{
  const huge={...house,upper:[-15,-10,-5,0,5,10,15].flatMap(x=>Array.from({length:30},(_,i)=>[x,0,i+1]))},shell=directExteriorRooms(huge),raw=townRecipe(shell),parts=r=>Object.values(r.owners).reduce((m,o)=>(m[o.part]=(m[o.part]??0)+1,m),{});
  assert.ok(raw.commands.filter(c=>c.type==='add').length>6000);

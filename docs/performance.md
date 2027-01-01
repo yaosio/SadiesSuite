@@ -19,6 +19,8 @@ For repeatable cross-device measurements use the [automatic device benchmark](ht
 | 242→206 room height retraction | 1 → 4,505 reused sources, 240 → 0 ground-world queries; whole-house restyle removed | Matched local private fixture, style intentionally preserved |
 | 490-room benchmark cold neighborhood | ~22.4 → 0.59 MB initial geometry arrays at same visible triangles (giant offscreen) | Local software Chromium, exact per-room visibility |
 | 242-room tower retraction near tower | 570,112 → 128,298 submitted triangles at same camera before edit; render submission 538 → 293 ms | Local Chromium, per-spatial/floor GPU bounds; private CPU/GPU pixel replay differed by 1 pixel out of 700,000 |
+| Matched 242-room GPU shell, normalized source sharing | 6.27 → 0.60 MB source arrays; 27.71 → 21.65 MB distinct retained arrays; identical 377,754 triangles and 208 calls | Local private-fixture browser replay; GPU/CPU visual comparison unchanged (one pixel out of 700,000) |
+| Delayed material loading | Zero placeholder tile captures; 36 final tiles in 10 captures, zero invalidations | Browser intercepts unfinished textures and releases them; fallback remains live until ready |
 | Static tile cache | 12 visible tiles in 4 capture passes instead of 12; 36 in 10; quiet partial bake retains the last complete frame; optional one-pass 16-tile bootstrap is pixel-identical | Browser pixel comparison and cold-cache test |
 | 242-room, 12 successive tower edits | ~310 → ~140 ms median model validation per edit | Matched private local Node fixture; vertical grid culls other stories, cached spatial detail priorities |
 | Generated exterior joins | 161 → 7 ms local model-derived render join work, independent ornament melds omitted | Matched 242-room modern shell |

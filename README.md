@@ -2,7 +2,7 @@
 
 A playful, browser-based creative toolkit for a child and AI, sharing validated reusable 3D objects. The current priority is a toy that grows an intentional little town from a single gesture.
 
-**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.17.4
+**[Play Little Town](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html)** · v0.17.5
 
 Use five brushes: **Building, Path, Garden, Sculpt and Erase**. Tap to place a building piece or add a supported floor on a roof. Draw paths and gardens directly under your finger. Buildings connect their actual doors to nearby paths, with stable roofs and architectural details.
 
@@ -10,11 +10,11 @@ Use five brushes: **Building, Path, Garden, Sculpt and Erase**. Tap to place a b
 
 Zoom in on exterior details, or enable **See inside** to reveal real furnished interiors with a continuous cutaway lens. Use the optional floor arrows for a fixed floor, and zoom far out for a readable atlas of the actual town. Large interiors assemble in visible waves. The continuous world is 512 units across. Town files lets you save a portable JSON backup and reopen a checked town, with Undo restoring the previous creation. Browser autosave is convenient but not a backup. Saved direct towns migrate in place, and the [editable example](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=little-town) is separate from your ordinary town. The [automatic device benchmark](https://yaosio.github.io/SadiesSuite/apps/workshop/benchmark.html) runs 19 fixed tests on a large synthetic town and downloads a private JSON report without reading your creations. The [local profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?profile=1) records performance without uploading the town.
 
-Explore the six new reusable garden ornaments in the [editable Garden Walk](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=garden-walk), or discover them with the Garden brush. The [GPU bending lab](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?gpu=1&profile=1) is an opt-in display experiment; it preserves the ordinary Sculpt solver and saved town.
+Explore the six new reusable garden ornaments in the [editable Garden Walk](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=garden-walk), or discover them with the Garden brush. The [editable Village Fair](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?example=village-fair) showcases twelve reusable town, market and racetrack props in a separate save; its loop is a static example, not a running race. The [GPU bending lab](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?gpu=1&profile=1) is an opt-in display experiment; it preserves the ordinary Sculpt solver and saved town.
 
 Try the [connected Sculpt preview](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&profile=1): the new corner mesh drives detailed buildings and furnished cutaways, with GPU deformation and separate autosave. It starts with a copy of your ordinary town unless you already have a mesh town. The default town retains the established solver. [Experimental depth tiles](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&tiles=1&profile=1) compose cached static color/depth with live objects. Desktop mesh preview uses bounded real shadows; ?proxyShadow=1 selects the cheaper proxy. [Task index](docs/index.md).
 
-Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html?v=0.17.4) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
+Try the [Building Clay Lab](https://yaosio.github.io/SadiesSuite/apps/workshop/graph-lab.html?v=0.17.5) to pull a general connected physical cage, including branches, courtyards and wide footprints. It is independent of the normal town, has simplified walls and roofs, and can load a private copy of the biggest house from your local town or a file. Nothing is written back.
 
 Separate previous saves remain available in [storybook discovery](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=story) and [free-growth streets](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?layout=free).
 

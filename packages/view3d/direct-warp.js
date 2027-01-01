@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.4';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.5';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -67,12 +67,20 @@ function baseSectionGeometry(source,matrix,axes){
   for(let i=0;i<3;i++)normalized.elements[12+i]-=shift[i];
   return {base:baseSectionGeometry(source,normalized,axes),shift}
  }
- function sectionGeometry(source,matrix,axes){
+ function sectionGeometry(source,matrix,axes,deferTranslation=false){
   const {base,shift}=sectionBasis(source,matrix,axes);if(shift.every(x=>x===0))return base;
+  const limits=base.limits.map((v,i)=>Math.fround(v+shift[i<2?0:i<4?2:1]));
+  // GPU-only cage sources share the normalized, immutable authored
+  // section. The actual translation is applied directly into the merged
+  // display buffer. CPU raycasts apply the same Float32 addition when
+  // they need the exact authored position. No private translated array
+  // of positions or longitudinal coefficients is retained per window.
+  if(deferTranslation)return {...base,shift,limits,trig:null,jointAxis:null};
   const points=new Float32Array(base.points.length);
   for(let i=0;i<points.length;i+=3){points[i]=base.points[i]+shift[0];points[i+1]=base.points[i+1]+shift[1];points[i+2]=base.points[i+2]+shift[2]}
-  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits:base.limits.map((v,i)=>Math.fround(v+shift[i<2?0:i<4?2:1])),trig:null,jointAxis:null}
+  return {...base,points,xs:Float64Array.from(base.xs,x=>Math.fround(x+shift[0])),limits,trig:null,jointAxis:null}
  }
+
 const clamp01=t=>Math.max(0,Math.min(1,t));
 const smooth=t=>t*t*(3-2*t);
 // Elastic preview is a monotone deformation of the pulled terminal
@@ -205,12 +213,12 @@ export function cageFurniturePose(field,support){
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;
- const elastic=!!visual?.residual,cage=visual?.cage,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint||cage?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint||cage?new Float64Array(6):null,terminalStretch=elastic&&joint&&!flex&&visual.axis===joint.axis&&visual.openMin&&visual.openMax&&!visual.scalarJoint,
+ const shift=section.shift,elastic=!!visual?.residual,cage=visual?.cage,flex=flexField(visual?.flexNodes),joint=jointField(visual?.joints),coeff=elastic||flex||joint||cage?null:bendCoefficients(section,k).a,straight=Math.abs(k)<ARC_EPS,scratch=elastic?new Float64Array(4):null,vertical=elastic&&visual.axis===2,wx=vertical?new Float64Array(2):null,wz=vertical?new Float64Array(2):null,fieldData=flex||joint||cage?new Float64Array(6):null,terminalStretch=elastic&&joint&&!flex&&visual.axis===joint.axis&&visual.openMin&&visual.openMax&&!visual.scalarJoint,
   jointCoeff=joint&&!flex&&(!elastic||terminalStretch)&&!visual?.scalarJoint?jointCoefficients(section,joint,terminalStretch?visual:null):null;
  const rigid=visual?.cageRigidPose??(visual?.cageRigid?cageFurniturePose(cage,visual.cageRigid):null);
  let xmin=Infinity,ymin=Infinity,zmin=Infinity,xmax=-Infinity,ymax=-Infinity,zmax=-Infinity;
  for(let i=0;i<points.length;i+=3){
-  let x=section.points[i],y=section.points[i+1],z=section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
+  let x=shift?Math.fround(section.points[i]+shift[0]):section.points[i],y=shift?Math.fround(section.points[i+1]+shift[1]):section.points[i+1],z=shift?Math.fround(section.points[i+2]+shift[2]):section.points[i+2],nx0=section.normals[i],ny=section.normals[i+1],nz0=section.normals[i+2],c,s,a,b;
   if(rigid){const dx=x-rigid.x,dz=z-rigid.z;a=rigid.a+rigid.scale*(dx*rigid.c-dz*rigid.s);b=rigid.b+rigid.scale*(dx*rigid.s+dz*rigid.c);y=rigid.y+(y-rigid.y)*rigid.scale;const nx=nx0*rigid.c-nz0*rigid.s;nz0=nx0*rigid.s+nz0*rigid.c;nx0=nx;c=1;s=0}
   else if(elastic||flex||joint||cage){if(elastic&&!terminalStretch){if(vertical){heightComponents(x,y,z,nx0,ny,nz0,visual,scratch,wx,wz);y=scratch[0];nx0=scratch[1];ny=scratch[2];nz0=scratch[3]}else{elasticComponents(x,z,nx0,nz0,visual,scratch);x=scratch[0];z=scratch[1];nx0=scratch[2];nz0=scratch[3]}}if(flex){flexSample(flex,x,z,fieldData);x=fieldData[0];z=fieldData[1];const a=fieldData[2],b=fieldData[3],c=fieldData[4],d=fieldData[5],det=a*d-b*c,nx=(d*nx0-c*nz0)/det,nz=(-b*nx0+a*nz0)/det;nx0=nx;nz0=nz}if(cage){if(visual?.cageFacade&&(!elastic||vertical))cageFacadeSample(cage,x,z,visual.cageFacade,fieldData);else cageSample(cage,x,z,fieldData);a=fieldData[0];b=fieldData[1];const A=fieldData[2],B=fieldData[3],C=fieldData[4],D=fieldData[5],raw=A*D-B*C,det=Math.abs(raw)<1e-6?(raw<0?-1e-6:1e-6):raw,nx=(D*nx0-C*nz0)/det,nz=(-B*nx0+A*nz0)/det;nx0=nx;nz0=nz;c=1;s=0}else if(joint){if(jointCoeff){const index=jointCoeff.index[i/3],o=index*12,t=joint.axis===0?z:x,v=jointCoeff.coeff;
    if(terminalStretch){if(joint.axis===0)nx0*=jointCoeff.invStretch[index];else nz0*=jointCoeff.invStretch[index]}
@@ -230,7 +238,7 @@ export function prepareBendVisual(source,matrix,k,visual){
 const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null,flatOnly=false){
  const support=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?sourceSupport(source,matrix):null;visual=support?localVisual(support,visual):visual;
- const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
+ const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes,flatOnly&&!!visual?.cage),out=new THREE.BufferGeometry();
  geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k:flatOnly?NaN:k,visual:flatOnly?null:visual,support,facadeCode:visual?.cageFacadeCode??0,flatOnly});out.setIndex(new THREE.BufferAttribute(section.index,1));
  out.setAttribute('position',new THREE.BufferAttribute(flatOnly?section.points:new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(flatOnly?section.normals:new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
  out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
@@ -303,14 +311,26 @@ export function flatWarpHit(geometry,face,point){
  const cached=geometrySections.get(geometry);if(!cached||!face)return null;
  const {a,b,c}=face,position=geometry.attributes.position,A=new THREE.Vector3().fromBufferAttribute(position,a),B=new THREE.Vector3().fromBufferAttribute(position,b),C=new THREE.Vector3().fromBufferAttribute(position,c),weights=new THREE.Vector3();
  const w=THREE.Triangle.getBarycoord(point,A,B,C,weights);if(!w||![w.x,w.y,w.z].every(Number.isFinite))return null;
- const p=cached.section.points;
- return [p[a*3]*w.x+p[b*3]*w.y+p[c*3]*w.z,p[a*3+2]*w.x+p[b*3+2]*w.y+p[c*3+2]*w.z]
+ const p=cached.section.points,shift=cached.section.shift;
+ const at=(i,k)=>shift?Math.fround(p[i*3+k]+shift[k]):p[i*3+k];
+ return [at(a,0)*w.x+at(b,0)*w.y+at(c,0)*w.z,at(a,2)*w.x+at(b,2)*w.y+at(c,2)*w.z]
 }
 
 // Exact authored section inputs for a display-only GPU warp. The CPU
 // geometry and its picking correspondence remain available separately.
 export function flatWarpSection(geometry){
- const c=geometrySections.get(geometry);if(!c)return null;const s=c.section;return {position:s.points,normal:s.normals,limits:s.limits,axis:c.axes,facadeCode:c.facadeCode??0}
+ const c=geometrySections.get(geometry);if(!c)return null;const s=c.section;return {position:s.points,normal:s.normals,shift:s.shift,limits:s.limits,axis:c.axes,facadeCode:c.facadeCode??0}
+}
+
+// Copy exact Float32 authored data into the merged GPU basis. Translation
+// shares the normalized source allocation; assignment rounds exactly as
+// the earlier private per-piece Float32 array did.
+export function copyFlatWarpAttribute(geometry,name,target,offset=0){
+ const c=geometrySections.get(geometry);if(!c)return false;
+ const s=c.section,source=name==='position'?s.points:name==='normal'?s.normals:null;if(!source)return false;
+ const d=name==='position'?s.shift:null;if(!d)target.set(source,offset);
+ else for(let i=0;i<source.length;i+=3){target[offset+i]=source[i]+d[0];target[offset+i+1]=source[i+1]+d[1];target[offset+i+2]=source[i+2]+d[2]}
+ return true
 }
 
 // Numeric-only audit view; no geometry content is exported in profiles.

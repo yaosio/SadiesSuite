@@ -1,13 +1,13 @@
-import {createRoadGeometry,buildPathEntries,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.4';
+import {createRoadGeometry,buildPathEntries,facadeRenderPiece,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.5';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.4';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.4';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.4';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.4';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.4';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.4';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.4';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.4';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.5';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.5';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.5';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.5';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.5';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.5';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.5';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.5';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
 // A mutable brush needs chunk-local replacement, not a complete town
@@ -20,7 +20,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  gpuBackbone=!!gpuBackbone&&renderer.capabilities.maxVertexTextures>=3;
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,pixelRatioCap));renderer.setClearColor(0xbfcfbb);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
- let tileCache=null,tileSpan=0,tileStaticRecords=null,tileLightKey=null,tileActive=false,tileCalls=0,tileTriangles=0,tileFallback=null,tileShadowReady=false;
+ let tileCache=null,tileSpan=0,tileStaticRecords=null,tileLightKey=null,tileActive=false,tileCalls=0,tileTriangles=0,tileFallback=null,tileShadowReady=false,tileBootstrapView=null;
  let lodActive=false,overview=null,overviewSpan=0,overviewDirty=true,overviewActive=false,coarseActive=false,renderSkipped=false,overviewBakes=0,shadowUpdates=0,lastBakeCalls=0,lastBakeMs=0,lastCoarseBuildMs=0,lastCaptureBuildMs=0,captureGroups=0,captureBucket="",shadowDirty=true,lastShadowAt=-Infinity,wideShadow=false,geometryDirty=false;
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{materialEpoch++;overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
@@ -370,7 +370,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    const g=new THREE.BufferGeometry(),base=e.geometry;
    for(const name of ['position','normal']){
     const values=new Float32Array(base.attributes[name].array.length);let at=0;
-    for(const source of sources){const a=flatWarpSection(source.geometry)[name];values.set(a,at);at+=a.length}
+    for(const source of sources){copyFlatWarpAttribute(source.geometry,name,values,at);at+=source.geometry.attributes[name].array.length}
     g.setAttribute(name,new THREE.BufferAttribute(values,3))
    }
    g.setAttribute('uv',new THREE.BufferAttribute(base.attributes.uv.array,2));g.setIndex(new THREE.BufferAttribute(base.index.array,1));if(visual.cage)attachFacadeCodes(g,sources);
@@ -444,7 +444,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    const g=new THREE.BufferGeometry(),attrs=['position','normal','uv'];
    for(const name of attrs){
     const n=list[0].geometry.getAttribute(name).itemSize,total=list.reduce((sum,p)=>sum+p.geometry.getAttribute(name).array.length,0),array=new Float32Array(total);let offset=0;
-    for(const e of list){const src=flatOnly&&name!=='uv'?flatWarpSection(e.geometry)?.[name]:null;if(src)array.set(src,offset);else copyBatchAttribute(array,offset,e,name);offset+=e.geometry.getAttribute(name).array.length}
+    for(const e of list){if(!(flatOnly&&name!=='uv'&&copyFlatWarpAttribute(e.geometry,name,array,offset)))copyBatchAttribute(array,offset,e,name);offset+=e.geometry.getAttribute(name).array.length}
     g.setAttribute(name,new THREE.BufferAttribute(array,n).setUsage(name==='uv'?THREE.StaticDrawUsage:THREE.DynamicDrawUsage))
    }
    const vertexCount=g.getAttribute('position').count,indexCount=list.reduce((sum,p)=>sum+(p.geometry.index?.count??p.geometry.getAttribute('position').count),0),indices=new (vertexCount>65535?Uint32Array:Uint16Array)(indexCount);let vertexBase=0,indexOffset=0;
@@ -812,7 +812,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.4',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.5',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -1076,14 +1076,23 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(rects.length){tileCache.invalidate(rects);tileShadowReady=false}tileStaticRecords=next
  }
  function tryDepthTiles(view,fr,margin,allowCapture,span){
-  if(!tileCache||tileSpan!==span){tileCache?.dispose();tileCache=createDepthTileCache(renderer,{span,resolution:256,maxTiles:40});tileSpan=span;tileStaticRecords=null;tileLightKey=null;tileShadowReady=false}
+  if(!tileCache||tileSpan!==span){tileCache?.dispose();tileCache=createDepthTileCache(renderer,{span,resolution:256,maxTiles:40});tileSpan=span;tileStaticRecords=null;tileLightKey=null;tileShadowReady=false;tileBootstrapView=bootstrapTiles&&!lastDrawn?view:null}
   refreshTileRecords(view);const prev=tileCache.stats(),missing=tileCache.missing(view,fr);
-  if(allowCapture&&missing){prepareBroad(margin+span,captureRegion(view,fr,span));if(!tileShadowReady||broadRebuilt||rebuiltChunks)renderer.shadowMap.needsUpdate=true}
+  if(allowCapture&&missing){
+   prepareBroad(margin+span,captureRegion(view,fr,span));
+   if(!tileShadowReady||broadRebuilt||rebuiltChunks)renderer.shadowMap.needsUpdate=true;
+   // Templates may have just requested shared surface textures. Baking
+   // their white placeholders only to clear every tile as the images
+   // arrive duplicates the expensive static capture. The live fallback
+   // stays interactive; onMaterialReady requests the next frame.
+   const pending=library.stats().pendingTextures;
+   if(pending){profile.tileWaitTextures=pending;return false}
+  }
   const before=performance.now(),shadowVisible=liveShadow?.visible,visibility=[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible];
   staticRoot.visible=false;broadRoot.visible=true;animationRoot.visible=shapeRoot.visible=focusRoot.visible=false;if(liveShadow)liveShadow.visible=false;
   let ready;
-  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?(prev.resident?Math.max(2,Math.min(4,Math.round(canvas.width*canvas.height/(256*256)))):2):0,bootstrap:bootstrapTiles&&!lastDrawn&&prev.resident===0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
-  const after=tileCache.stats();if(after.bakes>prev.bakes)tileShadowReady=true;profile.tileCaptureMs=performance.now()-before;profile.tileBakes=after.bakes-prev.bakes;profile.tileCapturePasses=after.capturePasses-prev.capturePasses;profile.tileResident=after.resident;
+  try{ready=tileCache.prepare(scene,view,fr,{maxNew:allowCapture?(prev.resident?Math.max(2,Math.min(4,Math.round(canvas.width*canvas.height/(256*256)))):2):0,bootstrap:tileBootstrapView===view&&prev.resident===0,mainNear:camera.near,mainFar:camera.far})}finally{[staticRoot.visible,broadRoot.visible,animationRoot.visible,shapeRoot.visible,focusRoot.visible]=visibility;if(liveShadow)liveShadow.visible=shadowVisible}
+  const after=tileCache.stats();if(after.bakes>prev.bakes){tileShadowReady=true;tileBootstrapView=null}profile.tileCaptureMs=performance.now()-before;profile.tileBakes=after.bakes-prev.bakes;profile.tileCapturePasses=after.capturePasses-prev.capturePasses;profile.tileResident=after.resident;
   if(!ready){if(allowCapture&&after.visible<=40)invalidate();return false}
   for(const ch of chunks.values())dropFine(ch);if(broadGroups.size)clearBroad();renderer.shadowMap.needsUpdate=false;tileCache.render();tileCalls=renderer.info.render.calls;tileTriangles=renderer.info.render.triangles;
   // Static color/depth is already present. Live groups use exact ordinary

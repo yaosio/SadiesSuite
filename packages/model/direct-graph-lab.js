@@ -2,7 +2,7 @@
 // regardless of shape, uses the same connected corner graph and local
 // strain/contact constraints. The ordinary checked town format is not
 // changed by this lab. No persistent hidden pins or shape classifications.
-import {spatial} from './continuous-space.js?v=0.17.4';
+import {spatial} from './continuous-space.js?v=0.17.5';
 const CELL=2.5,EPS=1e-6;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const nodeKey=(x,z)=>x+','+z;

@@ -1,7 +1,7 @@
-import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.4';
-import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.4';
-import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.4';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.4';
+import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.5';
+import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.5';
+import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.5';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.5';
 
 const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),bootstrap=params.has('bootstrap');
 const steps=quick?5:28,shapeSteps=quick?3:12,coarse=matchMedia('(pointer:coarse)').matches;
@@ -19,7 +19,7 @@ const ensure=()=>{if(stopping)throw new Error('Stopped by user');if(deviceLost)t
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();deviceLost=true});
 function stage(name,detail){ensure();current={name,detail,start:performance.now(),rows:[],model:[],pick:[],io:{},gpu:[],previousRaf:null};report.stages.push(current);$('bench-progress').value=Math.min(.98,report.stages.length/20);status(name+'…')}
 function collectGpu(){for(const v of adapter?.gpuProfile?.poll()??[]){const s=report.stages.find(s=>s.name===v.phase);if(s)s.gpu.push(v.ms)}}
-function summaryStage(s){const keys=['frameMs','cpuMs','renderMs','inputMs','calls','triangles','instances','geometries','textures','texturesPending','texturesFailed','residentFine','residentBroad','templates','interiorPieces','interiorBuildMs','reusedSources','mergedCreated','gpuPrepared','fastCageSources','gpuWarp','templateRecipeMs','templateSourcesMs','templateMergeMs','reconcile','focus','flush','tileCaptureMs','tileBakes','tileCapturePasses','tileRetained','tileResident','retargetMs','background','shadowUpdates','modelMs','validationMs','selfCheckMs','attempts','worldQueries','worldCandidates','cageSolverMs','atlasMs'];
+function summaryStage(s){const keys=['frameMs','cpuMs','renderMs','inputMs','calls','triangles','instances','geometries','textures','texturesPending','texturesFailed','residentFine','residentBroad','templates','interiorPieces','interiorBuildMs','reusedSources','mergedCreated','gpuPrepared','fastCageSources','gpuWarp','templateRecipeMs','templateSourcesMs','templateMergeMs','reconcile','focus','flush','tileCaptureMs','tileBakes','tileCapturePasses','tileWaitTextures','tileRetained','tileResident','retargetMs','background','shadowUpdates','modelMs','validationMs','selfCheckMs','attempts','worldQueries','worldCandidates','cageSolverMs','atlasMs'];
  const results={};for(const k of keys){const values=s.rows.map(v=>v[k]);if(values.some(Number.isFinite))results[k]=stats(values)}
  return {name:s.name,detail:s.detail,seconds:round(((s.end??performance.now())-s.start)/1000),frames:s.rows.length,metrics:results,modelMs:stats(s.model),pickMs:stats(s.pick),gpuMs:stats(s.gpu),io:s.io,worst:[...s.rows].sort((a,b)=>b.cpuMs-a.cpuMs).slice(0,5).map(row=>Object.fromEntries(Object.entries(row).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>[k,round(v)])))}
 }

@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "id": "planter-trough",
+  "foot": [
+    1.1,
+    0.48
+  ],
+  "height": 0.905,
+  "parts": [
+    {
+      "name": "trough",
+      "shape": "block",
+      "size": [
+        1.1,
+        0.3,
+        0.48
+      ],
+      "position": [
+        0,
+        0.15,
+        0
+      ],
+      "finish": "glaze"
+    },
+    {
+      "name": "soil",
+      "shape": "block",
+      "size": [
+        0.96,
+        0.125,
+        0.38
+      ],
+      "position": [
+        0,
+        0.3625,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.16,
+        0.125
+      ],
+      "position": [
+        -0.27,
+        0.505,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "foliage",
+      "shape": "sphere",
+      "size": [
+        0.4,
+        0.32,
+        0.38
+      ],
+      "position": [
+        -0.27,
+        0.745,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "stem",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.16,
+        0.125
+      ],
+      "position": [
+        0.27,
+        0.505,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "foliage",
+      "shape": "sphere",
+      "size": [
+        0.4,
+        0.32,
+        0.38
+      ],
+      "position": [
+        0.27,
+        0.745,
+        0
+      ],
+      "finish": "sage"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 0,
+      "face": 5,
+      "points": [
+        [
+          80,
+          300
+        ],
+        [
+          944,
+          300
+        ]
+      ],
+      "color": "#f4d5ab",
+      "width": 40
+    }
+  ],
+  "spots": {}
+}
