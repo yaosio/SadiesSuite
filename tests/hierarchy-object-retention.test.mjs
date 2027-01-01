@@ -59,3 +59,20 @@ test('every actual packed proxy represents every intersecting object, with bound
   assert.equal(Object.values(meta.leafExact).reduce((s,d)=>s+d.triangles,0),meta.opaqueTriangles,'exact detail remains complete');
  }
 });
+
+// Spatial exact pages share HTTP overhead without changing the per-leaf
+// byte contract or requiring a full-scene download for one detail record.
+test('grouped exact pages cover each leaf once, with bounded and aligned non-overlapping arrays',async()=>{
+ const registry=JSON.parse(await readFile(new URL('../content/storybook-assets/review-scenes.json',import.meta.url)));
+ for(const [name,spec] of Object.entries(registry))if(spec.leafPageBytes){
+  const m=JSON.parse(await readFile(new URL('../content/storybook-assets/'+spec.hierarchy,import.meta.url))),leaves=m.nodes.filter(n=>n.parts),groups=new Map();
+  assert.equal(Object.keys(m.leafExact).length,leaves.length,name);
+  for(const n of leaves){const d=m.leafExact[n.id];assert.ok(d,name+' '+n.id);assert.equal(d.triangles,n.rawTriangles);assert.equal(d.indices,d.triangles*3);if(!groups.has(d.pack))groups.set(d.pack,[]);groups.get(d.pack).push(d)}
+  assert.ok(groups.size<=Math.ceil(leaves.length/3),name+' too many requests');
+  let last=-1;
+  for(const [id,ds] of groups){assert.ok(id>last,name+' noncontiguous traversal');last=id;const p=m.packs[id];assert.ok(p.bytes<=spec.leafPageBytes||ds.length===1,name+' oversized page');let end=0;
+   for(const d of ds){const lengths=[d.vertices*6,d.vertices*3,d.vertices*3,d.indices*(d.index32?4:2)];for(let i=0;i<4;i++){assert.equal(d.offsets[i]%4,0);assert.ok(d.offsets[i]>=end&&d.offsets[i]-end<4);end=d.offsets[i]+lengths[i]} }
+   assert.equal(end,p.bytes);
+  }
+ }
+});

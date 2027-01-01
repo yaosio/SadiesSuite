@@ -1,8 +1,8 @@
 // First rule in an incremental recipe system. Spatial facts are shared;
 // edited columns invalidate their old and new neighborhoods, not the town.
-import {compileRecipes} from './recipe-matcher.js?v=0.17.14';
-import {spatial} from './continuous-space.js?v=0.17.14';
-import {directWorld,directTop} from './direct-plan.js?v=0.17.14';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.15';
+import {spatial} from './continuous-space.js?v=0.17.15';
+import {directWorld,directTop} from './direct-plan.js?v=0.17.15';
 const RADIUS=8.5,CELL=2.5;
 export const TOWER_RECIPES=Object.freeze([
  {id:'tower-original',subject:'tower',slot:'appearance',base:.20,gate:{fact:'type',op:'eq',value:'tower'},output:'original'},

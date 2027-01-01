@@ -7,13 +7,15 @@ import {createServer} from 'node:http';
 import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css'};
-const scene=process.argv.find(a=>a.startsWith('--scene='))?.slice(8)??'flowerbeds';
+const arg=(key)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=').slice(1).join('=');
+const scene=arg('scene')??'flowerbeds',delay=Number(arg('delay')??200),baseline=arg('baseline-dir'),latency=process.argv.includes('--latency');
+if(!/^[a-z0-9-]+$/.test(scene)||!Number.isFinite(delay)||delay<0)throw Error('invalid scene/delay');
 const delayed=new RegExp(scene+'-level-[1-9][0-9]*\\.(?:bin|meshopt)\\.gz$');
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname,p=resolve(root,'.'+path);if(!p.startsWith(root+'/'))throw Error('bad');
- if(delayed.test(path))await new Promise(r=>setTimeout(r,200));
+ if(delayed.test(path))await new Promise(r=>setTimeout(r,delay));
  if(res.destroyed)return;
- res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(p));
+ res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(baseline&&path.includes('/'+scene+'-hierarchy/')?resolve(baseline,scene+'-hierarchy',path.split('/').at(-1)):p));
 }catch{if(!res.destroyed){res.writeHead(404);res.end()}}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
 try{
@@ -28,6 +30,18 @@ try{
   await page.waitForFunction(to=>Math.abs(hierarchyLab().span-to)<.002,to,{timeout:10000});return slim(await stats());
  }
  async function settle(){await page.waitForFunction(()=>hierarchyLab().settled&&!hierarchyLab().pending&&!hierarchyLab().activeFetches,{},{timeout:90000});return slim(await stats())}
+ if(latency){
+  const start=performance.now(),initial=await wheel(3);let visibleMs=null,visible=null,final=null;
+  while(performance.now()-start<90000){const s=await stats();
+   if(visibleMs===null&&s.settled&&s.visiblePending===0){visibleMs=performance.now()-start;visible=slim(s)}
+   if(s.settled&&!s.pending&&!s.activeFetches){final=slim(s);break}
+   await new Promise(r=>setTimeout(r,40))
+  }
+  assert.ok(final&&visible);const allMs=performance.now()-start,firstImage=await page.locator('canvas').evaluate(c=>c.toDataURL()),{createHash}=await import('node:crypto');
+  await wheel(3.9);await settle();await wheel(3);await settle();
+  assert.equal(await page.locator('canvas').evaluate(c=>c.toDataURL()),firstImage);assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({scene,delay,baseline:!!baseline,initial,visibleMs,visible,allMs,final,pixelHash:createHash('sha256').update(firstImage).digest('hex')}))
+ }else{
  const rapid=[];for(const span of [45,17,8,3,8,17,45,100,130])rapid.push(await wheel(span));
  assert.ok(rapid.some(s=>s.pending>6),'must exercise queued work');
  assert.ok(rapid.every(s=>s.active<=6),'active fetch/decode limit exceeded');
@@ -41,4 +55,5 @@ try{
  const final=await settle(),image2=await page.locator('canvas').evaluate(c=>c.toDataURL());
  assert.equal(final.triangles,close.triangles);assert.equal(image2,image,'same pose at full detail must recover identical pixels');assert.ok((await stats()).codecActive);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({rapid,wide,quiet,close,near,final}));console.log('PASS actual portrait rapid zoom, superseded request cancellation, near detail, same-pose pixels, bounded residency');
+ }
 }finally{await browser?.close();server.close()}

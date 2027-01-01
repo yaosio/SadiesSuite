@@ -1,12 +1,12 @@
 import * as T from '../../vendor/three.module.min.js';
-import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.14';
-import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.14';
-import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.14';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.14';
-import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.14';
-import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.14';
-import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.14';
-import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.14';
+import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.15';
+import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.15';
+import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.15';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.15';
+import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.15';
+import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.15';
+import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.15';
+import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.15';
 const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const bytes=g=>Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)+(g.index?.array.byteLength??0);
 export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,streamVisible=true,exactLeaves=true,multiDraw=false,portable=false,mask=false,codec=false,spatial=false,singleShadow=false,farProxy=true,completeCutPrefetch=true,onStats=()=>{}}){
@@ -124,8 +124,11 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
     // fetching an entirely offscreen packet or retaining the raw pack.
     if(!known.has(key)){if(packs.has(desc.pack))proxy(f.id);else if(visible)needPacket(desc.pack,visibleIds.has(f.id))}
    }else if(leafBatch){
-    const key='e'+f.id,desc=meta.leafExact[f.id];warm.add(key);if(!visible)continue;wanted.add(key);
-    if(!known.has(key)){if(packs.has(desc.pack))exactLeaf(f.id);else needPacket(desc.pack,visibleIds.has(f.id))}
+    const key='e'+f.id,desc=meta.leafExact[f.id];warm.add(key);if(visible)wanted.add(key);
+    // Grouped exact pages contain spatial target peers; decode them while
+    // the page is available, and retain only within the existing warm LRU.
+    // Never request a page solely for an offscreen peer.
+    if(!known.has(key)){if(packs.has(desc.pack))exactLeaf(f.id);else if(visible)needPacket(desc.pack,visibleIds.has(f.id))}
    }else{
     if(!visible)continue;needMap=true;
     for(const mesh of nodes[f.id].fineMeshes){const key='s'+mesh,desc=meta.fine[mesh];wanted.add(key);if(!known.has(key)){if(packs.has(desc.pack))fine(mesh);else needPacket(desc.pack,visibleIds.has(f.id))}}
