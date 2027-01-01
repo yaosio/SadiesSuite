@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {gunzipSync} from 'node:zlib';
 import {decodeHierarchyPack} from '../packages/view3d/hierarchy-codec.js';import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
 const base=new URL('../content/storybook-assets/tableware-hierarchy/',import.meta.url);
-function triangleKeys(b,d){const a=new Uint8Array(b),view=new DataView(b),o=d.offsets,keys=[];const vertex=i=>Array.from([...a.subarray(o[0]+i*6,o[0]+i*6+6),...a.subarray(o[1]+i*3,o[1]+i*3+3),...a.subarray(o[2]+i*3,o[2]+i*3+3)]).join(',');
+function triangleKeys(b,d){const a=new Uint8Array(b),view=new DataView(b),o=d.offsets,keys=[];const vertices=Array.from({length:d.vertices},(_,i)=>Array.from([...a.subarray(o[0]+i*6,o[0]+i*6+6),...a.subarray(o[1]+i*3,o[1]+i*3+3),...a.subarray(o[2]+i*3,o[2]+i*3+3)]).join(','));const vertex=i=>{assert.ok(i<vertices.length);return vertices[i]};
  for(let i=0;i<d.indices;i+=3){const f=j=>d.index32?view.getUint32(o[3]+j*4,true):view.getUint16(o[3]+j*2,true),v=[vertex(f(i)),vertex(f(i+1)),vertex(f(i+2))];keys.push([v.join('/'),[v[1],v[2],v[0]].join('/'),[v[2],v[0],v[1]].join('/')].sort()[0])}return keys.sort()
 }
 test('all codec packets decode through browser decoder with unchanged attributed oriented triangles',async()=>{
