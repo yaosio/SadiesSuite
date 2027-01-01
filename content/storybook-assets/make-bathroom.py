@@ -51,6 +51,11 @@ def toilet(s):
  seat=rounded_loft([(.530,.47,.57),(.539,.48,.58),(.56,.48,.58),(.575,.45,.55)],.36,6)+' | move(0,-0.087,0)'
  s.part('seafoam',seat+' | cut('+inner+')',tag='toilet_seat')
  drain(s,(0,-.087,.381),.015)
+ # Separate, softly domed lid; closed at rest, with the actual bowl and
+ # seat aperture retained beneath it for future independent animation.
+ lid=rounded_loft([(.574,.435,.535),(.582,.455,.555),(.600,.465,.565),(.620,.453,.551),(.639,.414,.512),(.644,.374,.462)],.36,6)+' | move(0,-.087,0)'
+ s.part('porcelain',lid,tag='toilet_lid')
+ for x in [-.135,.135]:round_box(s,'porcelain',(.061,.049,.039),(x,.181,.574),.016,3,'lid_hinge')
  # Tank and lower rear throat connect visibly. The tank's cap is the
  # same broad frosting expression used by the cupboard's removable top.
  throat=rounded_loft([(.28,.23,.20),(.34,.26,.205),(.405,.29,.205),(.45,.30,.20)],.32,5)+' | move(0,.345,0)'
