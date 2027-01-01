@@ -60,7 +60,8 @@
     "check:direct-obstacle": "node tools/direct-obstacle-browser.mjs",
     "benchmark:direct-contact": "node tools/benchmark-direct-contact.mjs",
     "check:direct-gpu": "node tools/direct-gpu-backbone-browser.mjs",
-    "check:direct-garden-walk": "node tools/direct-garden-walk-browser.mjs"
+    "check:direct-garden-walk": "node tools/direct-garden-walk-browser.mjs",
+    "check:direct-tower-clipping": "node tools/direct-tower-clipping-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

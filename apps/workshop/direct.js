@@ -1,8 +1,8 @@
-import {createDirectProfiler} from './direct-profile.js?v=0.16.9';
-import {touchAction} from './touch-action.js?v=0.16.9';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave} from '../../packages/model/index.js?v=0.16.9';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.9';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.16.9';
+import {createDirectProfiler} from './direct-profile.js?v=0.16.10';
+import {touchAction} from './touch-action.js?v=0.16.10';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave} from '../../packages/model/index.js?v=0.16.10';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.16.10';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.16.10';
 const params=new URLSearchParams(location.search);
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',showcase=exampleName==='little-town'||gardenShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),storage=diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':showcase?'sadies-direct-showcase-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 if(freeString)$('app-version').textContent+=' · String lab';
@@ -12,7 +12,7 @@ let shapePerf=null,shapeTrace=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPl
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const hints={building:'Tap ground or roof to build',path:'Draw connected paths wherever you like',garden:'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull out to grow · Pull sideways to bend'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/'+(gardenShowcase?'garden-walk-v1.json':'direct-town-v1.json')+'?v=0.16.9')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString});notice('This town could not be opened.')}
+let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/'+(gardenShowcase?'garden-walk-v1.json':'direct-town-v1.json')+'?v=0.16.10')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString});notice('This town could not be opened.')}
 const atlasEnabled=!(diagnostic&&params.has('no-atlas')),atlas=createDirectAtlas($('town-atlas'));
 const adapter=createDirectView(canvas,{diagnostic,profiling:profileMode,gpuBackbone:params.has('gpu'),invalidate:schedule,cacheOverview:!(diagnostic&&params.has('no-overview')),coarseLive:!(diagnostic&&params.has('fine-batches')),pixelRatioCap:matchMedia('(pointer:coarse)').matches?1:1.5,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
 const profiler=profileMode?createDirectProfiler(adapter.gpuProfile,{exportTown:()=>editor.snapshot()}):null;
