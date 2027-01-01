@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -165,4 +165,24 @@ test('exact leaf batches retain every triangle in the 24-type review fixture and
   }assert.equal(i,d.indices)
  }
  assert.equal(tris,meta.opaqueTriangles);assert.equal(deduped,allVertices,'exact leaf vertices must match source');
+});
+
+test('bathroom ceramic vessels have real cavities, generous rims and connected bases',async()=>{
+ for(const [id,x,z,low,rimX,rimZ,high] of [
+  ['bathtub',0,0,.18,0,.38,.50],
+  ['toilet',0,.087,.41,.22,.087,.53],
+  ['bath-vanity',-.045,.045,.59,-.33,.13,.63],
+  ['compact-sink',0,.02,.48,.177,.02,.52]
+ ]){
+  const bottom=await rayTop(id,x,z),rim=await rayTop(id,rimX,rimZ);
+  assert.ok(bottom>0&&bottom<low,[id,bottom]);assert.ok(rim>=high,[id,rim]);assert.ok(rim-bottom>.06,[id,bottom,rim]);
+ }
+ const m=await master('bath-mat'),petals=m.g.nodes.filter(n=>n.name.startsWith('bath_mat_petals_'));
+ assert.equal(petals.length,18);assert.ok(new Set(petals.map(n=>n.mesh)).size<=2,'reuse the flower petal geometry, not eighteen bespoke meshes')
+});
+test('bathroom gallery placements do not intersect and the cumulative fixture contains all 30 types',async()=>{
+ const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=registry.bathroom,layout=JSON.parse(await readFile(new URL(spec.layout,base)));
+ for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){const a=layout[i],b=layout[j],id=p=>p.path.split('/').at(-1).replace('.glb',''),A=HOUSEHOLD_CATALOG[id(a)].foot,B=HOUSEHOLD_CATALOG[id(b)].foot;
+  assert.ok(Math.abs(a.at[0]-b.at[0])>=(A[0]+B[0])/2-.001||Math.abs(a.at[2]-b.at[2])>=(A[1]+B[1])/2-.001,[id(a),id(b)])}
+ const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));assert.equal(meta.assetTypes,30);assert.equal(meta.objectsPerPlacement,39);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<meta.sourceTriangles*.10);
 });
