@@ -25,3 +25,39 @@ test('real path anchor is fixed and cuts off unrelated branch motion',()=>{
 test('the connected solver bends around fixed buildings without rewriting them',()=>{
  const p=house(Array.from({length:12},(_,i)=>[i,0])),other=house([[0,0]],{id:'p1',anchor:[27.5,5]}),d=town(p,[],[other]),m=pull(d,[27.5,0],[5,7]);assert.ok(m.places[0].cage);assert.equal(m.places[1],d.places[1]);assert.deepEqual(loadDirectPlan(m),m);assert.ok(dist(directWorld(p,27.5,0),directWorld(m.places[0],27.5,0))>2)
 });
+
+import {buildDirectAssetDetails,directFurnitureSupports,halfExtents} from '../packages/model/index.js';
+test('multi-cell furnishing groups stay on the actual deformed wall-inset floor, with props sharing one pose',()=>{
+ const d=town(house(Array.from({length:20},(_,i)=>[i,0]))),q=pull(d,[19*2.5,0],[-3,7]).places[0],field=cageField(q),details=buildDirectAssetDetails(q,{furnished:true}),groups=directFurnitureSupports(details);
+ assert.ok(groups.size>20);const unique=new Set(groups.values());assert.ok([...unique].some(g=>Math.abs(g.x-Number(g.key.split(',')[0])*2.5)>2.5),'a real group belongs to a remote logical-room owner');
+ function inside(pos,rect){const [a,b,c,d]=rect,p=[[a,c],[b,c],[b,d],[a,d]].map(v=>cageLocalPoint(q,...v));return p.every((v,i)=>{const w=p[(i+1)%4];return (w[0]-v[0])*(pos[1]-v[1])-(w[1]-v[1])*(pos[0]-v[0])>=-2e-4})}
+ let checked=0,oldEscaped=0;const poses=new Map([...unique].map(g=>[g,cageFurniturePose(field,g)]));for(const piece of details.model.pieces){const g=groups.get(piece.id);if(!g)continue;const pose=poses.get(g),h=halfExtents(piece);assert.ok(pose.scale>.1&&pose.scale<=1);assert.equal(pose.y,Number(g.key.split(',')[1])*2+.16);const o=details.owners[piece.id],old=cageFurniturePose(field,[o.x*2.5,o.z*2.5,o.y*2]);for(const x of [-h[0],h[0]])for(const z of [-h[2],h[2]]){const mapped=r=>{const dx=piece.position[0]+x-r.x,dz=piece.position[2]+z-r.z;return [r.a+r.scale*(dx*r.c-dz*r.s),r.b+r.scale*(dx*r.s+dz*r.c)]};assert.ok(g.rects.some(rect=>inside(mapped(pose),rect)),'actual piece footprint escaped its deformed floor');if(!g.rects.some(rect=>inside(mapped(old),rect)))oldEscaped++;checked++}}
+ assert.ok(checked>80);assert.ok(oldEscaped>0,'the old owner-cell transform reproduces escaped furniture')
+});
+
+import {makeBuildingCage,beginCagePull,advanceCagePull,cageGrip} from '../packages/model/direct-graph-lab.js';
+import {cageSample,cageFacadeSample} from '../packages/model/direct-cage.js';
+import {smallRoundedBlock} from '../packages/view3d/pieces.js';
+test('a synthetic severe branched bend cannot invert the owning facade continuation',()=>{
+ const cells=[[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[2,1],[2,2],[3,2],[4,2],[4,1],[0,-1],[0,-2],[1,-2]].sort((a,b)=>a[1]-b[1]||a[0]-b[0]),cg=makeBuildingCage(cells);let pos=cg.initial,seed=15;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2**32;
+ for(let g=0;g<=5;g++){const st=beginCagePull(cg,pos,cageGrip(cg,Math.floor(rand()*cells.length),.5,.5)),start=st.lastTarget,angle=rand()*Math.PI*2,r=3+rand()*15;for(let j=1;j<=(g===5?10:50);j++){const t=j/50;pos=advanceCagePull(st,[start[0]+r*t*Math.cos(angle+t*2),start[1]+r*t*Math.sin(angle+t*2)]).positions}}
+ const p={cells,cage:{points:Array.from(pos)}},f=cageField(p);assert.ok(validProductionCage(p));let inverted=0,checked=0;
+ for(const [x,z] of cells)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(!cells.some(c=>c[0]===x+a&&c[1]===z+b))for(const t of [-1,-.5,0,.5,1]){
+  const u=x*2.5+a*1.375+b*t,v=z*2.5+b*1.375+a*t,face=[x,z,a?0:2,a||b],old=cageSample(f,u,v,new Float64Array(6)),now=cageFacadeSample(f,u,v,face,new Float64Array(6));
+  if(old[2]*old[5]-old[3]*old[4]<-.02)inverted++;assert.ok(now[2]*now[5]-now[3]*now[4]>.1);const edge=cageSample(f,u-a*.125,v-b*.125,new Float64Array(6)),edge2=cageFacadeSample(f,u-a*.125,v-b*.125,face,new Float64Array(6));assert.ok(dist(edge,edge2)<1e-7);checked++
+ }assert.ok(inverted>0&&checked>100)
+});
+test('small rounded architectural detail retains exact extents with 44 triangles rather than 300',()=>{
+ const g=smallRoundedBlock();assert.equal(g.attributes.position.count/3,44);assert.deepEqual(g.boundingBox.min.toArray(),[-.5,-.5,-.5]);assert.deepEqual(g.boundingBox.max.toArray(),[.5,.5,.5]);for(let i=0;i<g.attributes.normal.count;i++)assert.ok(Math.abs(Math.hypot(g.attributes.normal.getX(i),g.attributes.normal.getY(i),g.attributes.normal.getZ(i))-1)<1e-6);g.dispose()
+});
+
+import {createDirectEditorInternal} from '../packages/model/direct-plan.js';
+test('a checked cage at its geometry budget does not retry the same impossible extent each frame',()=>{
+ const p=cageRecord(house(Array.from({length:8},(_,i)=>[i,0]))),d=town(p),count=v=>v.cells.length+(v.upper?.length??0);let rejected=0;
+ const validator=(v,detail)=>{if(count(v)<=8)return true;rejected++;if(detail)detail.reason='geometry-budget';return false};
+ const e=createDirectEditorInternal(d,validator,()=>performance.now(),false,true),edge={axis:0,sign:1,cell:[7,0]},start=directWorld(p,18.74,0);e.begin('shape',start,{houseId:p.id,shapeMode:'edge',shapeIntent:'stretch',edge,localGrip:[18.74,0]});
+ e.extend([start[0]+3,start[1]]);const old=e.snapshot(),attempts=rejected;assert.ok(attempts>0);assert.equal(e.shapeFeedback().status,'blocked');
+ for(let i=0;i<60;i++){e.extend([start[0]+3+.04*Math.sin(i),start[1]]);assert.equal(e.snapshot(),old);assert.equal(e.shapeProfile().attempts,0)}assert.equal(rejected,attempts);
+ e.extend([start[0]-2,start[1]]);assert.ok(e.snapshot().places[0].cells.length<8,'reversing direction remains possible');assert.deepEqual(loadDirectPlan(e.end()),e.snapshot())
+});

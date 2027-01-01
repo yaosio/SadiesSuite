@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.0';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.1';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -80,6 +80,29 @@ function hullGeometry(shape,smooth,joinMask=0,hullOverride=null){
  return geometry;
 }
 function roundedBlock(){return hullGeometry('block',true)}
+// A small architectural detail needs the impression of a rounded
+// block, not the full 300-triangle convex hull. The vertices lie on the
+// same original rounded hull, with 6 flat faces, 12 bevels and 8 corner
+// triangles (44 total). Smooth normals preserve soft highlights.
+export function smallRoundedBlock(){
+ const core=.425,faces=[];
+ const vertex=(axis,signs)=>{const p=signs.map(x=>x*core);p[axis]=signs[axis]*.5;return p};
+ for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+  const other=[0,1,2].filter(i=>i!==axis),corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+  faces.push(corners.map(([a,b])=>{const x=[1,1,1];x[axis]=sign;x[other[0]]=a;x[other[1]]=b;return vertex(axis,x)}))
+ }
+ for(let a=0;a<3;a++)for(let b=a+1;b<3;b++)for(const sa of [-1,1])for(const sb of [-1,1]){
+  const c=3-a-b,x=s=>{const v=[1,1,1];v[a]=sa;v[b]=sb;v[c]=s;return v};
+  faces.push([vertex(a,x(-1)),vertex(b,x(-1)),vertex(b,x(1)),vertex(a,x(1))])
+ }
+ for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])faces.push([0,1,2].map(axis=>vertex(axis,[x,y,z])));
+ const pos=[],norm=[],uv=[],v=p=>new THREE.Vector3(...p);
+ for(const polygon of faces){let [a,b,c]=polygon.map(v),normal=b.clone().sub(a).cross(c.clone().sub(a));if(normal.dot(a)<0)polygon.reverse();[a,b,c]=polygon.map(v);normal=b.clone().sub(a).cross(c.clone().sub(a)).normalize();const abs=normal.toArray().map(Math.abs),axis=abs.indexOf(Math.max(...abs));
+  for(let j=1;j<polygon.length-1;j++)for(const p of [polygon[0],polygon[j],polygon[j+1]]){pos.push(...p);const n=v(p);n.sub(n.clone().clampScalar(-core,core)).normalize();norm.push(...n.toArray());uv.push(...(axis===0?[p[2]+.5,p[1]+.5]:axis===1?[p[0]+.5,p[2]+.5]:[p[0]+.5,p[1]+.5]))}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeBoundingBox();g.computeBoundingSphere();return g
+}
+
 
 function roundedLathe(name){
  const geometry=new THREE.LatheGeometry(PRIMITIVE_PROFILES[name].map(([r,y])=>new THREE.Vector2(r,y)),24);
@@ -132,6 +155,7 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
    if(!joined.has(piece.joinMask))joined.set(piece.joinMask,hullGeometry('block',true,piece.joinMask));
    return joined.get(piece.joinMask);
   }
+  if(piece.smallFacade&&(piece.shape==="slab"||piece.shape==="block"))return geometries.smallFacade??=smallRoundedBlock();
   const key=piece.shape==='slab'?'block':piece.shape;
   if(!geometries[key]&&Object.hasOwn(factories,key))geometries[key]=factories[key]();
   return geometries[key];

@@ -2,7 +2,7 @@
 // The semantic model and collision/picking certificates remain CPU
 // authoritative. Float32 vertex math is only the rendered representation.
 import * as THREE from '../../vendor/three.module.min.js';
-import {jointField,flexField} from '../model/index.js?v=0.17.0';
+import {jointField,flexField} from '../model/index.js?v=0.17.1';
 const texture=(width,height)=>{
  const t=new THREE.DataTexture(new Float32Array(width*height*4),width,height,THREE.RGBAFormat,THREE.FloatType);
  t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t
@@ -12,8 +12,23 @@ uniform sampler2D sadieJointTex;
 uniform sampler2D sadieCageTex;
 uniform vec4 sadieCageInfo;
 uniform float sadieCageOn;
+attribute float sadieFacadeCode;
 vec2 sadieCageAt(vec2 grid){return texture2D(sadieCageTex,(grid+0.5)/sadieCageInfo.zw).xy;}
-void sadieCage(inout vec3 p,inout vec3 n){
+void sadieCage(inout vec3 p,inout vec3 n,bool facade){
+ if(facade&&sadieFacadeCode>0.5){
+  float code=floor(sadieFacadeCode/5.0),face=mod(sadieFacadeCode,5.0),sign=mod(face,2.0)<0.5?1.0:-1.0;
+  bool ax=face<2.5;vec2 cell=vec2(floor(code/256.0),mod(code,256.0))-128.0;
+  float bound=(ax?cell.x:cell.y)*2.5+sign*1.25,d=((ax?p.x:p.z)-bound)*sign;
+  if(d>=-0.00001){
+   vec2 ij=cell-sadieCageInfo.xy,offset=ax?vec2(sign>0.0?1.0:0.0,0.0):vec2(0.0,sign>0.0?1.0:0.0);
+   vec2 a=sadieCageAt(ij+offset),b=sadieCageAt(ij+offset+(ax?vec2(0.0,1.0):vec2(1.0,0.0))),edge=b-a;
+   float l=max(length(edge),0.000001),t=((ax?p.z:p.x)-(ax?cell.y:cell.x)*2.5+1.25)/2.5;
+   vec2 normal=(ax?vec2(edge.y,-edge.x):vec2(-edge.y,edge.x))/l,dx=ax?normal:edge/2.5,dz=ax?edge/2.5:normal;
+   p.xz=a+edge*t+normal*d*sign;
+   float det=max(dx.x*dz.y-dz.x*dx.y,0.000001);n.xz=vec2(dz.y*n.x-dx.y*n.z,-dz.x*n.x+dx.x*n.z)/det;n=normalize(n);return;
+  }
+ }
+
  vec2 grid=p.xz/2.5+0.5-sadieCageInfo.xy,ij=clamp(floor(grid),vec2(0.0),sadieCageInfo.zw-2.0),t=grid-ij;
  vec2 a=sadieCageAt(ij),b=sadieCageAt(ij+vec2(1.0,0.0)),d=sadieCageAt(ij+vec2(0.0,1.0)),c=sadieCageAt(ij+1.0);
  vec2 lo=mix(a,b,t.x),hi=mix(d,c,t.x),dx=mix(b-a,c-d,t.y)/2.5,dz=(hi-lo)/2.5;
@@ -57,7 +72,7 @@ vec2 sadieFlexAt(vec2 grid){
 }
 void sadieBackbone(inout vec3 p,inout vec3 n){
  sadieElastic(p,n);
- if(sadieCageOn>0.5){sadieCage(p,n);return;}
+ if(sadieCageOn>0.5){sadieCage(p,n,abs(sadieElastic0.w)<0.000001||sadieElastic0.x>1.5);return;}
  if(sadieFlexOn>0.5&&p.x>sadieFlexBounds.x&&p.x<sadieFlexBounds.y&&p.z>sadieFlexBounds.z&&p.z<sadieFlexBounds.w){
   vec2 grid=p.xz/2.5+0.5,ij=floor(grid),t=fract(grid),s=t*t*(3.0-2.0*t),ds=6.0*t*(1.0-t)/2.5;
   vec2 a=sadieFlexAt(ij),b=sadieFlexAt(ij+vec2(1.0,0.0)),c=sadieFlexAt(ij+vec2(0.0,1.0)),d=sadieFlexAt(ij+1.0);

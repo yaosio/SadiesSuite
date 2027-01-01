@@ -48,3 +48,9 @@ test('identical painting shares an immutable atlas, editing one copy isolates it
   painter.update(a,art);assert.equal(calls.length,3);assert.notEqual(a.children[0].material,shared);painter.remove(a);assert.equal(geoDisposed,1);
  }finally{painter.dispose();geometry.dispose();base.dispose();if(old===undefined)delete globalThis.document;else globalThis.document=old}
 });
+
+test('one painted island submits only that face, with unchanged UV mapping',()=>{
+ const base=new THREE.BoxGeometry(1,1,1),all=paintGeometryFrom(base),one=paintGeometryFrom(base,1<<5);assert.equal(all.attributes.position.count/3,12);assert.equal(one.attributes.position.count/3,2);
+ for(let i=0;i<one.attributes.position.count;i++)assert.ok(Math.abs(one.attributes.position.getZ(i)-.5)<1e-7);
+ all.dispose();one.dispose();base.dispose()
+});

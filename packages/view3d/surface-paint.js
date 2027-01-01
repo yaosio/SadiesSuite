@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {surfaceProjection} from '../model/index.js?v=0.17.0';
+import {surfaceProjection} from '../model/index.js?v=0.17.1';
 
 // Separate paint atlas: six non-overlapping directional islands. The base
 // mesh keeps its original repeated wood/stone/plaster UVs and material.
@@ -9,17 +9,22 @@ function uvOf(sample){
  const p=island(sample.face);
  return [(p.x+sample.u/1024*inner)/atlasW,1-(p.y+(1-sample.v/1024)*inner)/atlasH]
 }
-export function paintGeometryFrom(base){
- const geo=base.index?base.toNonIndexed():base.clone(),pos=geo.attributes.position,uv=new Float32Array(pos.count*2);
+export function paintGeometryFrom(base,mask=63){
+ const geo=base.index?base.toNonIndexed():base.clone(),pos=geo.attributes.position,uv=new Float32Array(pos.count*2),keep=[];
  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3(),ab=new THREE.Vector3(),ac=new THREE.Vector3();
  for(let i=0;i<pos.count;i+=3){
   a.fromBufferAttribute(pos,i);b.fromBufferAttribute(pos,i+1);c.fromBufferAttribute(pos,i+2);
   n.crossVectors(ab.subVectors(b,a),ac.subVectors(c,a));
   if(n.lengthSq()<1e-16)n.set(0,1,0);else n.normalize();
-  const normal=n.toArray(),points=[a,b,c];
-  for(let j=0;j<3;j++){const sample=surfaceProjection(points[j].toArray(),normal),[u,v]=uvOf(sample);uv[(i+j)*2]=u;uv[(i+j)*2+1]=v}
+  const normal=n.toArray(),points=[a,b,c],first=surfaceProjection(a.toArray(),normal);
+  if(!(mask&(1<<first.face)))continue;if(mask!==63)keep.push(i,i+1,i+2);
+  for(let j=0;j<3;j++){const sample=j===0?first:surfaceProjection(points[j].toArray(),normal),[u,v]=uvOf(sample);uv[(i+j)*2]=u;uv[(i+j)*2+1]=v}
  }
- geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));return geo
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(mask===63)return geo;if(!keep.length){geo.dispose();return paintGeometryFrom(base,63)}
+ // Transparent atlas islands never contribute a pixel. Do not send
+ // their triangles through the deformation and depth pipelines.
+ const out=new THREE.BufferGeometry();for(const [name,attr] of Object.entries(geo.attributes)){const values=new attr.array.constructor(keep.length*attr.itemSize);for(let i=0;i<keep.length;i++)for(let j=0;j<attr.itemSize;j++)values[i*attr.itemSize+j]=attr.array[keep[i]*attr.itemSize+j];out.setAttribute(name,new THREE.BufferAttribute(values,attr.itemSize,attr.normalized))}
+ geo.dispose();out.computeBoundingBox();out.computeBoundingSphere();return out
 }
 function paintAtlas(canvas,art){
  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,atlasW,atlasH);
@@ -56,13 +61,13 @@ export function createSurfacePainter(){
  }
  // Joined render hulls can be replaced frequently while a town grows.
  // Do not retain a paint overlay geometry for a base mesh nobody uses.
- function acquireGeometry(base){
-  let entry=geometries.get(base);
-  if(!entry){entry={base,geometry:paintGeometryFrom(base),refs:0};geometries.set(base,entry)}
+ function acquireGeometry(base,mask){
+  let map=geometries.get(base);if(!map){map=new Map();geometries.set(base,map)}let entry=map.get(mask);
+  if(!entry){entry={base,mask,geometry:paintGeometryFrom(base,mask),refs:0};map.set(mask,entry)}
   entry.refs++;return entry;
  }
  function releaseGeometry(entry){
-  if(--entry.refs===0){entry.geometry.dispose();geometries.delete(entry.base)}
+  if(--entry.refs===0){entry.geometry.dispose();const map=geometries.get(entry.base);map.delete(entry.mask);if(!map.size)geometries.delete(entry.base)}
  }
  function remove(mesh){
   const layer=layers.get(mesh);if(!layer)return;
@@ -73,13 +78,13 @@ export function createSurfacePainter(){
   if(typeof document==='undefined')return;
   let layer=layers.get(mesh);
   if(layer&&layer.art===art&&Object.isFrozen(art))return;
-  const key=JSON.stringify(art);
+  const key=JSON.stringify(art),mask=art.reduce((n,s)=>n|(1<<s.face),0);
   if(layer?.entry.key===key){layer.art=art;return;}
   const entry=acquire(key,art);
   if(layer){
-   layer.overlay.material=entry.material;release(layer.entry);layer.entry=entry;layer.art=art;
+   layer.overlay.material=entry.material;release(layer.entry);layer.entry=entry;layer.art=art;if(layer.geometryEntry.mask!==mask){const old=layer.geometryEntry;layer.geometryEntry=acquireGeometry(old.base,mask);layer.overlay.geometry=layer.geometryEntry.geometry;releaseGeometry(old)}
   }else{
-   const geometryEntry=acquireGeometry(mesh.geometry);
+   const geometryEntry=acquireGeometry(mesh.geometry,mask);
    const overlay=new THREE.Mesh(geometryEntry.geometry,entry.material);overlay.receiveShadow=true;overlay.castShadow=false;overlay.renderOrder=1;mesh.add(overlay);
    layers.set(mesh,{overlay,entry,geometryEntry,art});
   }

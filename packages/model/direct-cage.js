@@ -1,10 +1,10 @@
 // The production clay map uses the same checked connected corner cage as
 // the lab. Geometry, interaction and disk transport share one authored
 // cell coordinate system; only node positions vary with a sculpt gesture.
-import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.0';
-import {flexPoint} from './direct-flex.js?v=0.17.0';
-import {jointPoint} from './direct-joints.js?v=0.17.0';
+import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.1';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
+import {flexPoint} from './direct-flex.js?v=0.17.1';
+import {jointPoint} from './direct-joints.js?v=0.17.1';
 import {arcPoint,bendOf} from './direct-arc.js?v=0.13.0';
 const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),EPS=1e-7;
 const key=(x,z)=>x+','+z,sorted=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*1e6)/1e6;
@@ -69,6 +69,19 @@ export function cageSample(f,x,z,out){
  const u=x/C+.5-f.minX,v=z/C+.5-f.minZ,i=clamp(Math.floor(u),0,f.width-2),j=clamp(Math.floor(v),0,f.height-2),s=u-i,t=v-j,a=(j*f.width+i)*2,b=a+2,d=a+2*f.width,c=d+2,m=f.data;
  for(let k=0;k<2;k++){const A=m[a+k],B=m[b+k],D=m[d+k],E=m[c+k],lo=A+(B-A)*s,hi=D+(E-D)*s;out[k]=lo+(hi-lo)*t;out[2+k*2]=((B-A)*(1-t)+(E-D)*t)/C;out[3+k*2]=(hi-lo)/C}
  return out
+}
+// A facade belongs to its actual owning room and outward face, not
+// an arbitrary extrapolated ghost tile. Continue that checked boundary
+// along its physical outward normal. Its Jacobian is positive even at
+// an extreme concave bend; windows/caps never fold back into the wall.
+export function cageFacadeSample(f,x,z,face,out){
+ const [cx,cz,axis,sign]=face,normal=axis===0?x:z,bound=(axis===0?cx:cz)*C+sign*C/2,d=(normal-bound)*sign;
+ if(d< -1e-6)return cageSample(f,x,z,out);
+ const i=cx-f.minX,j=cz-f.minZ,k=(j*f.width+i)*2,offset=axis===0?(sign>0?2:0):(sign>0?2*f.width:0),a=k+offset,b=a+(axis===0?2*f.width:2),m=f.data,dx=m[b]-m[a],dz=m[b+1]-m[a+1],l=Math.hypot(dx,dz);
+ if(l<EPS)return cageSample(f,x,z,out);
+ const t=((axis===0?z:x)-(axis===0?cz:cx)*C+C/2)/C,nx=(axis===0?dz:-dz)/l,nz=(axis===0?-dx:dx)/l;
+ out[0]=m[a]+dx*t+nx*d*sign;out[1]=m[a+1]+dz*t+nz*d*sign;
+ out[2]=axis===0?nx:dx/C;out[3]=axis===0?dx/C:nx;out[4]=axis===0?nz:dz/C;out[5]=axis===0?dz/C:nz;return out
 }
 export function cageLocalPoint(p,x,z){const a=cageSample(cageField(p),x,z,new Float64Array(6));return [a[0],a[1]]}
 export function cageGripAt(p,point,cell=null){

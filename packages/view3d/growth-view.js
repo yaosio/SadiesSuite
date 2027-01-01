@@ -1,8 +1,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import {cameraFrame} from '../camera/index.js?v=0.10.4';
-import {buildGrowthAsset,buildGrowthAssetDetails,growthLayout,growthAssetKey,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.17.0';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.0';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.0';
+import {buildGrowthAsset,buildGrowthAssetDetails,growthLayout,growthAssetKey,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.17.1';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.1';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.1';
 import {growthBatchCoverage} from './growth-batches.js?v=0.10.4';
 import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.10.4';
 
