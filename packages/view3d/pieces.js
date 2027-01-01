@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.3';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.4';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -168,10 +168,19 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   return geometries[key];
  }
  const loader=typeof document!=='undefined'?new THREE.TextureLoader():null;
+ // An unfinished image must not shade a whole town black. Display a
+ // neutral solid color until the real shared texture arrives.
+ const fallback=loader?document.createElement('canvas'):null;if(fallback){fallback.width=fallback.height=1;const ctx=fallback.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,1,1)}
+ let pendingTextures=0,failedTextures=0,disposed=false;
+
  const textureFor=key=>{
   if(!loader)return null;
   if(!textures.has(key)){
-   const texture=loader.load(new URL('../../content/materials/'+key+'.jpg',import.meta.url).href,()=>onMaterialReady());
+   pendingTextures++;
+   const done=(failed=false)=>{pendingTextures--;if(failed)failedTextures++;if(!disposed)onMaterialReady()};
+   const texture=loader.load(new URL('../../content/materials/'+key+'.jpg',import.meta.url).href,()=>done(),undefined,()=>done(true));
+   texture.image=fallback;texture.needsUpdate=true;
+
    texture.colorSpace=THREE.SRGBColorSpace;
    texture.wrapS=texture.wrapT=THREE.MirroredRepeatWrapping;
    texture.anisotropy=4;
@@ -218,10 +227,10 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  function pruneMaterials(used){pruneComponents(used);for(const [key,material] of materials)if(!used.has(key)){material.dispose();materials.delete(key)}}
  function pruneGeometry(used){for(const [key,geometry] of dynamicGeometries)if(!used.has(key)){geometry.dispose();dynamicGeometries.delete(key)}}
  function dispose(){
-  for(const geometry of new Set([...Object.values(geometries),...joined.values(),...dynamicGeometries.values()]))geometry.dispose();
+  disposed=true;for(const geometry of new Set([...Object.values(geometries),...joined.values(),...dynamicGeometries.values()]))geometry.dispose();
   for(const material of [...materials.values(),...componentMaterials.values()])material.dispose();
   for(const texture of textures.values())texture.dispose();
   materials.clear();componentMaterials.clear();textures.clear();joined.clear();dynamicGeometries.clear();
  }
- return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,stats:()=>({dynamicGeometries:dynamicGeometries.size,joinedGeometries:joined.size,baseGeometries:Object.keys(geometries).length}),dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,stats:()=>({dynamicGeometries:dynamicGeometries.size,joinedGeometries:joined.size,baseGeometries:Object.keys(geometries).length,pendingTextures,failedTextures}),dispose});
 }

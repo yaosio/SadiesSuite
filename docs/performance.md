@@ -17,6 +17,9 @@ For repeatable cross-device measurements use the [automatic device benchmark](ht
 | 60 repeated hard-limit pulls | 20.29 → 0.038 ms median, 120 → 0 validation attempts | Matched local Node, private fixture |
 | 140-room furniture support | 49 → 0 escaped footprint corners, 4,776 sampled | Checked geometry, private fixture |
 | 242→206 room height retraction | 1 → 4,505 reused sources, 240 → 0 ground-world queries; whole-house restyle removed | Matched local private fixture, style intentionally preserved |
+| 490-room benchmark cold neighborhood | ~22.4 → 0.59 MB initial geometry arrays at same visible triangles (giant offscreen) | Local software Chromium, exact per-room visibility |
+| 242-room tower retraction near tower | 570,112 → 128,298 submitted triangles at same camera before edit; render submission 538 → 293 ms | Local Chromium, per-spatial/floor GPU bounds; private CPU/GPU pixel replay differed by 1 pixel out of 700,000 |
+| Static tile cache | 12 visible tiles in 4 capture passes instead of 12; 36 in 10; quiet partial bake retains the last complete frame | Browser pixel comparison and cold-cache test |
 | 242-room, 12 successive tower edits | ~310 → ~140 ms median model validation per edit | Matched private local Node fixture; vertical grid culls other stories, cached spatial detail priorities |
 | Generated exterior joins | 161 → 7 ms local model-derived render join work, independent ornament melds omitted | Matched 242-room modern shell |
 | 242-room facade | 296 → 0 inverted window samples, 21,276 sampled | Checked geometry, private fixture |
@@ -41,7 +44,7 @@ Private inputs are not bundled. Reproducible public synthetic workloads below te
 | Large growth/retraction/floors | validationMs, extentCacheHits, templateRecipe/Sources/Merge, gpuShared, gpuReused, reusedSources; `npm run check:direct-cage-topology` |
 | First bend | retargetMs, warmPrepared, CPU render; `npm run check:direct-cage` |
 | Rendering inefficiency | triangles, drawCalls, geometryMemory, retained frames; `npm run check:direct-facade`; `SPREAD=1 ALL_CAGED=1 LAZY=1 npm run check:direct-facade` |
-| Moving objects with static tiles | tileBakes, tileResident, tileCaptureMs; `npm run check:depth-tiles` |
+| Moving objects with static tiles | tileBakes, tileCapturePasses, tileRetained, tileResident, tileCaptureMs; `npm run check:depth-tiles`, `check:direct-tile-cold` |
 | Slow cutaway | focus, interiorRequests, interiorSliceMs, interiorSlicePieces; `npm run check:direct-large-interior` |
 | Save/history/memory | `npm run check:direct-save`, `benchmark:direct-memory`, `benchmark:direct-history` |
 

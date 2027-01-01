@@ -3,7 +3,7 @@
 // position and tangent; each cell has a modest local curvature, while
 // many connected joints may turn a complete circle.
 import {arcPoint,arcInverse,arcBounds} from './direct-arc.js?v=0.13.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.3';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.4';
 const CELL=DIRECT_LIMITS.room,EPS=1e-8;
 export const MAX_JOINT_TURN=.55;
 const cache=new WeakMap();
