@@ -1,6 +1,6 @@
 // Exact join candidate predicates, preserving the original stable X-sweep
 // orientation and ordering while avoiding pairs in distant X/Z squares.
-import {visitGridPairs} from './aabb-certificate.js?v=0.10.4';
+import {visitGridPairs} from './aabb-certificate.js?v=0.17.3';
 const orderedBoxes=(pieces,halfOf)=>pieces.map(p=>{
  const h=halfOf(p);
  return {p,min:p.position.map((v,i)=>v-h[i]),max:p.position.map((v,i)=>v+h[i])};

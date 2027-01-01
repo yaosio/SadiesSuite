@@ -28,3 +28,12 @@ test('grid handles negative squares, large footprints, duplicate bucket visits a
  assert.equal(separated(corridor),true);
  corridor[2999]=p(corridor[0].position,[.3,.3,.3]);assert.equal(separated(corridor),false);
 });
+
+test('story bands reject vertically remote pairs without changing touching/overlap candidates',()=>{
+ const tower=Array.from({length:45},(_,i)=>p([0,1+i*2,0],[.5,.5,.5]));
+ let calls=0;assert.equal(aabbGridSeparated(tower,halfExtents,(...v)=>{calls++;return broad(...v)},eps),true);
+ assert.equal(calls,0,'well-separated stories have no candidate pair');
+ const a=p([0,1.999999,0],[.5,.5,.5]),b=p([0,2.000001,0],[.5,.5,.5]);
+ assert.equal(separated([a,b]),false);
+ assert.equal(separated([...tower,p(tower[26].position)]),false);
+});

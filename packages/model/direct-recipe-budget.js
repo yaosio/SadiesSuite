@@ -25,9 +25,17 @@ function checkedRecipeBudget(recipe){
 // styled building with a different recipe. Drop only independent,
 // nonstructural decoration at the margin, with stable spatial ordering.
 // Never delete supports of other objects, windows, roofs or furniture.
+// Fragment commands/owners are canonical frozen records. Hash only on
+// first use, and only build paint priorities if they actually run out.
+const detailHash=new WeakMap(),paintHash=new WeakMap();
+function spatialHash(cache,cmd,owner,parts){
+ const prior=cache.get(cmd);if(prior&&prior.owner===owner)return prior.hash;
+ let h=2166136261;for(const c of JSON.stringify(parts()))h=Math.imul(h^c.charCodeAt(0),16777619);
+ const hash=h>>>0;if(Object.isFrozen(cmd)&&Object.isFrozen(owner))cache.set(cmd,{owner,hash});return hash
+}
 const optionalDirectDetail=new Map([['pilaster',0],['shutter',1],['window-cap',2],['arched-transom',3],['base-trim',4]]);
 function slimDirectRecipe(recipe,excess){
- const candidates=[];let ordinal=0;for(const cmd of recipe.commands)if(cmd.type==='add'){const id='p'+(++ordinal),o=recipe.owners[id],priority=optionalDirectDetail.get(o?.part);if(priority===undefined)continue;let hash=2166136261;for(const c of JSON.stringify([o,cmd.position,cmd.size]))hash=Math.imul(hash^c.charCodeAt(0),16777619);candidates.push({id,priority,hash:hash>>>0})}
+ const candidates=[];let ordinal=0;for(const cmd of recipe.commands)if(cmd.type==='add'){const id='p'+(++ordinal),o=recipe.owners[id],priority=optionalDirectDetail.get(o?.part);if(priority===undefined)continue;const hash=spatialHash(detailHash,cmd,o,()=>[o,cmd.position,cmd.size]);candidates.push({id,priority,hash})}
  if(candidates.length<excess)return recipe;
  candidates.sort((a,b)=>a.priority-b.priority||a.hash-b.hash);const removed=new Set(candidates.slice(0,excess).map(c=>c.id)),remap=new Map(),owners={},commands=[];let before=0,after=0;
  for(const cmd of recipe.commands){
@@ -43,7 +51,7 @@ function checkedDirectRecipe(recipe){
  if(usage.pieces>maxPieces){recipe=slimDirectRecipe(recipe,usage.pieces-maxPieces);usage=townUsage(recipe)}
  if(fitsTownBudget(usage)||usage.pieces>maxPieces)return checkedRecipeBudget(recipe);
  const by=new Map(),names=new Map();let pieceIndex=0;
- for(const cmd of recipe.commands){if(cmd.type==='add')names.set('p'+(++pieceIndex),JSON.stringify([cmd.position,cmd.size,cmd.shape,recipe.owners['p'+pieceIndex]]));
+ for(const cmd of recipe.commands){if(cmd.type==='add')names.set('p'+(++pieceIndex),cmd);
  if(cmd.type==='draw-stroke')for(const st of cmd.segments){
   const list=by.get(st.id)??[];list.push(st);by.set(st.id,list)
  }}
@@ -56,7 +64,7 @@ function checkedDirectRecipe(recipe){
   // Adding one room to a huge facade should only change a few marginal
   // window details, not invalidate thousands of unchanged paint meshes.
   if(count<candidates.length){
-   const score=st=>{let h=2166136261;for(const c of (names.get(st.id)??st.id))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+   const score=st=>{const cmd=names.get(st.id),owner=recipe.owners[st.id];if(cmd)return spatialHash(paintHash,cmd,owner,()=>[cmd.position,cmd.size,cmd.shape,owner]);let h=2166136261;for(const c of st.id)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
    const ranked=candidates.map(st=>({st,score:score(st)})).sort((a,b)=>a.score-b.score);
    candidates.splice(0,candidates.length,...ranked.map(v=>v.st))
   }

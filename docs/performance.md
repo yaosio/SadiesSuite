@@ -6,6 +6,8 @@ Profiles are session-local, numeric only, no layouts, screenshots or automatic u
 
 Open [mesh preview profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/toy.html?clay=1&profile=1). Record a specific action (bend, add/retract, floor pull, cutaway, pan), release, wait briefly, stop and copy report. Copy town separately only with explicit player action. For an actual comparison, keep the same town, camera and gestures. Optional `&tiles=1` tests projected static color+depth caching; `&realShadow=1` forces live real shadows and `&proxyShadow=1` selects the cheaper proxy.
 
+For repeatable cross-device measurements use the [automatic device benchmark](https://yaosio.github.io/SadiesSuite/apps/workshop/benchmark.html). It builds 43 houses / 490 rooms / 422 path segments / 84 garden objects in memory, runs 19 stages (render, pick, bend, edge/height topology, cutaway, road/garden, save/load, atlas, tiles) and downloads numerical JSON. No user save is opened, read or modified. Keep the tab visible. Use the same workload and version when comparing; the direct benchmark calls the production model/renderer, while `npm run benchmark:direct-navigation` drives real touch events through the full app.
+
 ## Verified evidence
 
 | Workload | Earlier → improved | Evidence type |
@@ -15,6 +17,7 @@ Open [mesh preview profiler](https://yaosio.github.io/SadiesSuite/apps/workshop/
 | 60 repeated hard-limit pulls | 20.29 → 0.038 ms median, 120 → 0 validation attempts | Matched local Node, private fixture |
 | 140-room furniture support | 49 → 0 escaped footprint corners, 4,776 sampled | Checked geometry, private fixture |
 | 242→206 room height retraction | 1 → 4,505 reused sources, 240 → 0 ground-world queries; whole-house restyle removed | Matched local private fixture, style intentionally preserved |
+| 242-room, 12 successive tower edits | ~310 → ~140 ms median model validation per edit | Matched private local Node fixture; vertical grid culls other stories, cached spatial detail priorities |
 | Generated exterior joins | 161 → 7 ms local model-derived render join work, independent ornament melds omitted | Matched 242-room modern shell |
 | 242-room facade | 296 → 0 inverted window samples, 21,276 sampled | Checked geometry, private fixture |
 | 242-room retained geometry arrays | 69.6 → 50.2 MB with lazy CPU pose buffers | Matched software Chromium, same display triangles |
@@ -33,6 +36,7 @@ Private inputs are not bundled. Reproducible public synthetic workloads below te
 
 | Symptom | Measurements / test |
 |---|---|
+| Camera frame pacing | inputFrameMs, navigation.zoomPickMs, rendererSubmitMs; `benchmark:direct-navigation` |
 | Contact or stuck grip | `cageSolverMs`, `cageContacts`, `cageBlocked`, `rejectionReasons`; `tests/direct-cage.test.mjs` |
 | Large growth/retraction/floors | validationMs, extentCacheHits, templateRecipe/Sources/Merge, gpuShared, gpuReused, reusedSources; `npm run check:direct-cage-topology` |
 | First bend | retargetMs, warmPrepared, CPU render; `npm run check:direct-cage` |
