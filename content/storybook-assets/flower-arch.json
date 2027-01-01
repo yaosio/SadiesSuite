@@ -1,0 +1,63 @@
+[
+ {
+  "path": "content/storybook-assets/masters/garden-trellis.glb",
+  "at": [
+   0,
+   0,
+   -1.3
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/clipped-hedge.glb",
+  "at": [
+   -1.8,
+   0,
+   -1.8
+  ],
+  "yaw": 1.57079632679
+ },
+ {
+  "path": "content/storybook-assets/masters/clipped-hedge.glb",
+  "at": [
+   1.8,
+   0,
+   -1.8
+  ],
+  "yaw": 1.57079632679
+ },
+ {
+  "path": "content/storybook-assets/masters/hydrangea-shrub.glb",
+  "at": [
+   -1.48,
+   0,
+   0.65
+  ],
+  "yaw": 0.28
+ },
+ {
+  "path": "content/storybook-assets/masters/lavender-bunch.glb",
+  "at": [
+   1.4,
+   0,
+   0.65
+  ],
+  "yaw": -0.14
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-stepping-stones.glb",
+  "at": [
+   0,
+   0,
+   0.8
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-bench.glb",
+  "at": [
+   0,
+   0,
+   2.2
+  ],
+  "yaw": 3.14159265359
+ }
+]

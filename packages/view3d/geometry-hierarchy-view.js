@@ -1,12 +1,12 @@
 import * as T from '../../vendor/three.module.min.js';
-import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.15';
-import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.15';
-import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.15';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.15';
-import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.15';
-import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.15';
-import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.15';
-import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.15';
+import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.16';
+import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.16';
+import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.16';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.16';
+import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.16';
+import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.16';
+import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.16';
+import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.16';
 const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const bytes=g=>Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)+(g.index?.array.byteLength??0);
 export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,streamVisible=true,exactLeaves=true,multiDraw=false,portable=false,mask=false,codec=false,spatial=false,singleShadow=false,farProxy=true,completeCutPrefetch=true,onStats=()=>{}}){
@@ -25,7 +25,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  const light=new T.DirectionalLight(0xfff0cf,2.2);light.position.set(20,40,16);light.castShadow=true;scene.add(light);light.shadow.mapSize.set(1024,1024);light.shadow.normalBias=.02;
  const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.MeshStandardMaterial({color:'#b6caa0',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
  const palette={poses:{value:null},owners:{value:null}};let ownersSide=0,ownersBytes=0,shadowBatch=null,shadowRefreshes=0,shadowBytes=0,shadowMs=0,packedCacheBytes=0,cacheHits=0,packedCache=new Map(),cacheTimer=0;
- const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let targetCache=null,scaleCache=null,costExact=false,exactScale=false,farCut=false,committedCut=null,committedPx=0,partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0,lastRatio=renderer.getPixelRatio();
+ const common=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});const packs=new Map(),promises=new Map(),known=new Map(),batches=new Map();let targetCache=null,scaleCache=null,costExact=false,exactScale=false,farCut=false,committedCut=null,committedPx=0,lastPx=0,zoomDirection=0,partMap=null,prev=null,lastStats={},lastKey='',lastShadowKey='',generation=0,loaded=0,streamedBytes=0,loadError=null,lastW=0,lastH=0,lastRatio=renderer.getPixelRatio();
  let shared=sharedOn?(maskOn?createMaskBatch:portableOn?createPortableBatch:createSharedDraw)(scene,palette,renderer,{castShadow:!staticShadows}):null;
  const failShared=reason=>{if(maskOn)maskError=reason;else if(portableOn)portableError=reason;else multiDrawError=reason;portableOn=false;maskOn=false;shared?.clear(known.values());shared=null;sharedOn=false;for(const d of known.values())delete d.sourceBytes;lastKey='';renderer.debug.onShaderError=null};
  if(shared)renderer.debug.onShaderError=(gl,program,vs,fs)=>{if(gl.getShaderSource(vs)?.includes('hMaskBounds'))maskError='mask shader compilation failed: '+gl.getProgramInfoLog(program);else if(gl.getShaderSource(vs)?.includes('hPage'))portableError='portable shader compilation failed: '+gl.getProgramInfoLog(program);else if(gl.getShaderSource(vs)?.includes('hDraw'))multiDrawError='shared shader compilation failed: '+gl.getProgramInfoLog(program);else console.error(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs))};
@@ -107,7 +107,19 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
  function removeBatch(key,preserveSource=false){const b=batches.get(key);if(b){scene.remove(b.mesh);if(compact)disposeCompactBatch(b,{preserveSource});else b.mesh.dispose();batches.delete(key)}}
  function dropGeometry(key){const d=known.get(key);if(!d)return;removeBatch(key);d.geo.dispose();if(compact){d.material.dispose();d.depthMaterial?.dispose()}known.delete(key)}
  const has=(pack,id)=>pack==='master'?(leafBatch?known.has('e'+id):!!partMap&&nodes[id].fineMeshes.every(m=>known.has('s'+m))):known.has('p'+id);
- function prepare(target,visibleIds,completeCut=false){
+ // A shallow coherent fallback is shared by every district. Keep it in
+ // the existing warm budget; no per-instance or full-detail copy.
+ const standbySize=ids=>ids.reduce((sum,id)=>sum+detailBytes(nodes[id].geometry),0);
+ let standbyNodes=[];
+ if(compact&&leafBatch&&!shared&&nodes[shadowRoot].objectCount===placementCount){
+  // Prefer the deepest complete shallow cover that fits one bounded
+  // warm allocation. At most four clusters; no unbounded tree warmup.
+  const children=nodes[shadowRoot].children,grandchildren=children.flatMap(id=>nodes[id].children.length?nodes[id].children:[id]);
+  for(const ids of [children,grandchildren])if(ids.length&&ids.length<=4&&ids.every(id=>nodes[id].objectCount!==undefined)&&standbySize(ids)<=warmBudget)standbyNodes=ids
+ }
+ const standbyBytes=standbySize(standbyNodes);
+ const standbyKeys=new Set(standbyNodes.map(id=>'p'+id));
+ function prepare(target,visibleIds,completeCut=false,standby=false){
   const wanted=new Set(['p'+rootId,'p'+shadowRoot]),warm=new Set(),neededPackets=new Set(),visiblePackets=new Set();for(let i=0;i<glassRecords.length;i++)wanted.add('g'+i);
   const needPacket=(id,visible)=>{neededPackets.add(id);if(visible)visiblePackets.add(id)};
   let needMap=false;
@@ -140,9 +152,13 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
    const groupIds=ids=>{const map=new Map();for(const p of ids){const mesh=partMap.ids[p];let group=map.get(mesh);if(!group)map.set(mesh,group=[]);group.push(p)}return [...map.entries()]};
    partMap.groups=new Map(nodes.filter(n=>n.parts).map(n=>[n.id,groupIds(n.parts)]));partMap.allGroups=groupIds(meta.opaqueParts);
   }else needPacket(id,true)}
+  // Request standby after visible and complete-cut peers. Existing
+  // target records are decoded first; never block the visible cut.
+  const standbyPackets=new Set();
+  if(standby)for(const id of standbyNodes){const key='p'+id;if(!standbyKeys.has(key))continue;warm.add(key);const d=nodes[id].geometry;if(!known.has(key)){if(packs.has(d.pack))proxy(id);else {needPacket(d.pack,false);standbyPackets.add(d.pack)}}}
   // All geometry views own only their exact decoded arrays. Once requested
   // records are decoded, drop raw pack buffers; HTTP cache handles revisits.
-  packs.clear();reconcilePackets(neededPackets);
+  packs.clear();reconcilePackets(new Set([...visiblePackets,...standbyPackets,...neededPackets]));
   return {wanted,needMap,warm,visiblePackets};
  }
  function matrixBatch(data,cap){const mesh=new T.InstancedMesh(data.geo,data.material,cap);mesh.frustumCulled=false;mesh.castShadow=!staticShadows&&!data.glass;mesh.receiveShadow=!data.glass;return {mesh,capacity:cap,data}}
@@ -171,7 +187,7 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
   const ratio=Math.min(devicePixelRatio||1,pixelRatioCap);if(Math.abs(lastRatio-ratio)>1e-5){renderer.setPixelRatio(ratio);lastRatio=ratio}
   if(w!==lastW||h!==lastH){renderer.setSize(w,h,false);lastW=w;lastH=h}camera.top=vertical/2;camera.bottom=-camera.top;camera.left=-camera.top*aspect;camera.right=-camera.left;camera.near=.2;camera.far=600;
   camera.position.set(Math.sin(yaw)*Math.cos(pitch)*180,focusY+Math.sin(pitch)*180,Math.cos(yaw)*Math.cos(pitch)*180);camera.lookAt(0,focusY,0);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(clip);
-  const planes=frustum.planes.map(p=>[p.normal.x,p.normal.y,p.normal.z,p.constant]),px=h/vertical;let owners=[],spatialNodes=0,spatialPlanes=0;
+  const planes=frustum.planes.map(p=>[p.normal.x,p.normal.y,p.normal.z,p.constant]),px=h/vertical;if(lastPx&&Math.abs(px-lastPx)>1e-8)zoomDirection=Math.sign(lastPx-px);lastPx=px;let owners=[],spatialNodes=0,spatialPlanes=0;
   if(spatial){if(treeSide!==side){const records=[];for(let z=0;z<side;z++)for(let x=0;x<side;x++){const a=(x-(side-1)/2)*stepX,c=(z-(side-1)/2)*stepZ;records.push({a,c,index:z*side+x,bounds:root.bounds.map((v,k)=>v+(k%3===0?a:k%3===2?c:0))})}ownerTree=createOwnerBVH(records);treeSide=side}const q=ownerTree.query(planes);owners=q.visible;spatialNodes=q.nodes;spatialPlanes=q.planes}
   else for(let z=0;z<side;z++)for(let x=0;x<side;x++){const a=(x-(side-1)/2)*stepX,c=(z-(side-1)/2)*stepZ,cls=translatedBoundsClass(root.bounds,a,0,c,planes);if(cls)owners.push({a,c,index:z*side+x,cls})}
   const scaleKey=px+'|'+tolerance;
@@ -204,16 +220,29 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
   // than the same source geometry in an ordinary full-detail overview.
   // Larger cuts retain the independent bounded offscreen LRU above.
   const completeCutBytes=pinnedSourceBytes+(full?scaleCache.allFineBytes:mixedBytes),completeCut=completeCutPrefetch&&compact&&leafBatch&&!shared&&px>=35&&completeCutBytes<=completeCutBudget&&targetCache.ideal.some(f=>f.kind==='full');
-  if(targetCache.loaded!==loaded||targetCache.visibilityKey!==visibilityKey||targetCache.completeCut!==completeCut){const {wanted,needMap,warm,visiblePackets}=prepare(targetCache.ideal,targetVisible,completeCut),idealIds=new Set(targetCache.ideal.map(f=>f.id)),actual=residentHierarchyCut(nodes,rootId,targetCache.ideal,(pack,id)=>!targetVisible.has(id)&&idealIds.has(id)||has(pack,id));Object.assign(targetCache,{wanted,needMap,warm,visiblePackets,actual,loaded,visibilityKey,completeCut})}
+  const standby=standbyKeys.size>0&&targetCache.ideal.some(f=>!standbyKeys.has('p'+f.id)&&f.id!==rootId&&f.id!==shadowRoot);
+  const coarsening=standbyKeys.size>0&&zoomDirection>0;
+  if(targetCache.loaded!==loaded||targetCache.visibilityKey!==visibilityKey||targetCache.completeCut!==completeCut||targetCache.coarsening!==!!coarsening||targetCache.standby!==standby){
+   const {wanted,needMap,warm,visiblePackets}=prepare(targetCache.ideal,targetVisible,completeCut,standby),idealIds=new Set(targetCache.ideal.map(f=>f.id)),available=(pack,id)=>!targetVisible.has(id)&&idealIds.has(id)||has(pack,id);
+   const actual=residentHierarchyCut(nodes,rootId,targetCache.ideal,available);
+   Object.assign(targetCache,{wanted,needMap,warm,visiblePackets,actual,loaded,visibilityKey,completeCut,coarsening:!!coarsening,standby})
+  }
   const {ideal,wanted,needMap,warm,visiblePackets}=targetCache;
   let actual=targetCache.actual,transitionHeld=false,transitionBytes=0,holdKeys=null,warmLimit=warmBudget;
+  if(coarsening){
+   // The camera may expose a formerly hidden descendant without
+   // changing visibility of its target ancestor. Recompute finer
+   // availability on every transition frame, not only a target change.
+   const ids=new Set(ideal.map(f=>f.id)),available=(pack,id)=>!targetVisible.has(id)&&ids.has(id)||has(pack,id),memo=new Map(),visible=id=>{if(!memo.has(id))memo.set(id,owners.some(o=>o.cls===2||translatedBoundsVisible(nodes[id].bounds,o.a,0,o.c,planes)));return memo.get(id)};
+   actual=residentHierarchyCut(nodes,rootId,ideal,available,{preferFiner:true,visible});
+  }
   const sameCut=(a,b)=>a.length===b.length&&a.every((f,i)=>f.id===b[i].id&&f.kind===b[i].kind);
   const targetSettled=sameCut(ideal,actual),stableTransition=compact&&leafBatch&&!shared,stableNear=stableTransition&&px>=35;
   if(targetSettled){committedCut=actual;committedPx=px}
   // A very large zoom-out should not drag an entire near-detail cut
   // across the map. At wide scales use a resident object-preserving
   // proxy on such a jump; incremental and near zooms retain continuity.
-  else if(stableTransition&&committedCut&&(stableNear||px>=committedPx*.5)){
+  else if(stableTransition&&committedCut&&!coarsening&&(stableNear||px>=committedPx*.5)){
    // Render the last coherent cut at the NEW camera until the desired
    // one is ready, but only when every currently visible old record
    // exists. Incomplete or over-budget transitions keep the ordinary
@@ -228,8 +257,15 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
     }
     // The union uses the existing complete-cut + warm headroom, not
     // an unbounded second copy. Reserve its bytes before any extra LRU.
-    if(size<=completeCutBudget+warmBudget){actual=committedCut;holdKeys=keep;transitionHeld=true;transitionBytes=size;warmLimit=Math.min(warmBudget,completeCutBudget+warmBudget-size)}
+    if(size<=completeCutBudget+warmBudget-(standby?standbyBytes:0)){actual=committedCut;holdKeys=keep;transitionHeld=true;transitionBytes=size;warmLimit=Math.min(warmBudget,completeCutBudget+warmBudget-size)}
    }
+  }
+  // If a new viewport exposes a missing descendant, use the resident
+  // shallow object-preserving cover rather than the very coarse map root.
+  // Also avoid drawing every exact leaf of every district on huge jumps.
+  if(coarsening&&!targetSettled&&!transitionHeld&&standbyKeys.size&&standbyNodes.every(id=>known.has('p'+id))){
+   const projected=actual.reduce((sum,f)=>sum+(f.kind==='full'?nodes[f.id].rawTriangles:nodes[f.id].triangles),0)*owners.length;
+   if(actual.length===1||projected>Math.max(1500000,targetCache.ideal.reduce((sum,f)=>sum+(f.kind==='full'?nodes[f.id].rawTriangles:nodes[f.id].triangles),0)*owners.length*2))actual=standbyNodes.map(id=>({id,kind:'proxy'}))
   }
   if(!targetSettled&&!transitionHeld&&rootId!==shadowRoot&&actual.length===1&&actual[0].id===shadowRoot&&nodes[shadowRoot].objectCount!==placementCount)actual=[{id:rootId,kind:'proxy'}];
   if(compact&&partMap&&ownersSide!==side){if(palette.owners.value)palette.owners.value.dispose();const offsets=new Float32Array(side*side*4);for(let z=0;z<side;z++)for(let x=0;x<side;x++)offsets.set([(x-(side-1)/2)*stepX,0,(z-(side-1)/2)*stepZ,0],(z*side+x)*4);const tex=new T.DataTexture(offsets,1,side*side,T.RGBAFormat,T.FloatType);tex.needsUpdate=true;palette.owners.value=tex;ownersSide=side;ownersBytes=offsets.byteLength}
@@ -282,8 +318,12 @@ export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()
    if(warmCandidate(key)&&!shared?.keepSource?.(d)){const size=d.sourceBytes??bytes(d.geo);warmBytes+=size;warmInactive.push([key,d,size]);continue}
    if(key.startsWith('s')&&!needMap||key.startsWith('e')&&!wanted.has(key)||key.startsWith('p')&&(mode==='full'||exactClose||actual.length===1&&actual[0].id===rootId))dropGeometry(key);
   }
+  if(stableTransition&&coarsening){
+   const current=new Set([...active,...wanted,...(holdKeys??[])]);let live=0;for(const k of current){const d=known.get(k);if(d)live+=d.sourceBytes??bytes(d.geo)}
+   warmLimit=Math.min(warmLimit,Math.max(0,completeCutBudget+warmBudget-live))
+  }
   if(warmBytes>warmLimit){
-   warmInactive.sort((a,b)=>(a[1].used??0)-(b[1].used??0));
+   warmInactive.sort((a,b)=>Number(standby&&standbyKeys.has(a[0]))-Number(standby&&standbyKeys.has(b[0]))||(a[1].used??0)-(b[1].used??0));
    for(const [key,,size] of warmInactive){if(warmBytes<=warmLimit)break;dropGeometry(key);warmBytes-=size}
   }
   let retained=residentGeometryBytes(known.values());

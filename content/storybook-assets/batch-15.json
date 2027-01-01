@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "batch": "storybook-flower-arch",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "clipped-hedge": {
+   "master": "masters/clipped-hedge.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "garden-trellis": {
+   "master": "masters/garden-trellis.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "hydrangea-shrub": {
+   "master": "masters/hydrangea-shrub.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "lavender-bunch": {
+   "master": "masters/lavender-bunch.glb",
+   "spots": {},
+   "botanical": true
+  }
+ }
+}

@@ -11,11 +11,20 @@ export function hierarchyCut(nodes,root,pixelsPerUnit,{threshold=2.4,previous=nu
  }
  visit(root);return {out,desired,split};
 }
-export function residentHierarchyCut(nodes,root,target,has){
+export function residentHierarchyCut(nodes,root,target,has,{preferFiner=false,visible=()=>true}={}){
  const chosen=new Map(target.map(n=>[n.id,n.kind]));
+ // Coarsening does not require discarding geometry already available.
+ // Find a complete finer cut, never a partially populated subtree.
+ function finer(id){
+  const n=nodes[id];
+  if(!visible(id)||has(n.geometry.pack,id))return [{id,kind:'proxy'}];
+  if(!n.children.length)return has('master',id)?[{id,kind:'full'}]:null;
+  const arr=[];for(const c of n.children){const r=finer(c);if(!r)return null;arr.push(...r)}return arr
+ }
  function visit(id){const n=nodes[id],kind=chosen.get(id);
   if(kind==='proxy'&&has(n.geometry.pack,id))return [{id,kind}];
   if(kind==='full'&&has('master',id))return [{id,kind}];
+  if(preferFiner&&kind==='proxy'){const r=finer(id);if(r)return r}
   if(!kind&&n.children.length){const arr=[];let complete=true;for(const c of n.children){const r=visit(c);if(!r){complete=false;break}arr.push(...r)}if(complete)return arr}
   return has(n.geometry.pack,id)?[{id,kind:'proxy'}]:null;
  }

@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),batch13=JSON.parse(await readFile(new URL('batch-13.json',base))),batch14=JSON.parse(await readFile(new URL('batch-14.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets,...batch13.assets,...batch14.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),batch13=JSON.parse(await readFile(new URL('batch-13.json',base))),batch14=JSON.parse(await readFile(new URL('batch-14.json',base))),batch15=JSON.parse(await readFile(new URL('batch-15.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets,...batch13.assets,...batch14.assets,...batch15.assets};
 // All callers only inspect immutable master source geometry; cumulative
 // fixtures reuse this independently decoded summary instead of reopening
 // and transforming the same GLB for every placement.
@@ -471,21 +471,35 @@ test('flowerbeds retain real recessed soil and connected flowers, foliage and st
  }
 });
 
-test('garden walk preserves authored botanical geometry and color through exact and reusable packets',async()=>{
+for(const [scene,batch] of [['garden-walk',batch14],['flower-arch',batch15]])test(scene+' preserves authored botanical geometry and color through exact and reusable packets',async()=>{
  const {decodeBotanicalMesh}=await import('../packages/view3d/botanical-meshes.js'),{gunzipSync}=await import('node:zlib');
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['garden-walk'],url=new URL(spec.hierarchy,base),meta=JSON.parse(await readFile(url));
- assert.deepEqual(spec.assets,Object.keys(batch14.assets));assert.equal(meta.assetTypes,84);assert.equal(meta.objectsPerPlacement,129);
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))[scene],url=new URL(spec.hierarchy,base),meta=JSON.parse(await readFile(url));
+ assert.deepEqual(spec.assets,Object.keys(batch.assets));assert.equal(meta.assetTypes,spec.types);assert.equal(meta.objectsPerPlacement,spec.objects);
  const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat(),counts=[],parts=new Map();
- for(const placement of placements){const id=placement.path.split('/').at(-1).replace('.glb',''),{g}=await master(id);if(batch14.assets[id])parts.set(id,counts.length);for(const n of g.nodes)counts.push(g.accessors[g.meshes[n.mesh].primitives[0].indices].count)}
+ for(const placement of placements){const id=placement.path.split('/').at(-1).replace('.glb',''),{g}=await master(id);if(batch.assets[id])parts.set(id,[...(parts.get(id)??[]),counts.length]);for(const n of g.nodes)counts.push(g.accessors[g.meshes[n.mesh].primitives[0].indices].count)}
  const packets=new Map(),pack=async d=>{if(!packets.has(d.pack))packets.set(d.pack,gunzipSync(await readFile(new URL(meta.packs[d.pack].file,url))));return packets.get(d.pack)};
  const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength);
  for(const id of spec.assets){
   const src=JSON.parse(await readFile(new URL('../nature-meshes/'+id+'.json',base))),geo=decodeBotanicalMesh(src,id,'close'),b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,p=g.meshes[0].primitives[0];
   for(const [key,attr] of [['POSITION',geo.attributes.position],['NORMAL',geo.attributes.normal],['COLOR_0',geo.attributes.color],['indices',geo.index]]){const a=g.accessors[key==='indices'?p.indices:p.attributes[key]],v=g.bufferViews[a.bufferView],off=bin+(v.byteOffset??0)+(a.byteOffset??0);assert.deepEqual(b.subarray(off,off+attr.array.byteLength),bytes(attr.array),id+' '+key)}
-  const expected=bytes(geo.attributes.color.array),part=parts.get(id);assert.ok(Number.isInteger(part));
+  const expected=bytes(geo.attributes.color.array),indices=parts.get(id);assert.ok(indices?.length);
   let found=false;for(const fd of meta.fine.filter(d=>d?.vertexColors&&d.vertices===geo.attributes.color.count)){const raw=await pack(fd);if(raw.subarray(fd.offsets[2],fd.offsets[2]+fd.vertices*3).equals(expected))found=true}assert.ok(found,id+' missing reusable color');
-  const node=meta.nodes.find(n=>n.parts?.includes(part)),d=meta.leafExact[node.id],raw=await pack(d),start=node.parts.slice(0,node.parts.indexOf(part)).reduce((sum,k)=>sum+counts[k],0);
-  for(let i=0;i<geo.index.count;i++){const v=geo.index.array[i],j=d.index32?raw.readUInt32LE(d.offsets[3]+(start+i)*4):raw.readUInt16LE(d.offsets[3]+(start+i)*2);assert.deepEqual(raw.subarray(d.offsets[2]+j*3,d.offsets[2]+j*3+3),expected.subarray(v*3,v*3+3),id)}
+  for(const part of indices){const node=meta.nodes.find(n=>n.parts?.includes(part)),d=meta.leafExact[node.id],raw=await pack(d),start=node.parts.slice(0,node.parts.indexOf(part)).reduce((sum,k)=>sum+counts[k],0);
+  for(let i=0;i<geo.index.count;i++){const v=geo.index.array[i],j=d.index32?raw.readUInt32LE(d.offsets[3]+(start+i)*4):raw.readUInt16LE(d.offsets[3]+(start+i)*2);assert.deepEqual(raw.subarray(d.offsets[2]+j*3,d.offsets[2]+j*3+3),expected.subarray(v*3,v*3+3),id)}}
   geo.dispose();
  }
+});
+
+test('flower arch keeps independent props clear of each other and neighboring districts',async()=>{
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['flower-arch'];
+ const props=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base))).map(p=>{
+  const id=p.path.split('/').at(-1).replace('.glb',''),[w,d]=HOUSEHOLD_CATALOG[id].foot,a=p.yaw??0,o=q.offset??[0,0,0];
+  const x=(Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*d)/2,z=(Math.abs(Math.sin(a))*w+Math.abs(Math.cos(a))*d)/2;
+  return {id,layout:q.layout,x:[p.at[0]+o[0]-x,p.at[0]+o[0]+x],z:[p.at[2]+o[2]-z,p.at[2]+o[2]+z]};
+ })))).flat();
+ assert.equal(props.filter(p=>p.layout==='flower-arch.json').length,7);
+ for(let i=0;i<props.length;i++)for(let j=i+1;j<props.length;j++){const a=props[i],b=props[j];if(a.layout!=='flower-arch.json'&&b.layout!=='flower-arch.json')continue;
+  assert.ok(Math.min(a.x[1],b.x[1])<=Math.max(a.x[0],b.x[0])||Math.min(a.z[1],b.z[1])<=Math.max(a.z[0],b.z[0]),a.id+' intersects '+b.id)
+ }
+ for(const [axis,k] of [['x',0],['z',1]])assert.ok(Math.max(...props.map(p=>p[axis][1]))-Math.min(...props.map(p=>p[axis][0]))<spec.spacing[k],axis+' neighboring district overlap');
 });
