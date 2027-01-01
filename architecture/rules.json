@@ -132,6 +132,9 @@
     ],
     "apps/workshop/race-lab.html": [
       "apps/workshop/race-lab.js"
+    ],
+    "apps/workshop/apartment-lab.html": [
+      "apps/workshop/apartment-lab.js"
     ]
   },
   "vendor": {

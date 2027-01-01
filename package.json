@@ -75,7 +75,8 @@
     "benchmark:direct-navigation": "node tools/direct-navigation-benchmark.mjs",
     "check:direct-tile-cold": "node tools/direct-tile-cold-browser.mjs",
     "check:direct-tile-textures": "node tools/direct-tile-textures-browser.mjs",
-    "check:race-lab": "node tools/race-lab-browser.mjs"
+    "check:race-lab": "node tools/race-lab-browser.mjs",
+    "check:apartment-lab": "node tools/apartment-lab-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

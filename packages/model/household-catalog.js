@@ -1,5 +1,93 @@
 // Generated from content/household/*.json by npm run assets:build. Do not edit.
 export const HOUSEHOLD_CATALOG={
+  "apartment-balcony": {
+    "version": 1,
+    "id": "apartment-balcony",
+    "foot": [
+      1.82,
+      0.36
+    ],
+    "height": 0.55,
+    "parts": [
+      {
+        "name": "balcony-platform",
+        "shape": "slab",
+        "size": [
+          1.82,
+          0.14,
+          0.36
+        ],
+        "position": [
+          0,
+          0.07,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "railing-post",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.285,
+          0.125
+        ],
+        "position": [
+          -0.82,
+          0.2825,
+          0.1175
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "railing-post",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.285,
+          0.125
+        ],
+        "position": [
+          0,
+          0.2825,
+          0.1175
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "railing-post",
+        "shape": "block",
+        "size": [
+          0.125,
+          0.285,
+          0.125
+        ],
+        "position": [
+          0.82,
+          0.2825,
+          0.1175
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "top-rail",
+        "shape": "slab",
+        "size": [
+          1.82,
+          0.125,
+          0.125
+        ],
+        "position": [
+          0,
+          0.4875,
+          0.1175
+        ],
+        "finish": "blue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "apartment-mailboxes": {
     "version": 1,
     "id": "apartment-mailboxes",
