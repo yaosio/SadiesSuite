@@ -51,7 +51,10 @@ async function run(){
  if(running)return;running=true;stopping=false;deviceLost=false;
  $('bench-start').disabled=true;$('bench-stop').disabled=false;$('bench-download').disabled=$('bench-copy').disabled=true;$('bench-report').hidden=true;$('bench-progress').value=0;
  report={format:'Little Town automatic benchmark v1',version:$('bench-version').textContent,workload:'public-town-43-v1',quick,complete:false,notes:'CPU wall time and display/requestAnimationFrame cadence, not utilization. GPU timings only when device timer queries are available. Rendering uses the production model and renderer directly; pointer-event dispatch is separate. Typed-array bytes exclude JS object/driver allocations. No personal world, save, coordinates or identifiers are included.',device:{viewportWidth:Math.round(viewport().width),viewportHeight:Math.round(viewport().height),pixelRatio:devicePixelRatio,coarsePointer:coarse,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null},rendererRuns:[],warnings:[],stages:[]};
- const start=performance.now();let plan,editor,giant,base;
+ const start=performance.now();let plan,editor,giant,base,wakeLock=null;
+ // Long device runs should not fail because Android dims the display.
+ // The lock is temporary, optional, and released on stop or completion.
+ try{wakeLock=await navigator.wakeLock?.request('screen')}catch{}
  try{
   await buildStage('01 Generate and validate town','Fixed 43-house scene, including a large multi-tower building, outdoor objects and paths',async()=>{await raf();plan=timed(current.model,makeBenchmarkTown);report.town=benchmarkCounts(plan);editor=timed(current.model,()=>createDirectEditor(plan,{clayMesh:true,measure:()=>performance.now()}));giant=plan.places[0];base=focus(0,-12,0,.58)});
   if(!plan||!editor)throw new Error('Synthetic town could not be created');
@@ -117,6 +120,7 @@ async function run(){
   report.complete=true;
  }catch(e){report.warnings.push(String(e.message??e));end()}
  finally{
+  try{await wakeLock?.release()}catch{}
   collectGpu();if(adapter){report.finalGpu=adapter.gpuProfile?.stats();adapter.dispose();adapter=null}
   report.seconds=round((performance.now()-start)/1000);report.stages=report.stages.map(summaryStage);running=false;$('bench-start').disabled=false;$('bench-stop').disabled=true;$('bench-download').disabled=$('bench-copy').disabled=false;$('bench-progress').value=1;status(report.complete?'Finished. Download the JSON report.':'Stopped or interrupted. Download partial report.');mapCanvas.hidden=true
  }
