@@ -2,8 +2,8 @@
 // bounded turn per room-width interval. Geometry across a joint shares
 // position and tangent; each cell has a modest local curvature, while
 // many connected joints may turn a complete circle.
-import {arcPoint,arcInverse,arcBounds} from './direct-arc.js?v=0.17.6';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.6';
+import {arcPoint,arcInverse,arcBounds} from './direct-arc.js?v=0.17.7';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.7';
 const CELL=DIRECT_LIMITS.room,EPS=1e-8;
 export const MAX_JOINT_TURN=.55;
 const cache=new WeakMap();

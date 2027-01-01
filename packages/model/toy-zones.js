@@ -1,10 +1,10 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.17.6';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.17.7';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.17.6';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.17.6';
-import {nearestClearPoint} from './toy-interior.js?v=0.17.6';
+import {furnitureRecipe} from './toy-furniture.js?v=0.17.7';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.17.7';
+import {nearestClearPoint} from './toy-interior.js?v=0.17.7';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
 export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact','washroom-wall','bathroom-wall','bedroom-simple']);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
@@ -147,14 +147,21 @@ export function validatedZones(room){
  return room.zones.map(v=>{if(!v||!(ZONE_KINDS.includes(v.kind)||v.version===3&&DIRECT_ZONE_KINDS.includes(v.kind))||![v.x,v.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=64)||!Number.isInteger(v.turn)||v.turn<0||v.turn>3||!Number.isSafeInteger(v.seed)||v.seed<0||v.seed>4294967295||(v.version!==undefined&&!validVersion(v.version)))throw Error('Invalid interior group.');return {kind:v.kind,x:v.x,z:v.z,turn:v.turn,seed:v.seed,...v.version===undefined?{}:{version:v.version}}});
 }
 const halfZone=(b,turn)=>turn%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
+// Blueprints and positions are immutable. Their four rotated envelopes do
+// not depend on the room or candidate position. Reuse local bounds with
+// the blueprint's own bounded lifetime rather than allocating them per tap.
+const partOrientations=new WeakMap();
 function placedParts(blueprint,turn){
+ let cached=partOrientations.get(blueprint);if(!cached){cached=[];partOrientations.set(blueprint,cached)}if(cached[turn])return cached[turn];
  const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
- return blueprint.pieces.map(p=>{const [x,y,z]=p.position,rot=(p.rotation+turn)%4,h=p.size.map(n=>n/2);
+ return cached[turn]=blueprint.pieces.map(p=>{const [x,y,z]=p.position,rot=(p.rotation+turn)%4,h=p.size.map(n=>n/2);
   return {x:x*cos+z*sin,y,z:-x*sin+z*cos,hx:rot%2?h[2]:h[0],hy:h[1],hz:rot%2?h[0]:h[2]}
  });
 }
 function zoneDoorClear(doors,blueprint,turn,x,z){
- return placedParts(blueprint,turn).filter(p=>p.y+p.hy>.20&&p.y-p.hy<1.28).every(p=>!footprintBlocksDoor(doors,x+p.x,z+p.z,p.hx,p.hz));
+ if(!doors.length)return true;
+ for(const p of placedParts(blueprint,turn))if(p.y+p.hy>.20&&p.y-p.hy<1.28&&footprintBlocksDoor(doors,x+p.x,z+p.z,p.hx,p.hz))return false;
+ return true;
 }
 export function zoneSupported(cells,cell,v,space=floorSpace(cells,cell)){
  const b=zoneBlueprint(v.kind,v.seed,v.version),[hx,hz]=halfZone(b,v.turn),x=cell.x*2.5+v.x,z=cell.z*2.5+v.z;

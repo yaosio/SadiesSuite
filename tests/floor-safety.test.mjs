@@ -76,3 +76,17 @@ test('assembly moves/inserts reject below-floor transforms, placement clamps uni
  assert.ok(placed.pieces.some(p=>Math.abs(minimumY(p))<1e-7));
  assert.deepEqual(snapGroupPlacement(model,'g1',side),anchor);
 });
+
+test('immutable floor index agrees with the linear coverage test, including boundaries',async()=>{
+ const {footprintOnFloor}=await import('../packages/model/floor-space.js');
+ const rects=Array.from({length:144},(_,i)=>[(i%12-6)*2.5,(i%12-5)*2.5,(Math.floor(i/12)-6)*2.5,(Math.floor(i/12)-5)*2.5]).filter((_,i)=>i%7!==0);
+ const frozen=Object.freeze(rects.map(q=>Object.freeze(q.slice())));
+ let state=123456789;const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/2**32);
+ for(let i=0;i<5000;i++){
+  const x=i%2?random()*35-17.5:Math.round(random()*12-6)*2.5,z=random()*35-17.5,hx=i%9===0?10:random()*1.3,hz=random()*1.3;
+  assert.equal(footprintOnFloor(frozen,x,z,hx,hz),footprintOnFloor(rects,x,z,hx,hz));
+ }
+ const mutable=rects.map(q=>q.slice());assert.equal(footprintOnFloor(mutable,1,1,.1,.1),footprintOnFloor(frozen,1,1,.1,.1));
+ mutable.push([100,101,100,101]);assert.equal(footprintOnFloor(mutable,100.5,100.5,.1,.1),true);
+ assert.equal(footprintOnFloor(frozen,1e20,1e20,.1,.1),footprintOnFloor(rects,1e20,1e20,.1,.1));
+});
