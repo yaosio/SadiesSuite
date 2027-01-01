@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.1';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.2';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -115,7 +115,7 @@ function roundedWedge(){return hullGeometry('wedge',false)}
 // Reuse the sampled height for bump derivatives (no additional texture reads).
 export function configureContinuousMaterial(material,componentOrigin=null){
  const origin=componentOrigin?new THREE.Vector3(...componentOrigin):null;
- material.customProgramCacheKey=()=>origin?'sadie-triplanar-component-v1':'sadie-triplanar-local-v1';
+ material.customProgramCacheKey=()=>origin?'sadie-triplanar-component-v2':'sadie-triplanar-local-v2';
  material.userData.textureOrigin=origin;
  material.onBeforeCompile=shader=>{
   if(origin)shader.uniforms.sadieTextureAnchor={value:origin};
@@ -127,9 +127,16 @@ export function configureContinuousMaterial(material,componentOrigin=null){
     vec3 sadieN = abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
     vec3 sadieWeights = pow(sadieN,vec3(4.0));
     sadieWeights /= max(0.0001,dot(sadieWeights,vec3(1.0)));
-    vec4 sampledDiffuseColor = texture2D(map,sadieCoord.zy)*sadieWeights.x
-      + texture2D(map,sadieCoord.xz)*sadieWeights.y
-      + texture2D(map,sadieCoord.xy)*sadieWeights.z;
+    // The large, exactly planar faces do not need three texture reads.
+    // Compute gradients outside the coherent branch to preserve mip levels.
+    vec3 sadieDx=dFdx(sadieCoord),sadieDy=dFdy(sadieCoord);
+    vec4 sampledDiffuseColor;
+    if(sadieWeights.x>.999999) sampledDiffuseColor=textureGrad(map,sadieCoord.zy,sadieDx.zy,sadieDy.zy);
+    else if(sadieWeights.y>.999999) sampledDiffuseColor=textureGrad(map,sadieCoord.xz,sadieDx.xz,sadieDy.xz);
+    else if(sadieWeights.z>.999999) sampledDiffuseColor=textureGrad(map,sadieCoord.xy,sadieDx.xy,sadieDy.xy);
+    else sampledDiffuseColor=textureGrad(map,sadieCoord.zy,sadieDx.zy,sadieDy.zy)*sadieWeights.x
+      + textureGrad(map,sadieCoord.xz,sadieDx.xz,sadieDy.xz)*sadieWeights.y
+      + textureGrad(map,sadieCoord.xy,sadieDx.xy,sadieDy.xy)*sadieWeights.z;
     diffuseColor *= sampledDiffuseColor;
     #ifdef USE_BUMPMAP
      float sadieHeight = bumpScale * sampledDiffuseColor.r;

@@ -2,7 +2,7 @@
 // The semantic model and collision/picking certificates remain CPU
 // authoritative. Float32 vertex math is only the rendered representation.
 import * as THREE from '../../vendor/three.module.min.js';
-import {jointField,flexField} from '../model/index.js?v=0.17.1';
+import {jointField,flexField} from '../model/index.js?v=0.17.2';
 const texture=(width,height)=>{
  const t=new THREE.DataTexture(new Float32Array(width*height*4),width,height,THREE.RGBAFormat,THREE.FloatType);
  t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t
@@ -102,10 +102,10 @@ export function createGpuBackbone(visual){
  const materials=new Map();
  function enrich(shader){
   Object.assign(shader.uniforms,uniforms);
-  const normal=shader.vertexShader.includes('#include <beginnormal_vertex>');
+  const normal=shader.vertexShader.includes('#include <defaultnormal_vertex>');
   shader.vertexShader=glsl+shader.vertexShader;
   if(normal)shader.vertexShader=shader.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n vec3 sadieNormalPoint=position; sadieBackbone(sadieNormalPoint,objectNormal);')
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vec3 sadieDummyNormal=vec3(0.0,1.0,0.0); sadieBackbone(transformed,sadieDummyNormal);')
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',normal?'#include <begin_vertex>\n transformed=sadieNormalPoint;':'#include <begin_vertex>\n vec3 sadieDummyNormal=vec3(0.0,1.0,0.0); sadieBackbone(transformed,sadieDummyNormal);')
  }
  function update(v){
   const j=v.joints,cage=v.cage;if(!j&&!cage)throw Error('GPU backbone requires a checked deformation field');
@@ -136,10 +136,10 @@ export function createGpuBackbone(visual){
  function material(base){
   if(materials.has(base))return materials.get(base);
   const m=base.clone(),key=base.customProgramCacheKey();m.onBeforeCompile=(shader,renderer)=>{base.onBeforeCompile.call(base,shader,renderer);enrich(shader)};
-  m.customProgramCacheKey=()=>key+'|sadie-gpu-backbone-v3';materials.set(base,m);return m
+  m.customProgramCacheKey=()=>key+'|sadie-gpu-backbone-v4';materials.set(base,m);return m
  }
  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
- depth.onBeforeCompile=enrich;depth.customProgramCacheKey=()=> 'sadie-gpu-backbone-depth-v3';
+ depth.onBeforeCompile=enrich;depth.customProgramCacheKey=()=> 'sadie-gpu-backbone-depth-v4';
  update(visual);
  return {update,material,depth,retainMaterials(bases){const keep=new Set(bases);for(const [base,m] of materials)if(!keep.has(base)){m.dispose();materials.delete(base)}},dispose(){jointTex.dispose();flexTex.dispose();cageTex.dispose();depth.dispose();for(const m of materials.values())m.dispose();materials.clear()}}
 }

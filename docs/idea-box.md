@@ -7,3 +7,5 @@
 - World export/share and eventual large-world streaming beyond current explicit limits; do not claim these exist.
 
 Build and test only when the owner chooses an idea. Keep Little Town playful and Advanced Workshop precise. Map/Activity editors and Sadie's Clubhouse remain deferred.
+
+- Living storybook: independent ambient characters and animated attractions (Sadie herd, train, racetrack, Ferris wheel), no city-management chores. Static scenes and moving actors share depth-aware rendering. Keep asset data independent for later first-person use; choose reusable animated representations based on actual screen size.

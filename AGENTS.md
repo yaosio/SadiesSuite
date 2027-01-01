@@ -1,6 +1,6 @@
 # Project working rules
 
-Read [docs/architecture.md](docs/architecture.md) and [docs/workshop.md](docs/workshop.md) for the approved scope and current proposals. The owner wants a six-year-old and AI to be able to use the same tools. Implement one capability at a time. Keep the original Sadie's Clubhouse repo untouched.
+Start with the [task index](docs/index.md). Read only the relevant contracts and tests; architecture is enforced by the checked dependency policy. The owner wants a six-year-old and AI to be able to use the same tools. Implement one capability at a time. Keep the original Sadie's Clubhouse repo untouched.
 
 - Keep data, editing operations and rendering separate. Both UI and AI use the same checked operation boundary.
 - Do not expand into Map Editor, Activity Editor or Clubhouse until the owner directs it.

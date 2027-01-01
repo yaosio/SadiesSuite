@@ -63,7 +63,14 @@
     "check:direct-garden-walk": "node tools/direct-garden-walk-browser.mjs",
     "check:direct-tower-clipping": "node tools/direct-tower-clipping-browser.mjs",
     "check:direct-gpu-elastic": "node tools/direct-gpu-elastic-browser.mjs",
-    "check:graph-lab": "node tools/direct-graph-lab-browser.mjs"
+    "check:graph-lab": "node tools/direct-graph-lab-browser.mjs",
+    "check:direct-cage": "node tools/direct-cage-browser.mjs",
+    "check:direct-cage-topology": "node tools/direct-cage-topology-browser.mjs",
+    "check:direct-facade": "node tools/direct-cage-facade-browser.mjs",
+    "check:depth-tiles": "node tools/depth-tile-browser.mjs",
+    "check:direct-depth-tiles": "node tools/direct-depth-tiles-browser.mjs",
+    "check:depth-impostor": "node tools/depth-impostor-browser.mjs",
+    "check:direct-height-budget": "node tools/direct-height-budget-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

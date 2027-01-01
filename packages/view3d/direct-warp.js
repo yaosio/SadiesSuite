@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.1';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.2';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -231,10 +231,10 @@ const geometrySections=new WeakMap();
 export function bendGeometry(source,matrix,k,visual=null,flatOnly=false){
  const support=visual?.joints&&(visual.axis!==undefined||visual.flexNodes)?sourceSupport(source,matrix):null;visual=support?localVisual(support,visual):visual;
  const axes=axesFor(k,visual),section=sectionGeometry(source,matrix,axes),out=new THREE.BufferGeometry();
- geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k:flatOnly?NaN:k,visual:flatOnly?null:visual,support,facadeCode:visual?.cageFacadeCode??0});out.setIndex(new THREE.BufferAttribute(section.index,1));
- out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
+ geometrySections.set(out,{source,matrix:[...matrix.elements],axes:axes.join(','),section,k:flatOnly?NaN:k,visual:flatOnly?null:visual,support,facadeCode:visual?.cageFacadeCode??0,flatOnly});out.setIndex(new THREE.BufferAttribute(section.index,1));
+ out.setAttribute('position',new THREE.BufferAttribute(flatOnly?section.points:new Float32Array(section.points.length),3));out.setAttribute('normal',new THREE.BufferAttribute(flatOnly?section.normals:new Float32Array(section.normals.length),3));out.setAttribute('uv',new THREE.BufferAttribute(section.tex,2));
  out.getAttribute('position').setUsage(THREE.DynamicDrawUsage);out.getAttribute('normal').setUsage(THREE.DynamicDrawUsage)
- if(flatOnly){out.attributes.position.array.set(section.points);out.attributes.normal.array.set(section.normals);const l=section.limits;out.boundingBox=new THREE.Box3(new THREE.Vector3(l[0],l[4],l[2]),new THREE.Vector3(l[1],l[5],l[3]));boundsFromBox(out)}else fill(out,section,k,visual);return out
+ if(flatOnly){const l=section.limits;out.boundingBox=new THREE.Box3(new THREE.Vector3(l[0],l[4],l[2]),new THREE.Vector3(l[1],l[5],l[3]));boundsFromBox(out)}else fill(out,section,k,visual);return out
 }
 function affected(section,v){
  const q=section.limits;if(v?.joints||v?.cage)return true;if(flexAffects(v?.flexNodes,q[0],q[1],q[2],q[3]))return true;if(!v?.residual)return false;if(v.axis===2)return q[5]>v.end-2&&q[1]>v.xmin-.65&&q[0]<v.xmax+.65&&q[3]>v.zmin-.65&&q[2]<v.zmax+.65;const a=v.axis*2,b=2-a;
@@ -275,6 +275,13 @@ export function updateBentGeometry(out,source,matrix,k,visual,extra=false){
  // section fell out of the bounded shared cache.
  const unchanged=cached.k===k&&(!affected(cached.section,cached.visual)&&!affected(cached.section,visual)||cached.visual===visual||sameJointSection(cached.section,cached.visual,visual));
  cached.k=k;cached.visual=visual;
+ if(cached.flatOnly&&!unchanged){
+  // CPU picking/cutaway gets its own mutable pose only when actually
+  // requested. The immutable authored arrays continue to serve GPU
+  // batches and must never be overwritten by a pick.
+  out.setAttribute('position',new THREE.BufferAttribute(new Float32Array(cached.section.points.length),3).setUsage(THREE.DynamicDrawUsage));
+  out.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(cached.section.normals.length),3).setUsage(THREE.DynamicDrawUsage));cached.flatOnly=false
+ }
  return unchanged||fill(out,cached.section,k,visual)
 }
 
@@ -305,3 +312,6 @@ export function flatWarpHit(geometry,face,point){
 export function flatWarpSection(geometry){
  const c=geometrySections.get(geometry);if(!c)return null;const s=c.section;return {position:s.points,normal:s.normals,limits:s.limits,axis:c.axes,facadeCode:c.facadeCode??0}
 }
+
+// Numeric-only audit view; no geometry content is exported in profiles.
+export function warpBasisArrays(geometry){const c=geometrySections.get(geometry),s=c?.section;if(!s)return [];return [s.points,s.normals,s.tex,s.index,s.xs,s.xIndex,s.trig?.a,s.jointAxis?.index].filter(Boolean)}
