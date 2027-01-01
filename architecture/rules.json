@@ -95,7 +95,8 @@
       "allowedImports": [
         "packages/model/index.js",
         "packages/camera/index.js",
-        "vendor/three.module.min.js"
+        "vendor/three.module.min.js",
+        "vendor/meshopt_decoder.mjs"
       ],
       "forbidGlobals": []
     },
@@ -156,7 +157,9 @@
     "vendor/firebase-app.js": "5e91c45ba27eba8764731a071d7892413bd3aede7d5ea3ad718bbb82c61b9115",
     "vendor/firebase-auth.js": "d9198cfbe19751c207a8cce8e0e5726c0a3b554f2d4078b016f1a43b5e8750a4",
     "vendor/firebase-firestore-lite.js": "f84e80d635bb2789053bcace7c18229dc5ae4c70cb7a5bcd19798ed806fcd4b3",
-    "vendor/FIREBASE-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    "vendor/FIREBASE-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "vendor/MESHOPT-LICENSE.md": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634",
+    "vendor/meshopt_decoder.mjs": "97901fb3d2d296eeea2a57348a734ef0a17e35f2d4aea5a65223635d3f0e1709"
   },
   "forbiddenAll": [
     "eval",

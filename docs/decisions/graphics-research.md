@@ -1,5 +1,5 @@
 # Graphics research: experiment queue
-2027-01-01 · design hypotheses, not measured game improvements.
+2027-01-01 · design queue and measured experiment disposition; device verification pending.
 Target: WebGL2 on Galaxy A36; desktop 7700X/4070 Super as second device. Preserve tactile sculpt, arbitrary layouts, close detail and future animated objects. Keep experiments separate until tested.
 
 ## Baseline and acceptance
@@ -42,3 +42,15 @@ Target: WebGL2 on Galaxy A36; desktop 7700X/4070 Super as second device. Preserv
 **Gate:** private stress save replay locally, synthetic public fixture; contact/strain validity, anchors never twitch or detach, reverse away from contact, no tunneling, p95 shape input and release latency. Preserve felt behavior, not only model speed.
 
 No promise that every technique wins. Adopt one experiment at a time, retain fallback, measure real device, discard regressions.
+
+## Experiment disposition (research lab 1)
+| Experiment | Evidence / status |
+|---|---|
+| Shared submission | `?multi=1` on hierarchy-lab; pinned Three r180 native instanced multi-draw. Actual software Chromium portrait crop: 88,920 asset triangles unchanged, 139 → 2 steady submissions; reusable parts 647 KB vs shared 644 KB vs exact leaves 996 KB (cold tracked buffers, decimal). 138 logical fine draws still perform geometry work. Near sample CPU median 5.3 → 1.4 ms, not physical GPU timing. Unsupported extension uses existing exact leaves; native failure resumes reusable parts. Shared arrays alias source slices, stable source order, bounded tables. |
+| Cache/codec | `?codec=1` crockery only: exact oriented attribute triangle multiset of all 191 encoded opaque meshes checked through browser decoder. Occupied 31 gzip packets 1,305,169 → 864,366 bytes; 14,950-byte overlay and ~32 KB decoder overhead. Cold close exact-leaf streamed geometry 539,936 → 325,944 bytes before overlay/decoder. Simulated 32-entry LRU misses, exact leaves 71,978 → 53,779; no claim actual GPU cache behavior. Keep original packets, same residency policy, fallback on failures. Other scenes use original packets. |
+| Owner BVH | `?spatial=1` hierarchy lab. 10,000 independent arbitrary-size bounds: narrow query median 2.95 → 0.077 ms, p95 10.75 → 0.16 ms, 49 visible; full-width 8.01 → 5.69 ms. Includes exact classification oracle, moving owner refits ~0.016 ms median for narrow view; build ~76 ms. Local Node, not phone. Actual 81-owner lab same triangles/pixels; broad views can traverse more nodes, selection cost negligible here. Structural editable shell boundary DAG remains future work. |
+| Conservative occlusion | Rejected for default isometric rendering. Actual synthetic 900 opaque boxes, strict full tile depth, independent finer raster oracle: normal angle culled 12/900; overhead exceeded plausible savings for ordinary view. Shallow view culled 128, overhead still significant. Do not integrate as default; reconsider only dense first-person Clubhouse. |
+| Static shadow pass | `?single-shadow=1`, compact static only, use existing shadow callbacks to render caster in one scene pass with zero color triangles; hide after refresh. Same shadow map and steady geometry. No extra steady draws after hide; timing includes shadow and regular pass, compare separately. Dynamic shadow fallback unchanged. |
+| Cage contact cache | Production cage solver uses conservative swept room-pair envelopes with exact old pair visitation order. All 400 matched solver outputs identical, including 2,124 hook contacts. 120-room strip median 5.51 → 2.91 ms, 140-room branch 5.97 → 3.35 ms, square 10.80 → 5.78 ms, hook 0.77 → 0.34 ms. One union broad phase certifies cage rooms with no foreign contacts; narrow and ordinary release validation unchanged. 78-room actual model drag 6.20 → 3.32 ms median, 17,550 → 0 world spatial queries in empty world; other houses 9.21 → 5.72 ms and 17,550 → 7,373 queries, per-frame plans and release replays matched exactly. No physics or input tuning. |
+ 
+Benchmark scripts: `benchmark:hierarchy-locality`, `benchmark:hierarchy-spatial`, `benchmark:occlusion`, `benchmark:cage-pairs`, `benchmark:cage-world` (set BASELINE_ROOT to pre-change checked source), `check:hierarchy-research`. Source-preserving flags may be combined; use actual A36 device comparison before changing app defaults. Core hierarchy still experimental, not yet the direct-town renderer.
