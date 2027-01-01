@@ -92,3 +92,7 @@ For a matched earlier actual two-room elastic pull into four rooms, checked next
 - In an earlier 128-room plus tower camera workload, fine/coarse cutaway batching reduced settled interior pan draw submissions 104.5→70.5; exterior distant ornament tessellation reduced submitted triangles 195,314→80,158. Camera gestures take priority over detailed worker waves. Reproduce with `npm run check:direct-large-pan`. The lens uses independent real projected owner levels; automatic tower side/behind/upper/lower behavior is covered by `npm run check:direct-tower-depth`.
 
 All current user-facing interactions should be checked through the normal browser entry point. Existing [dated benchmark reports](benchmarks/) retain separate prototype/device evidence; rerun the physical A36 before claiming its actual input latency or FPS.
+
+### Connected mesh display costs
+
+The mesh preview compiles reusable facade details into lighter chamfered display geometry, shares the merged GPU authored basis, and omits unpainted overlay faces. Path sections use two exposed semicircle caps and a continuous center strip. Extent validation is cached only for one immutable gesture; dragging away from a blocked extent remains possible. Measure the actual hardware with the built-in profile; the reported CPU frame time is not GPU utilization. Further shell compilation should merge exposed wall/roof runs without coupling interior generation to exterior edits.

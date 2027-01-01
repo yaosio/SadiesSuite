@@ -1,17 +1,17 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.0';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.0';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.0';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.1';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.1';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.1';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.0';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.0';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.1';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.1';
 import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.13.0';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.0';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.0';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.0';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.0';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.0';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.1';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.1';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.1';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.1';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -741,6 +741,22 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
  // Roof motion changes only the column actually held. Floors remain
  // supported, and the temporary rubber-band follows the finger between
  // checked storey heights without changing the saved record.
+ // A gesture cannot mutate other owners or its immutable start world.
+ // For cage extrusion/storey edits the integer extent therefore has one
+ // deterministic candidate. Retain both positive and negative validation
+ // certificates until release; pushing against a hard limit is O(1).
+ function cageExtent(n,make,dry=false){
+  const sh=stroke.shape,cache=sh.extentChecks??(sh.extentChecks=new Map());let result=cache.get(n);
+  if(!result){
+   const next=n===0?sh.house:make(n);let record=null,reason=null;
+   if(next&&(n===0||shapePreview(next,true)))record=n===0?sh.house:freezePlace({...next,cells:sortedCells(next.cells),...(next.upper?.length?{upper:sortedUpper(next.upper)}:{})});
+   else reason=sh.lastRejectReason??'extent-unavailable';
+   result={record,reason};cache.set(n,result)
+  }else if(shapeProbe)shapeProbe.extentCacheHits=(shapeProbe.extentCacheHits??0)+1;
+  if(!result.record){sh.lastRejectReason=result.reason;return false}
+  if(!dry&&plan.places[sh.index]!==result.record){const places=[...stroke.prior.places];places[sh.index]=result.record;plan=n===0?stroke.prior:Object.freeze({...stroke.prior,places:Object.freeze(places)})}
+  return true
+ }
  function heightShape(requested){
   const sh=stroke.shape,p=sh.house,cell=sh.cell,top=directTop(p,cell),story=2,threshold=story*.68;
   if(!Number.isFinite(requested))return false;
@@ -755,14 +771,15 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   while(n<DIRECT_LIMITS.maxFloors-1-top&&requested>=n*story+threshold-EPS)n++;
   while(n> -top&&requested<=n*story-threshold+EPS)n--;
   const sign=Math.sign(n);let accepted=null;
-  for(let v=n;;v-=sign){const next=make(v);if(next&&shapePreview(next)){accepted=v;break}if(v===0)break}
+  for(let v=n;;v-=sign){const ok=p.cage?cageExtent(v,make):(()=>{const next=make(v);return next&&shapePreview(next)})();if(ok){accepted=v;break}if(v===0)break}
   if(accepted===null){sh.visual=null;return false}sh.acceptedHeight=accepted;
   if(accepted!==n&&sh.lastRejectReason?.startsWith('geometry-'))lastOutcome='That floor exceeds the checked geometry envelope.';
   const level=top+accepted,current=plan.places[sh.index];
   let residual=clamp(requested-accepted*story,-threshold,threshold);
-  if(residual>0){const next=make(accepted+1);if(!next||!shapePreview(next,true))residual=0}
+  if(residual>0){const ok=p.cage?cageExtent(accepted+1,make,true):(()=>{const next=make(accepted+1);return next&&shapePreview(next,true)})();if(!ok){residual=0;sh.feedback={status:'blocked',distance:Math.abs(requested-accepted*story),progress:0}}}
   if(residual<0&&level===0)residual=0;
   const exposed=(axis,side)=>!current.cells.some(c=>c[axis]===cell[axis]+side&&c[1-axis]===cell[1-axis]&&directTop(current,c)>=level);
+  if(p.cage&&!residual){sh.visual=null;return true}
   sh.visual=Object.freeze({id:p.id,axis:2,sign:1,end:(level+1)*story,residual:Math.round(residual*20)/20,xmin:cell[0]*CELL-CELL/2,xmax:cell[0]*CELL+CELL/2,zmin:cell[1]*CELL-CELL/2,zmax:cell[1]*CELL+CELL/2,xlo:exposed(0,-1),xhi:exposed(0,1),zlo:exposed(1,-1),zhi:exposed(1,1)});
   return true
  }
@@ -1084,7 +1101,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }
   const {p,a,at,state}=ctrl,{right,front}=basis(p.yaw),delta=sub(point,stroke.start),target=add(at,[dot(delta,right),dot(delta,front)]),before=state.positions,actualBefore=cagePoint(before,state.grip);
   if(dist(target,actualBefore)<.007){sh.feedback={status:'tracking',distance:dist(target,actualBefore),progress:0};return true}
-  const r=advanceCagePull(state,target);if(r.blocked){sh.feedback={status:'blocked',distance:dist(target,actualBefore),progress:0};return false}
+  const solveStart=shapeProbe?measure():0,r=advanceCagePull(state,target);if(shapeProbe){shapeProbe.cageSolverMs=measure()-solveStart;shapeProbe.cageContacts=r.contacts;shapeProbe.cageBlocked=Number(r.blocked);if(r.blocked)shapeProbe.rejectionReasons["cage-contact-or-strain"]=1}if(r.blocked){sh.feedback={status:'blocked',distance:dist(target,actualBefore),progress:0};return false}
   // World/doorway/asset validation is still the ordinary authority.
   // Back off an inadmissible world contact without losing the last pose.
   for(const fraction of [1,.5,.25,.125]){
@@ -1157,7 +1174,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   const sg=Math.sign(n),run=pullStrip(p,edge);
   if(!run)return false;
   let accepted=null;
-  for(let amount=n;;amount-=sg){if(sh.intent==='elastic'&&!p.joints&&!p.cage?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
+  for(let amount=n;;amount-=sg){if(p.cage?cageExtent(amount,n=>stretchHouse(p,edge,n)):sh.intent==='elastic'&&!p.joints?elasticStretch(p,edge,amount,requested,delta):guidedStretch(p,edge,amount)){accepted=amount;break}if(amount===0)break}
   if(accepted===null){sh.visual=null;return false}
   if(accepted!==n&&sh.lastRejectReason?.startsWith('geometry-'))lastOutcome='That room cannot fit in the checked geometry.'; 
   if(sh.intent==='elastic'||sh.intent==='grow')sh.acceptedCount=accepted;
@@ -1166,14 +1183,15 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   // this yes/no test for the current discrete extent; no unchecked saved
   // geometry, no stretching through another house or road.
   if(residual>0){
-   const current=plan.places[sh.index],certificate=JSON.stringify([accepted,bendOf(current),current.flexNodes??null,current.cage?.points??null,current.anchor,current.yaw,current.link??null]);
+   const current=plan.places[sh.index],certificate=p.cage?current:JSON.stringify([accepted,bendOf(current),current.flexNodes??null,current.anchor,current.yaw,current.link??null]);
    if(!sh.visualCheck||sh.visualCheck.key!==certificate){
     // Test the next strip in the *current* curved frame, not an eventual
     // different road-guided bend. That encloses the elastic preview.
-    const shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},next=stretchHouse(current,shifted,1);
+    const shifted={...edge,...(edge.cell?{cell:edge.cell.map((v,i)=>i===edge.axis?v+edge.sign*accepted:v)}:{})},known=sh.extentChecks?.get(accepted+1),next=known?.reason?.includes("budget")?null:stretchHouse(current,shifted,1);
     sh.visualCheck={key:certificate,ok:!!next&&shapePreview(next,true),next:next?freezePlace(next):null}
    }if(!sh.visualCheck.ok){residual=0;sh.feedback={status:'blocked',distance:Math.abs(requested-accepted*CELL),progress:0}}
   }
+  if(p.cage&&!residual){sh.visual=null;return true}
   const cross=1-edge.axis,coords=run.strip.map(c=>c[cross]*CELL),all=p.cells.map(c=>c[cross]*CELL);
   const checkedFlex=residual>0&&sh.visualCheck?.ok&&edge.axis!==(p.joints?.axis??0)?sh.visualCheck.next?.flexNodes:null;
   sh.visual=Object.freeze({id:p.id,axis:edge.axis,sign:edge.sign,end:(run.boundary+edge.sign*accepted+edge.sign*.5)*CELL,residual:Math.round(residual*20)/20,crossMin:Math.min(...coords)-CELL/2,crossMax:Math.max(...coords)+CELL/2,openMin:Math.min(...coords)===Math.min(...all),openMax:Math.max(...coords)===Math.max(...all),...(checkedFlex?{previewFlexNodes:checkedFlex}:{}),...(p.cage&&residual>0&&sh.visualCheck?.ok?{previewCageHouse:sh.visualCheck.next}:{})});
