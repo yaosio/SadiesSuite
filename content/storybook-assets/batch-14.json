@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "batch": "storybook-garden-walk",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "garden-birdhouse": {
+   "master": "masters/garden-birdhouse.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "garden-stone-wall": {
+   "master": "masters/garden-stone-wall.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "daisy-meadow": {
+   "master": "masters/daisy-meadow.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "cosmos-border": {
+   "master": "masters/cosmos-border.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "creeping-thyme": {
+   "master": "masters/creeping-thyme.glb",
+   "spots": {},
+   "botanical": true
+  },
+  "woodland-fern": {
+   "master": "masters/woodland-fern.glb",
+   "spots": {},
+   "botanical": true
+  }
+ }
+}

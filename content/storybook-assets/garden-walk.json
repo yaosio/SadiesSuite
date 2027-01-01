@@ -1,0 +1,73 @@
+[
+ {
+  "path": "content/storybook-assets/masters/garden-birdhouse.glb",
+  "at": [
+   1.36,
+   0,
+   -1.95
+  ],
+  "yaw": -0.18
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-stone-wall.glb",
+  "at": [
+   -0.53,
+   0,
+   -1.87
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/daisy-meadow.glb",
+  "at": [
+   1.37,
+   0,
+   -0.41
+  ],
+  "yaw": 0.12
+ },
+ {
+  "path": "content/storybook-assets/masters/cosmos-border.glb",
+  "at": [
+   -2,
+   0,
+   -0.3
+  ],
+  "yaw": 1.5707963267948966
+ },
+ {
+  "path": "content/storybook-assets/masters/woodland-fern.glb",
+  "at": [
+   -0.97,
+   0,
+   -0.7
+  ],
+  "yaw": 0.27
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-stepping-stones.glb",
+  "at": [
+   0,
+   0,
+   0.25
+  ],
+  "yaw": 0.02
+ },
+ {
+  "path": "content/storybook-assets/masters/creeping-thyme.glb",
+  "at": [
+   -0.72,
+   0,
+   1.48
+  ],
+  "yaw": 0.2
+ },
+ {
+  "path": "content/storybook-assets/masters/garden-bench.glb",
+  "at": [
+   1.25,
+   0,
+   1.36
+  ],
+  "yaw": 0.1
+ }
+]

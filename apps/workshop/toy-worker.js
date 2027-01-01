@@ -1,6 +1,6 @@
 // Run the exact shared validated builder away from input/rendering.
-import {createToyTownBuilder,deriveJoinState,furnishPlannedFloor} from '../../packages/model/index.js?v=0.17.13';
-import {loadStressPlan} from './stress-plan.js?v=0.17.13';
+import {createToyTownBuilder,deriveJoinState,furnishPlannedFloor} from '../../packages/model/index.js?v=0.17.14';
+import {loadStressPlan} from './stress-plan.js?v=0.17.14';
 let builder=createToyTownBuilder();
 self.onmessage=async({data})=>{
  const {id,cells,stress,cold,measure,interior}=data;

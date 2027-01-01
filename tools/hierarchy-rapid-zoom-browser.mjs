@@ -7,9 +7,11 @@ import {createServer} from 'node:http';
 import {resolve,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css'};
+const scene=process.argv.find(a=>a.startsWith('--scene='))?.slice(8)??'flowerbeds';
+const delayed=new RegExp(scene+'-level-[1-9][0-9]*\\.(?:bin|meshopt)\\.gz$');
 const server=createServer(async(req,res)=>{try{
  const path=new URL(req.url,'http://localhost').pathname,p=resolve(root,'.'+path);if(!p.startsWith(root+'/'))throw Error('bad');
- if(/flowerbeds-level-[1-9][0-9]*\.(?:bin|meshopt)\.gz$/.test(path))await new Promise(r=>setTimeout(r,200));
+ if(delayed.test(path))await new Promise(r=>setTimeout(r,200));
  if(res.destroyed)return;
  res.writeHead(200,{'Content-Type':mime[extname(p)]??'application/octet-stream'});res.end(await readFile(p));
 }catch{if(!res.destroyed){res.writeHead(404);res.end()}}});
@@ -18,7 +20,7 @@ try{
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH??'/usr/bin/chromium',args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],headless:true});
  const page=await browser.newPage({viewport:{width:378,height:673},deviceScaleFactor:2.857142857}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_ABORTED'))errors.push(m.text())});
- await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/hierarchy-lab.html?room=flowerbeds&test&fixed&span=130&codec=1&spatial=1&single-shadow=1');
+ await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/hierarchy-lab.html?room='+scene+'&test&fixed&span=130&codec=1&spatial=1&single-shadow=1');
  await page.waitForFunction(()=>window.hierarchyLab?.().settled&&!hierarchyLab().pending,{},{timeout:90000});
  const stats=()=>page.evaluate(()=>hierarchyLab()),slim=s=>({span:s.span,pending:s.pending,visiblePending:s.visiblePending,active:s.activeFetches,cancelled:s.cancelledPacks,frontier:s.frontier.length,triangles:s.triangles,held:s.transitionHeld,fine:s.fineLoaded,decoded:s.decodedBytes,packed:s.packedCacheBytes,warm:s.warmBytes,complete:s.completeCut,completeBudget:s.completeCutBudget,packs:s.codecPacks,streamed:s.streamedBytes});
  async function wheel(to){
