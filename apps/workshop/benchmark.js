@@ -1,7 +1,7 @@
-import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.11';
-import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.11';
-import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.11';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.11';
+import {makeBenchmarkTown,benchmarkCounts} from './benchmark-fixture.js?v=0.17.12';
+import {createDirectEditor,directWorld,directTop,directPlacement,packDirectSave,unpackDirectSave,loadDirectPlan} from '../../packages/model/index.js?v=0.17.12';
+import {initialView,viewCommand,cameraFrame,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.12';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.12';
 
 const $=id=>document.getElementById(id),canvas=$('bench-town'),mapCanvas=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),bootstrap=params.has('bootstrap');
 const steps=quick?5:28,shapeSteps=quick?3:12,coarse=matchMedia('(pointer:coarse)').matches;

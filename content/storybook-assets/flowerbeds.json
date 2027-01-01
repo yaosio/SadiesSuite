@@ -1,0 +1,73 @@
+[
+ {
+  "path": "content/storybook-assets/masters/garden-stepping-stones.glb",
+  "at": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-barrel.glb",
+  "at": [
+   -1.15,
+   0,
+   -0.95
+  ],
+  "yaw": 0.23
+ },
+ {
+  "path": "content/storybook-assets/masters/planter-trough.glb",
+  "at": [
+   1.2,
+   0,
+   -0.95
+  ],
+  "yaw": -0.1
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-border.glb",
+  "at": [
+   -0.78,
+   0,
+   0.05
+  ],
+  "yaw": 1.5707963267948966
+ },
+ {
+  "path": "content/storybook-assets/masters/flower-border.glb",
+  "at": [
+   0.8,
+   0,
+   0.02
+  ],
+  "yaw": -1.5707963267948966
+ },
+ {
+  "path": "content/storybook-assets/masters/wildflower-clump.glb",
+  "at": [
+   1.42,
+   0,
+   0.68
+  ],
+  "yaw": 0.35
+ },
+ {
+  "path": "content/storybook-assets/masters/nature-patch.glb",
+  "at": [
+   -1.42,
+   0,
+   0.8
+  ],
+  "yaw": -0.15
+ },
+ {
+  "path": "content/storybook-assets/masters/wildflower-clump.glb",
+  "at": [
+   -0.58,
+   0,
+   -1.02
+  ],
+  "yaw": 0.2
+ }
+]

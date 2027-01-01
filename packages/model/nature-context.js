@@ -1,12 +1,12 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.11';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.11';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.11';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.11';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.11';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.11';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.12';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.12';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.12';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.12';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.12';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.12';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
@@ -115,7 +115,7 @@ export function createNatureContext({recipes=NATURE_RECIPES}={}){
  }
  const equivalent=(a,b)=>a===b||a&&b&&a.id===b.id&&a.asset===b.asset&&a.surface===b.surface&&a.yaw===b.yaw&&a.scale===b.scale&&a.natureGround===b.natureGround&&a.joinA===b.joinA&&a.joinB===b.joinB&&a.activityId===b.activityId;
  function sync(next,now,{append=null}={}){
-  const dirty=new Set(),removeList=[],insertList=[],prevRaw=raw,prevDisplay=display,appended=new Set();
+  const dirty=new Set(),removeList=[],insertList=[],prevRaw=raw,prevDisplay=display,appended=new Set(),immediateRoads=new Map();
   function collection(before,after,kind){
    if(before===after)return;
    if(append===kind&&before&&after.length>=before.length&&(!before.length||after[before.length-1]===before.at(-1))){
@@ -135,17 +135,23 @@ export function createNatureContext({recipes=NATURE_RECIPES}={}){
    const e=records.get(id);if(!e?.target)continue;const r=e.record,ctx=factsFor(r,next.seed),state=matcher.choose(e.type,ctx.facts,states.get(id));states.set(id,state);stats.evaluated+=state.evaluated;stats.candidates+=state.candidates;
    const desired=representation(r,state,ctx,next.seed);let old=current.get(id);
    if(desired.activityId&&ctx.cycle){const {roadIds,samples,dist,length,bounds,center}=ctx.cycle;activityByRoad.set(id,{id:desired.activityId,type:state.winners.get('appearance').output.activity,roadIds,samples,dist,length,bounds,center})}else activityByRoad.delete(id);
-   if(r.a&&old&&(old.joinA!==desired.joinA||old.joinB!==desired.joinB)){old=Object.freeze({...old,joinA:desired.joinA,joinB:desired.joinB});current.set(id,old)}
+   if(r.a&&old&&(old.joinA!==desired.joinA||old.joinB!==desired.joinB)){old=Object.freeze({...old,joinA:desired.joinA,joinB:desired.joinB});current.set(id,old);immediateRoads.set(id,old)}
    if(!old){current.set(id,desired);pending.delete(id)}
    else if(equivalent(old,desired)){pending.delete(id)}
    else if(!equivalent(pending.get(id),desired))pending.set(id,desired);
   }
   function projected(name,kind,positions){
    const old=prevRaw?.[name],arr=next[name],prior=prevDisplay?.[name];
-   if(old===arr)return {array:prior,positions};
-   if(appended.has(kind)&&prior){
-    const additions=arr.slice(old.length);additions.forEach((r,i)=>positions.set(r.id,old.length+i));
-    return {array:Object.freeze([...prior,...additions.map(r=>current.get(r.id)??r)]),positions};
+   // Join ownership changes immediately, even when the append path
+   // preserves earlier authored records. Patch only affected slots;
+   // cosmetic recipe transitions still use their normal delayed wave.
+   const updates=kind==='road'?immediateRoads:null;
+   if(old===arr&&(!updates||!updates.size))return {array:prior,positions};
+   if((old===arr||appended.has(kind))&&prior){
+    const additions=arr.slice(old.length),array=[...prior,...additions.map(r=>current.get(r.id)??r)];
+    additions.forEach((r,i)=>positions.set(r.id,old.length+i));
+    for(const [id,value] of updates??[]){const i=positions.get(id);if(i!==undefined)array[i]=value}
+    return {array:Object.freeze(array),positions};
    }
    return {array:Object.freeze(arr.map(r=>current.get(r.id)??r)),positions:new Map(arr.map((r,i)=>[r.id,i]))}
   }

@@ -61,3 +61,9 @@ Private inputs are not bundled. Reproducible public synthetic workloads below te
 ## Current next opportunities
 
 Generate one coherent exterior shell from exposed cell boundaries; keep needed cell seams for deformation but not hidden/internal surfaces. Compile repeated facade paint into reusable local surface textures where physical relief is not visible. Consider depth-aware repeated asset impostors at coarse screen sizes. Avoid full-screen invalidation from independent animation. Evaluate world-scale residency by actual unique assets and camera needs. Measure before removing the ordinary live fallback.
+
+## Direct production follow-up (matched software Chromium)
+
+- `node tools/direct-residency-pick-browser.mjs` compares the original exact picking path with a conservative ray test against the already cached world owner envelope. 900 houses, 80 rays per pass: median **422.3 → 12.3 ms** across three passes (same hits and misses; actual browser CPU, not GPU or A36 FPS). Also compares rotated, tall, caged, flex, articulated and garden picks and the furnished tower cutaway. Only matching immutable record identities use the fast rejection; projected/edited records retain the original candidate path.
+- The same test verifies that quiet eviction does not need an extra rendered frame. From two 20-room templates, 137,824 tracked geometry bytes → zero after 2.7 s, both when panning to empty space and entering the full 2D atlas; no new invalidation, exact canvas image on revisiting. The normal grace and source-sharing guards still apply. `--residency-only` isolates the memory/pixel test.
+- Nature road joins now update prior displayed slots immediately during incremental path append. `node --test tests/nature-recipes.test.mjs` compares every endpoint join with a cold recalculation across straight, curved, crossing and forked segments; immutable unrelated slots remain reused. Decorative transformation waves remain independent.

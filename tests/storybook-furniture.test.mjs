@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 import {HOUSEHOLD_CATALOG} from '../packages/model/household-catalog.js';
 import {hierarchyCut,residentHierarchyCut} from '../packages/view3d/geometry-hierarchy-cut.js';
 const base=new URL('../content/storybook-assets/',import.meta.url),batch=JSON.parse(await readFile(new URL('batch-01.json',base))),room=JSON.parse(await readFile(new URL('room.json',base))),meta=JSON.parse(await readFile(new URL('room-hierarchy/room-hierarchy.json',base)));
-const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets};
+const batch2=JSON.parse(await readFile(new URL('batch-02.json',base))),batch3=JSON.parse(await readFile(new URL('batch-03.json',base))),batch4=JSON.parse(await readFile(new URL('batch-04.json',base))),batch5=JSON.parse(await readFile(new URL('batch-05.json',base))),batch6=JSON.parse(await readFile(new URL('batch-06.json',base))),batch7=JSON.parse(await readFile(new URL('batch-07.json',base))),batch8=JSON.parse(await readFile(new URL('batch-08.json',base))),batch9=JSON.parse(await readFile(new URL('batch-09.json',base))),batch10=JSON.parse(await readFile(new URL('batch-10.json',base))),batch11=JSON.parse(await readFile(new URL('batch-11.json',base))),batch12=JSON.parse(await readFile(new URL('batch-12.json',base))),batch13=JSON.parse(await readFile(new URL('batch-13.json',base))),allAssets={...batch.assets,...batch2.assets,...batch3.assets,...batch4.assets,...batch5.assets,...batch6.assets,...batch7.assets,...batch8.assets,...batch9.assets,...batch10.assets,...batch11.assets,...batch12.assets,...batch13.assets};
 async function master(id){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,box=new T.Box3(),v=new T.Vector3(),nodeBounds=new Map();let tris=0;
  for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],a=g.accessors[p.attributes.POSITION],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0),local=new T.Box3();for(let i=0;i<a.count;i++){v.set(b.readFloatLE(off+12*i),b.readFloatLE(off+12*i+4),b.readFloatLE(off+12*i+8)).applyMatrix4(m);assert.ok(v.toArray().every(Number.isFinite));local.expandByPoint(v)}box.union(local);nodeBounds.set(o.name,local);tris+=g.accessors[p.indices].count/3;}
@@ -405,14 +405,7 @@ test('village fixtures have true hollow sink, open rail, and recessed mail slots
  let tris=0;for(const p of placements)tris+=(await master(id(p))).tris;assert.equal(m.sourceTriangles,tris);
 });
 
-test('woodland crowns and foliage are grounded, attached, and independent, with no floating decorative parts',async()=>{
- const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.woodland;
- assert.deepEqual(spec.assets,Object.keys(batch12.assets));
- const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.equal(meta.assetTypes,72);assert.equal(meta.objectsPerPlacement,113);
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
- assert.equal(placements.length,113);let tris=0;for(const p of placements)tris+=(await master(p.path.split('/').at(-1).replace('.glb',''))).tris;assert.equal(meta.sourceTriangles,tris);
- async function records(id){
+ async function meshRecords(id){
   const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,out=[];
   for(const o of g.nodes){
    const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0],acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},pos=acc(p.attributes.POSITION),ix=acc(p.indices),verts=Array.from({length:pos.a.count},(_,j)=>new T.Vector3(...[0,4,8].map(k=>b.readFloatLE(pos.off+j*12+k))).applyMatrix4(m)),idx=Array.from({length:ix.a.count},(_,j)=>ix.a.componentType===5123?b.readUInt16LE(ix.off+j*2):b.readUInt32LE(ix.off+j*4)),tri=[];
@@ -421,12 +414,52 @@ test('woodland crowns and foliage are grounded, attached, and independent, with 
  }
  const dir=new T.Vector3(.391,.721,.57).normalize(),ray=new T.Ray(new T.Vector3(),dir),hit=new T.Vector3();
  function inside(p,m){if(!m.box.containsPoint(p))return false;ray.origin.copy(p);let ds=[];for(const t of m.tri)if(ray.intersectTriangle(...t,false,hit)){const d=p.distanceTo(hit);if(d>1e-6)ds.push(d)}ds.sort((a,b)=>a-b);return ds.filter((d,i)=>!i||d-ds[i-1]>1e-6).length%2===1;}
- const touches=(a,b)=>a.box.intersectsBox(b.box)&&(a.verts.some(p=>inside(p,b))||b.verts.some(p=>inside(p,a)));
- async function check(id,child,parents){const rs=await records(id),cs=rs.filter(m=>child.test(m.name)),ps=rs.filter(m=>parents.test(m.name));assert.ok(cs.length&&ps.length);for(const a of cs)assert.ok(ps.some(b=>touches(a,b)),id+' '+a.name+' must be attached');}
- await check('oak-tree',/^oak_leaf_relief_/,/^oak_crown_/);
- await check('blossom-tree',/^flower_(corolla|calyx)_/,/^blossom_crown_/);
- await check('nature-shrubs',/^shrub_leaf_relief_/,/^shrub_mound_/);
- await check('mushroom-patch',/^mushroom_spot_/,/^mushroom_cap_/);
- await check('nature-fern',/^fern_(leaflet|tip)_/,/^fern_rachis_/);
- const pine=await records('pine-tree'),by=n=>pine.find(p=>p.name===n+'_001');for(const [a,b] of [['pine_stem','pine_lower'],['pine_lower','pine_middle'],['pine_middle','pine_top']])assert.ok(touches(by(a),by(b)),a+' must contact '+b);
+ const meshTouches=(a,b)=>a.box.intersectsBox(b.box)&&(a.verts.some(p=>inside(p,b))||b.verts.some(p=>inside(p,a)));
+ async function assertAttached(id,child,parents,rs=undefined){rs??=await meshRecords(id);const cs=rs.filter(m=>child.test(m.name)),ps=rs.filter(m=>parents.test(m.name));assert.ok(cs.length&&ps.length);for(const a of cs)assert.ok(ps.some(b=>meshTouches(a,b)),id+' '+a.name+' must be attached');}
+
+test('woodland crowns and foliage are grounded, attached, and independent, with no floating decorative parts',async()=>{
+ const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.woodland;
+ assert.deepEqual(spec.assets,Object.keys(batch12.assets));
+ const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.equal(meta.assetTypes,72);assert.equal(meta.objectsPerPlacement,113);
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
+ assert.equal(placements.length,113);let tris=0;for(const p of placements)tris+=(await master(p.path.split('/').at(-1).replace('.glb',''))).tris;assert.equal(meta.sourceTriangles,tris);
+ await assertAttached('oak-tree',/^oak_leaf_relief_/,/^oak_crown_/);
+ await assertAttached('blossom-tree',/^flower_(corolla|calyx)_/,/^blossom_crown_/);
+ await assertAttached('nature-shrubs',/^shrub_leaf_relief_/,/^shrub_mound_/);
+ await assertAttached('mushroom-patch',/^mushroom_spot_/,/^mushroom_cap_/);
+ await assertAttached('nature-fern',/^fern_(leaflet|tip)_/,/^fern_rachis_/);
+ const pine=await meshRecords('pine-tree'),by=n=>pine.find(p=>p.name===n+'_001');for(const [a,b] of [['pine_stem','pine_lower'],['pine_lower','pine_middle'],['pine_middle','pine_top']])assert.ok(meshTouches(by(a),by(b)),a+' must contact '+b);
+});
+
+test('approved botanical stepping stones keep every authored color byte in both reusable and exact leaves',async()=>{
+ const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.flowerbeds,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ assert.deepEqual(spec.assets,Object.keys(batch13.assets));assert.equal(meta.assetTypes,78);assert.equal(meta.objectsPerPlacement,121);
+ const src=JSON.parse(await readFile(new URL('../nature-meshes/garden-stepping-stones.json',base))),expected=Buffer.from(src.levels.close.c,'base64');
+ const b=await readFile(new URL(allAssets['garden-stepping-stones'].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,p=g.meshes[0].primitives[0],acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},c=acc(p.attributes.COLOR_0),ix=acc(p.indices);
+ assert.equal(c.a.componentType,5121);assert.ok(c.a.normalized);assert.deepEqual(b.subarray(c.off,c.off+c.a.count*3),expected);
+ assert.ok(expected.some((v,i)=>v!==expected[i%3]));
+ const {gunzipSync}=await import('node:zlib'),pack=async d=>gunzipSync(await readFile(new URL(meta.packs[d.pack].file,new URL(spec.hierarchy,base))));
+ const fine=meta.fine.filter(d=>d?.vertexColors);assert.equal(fine.length,1);const fd=fine[0],fraw=await pack(fd);assert.deepEqual(fraw.subarray(fd.offsets[2],fd.offsets[2]+fd.vertices*3),expected);
+ const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat(),counts=[];let stonePart=-1;
+ for(const p of placements){const id=p.path.split('/').at(-1).replace('.glb',''),{g}=await master(id);if(id==='garden-stepping-stones')stonePart=counts.length;for(const o of g.nodes)counts.push(g.accessors[g.meshes[o.mesh].primitives[0].indices].count)}
+ assert.ok(stonePart>=0);
+ const node=meta.nodes.find(n=>n.parts?.includes(stonePart)),d=meta.leafExact[node.id],raw=await pack(d),start=node.parts.slice(0,node.parts.indexOf(stonePart)).reduce((n,k)=>n+counts[k],0);
+ for(let i=0;i<ix.a.count;i++){const v=b.readUInt16LE(ix.off+i*2),j=d.index32?raw.readUInt32LE(d.offsets[3]+(start+i)*4):raw.readUInt16LE(d.offsets[3]+(start+i)*2);assert.deepEqual(raw.subarray(d.offsets[2]+j*3,d.offsets[2]+j*3+3),expected.subarray(v*3,v*3+3))}
+});
+
+test('flowerbeds retain real recessed soil and connected flowers, foliage and stems',async()=>{
+ for(const id of ['flower-barrel','flower-border','planter-trough','nature-patch','wildflower-clump']){
+  const r=await meshRecords(id);
+  const roots=id==='nature-patch'?/^patch_mound_/:id==='wildflower-clump'?/^wild_grass_/:/_soil_/;
+  await assertAttached(id,/^garden_stem_/,roots,r);
+  await assertAttached(id,/^flower_calyx_/,/^garden_stem_/,r);
+  await assertAttached(id,/^flower_corolla_/,/^flower_calyx_|^garden_stem_/,r);
+  await assertAttached(id,/^flower_center_/,/^flower_corolla_/,r);
+  if(r.some(m=>m.name.startsWith('garden_leaf_')))await assertAttached(id,/^garden_leaf_/,/^garden_stem_/,r);
+  if(!['nature-patch','wildflower-clump'].includes(id)){
+   const soil=r.find(m=>m.name.includes('_soil_')),shell=r.find(m=>m.name.includes('_shell_'));
+   assert.ok(soil.box.max.y<shell.box.max.y,'soil below container rim');
+  }
+ }
 });

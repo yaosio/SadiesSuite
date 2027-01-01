@@ -1,0 +1,25 @@
+# Whole-system sanity review
+
+**Scope:** editable Little Town and living-geometry review lab. Keep these distinct: the repeated district lab demonstrates rendering technology and asset quality, not the performance of an arbitrary mutable town. Verify physical Galaxy A36 behavior separately from CPU wall time in Node/software Chromium. Preserve fun, saves, and current art.
+
+## Priorities
+
+| Priority | Evidence / problem | Direction and verification gate |
+|---|---|---|
+| Fixed P0 | Nature incremental append can leave an existing road's join cap visible although the context record changed. | Patch projection's affected-existing records; compare incremental and cold projection over straight, curved and fork routes. |
+| Fixed P1 | Picking every owner recomputes transformations and local boxes. Isolated 900-house/300-ray replay: 270,000 local transforms vs 245 after conservative cached owner AABB rejection; matched 94 intersections; 1,694–1,811 vs 6–18 ms for isolated predicates, not whole-frame/A36 timing. | Reuse cached bounds for a conservative broadphase, retain exact existing tests, verify rotation, cage, towers and cutaway. |
+| Fixed P1 | Actual browser with six colored 20-room houses: all six templates (142,240 tracked bytes) remain after 3 s idle with no visible fine groups; an ordinary redraw frees all. | One bounded expiry cleanup independent of drawing. Protect visible/pending/in-use geometry, verify idle release and identical revisit pixels. |
+| P1 follow-up | Nature rebuilds planar graph facts for many distinct local road sets; cache is cleared globally on road edits. Synthetic 60/264/760-road cold computations 109/1,616/3,939 ms; individual peripheral append 61/219/103 ms. Reproduce with `npm run benchmark:nature-graph`; a repeat measured 110/1,170/4,801 ms and 78/161/94 ms (same synthetic topology; wall-time variation under concurrent work). | First replace global eviction with dependency-local immutable keys and bounded residency. Preserve exact recipes and projection with randomized cold oracle. Longer-term, canonical spatial faces and incremental affected components require a design decision: do not silently change discovered recipes or delete player intent. |
+| P2 | Storybook asset directory contains about 73 MB including 364 exactly duplicate paths / 7.98 MB duplicated file content. Git object dedup does not avoid all duplicate deployed paths or HTTP transfers. Existing URLs salt every pack with whole-fixture hashes. | Content-address immutable pack bytes across fixtures; preserve manifests/decoder/raw fallback and old links. Verify all references before removing unreachable data. This is storage/transfer work, not a claimed train of GPU speedups. |
+
+## Asset and architecture direction
+
+Integrate independently reusable master assets and placement spots into mutable town generation with an explicit semantic adapter. Do **not** bake a district-specific review hierarchy into the production editor. Check collision envelope, support spots, style and deformation behavior; model remains authoritative, renderer receives immutable geometry references. Add unique mixed dynamic town benchmark (not just one repeated district). Use A36 reports and matched before/after data; retain a fallback for unsupported GPU features.
+
+## Verification workflow
+
+All registered review fixtures, both legacy hierarchy fixtures, and the exact-leaf codec checks must run in CI; use one registry-driven runner rather than maintaining a second long fixture list. Do not skip deterministic checks. Geometry verification compares the actual compressed file length, decompressed content and manifest; it need not recompress each generated raw buffer to verify that invariant. The codec check retains its exact bytes and oriented triangle/normal/color checks. Per-fixture compiler output defaults to concise counts, bytes and source hash; `--verbose` prints the full packet list. `node tools/check-asset-packs.mjs --list` shows the exact commands; `--jobs=1` runs serially, default uses at most three concurrent jobs. The full CI gate retains architecture checks and all unit tests.
+
+Corruption oracle: alter one decoded byte of an isolated room packet, update its on-disk compressed length in the manifest, and check must fail. Rebuild regenerates the original exact packet files and manifest; independently verified. Woodland check log 26,016 → 247 bytes at the same fixture and source hash. One local check wall time 7.16 → 5.59 s. Same 14 fixtures / 23 complete checks serial vs bounded three workers: 84.29 → 46.14 seconds (concurrent system activity; not a stable device claim).
+
+Implemented in production: conservative cached-world-envelope picking (34.3× isolated real-browser 80-ray median; identical 275 result slots), idle template cleanup without extra draws (137,824 → 0 tracked bytes; identical revisit PNG), Nature join update projection. See [performance evidence](../performance.md). Larger Nature topology indexing, shared asset pack storage, and mutable-town art adapter remain separate follow-ups.
