@@ -180,3 +180,21 @@ def candy_ring(s,cat,outer,inner,h,p,tag='candy_ring'):
  points=[(mid+rr*math.cos(math.tau*i/12),h/2+h/2*math.sin(math.tau*i/12)) for i in range(12)]
  points.append(points[0])
  return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in points)+'],segs=24)',p,tag)
+
+def rounded_loft(levels,corner=.22,segments=4):
+ """Solid rounded rectangle loft; useful for ceramic vessels and soft caps."""
+ rings=[]
+ for z,w,d in levels:
+  rings.append('('+f'{z:.6f}'+',['+','.join(fmt(p) for p in rounded_rect(w,d,min(w,d)*corner,segments))+'])')
+ return 'loft(['+','.join(rings)+'])'
+
+def pull_handle(s,cat,p,width=.095,height=.024,depth=.025,tag='pull_handle',vertical=False):
+ """Small raised soft grip, repeated as a cabinet, fridge or appliance part."""
+ d=(height,depth,width) if vertical else (width,depth,height)
+ return round_box(s,cat,d,p,min(height,depth)*.40,2,tag)
+
+def round_annulus(s,cat,p,outer,inner,h,tag='annulus',segments=24):
+ """Flat rounded ring with a real aperture; useful for drains and burners."""
+ r=outer-inner
+ pts=[(inner,0),(outer-r*.26,0),(outer,h*.27),(outer,h*.73),(outer-r*.26,h),(inner,h),(inner,0)]
+ return stock_instance(s,cat,'revolve(['+','.join(fmt(q) for q in pts)+f'],segs={segments})',p,tag)
