@@ -61,3 +61,19 @@ test('a blocked experimental path cannot teleport to the far side of a building'
  const e=createDirectEditor(p,{natureMode:true});draw(e,[-7,0],[7,0]);const roads=e.snapshot().roads.filter(r=>!r.autoFor);
  assert.ok(roads.length>0);assert.ok(roads.every(r=>r.a[0]<0&&r.b[0]<0));assert.deepEqual(loadDirectPlan(e.snapshot()),e.snapshot());
 });
+
+test('incremental Nature road joins match a cold exact projection immediately',()=>{
+ const c=createNatureContext(),roads=[],initial={type:'direct-town',version:3,seed:8,nextRoad:0,nextPlace:0,roads:[],places:[]};
+ let p=initial;const before=c.project(p,0).plan;
+ const edges=[[[0,0],[2,0]],[[2,0],[4,0]],[[4,0],[6,1]],[[4,0],[4,2]],[[1,0],[1,-2]],[[50,50],[52,50]]];
+ for(const [i,[a,b]] of edges.entries()){
+  const next={...p,nextRoad:i+1,roads:[...p.roads,{id:'r'+i,a,b}]},projected=c.project(next,200*(i+1),{append:'road'}).plan;
+  const joins=rs=>rs.map(r=>[r.id,r.joinA,r.joinB]);
+  assert.deepEqual(joins(projected.roads),joins(createNatureContext().project(next,0).plan.roads),'all straight, turned, intersected and fork joins on append '+i);
+  assert.deepEqual(joins(projected.roads),joins(c.project(next,200*(i+1)+10).plan.roads),'join persists without a recipe wave');
+  if(i===1)assert.equal(projected.roads[0].joinB,0);
+  if(i===5)assert.equal(projected.roads[0],roads.at(-1)[0],'unaffected road retains identity');
+  roads.push(projected.roads);p=next;
+ }
+ assert.equal(before.roads.length,0,'prior immutable view remains intact');
+});

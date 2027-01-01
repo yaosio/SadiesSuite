@@ -25,15 +25,18 @@ for(const sourceEntry of sources){
  const source=await readFile(resolve(repo,sourceEntry.path));sourceDigest.update(source);if(mixed)sourceDigest.update(JSON.stringify(sourceEntry));
  const len=source.readUInt32LE(12),g=JSON.parse(source.subarray(20,20+len)),bin=28+len,clone=x=>new x.constructor(x),read=i=>{const a=g.accessors[i],b=g.bufferViews[a.bufferView],p=source.byteOffset+bin+(b.byteOffset??0)+(a.byteOffset??0),n=a.count*(a.type==='VEC3'?3:1);return clone(a.componentType===5126?new Float32Array(source.buffer,p,n):new Uint16Array(source.buffer,p,n))};
  const remap=g.meshes.map(m=>{const p=m.primitives[0],c=g.materials[p.material].pbrMetallicRoughness.baseColorFactor,a={p:read(p.attributes.POSITION),n:read(p.attributes.NORMAL),i:read(p.indices),c};
+  // Approved botanical meshes have tightly packed normalized RGB bytes.
+  // Preserve their exact vertex colors through both reusable and merged paths.
+  if(p.attributes.COLOR_0!==undefined){const q=g.accessors[p.attributes.COLOR_0],bv=g.bufferViews[q.bufferView],off=source.byteOffset+bin+(bv.byteOffset??0)+(q.byteOffset??0);if(q.type!=='VEC3'||q.componentType!==5121||!q.normalized||q.count*3!==a.p.length||bv.byteStride!==undefined)throw Error('unsupported vertex color layout');const raw=new Uint8Array(source.buffer,off,q.count*3);a.vc=Float32Array.from(raw,(v,i)=>v/255*c[i%3]);}
   if(!mixed){meshes.push(a);return meshes.length-1}
-  const hash=createHash('sha256');for(const arr of [a.p,a.n,a.i])hash.update(Buffer.from(arr.buffer));hash.update(JSON.stringify(c));const key=hash.digest('hex');if(sharedMeshes.has(key))return sharedMeshes.get(key);const id=meshes.length;meshes.push(a);sharedMeshes.set(key,id);return id
+  const hash=createHash('sha256');for(const arr of [a.p,a.n,a.i])hash.update(Buffer.from(arr.buffer));hash.update(JSON.stringify(c));if(a.vc)hash.update(Buffer.from(a.vc.buffer));const key=hash.digest('hex');if(sharedMeshes.has(key))return sharedMeshes.get(key);const id=meshes.length;meshes.push(a);sharedMeshes.set(key,id);return id
  });
  const group=[];sourceGroups.push(group);
  const placement=new T.Matrix4().makeRotationY(sourceEntry.yaw??0);placement.setPosition(...sourceEntry.at);
  for(const entry of g.nodes){const mesh=remap[entry.mesh],a=meshes[mesh],mat=new T.Matrix4().compose(new T.Vector3().fromArray(entry.translation??[0,0,0]),new T.Quaternion().fromArray(entry.rotation??[0,0,0,1]),new T.Vector3().fromArray(entry.scale??[1,1,1])),nm=new T.Matrix3(),p=new Float32Array(a.p.length),n=new Float32Array(a.n.length);
  if(mixed)mat.premultiply(placement);nm.getNormalMatrix(mat);
  for(let j=0;j<p.length;j+=3){v.fromArray(a.p,j).applyMatrix4(mat).toArray(p,j);normal.fromArray(a.n,j).applyMatrix3(nm).normalize().toArray(n,j)}
- const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,b,d:diam(b),mid:center(b),mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id);if(a.c[3]>=1)group.push(id)
+ const b=bbox(p),id=nodes.length;nodes.push({p,n,i:a.i,c:a.c,vc:a.vc,b,d:diam(b),mid:center(b),mesh,matrix:mat.toArray(),name:entry.name});(a.c[3]<1?glass:opaque).push(id);if(a.c[3]>=1)group.push(id)
  }
 }
 // Proxy packs by hierarchy depth. All packed coordinates are local to their
@@ -45,7 +48,7 @@ function pack(depth,p,n,c,idx,b){const v=p.length/3,pos=new Uint16Array(p.length
  return {pack:depth,offsets,vertices:v,indices:ix.length,index32:ix instanceof Uint32Array,bounds:b}
 }
 function flattened(ids,tol){let vp=[],nn=[],cc=[],ii=[],removed=0;let kept=ids.filter(i=>nodes[i].d>tol*.64);if(!kept.length)kept=[...ids].sort((a,b)=>nodes[b].d-nodes[a].d).slice(0,1);const keep=new Set(kept);
- for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;for(const v of x.p)vp.push(v);for(const v of x.n)nn.push(v);for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
+ for(const id of ids){const x=nodes[id];if(!keep.has(id)){removed=Math.max(removed,x.d);continue}const offset=vp.length/3;for(const v of x.p)vp.push(v);for(const v of x.n)nn.push(v);if(x.vc){for(const v of x.vc)cc.push(v)}else for(let j=0;j<x.p.length;j+=3)cc.push(...x.c.slice(0,3));for(const i of x.i)ii.push(offset+i)}
  return {p:new Float32Array(vp),n:new Float32Array(nn),c:new Float32Array(cc),i:new Uint32Array(ii),removed}
 }
 function proxy(ids,depth,b){const step=diam(b)*(.042+Math.max(0,2-depth)*.0085),a=flattened(ids,step),attrs=new Float32Array(a.p.length*2);for(let i=0;i<a.p.length/3;i++){attrs.set(a.n.subarray(i*3,i*3+3),i*6);attrs.set(a.c.subarray(i*3,i*3+3),i*6+3)}
@@ -75,7 +78,7 @@ if(roomSpec?.farProxy){
   // Thin rugs and other nearly planar disconnected shapes can collapse
   // completely under sparse vertex clustering. Retain a colored bound
   // for such an object instead of silently making it disappear.
-  if(indices.length<12){const [x,y,z,X,Y,Z]=b,major=ids.map(i=>nodes[i]).sort((a,b)=>b.d-a.d)[0],g=new T.BoxGeometry(Math.max(.001,X-x),Math.max(.001,Y-y),Math.max(.001,Z-z)),a=g.attributes.position,nn=g.attributes.normal,off=p.length/3;for(let i=0;i<a.count;i++){p.push(a.getX(i)+(x+X)/2,a.getY(i)+(y+Y)/2,a.getZ(i)+(z+Z)/2);n.push(nn.getX(i),nn.getY(i),nn.getZ(i));c.push(...major.c.slice(0,3))}for(const i of g.index.array)ii.push(i+off);g.dispose();maxError=Math.max(maxError,diam(b)*.25);individual.push(12);continue}
+  if(indices.length<12){const [x,y,z,X,Y,Z]=b,major=ids.map(i=>nodes[i]).sort((a,b)=>b.d-a.d)[0],g=new T.BoxGeometry(Math.max(.001,X-x),Math.max(.001,Y-y),Math.max(.001,Z-z)),a=g.attributes.position,nn=g.attributes.normal,off=p.length/3;for(let i=0;i<a.count;i++){p.push(a.getX(i)+(x+X)/2,a.getY(i)+(y+Y)/2,a.getZ(i)+(z+Z)/2);n.push(nn.getX(i),nn.getY(i),nn.getZ(i));c.push(...(major.vc?major.vc.subarray(0,3):major.c.slice(0,3)))}for(const i of g.index.array)ii.push(i+off);g.dispose();maxError=Math.max(maxError,diam(b)*.25);individual.push(12);continue}
   maxError=Math.max(maxError,error*S.getScale(a.p,3));
   const unique=new Map();for(const i of indices){let j=unique.get(i);if(j===undefined){j=p.length/3;unique.set(i,j);p.push(...a.p.subarray(i*3,i*3+3));n.push(...a.n.subarray(i*3,i*3+3));c.push(...a.c.subarray(i*3,i*3+3))}ii.push(j)}
   individual.push(indices.length/3);
@@ -91,7 +94,7 @@ const glassMeshes=[...glassByAlpha.entries()].map(([alpha,ids])=>{const a=flatte
 // Full detail is virtualized too. A compact independent transform table and
 // small packs of unique source meshes replace fetching the whole GLB for one leaf.
 let finePack=packs.length;
-const fine=meshes.map(m=>{if(m.c[3]<1)return null;if((packs[finePack]?.bytes??0)>(mixed?48000:22000))finePack++;const c=[];for(let i=0;i<m.p.length;i+=3)c.push(...m.c.slice(0,3));return {...pack(finePack,m.p,m.n,c,m.i,bbox(m.p)),triangles:m.i.length/3}});
+const fine=meshes.map(m=>{if(m.c[3]<1)return null;if((packs[finePack]?.bytes??0)>(mixed?48000:22000))finePack++;const c=m.vc??[];if(!m.vc)for(let i=0;i<m.p.length;i+=3)c.push(...m.c.slice(0,3));return {...pack(finePack,m.p,m.n,c,m.i,bbox(m.p)),triangles:m.i.length/3,...(m.vc?{vertexColors:true}:{})}});
 const mapIndex=packs.length,matrices=new Float32Array(nodes.length*16),meshrefs=new Uint16Array(nodes.length);
 for(let i=0;i<nodes.length;i++){matrices.set(nodes[i].matrix,i*16);meshrefs[i]=nodes[i].mesh}
 const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.buffer),idBytes=Buffer.from(meshrefs.buffer);packs[mapIndex]={bytes:matrixBytes.length+idBytes.length,chunks:[matrixBytes,idBytes]};
@@ -100,11 +103,24 @@ const matrixBytes=Buffer.from(mixed?encodePosePalette(matrices).buffer:matrices.
 // not one draw per piece. The source representation remains selectable.
 let leafExact=null;
 if(roomSpec?.exactLeaves){sourceDigest.update('exact-leaf-v1');leafExact={};for(const node of hier)if(node.parts){const a=flattened(node.parts,0);if(a.i.length!==node.rawTriangles*3)throw Error('non-exact leaf');leafExact[node.id]={...pack(packs.length,a.p,a.n,a.c,a.i,node.bounds),triangles:node.rawTriangles}}}
-const compressed=packs.map(p=>gzipSync(Buffer.concat(p.chunks),{level:9}));
-const sourceHash=sourceDigest.digest('hex');
-const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packs.map((p,i)=>({file:prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),bytes:p.bytes,packedBytes:compressed[i].length}))};
+const sourceHash=sourceDigest.digest('hex'),check=process.argv.includes('--check'),manifestPath=resolve(base,prefix+'-hierarchy.json');
+const old=check?JSON.parse(await readFile(manifestPath,'utf8')):null;
+if(check&&old.packs.length!==packs.length)throw Error('stale hierarchy pack count');
+await mkdir(base,{recursive:true});
+const packetMeta=[];
+for(let i=0;i<packs.length;i++){
+ const p=packs[i],file=prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),path=resolve(base,file.split('?')[0]),raw=Buffer.concat(p.chunks);
+ // The historical check compared decompressed content and actual compressed
+ // length, not regenerated gzip encoding (zlib versions may differ). Skip
+ // the expensive recompression entirely without weakening that invariant.
+ let packed;
+ if(check){packed=await readFile(path);if(old.packs[i].packedBytes!==packed.length||!gunzipSync(packed).equals(raw))throw Error('stale hierarchy pack '+i);}
+ else {packed=gzipSync(raw,{level:9});await writeFile(path,packed);}
+ packetMeta.push({file,bytes:p.bytes,packedBytes:packed.length});
+}
+const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packetMeta};
 if(mixed)Object.assign(meta,{spacing:room?roomSpec.spacing:[23,25],defaultSide:room?roomSpec.side:5,poseFormat:'trs12',objectsPerPlacement:sources.length,assetTypes:new Set(sources.map(x=>x.path)).size});if(room)meta.focusY=roomSpec.focusY;if(root!==detailRoot)meta.detailRoot=detailRoot;if(leafExact)meta.leafExact=leafExact;
-await mkdir(base,{recursive:true});const check=process.argv.includes('--check');
-if(check){const old=JSON.parse(await readFile(resolve(base,prefix+'-hierarchy.json'),'utf8'));for(let i=0;i<old.packs.length;i++){const file=await readFile(resolve(base,old.packs[i].file.split('?')[0]));if(file.length!==old.packs[i].packedBytes||!gunzipSync(file).equals(Buffer.concat(packs[i].chunks)))throw Error('stale hierarchy pack '+i);old.packs[i].packedBytes=meta.packs[i].packedBytes}if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
-else{await writeFile(resolve(base,prefix+'-hierarchy.json'),JSON.stringify(meta)+'\n');for(let i=0;i<packs.length;i++)await writeFile(resolve(base,meta.packs[i].file.split('?')[0]),compressed[i])}
-console.log(JSON.stringify({parts:nodes.length,nodes:hier.length,full:meta.sourceTriangles,root:hier[root].triangles,rootError:hier[root].error,levels:meta.packs,depthCounts:packs.map((_,i)=>hier.filter(n=>n.geometry.pack===i).length),allProxyTris:hier.reduce((s,n)=>s+n.triangles,0)}));
+if(check){if(JSON.stringify(old)!==JSON.stringify(meta))throw Error('stale hierarchy manifest')}
+else await writeFile(manifestPath,JSON.stringify(meta)+'\n');
+const summary={fixture:room?roomKey:mixed?'mixed':'greenhouse',parts:nodes.length,nodes:hier.length,full:meta.sourceTriangles,root:hier[root].triangles,rootError:hier[root].error,packs:packetMeta.length,rawBytes:packetMeta.reduce((n,p)=>n+p.bytes,0),packedBytes:packetMeta.reduce((n,p)=>n+p.packedBytes,0),sourceHash,allProxyTris:hier.reduce((s,n)=>s+n.triangles,0)};
+console.log(JSON.stringify(process.argv.includes('--verbose')?{...summary,levels:packetMeta,depthCounts:packs.map((_,i)=>hier.filter(n=>n.geometry.pack===i).length)}:summary));

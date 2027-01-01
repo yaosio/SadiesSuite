@@ -19,6 +19,7 @@ Read only relevant rows. The checked source and tests are authoritative; the doc
 | Fuzzy apartment discovery experiment | `packages/model/apartment-recipe.js`, `apps/workshop/apartment-lab.js`, `packages/view3d/apartment-lab-view.js` | `tests/apartment-recipe.test.mjs`, `check:apartment-lab` |
 | Living attraction experiment (Race Day) | `apps/workshop/race-lab.html`, `race-lab.js`, `packages/model/race-loop.js`, `packages/view3d/race-lab-view.js` | `tests/race-loop.test.mjs`, `check:race-lab` |
 | Automatic device benchmark | `apps/workshop/benchmark.html`, `benchmark.js`, `benchmark-fixture.js` | `npm run check:direct-benchmark`, `benchmark:direct-navigation` |
+| Whole-system review, future optimization and asset integration | [sanity review](decisions/system-review.md) | `check:asset-packs`, matched production and hierarchy tests |
 | Optimization literature and measured experiment gates | [graphics research](decisions/graphics-research.md) | Matched hierarchy and direct-town benchmarks; physical A36 |
 | Timings, memory, profiling | `apps/workshop/direct-profile.js`, `packages/view3d/direct-gpu-profile.js`, `direct-view.js:memoryStats`; [performance](performance.md) | `check:direct-profile`, `check:direct-facade`, `benchmark:direct-memory` |
 | Save/open, cloud adapter | [saving](saving.md), `apps/workshop/project-files.js`, `cloud-controller.js` | `check:direct-save`, `tests/direct-save.test.mjs` |

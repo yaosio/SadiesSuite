@@ -13,6 +13,7 @@ try{await mkdir(resolve(root,'test-results'),{recursive:true});const p=await bro
  // Catalog versions of approved hero objects use aliases, leaving original hero and plaza URLs intact.
  for(const id of Object.keys(spec.assetAliases??{})){const hero=await gallery(id);assert.equal(hero.finish,'original');assert.ok(hero.triangleCount>0)}
  assert.deepEqual(errors,[]);await p.close();
+ if(process.argv.includes('--gallery-only'))console.log('PASS gallery + '+spec.assets.length+' individual model views');else {
  const results=[];
  for(const [name,flags] of [['exact',''],['parts','&parts=1']]){
   const q=await browser.newPage({viewport:{width:412,height:824},deviceScaleFactor:1}),err=[];q.on('pageerror',e=>err.push(e.message));q.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_'))err.push(m.text())});
@@ -25,5 +26,12 @@ try{await mkdir(resolve(root,'test-results'),{recursive:true});const p=await bro
   }assert.deepEqual(err,[]);await q.close();
  }
  for(let i=0;i<3;i++)assert.equal(results[i].triangles,results[i+3].triangles);
- console.log('PASS '+spec.assets.length+' art masters, actual gallery and '+(spec.side**2*spec.objects)+'-object stress fixture')
+ // Vertex-colored masters need the ordinary exact fallback when the
+ // experimental shared fine-source representation assumes one color.
+ if(spec.vertexColored){const q=await browser.newPage({viewport:{width:412,height:824},deviceScaleFactor:1}),err=[];q.on('pageerror',e=>err.push(e.message));
+  await q.goto(base+'hierarchy-lab.html?room='+key+'&test&fixed&span=3&codec=1&spatial=1&single-shadow=1&portable=1&multi=1');
+  await q.waitForFunction(()=>window.hierarchyLab?.().settled&&!hierarchyLab().pending,{},{timeout:90000});
+  const s=await q.evaluate(()=>hierarchyTest.set({span:3,mode:'full',yaw:.65,pitch:.64,shadows:true}));assert.equal(s.fineRepresentation,'exact-leaves');assert.ok(s.portableError?.includes('vertex-colored'));assert.ok(s.multiDrawError?.includes('vertex-colored'));assert.equal(s.triangles,results[0].triangles);assert.deepEqual(err,[]);await q.close();
+ }
+ console.log('PASS '+spec.assets.length+' art masters, actual gallery and '+(spec.side**2*spec.objects)+'-object stress fixture')}
 }finally{await browser.close();server.close()}

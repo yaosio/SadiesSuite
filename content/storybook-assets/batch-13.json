@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "batch": "buttercream-flowerbeds",
+ "status": "review",
+ "units": "meters",
+ "up": "Y",
+ "front": "+Z",
+ "assets": {
+  "flower-barrel": {
+   "master": "masters/flower-barrel.glb",
+   "spots": {}
+  },
+  "flower-border": {
+   "master": "masters/flower-border.glb",
+   "spots": {}
+  },
+  "nature-patch": {
+   "master": "masters/nature-patch.glb",
+   "spots": {}
+  },
+  "planter-trough": {
+   "master": "masters/planter-trough.glb",
+   "spots": {}
+  },
+  "wildflower-clump": {
+   "master": "masters/wildflower-clump.glb",
+   "spots": {}
+  },
+  "garden-stepping-stones": {
+   "master": "masters/garden-stepping-stones.glb",
+   "spots": {}
+  }
+ }
+}
