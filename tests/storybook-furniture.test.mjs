@@ -98,10 +98,10 @@ test('bedroom artwork keeps attached parts, usable tops and independent toys',as
 
 // Intersect actual world-space GLB triangles, so a shallow painted sink,
 // covered toaster slit, or floating decorative insert cannot pass.
-async function rayTop(id,x,z){
+async function rayTop(id,x,z,exclude=null){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n;
  const ray=new T.Ray(new T.Vector3(x,2,z),new T.Vector3(0,-1,0)),hit=new T.Vector3();let top=-Infinity;
- for(const o of g.nodes){const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0];
+ for(const o of g.nodes){if(exclude&&o.name.startsWith(exclude))continue;const m=new T.Matrix4().compose(new T.Vector3().fromArray(o.translation??[0,0,0]),new T.Quaternion().fromArray(o.rotation??[0,0,0,1]),new T.Vector3().fromArray(o.scale??[1,1,1])),p=g.meshes[o.mesh].primitives[0];
   const acc=i=>{const a=g.accessors[i],bv=g.bufferViews[a.bufferView],off=bin+(bv.byteOffset??0)+(a.byteOffset??0);return {a,off}};
   const pos=acc(p.attributes.POSITION),ix=acc(p.indices),readIdx=i=>ix.a.componentType===5123?b.readUInt16LE(ix.off+i*2):b.readUInt32LE(ix.off+i*4);
   const vert=i=>new T.Vector3(...[0,4,8].map(k=>b.readFloatLE(pos.off+i*12+k))).applyMatrix4(m);
@@ -174,9 +174,10 @@ test('bathroom ceramic vessels have real cavities, generous rims and connected b
   ['bath-vanity',-.045,.045,.59,-.33,.13,.63],
   ['compact-sink',0,.02,.48,.177,.02,.52]
  ]){
-  const bottom=await rayTop(id,x,z),rim=await rayTop(id,rimX,rimZ);
+  const exclude=id==="toilet"?"toilet_lid_":null,bottom=await rayTop(id,x,z,exclude),rim=await rayTop(id,rimX,rimZ,exclude);
   assert.ok(bottom>0&&bottom<low,[id,bottom]);assert.ok(rim>=high,[id,rim]);assert.ok(rim-bottom>.06,[id,bottom,rim]);
  }
+ const lid=await rayTop('toilet',0,.087),toilet=await master('toilet');assert.ok(lid>.63&&lid<.66);assert.equal(toilet.g.nodes.filter(n=>n.name.startsWith('toilet_lid_')).length,1);
  const m=await master('bath-mat'),petals=m.g.nodes.filter(n=>n.name.startsWith('bath_mat_petals_'));
  assert.equal(petals.length,18);assert.ok(new Set(petals.map(n=>n.mesh)).size<=2,'reuse the flower petal geometry, not eighteen bespoke meshes')
 });
