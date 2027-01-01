@@ -1,0 +1,16 @@
+{
+ "version":1,
+ "batch":"marshmallow-bathroom",
+ "status":"review",
+ "units":"meters",
+ "up":"Y",
+ "front":"+Z",
+ "assets":{
+  "bathtub":{"master":"masters/bathtub.glb","spots":{}},
+  "toilet":{"master":"masters/toilet.glb","spots":{}},
+  "bath-vanity":{"master":"masters/bath-vanity.glb","spots":{}},
+  "bath-mat":{"master":"masters/bath-mat.glb","spots":{}},
+  "standing-mirror":{"master":"masters/standing-mirror.glb","spots":{}},
+  "compact-sink":{"master":"masters/compact-sink.glb","spots":{}}
+ }
+}
