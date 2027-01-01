@@ -1,10 +1,10 @@
 // A bounded living diorama. Geometry and catalog materials are reused; only
 // existing car transforms and contact shadows change during animation.
 import * as THREE from '../../vendor/three.module.min.js';
-import {buildHouseholdObject,buildGrowthAsset,createRaceLoop,racePose,raceCarPose,RACE_CARS} from '../model/index.js?v=0.17.9';
-import {cameraFrame} from '../camera/index.js?v=0.17.9';
-import {createPieceLibrary} from './pieces.js?v=0.17.9';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.9';
+import {buildHouseholdObject,buildGrowthAsset,createRaceLoop,racePose,raceCarPose,RACE_CARS} from '../model/index.js?v=0.17.10';
+import {cameraFrame} from '../camera/index.js?v=0.17.10';
+import {createPieceLibrary} from './pieces.js?v=0.17.10';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.10';
 const tint=(color,tint)=>({color,material:'paint',tint});
 const matrix=(x,y,z,angle=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),angle),new THREE.Vector3(scale,scale,scale));
 export function createRaceLabView(canvas){
