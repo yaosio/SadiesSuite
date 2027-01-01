@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "nature-fern",
+  "foot": [
+    0.98,
+    0.9
+  ],
+  "height": 0.37,
+  "parts": [
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.3,
+        0.3,
+        0.29
+      ],
+      "position": [
+        -0.26,
+        0.15,
+        0
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.31,
+        0.37,
+        0.31
+      ],
+      "position": [
+        0.08,
+        0.185,
+        -0.25
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.29,
+        0.24,
+        0.3
+      ],
+      "position": [
+        0.29,
+        0.12,
+        0.09
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.26,
+        0.23,
+        0.29
+      ],
+      "position": [
+        -0.02,
+        0.115,
+        0.27
+      ],
+      "finish": "hue"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}

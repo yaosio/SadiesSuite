@@ -1,0 +1,377 @@
+{
+  "type": "direct-town",
+  "version": 3,
+  "seed": 1609,
+  "nextRoad": 11,
+  "nextPlace": 21,
+  "roads": [
+    {
+      "id": "r0",
+      "a": [
+        -6,
+        -4
+      ],
+      "b": [
+        -3,
+        -4
+      ]
+    },
+    {
+      "id": "r1",
+      "a": [
+        -3,
+        -4
+      ],
+      "b": [
+        0,
+        -4
+      ]
+    },
+    {
+      "id": "r2",
+      "a": [
+        0,
+        -4
+      ],
+      "b": [
+        3,
+        -3.6
+      ]
+    },
+    {
+      "id": "r3",
+      "a": [
+        3,
+        -3.6
+      ],
+      "b": [
+        5.5,
+        -2.2
+      ]
+    },
+    {
+      "id": "r4",
+      "a": [
+        5.5,
+        -2.2
+      ],
+      "b": [
+        6,
+        0.5
+      ]
+    },
+    {
+      "id": "r5",
+      "a": [
+        6,
+        0.5
+      ],
+      "b": [
+        4.5,
+        3
+      ]
+    },
+    {
+      "id": "r6",
+      "a": [
+        4.5,
+        3
+      ],
+      "b": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "r7",
+      "a": [
+        2,
+        4
+      ],
+      "b": [
+        -1,
+        4
+      ]
+    },
+    {
+      "id": "r8",
+      "a": [
+        -1,
+        4
+      ],
+      "b": [
+        -4,
+        3
+      ]
+    },
+    {
+      "id": "r9",
+      "a": [
+        -4,
+        3
+      ],
+      "b": [
+        -6,
+        1
+      ]
+    },
+    {
+      "id": "r10",
+      "a": [
+        -6,
+        1
+      ],
+      "b": [
+        -6,
+        -1.5
+      ]
+    }
+  ],
+  "places": [
+    {
+      "id": "p0",
+      "kind": "house",
+      "anchor": [
+        -3,
+        -7.2
+      ],
+      "yaw": 0,
+      "style": "cottage",
+      "color": "cream",
+      "variant": 1,
+      "cells": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "p1",
+      "kind": "house",
+      "anchor": [
+        2.2,
+        -7.3
+      ],
+      "yaw": 0,
+      "style": "villa",
+      "color": "sage",
+      "variant": 0,
+      "cells": [
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "p2",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -3,
+        -2
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p3",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        0,
+        -2
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p4",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        2.8,
+        -1.3
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p5",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        3.5,
+        1.2
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p6",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        1.3,
+        1.8
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p7",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -1,
+        1.5
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p8",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -3.4,
+        0.9
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p9",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -0.4,
+        -6.4
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p10",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        4.8,
+        -5.8
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p11",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -8,
+        1.4
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p12",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        8,
+        1.1
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p13",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -10,
+        5
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p14",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -11.6,
+        6.7
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p15",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -9.9,
+        8.4
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p16",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -8.2,
+        6.8
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p17",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        -10.5,
+        10
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p18",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        8,
+        5.4
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p19",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        9.7,
+        6.8
+      ],
+      "yaw": 0,
+      "scale": 1
+    },
+    {
+      "id": "p20",
+      "kind": "garden",
+      "asset": "nature-patch",
+      "anchor": [
+        7.9,
+        8.4
+      ],
+      "yaw": 0,
+      "scale": 1
+    }
+  ]
+}

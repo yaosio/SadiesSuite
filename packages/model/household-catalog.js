@@ -2321,6 +2321,94 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "courtyard-planter": {
+    "version": 1,
+    "id": "courtyard-planter",
+    "foot": [
+      0.86,
+      0.86
+    ],
+    "height": 0.67,
+    "parts": [
+      {
+        "name": "planter",
+        "shape": "block",
+        "size": [
+          0.86,
+          0.3,
+          0.86
+        ],
+        "position": [
+          0,
+          0.15,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.31,
+          0.31,
+          0.31
+        ],
+        "position": [
+          -0.2,
+          0.455,
+          -0.17
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.31,
+          0.37,
+          0.31
+        ],
+        "position": [
+          0.2,
+          0.485,
+          0.17
+        ],
+        "finish": "hue"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.21,
+          0.21
+        ],
+        "position": [
+          0.19,
+          0.405,
+          -0.21
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.21,
+          0.21
+        ],
+        "position": [
+          -0.21,
+          0.405,
+          0.21
+        ],
+        "finish": "glaze"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "cup": {
     "version": 1,
     "id": "cup",
@@ -2985,6 +3073,154 @@ export const HOUSEHOLD_CATALOG={
         "width": 60
       }
     ],
+    "spots": {}
+  },
+  "flower-border": {
+    "version": 1,
+    "id": "flower-border",
+    "foot": [
+      1.12,
+      0.48
+    ],
+    "height": 0.54,
+    "parts": [
+      {
+        "name": "bed",
+        "shape": "slab",
+        "size": [
+          1.12,
+          0.125,
+          0.48
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.2,
+          0.125
+        ],
+        "position": [
+          -0.4,
+          0.225,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "bloom",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.18,
+          0.21
+        ],
+        "position": [
+          -0.4,
+          0.41500000000000004,
+          0
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.23500000000000001,
+          0.125
+        ],
+        "position": [
+          -0.13,
+          0.2425,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "bloom",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.18,
+          0.21
+        ],
+        "position": [
+          -0.13,
+          0.44999999999999996,
+          0
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.2,
+          0.125
+        ],
+        "position": [
+          0.13,
+          0.225,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "bloom",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.18,
+          0.21
+        ],
+        "position": [
+          0.13,
+          0.41500000000000004,
+          0
+        ],
+        "finish": "metal"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.23500000000000001,
+          0.125
+        ],
+        "position": [
+          0.4,
+          0.2425,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "bloom",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.18,
+          0.21
+        ],
+        "position": [
+          0.4,
+          0.44999999999999996,
+          0
+        ],
+        "finish": "coral"
+      }
+    ],
+    "strokes": [],
     "spots": {}
   },
   "flower-pot": {
@@ -4580,6 +4816,165 @@ export const HOUSEHOLD_CATALOG={
     ],
     "spots": {}
   },
+  "nature-fern": {
+    "version": 1,
+    "id": "nature-fern",
+    "foot": [
+      0.98,
+      0.9
+    ],
+    "height": 0.37,
+    "parts": [
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.3,
+          0.3,
+          0.29
+        ],
+        "position": [
+          -0.26,
+          0.15,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.31,
+          0.37,
+          0.31
+        ],
+        "position": [
+          0.08,
+          0.185,
+          -0.25
+        ],
+        "finish": "hue"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.29,
+          0.24,
+          0.3
+        ],
+        "position": [
+          0.29,
+          0.12,
+          0.09
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.26,
+          0.23,
+          0.29
+        ],
+        "position": [
+          -0.02,
+          0.115,
+          0.27
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
+  "nature-patch": {
+    "version": 1,
+    "id": "nature-patch",
+    "foot": [
+      1.24,
+      1.24
+    ],
+    "height": 0.21,
+    "parts": [
+      {
+        "name": "grass",
+        "shape": "dome",
+        "size": [
+          0.45,
+          0.21,
+          0.36
+        ],
+        "position": [
+          -0.18,
+          0.105,
+          0
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "leaf",
+        "shape": "dome",
+        "size": [
+          0.24,
+          0.15,
+          0.25
+        ],
+        "position": [
+          0.22,
+          0.075,
+          0.11
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
+  "nature-shrubs": {
+    "version": 1,
+    "id": "nature-shrubs",
+    "foot": [
+      1.04,
+      0.84
+    ],
+    "height": 0.55,
+    "parts": [
+      {
+        "name": "shrub",
+        "shape": "dome",
+        "size": [
+          0.48,
+          0.55,
+          0.47
+        ],
+        "position": [
+          -0.26,
+          0.275,
+          -0.12
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "shrub",
+        "shape": "dome",
+        "size": [
+          0.45,
+          0.4,
+          0.43
+        ],
+        "position": [
+          0.25,
+          0.2,
+          0.1
+        ],
+        "finish": "hue"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "nightstand": {
     "version": 1,
     "id": "nightstand",
@@ -4772,6 +5167,93 @@ export const HOUSEHOLD_CATALOG={
         ],
         "color": "#f2d1a7",
         "width": 45
+      }
+    ],
+    "spots": {}
+  },
+  "path-signpost": {
+    "version": 1,
+    "id": "path-signpost",
+    "foot": [
+      0.77,
+      0.42
+    ],
+    "height": 1.17,
+    "parts": [
+      {
+        "name": "base",
+        "shape": "cylinder",
+        "size": [
+          0.4,
+          0.125,
+          0.4
+        ],
+        "position": [
+          0,
+          0.0625,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "post",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.7,
+          0.125
+        ],
+        "position": [
+          0,
+          0.475,
+          0
+        ],
+        "finish": "wood"
+      },
+      {
+        "name": "sign",
+        "shape": "block",
+        "size": [
+          0.76,
+          0.34,
+          0.15
+        ],
+        "position": [
+          0,
+          0.995,
+          0
+        ],
+        "finish": "blue"
+      }
+    ],
+    "strokes": [
+      {
+        "part": 2,
+        "face": 5,
+        "points": [
+          [
+            210,
+            500
+          ],
+          [
+            790,
+            500
+          ],
+          [
+            615,
+            690
+          ],
+          [
+            790,
+            500
+          ],
+          [
+            615,
+            310
+          ]
+        ],
+        "color": "#fff1d8",
+        "width": 100
       }
     ],
     "spots": {}
@@ -6498,6 +6980,64 @@ export const HOUSEHOLD_CATALOG={
     "strokes": [],
     "spots": {}
   },
+  "stone-seat": {
+    "version": 1,
+    "id": "stone-seat",
+    "foot": [
+      1.14,
+      0.5
+    ],
+    "height": 0.49,
+    "parts": [
+      {
+        "name": "leg",
+        "shape": "block",
+        "size": [
+          0.2,
+          0.32,
+          0.36
+        ],
+        "position": [
+          -0.37,
+          0.16,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "leg",
+        "shape": "block",
+        "size": [
+          0.2,
+          0.32,
+          0.36
+        ],
+        "position": [
+          0.37,
+          0.16,
+          0
+        ],
+        "finish": "light"
+      },
+      {
+        "name": "seat",
+        "shape": "slab",
+        "size": [
+          1.14,
+          0.17,
+          0.5
+        ],
+        "position": [
+          0,
+          0.405,
+          0
+        ],
+        "finish": "wood"
+      }
+    ],
+    "strokes": [],
+    "spots": {}
+  },
   "stool": {
     "version": 1,
     "id": "stool",
@@ -8006,6 +8546,139 @@ export const HOUSEHOLD_CATALOG={
         "width": 45
       }
     ],
+    "spots": {}
+  },
+  "wildflower-clump": {
+    "version": 1,
+    "id": "wildflower-clump",
+    "foot": [
+      0.94,
+      0.84
+    ],
+    "height": 0.54,
+    "parts": [
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.28,
+          0.125
+        ],
+        "position": [
+          -0.3,
+          0.14,
+          0.04
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.2,
+          0.21
+        ],
+        "position": [
+          -0.3,
+          0.38,
+          0.04
+        ],
+        "finish": "coral"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.34,
+          0.125
+        ],
+        "position": [
+          0.02,
+          0.17,
+          -0.25
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.2,
+          0.21
+        ],
+        "position": [
+          0.02,
+          0.44000000000000006,
+          -0.25
+        ],
+        "finish": "glaze"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.24,
+          0.125
+        ],
+        "position": [
+          0.29,
+          0.12,
+          0.13
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.2,
+          0.21
+        ],
+        "position": [
+          0.29,
+          0.33999999999999997,
+          0.13
+        ],
+        "finish": "blue"
+      },
+      {
+        "name": "stem",
+        "shape": "cylinder",
+        "size": [
+          0.125,
+          0.2,
+          0.125
+        ],
+        "position": [
+          -0.06,
+          0.1,
+          0.23
+        ],
+        "finish": "sage"
+      },
+      {
+        "name": "flower",
+        "shape": "sphere",
+        "size": [
+          0.21,
+          0.2,
+          0.21
+        ],
+        "position": [
+          -0.06,
+          0.30000000000000004,
+          0.23
+        ],
+        "finish": "metal"
+      }
+    ],
+    "strokes": [],
     "spots": {}
   },
   "wishing-well": {

@@ -1184,11 +1184,11 @@ export {DECOR_THEMES,floorDecorTheme,decorThemeFromSeed} from './toy-themes.js?v
 
 export {HOUSE_STYLES,houseStyleFromSeed,houseFootprint} from './house-styles.js?v=0.17.5';
 
-export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.17.5-apartment1';
+export {householdSpecs,householdSurface,assetOnSurface,emitHousehold} from './household-objects.js?v=0.18-nature1';
 
 // A future app or the advanced Workshop can instantiate the very same
 // independently authored object, with ordinary checked editable primitives.
-import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.17.5-apartment1';
+import {emitHousehold as emitCatalogObject} from './household-objects.js?v=0.18-nature1';
 const householdDefaults=Object.freeze({
  wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},
  hue:{color:'sage',material:'paint',tint:'#a7bd92'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},
@@ -1274,8 +1274,8 @@ export function furnishPlannedFloor(cells,target,seed,{purpose='home',spread=fal
 
 export {planToyNeighborhood} from './neighborhood.js?v=0.17.5';
 
-export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.17.5';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.17.5';
+export {GROWTH_LIMITS,GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_GARDEN_HALF,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,emptyGrowthPlan,loadGrowthPlan,createGrowthEditor,growthPlacement,growthCanAppend,growthAssetHeight,growthHalf,growthLayout,makeGrowthBlueprint} from './growth-plan.js?v=0.18-nature1';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_ASSETS,GROWTH_LAYOUTS,GROWTH_SITE_ASSETS,growthLayout,growthHalf,growthAssetHeight} from './growth-plan.js?v=0.18-nature1';
 import {planNewHome as planGrowthRooms} from './room-layout.js?v=0.13.0';
 import {GROWTH_SITE_RECIPES} from './growth-site-recipes.js?v=0.11.0';
 // Ordinary checked Workshop assets, transformed as rigid assemblies.
@@ -1339,8 +1339,8 @@ export function buildGrowthAsset(place){return buildGrowthAssetDetails(place).mo
 export {validFlex,flexField,flexSample,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.5';
 export {BEND_LIMIT,bendOf,arcPoint,arcInverse,arcBounds,arcSafe,maxBend} from './direct-arc.js?v=0.13.0';
 export {jointField,jointSample,jointPoint,jointInverse,jointBounds,jointClosureExact,jointOpenings} from './direct-joints.js?v=0.17.5';
-export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directClayAxis,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.17.5';
-import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.17.5';
+export {DIRECT_LIMITS,DIRECT_BRUSHES,emptyDirectPlan,directLocal,directWorld,directCellYaw,directPlacement,directRoomRect,directDoor,directClayAxis,directRoofCellAt,directTop,directLevels} from './direct-plan.js?v=0.18-nature1';
+import {emptyDirectPlan as emptyDirect,loadDirectPlanInternal,createDirectEditorInternal,directPlacement as directTransform} from './direct-plan.js?v=0.18-nature1';
 import {subdivideDirectRooms,directHomeRooms,legacyDirectHomeRooms,directExteriorRooms} from './direct-room-layout.js?v=0.17.5';
 import {furnishDirectRooms} from './direct-furnishing.js?v=0.17.5';
 const directModelWeight=v=>v.model.pieces.length+(v.cells?.length??0);
@@ -1467,7 +1467,7 @@ function validDirectHouse(p,detail=null){
  }
 }
 export function loadDirectPlan(input){return loadDirectPlanInternal(input,validDirectHouse)}
-export function createDirectEditor(initial=emptyDirect(),{measure=null,freeString=false,clayMesh=false}={}){return createDirectEditorInternal(initial,validDirectHouse,measure,freeString,clayMesh)}
+export function createDirectEditor(initial=emptyDirect(),{measure=null,freeString=false,clayMesh=false,natureMode=false}={}){return createDirectEditorInternal(initial,validDirectHouse,measure,freeString,clayMesh,natureMode)}
 
 // Isolated experiment: no ordinary town record or save schema changes.
 export {makeBuildingCage,cageGrip,cagePoint,beginCagePull,advanceCagePull,validCage} from './direct-graph-lab.js?v=0.17.5';
@@ -1476,4 +1476,9 @@ export {cageRecord,cageField,cageSample,cageFacadeSample,cageBounds,cageFootprin
 
 export {createRaceLoop,racePose,raceCarPose,RACE_LOOP_POINTS,RACE_CARS} from './race-loop.js?v=1';
 
-export {createApartmentRecognizer,apartmentConfidence,towerFacts,towerKey} from './apartment-recipe.js?v=1';
+export {createApartmentRecognizer,apartmentConfidence,towerFacts,towerKey,TOWER_RECIPES} from './apartment-recipe.js?v=0.18-nature1';
+
+export {compileRecipes} from './recipe-matcher.js?v=1';
+export {NATURE_RECIPES,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from './nature-recipes.js?v=1';
+export {createNatureContext} from './nature-context.js?v=1';
+export {roadLoopFacts} from './road-loop-facts.js?v=1';

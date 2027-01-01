@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "id": "path-signpost",
+  "foot": [
+    0.77,
+    0.42
+  ],
+  "height": 1.17,
+  "parts": [
+    {
+      "name": "base",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.125,
+        0.4
+      ],
+      "position": [
+        0,
+        0.0625,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "post",
+      "shape": "cylinder",
+      "size": [
+        0.125,
+        0.7,
+        0.125
+      ],
+      "position": [
+        0,
+        0.475,
+        0
+      ],
+      "finish": "wood"
+    },
+    {
+      "name": "sign",
+      "shape": "block",
+      "size": [
+        0.76,
+        0.34,
+        0.15
+      ],
+      "position": [
+        0,
+        0.995,
+        0
+      ],
+      "finish": "blue"
+    }
+  ],
+  "strokes": [
+    {
+      "part": 2,
+      "face": 5,
+      "points": [
+        [
+          210,
+          500
+        ],
+        [
+          790,
+          500
+        ],
+        [
+          615,
+          690
+        ],
+        [
+          790,
+          500
+        ],
+        [
+          615,
+          310
+        ]
+      ],
+      "color": "#fff1d8",
+      "width": 100
+    }
+  ],
+  "spots": {}
+}

@@ -1,7 +1,7 @@
 // Extreme zoom is a deliberately simplified cartographic view of actual
 // authored places and paths, not invented buildings or substitute model data.
 import {cameraFrame,orthographicProjector} from '../camera/index.js?v=0.17.5';
-import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS} from '../model/index.js?v=0.17.5';
+import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.18-nature1';
 const START=.105,FULL=.035,clamp=t=>Math.max(0,Math.min(1,t));
 export function atlasAmount(zoom){const t=clamp((START-zoom)/(START-FULL));return t*t*(3-2*t)}
 const colors={cream:'#ad8051',coral:'#be6c61',sage:'#688e58',azure:'#568da1',plum:'#9272b4',ochre:'#c48d38'};
@@ -38,10 +38,13 @@ export function createDirectAtlas(canvas){
   ctx.beginPath();for(const r of plan.roads){const a=project(r.a),b=project(r.b);if(!visible(bounds([a,b]),w,h,12))continue;ctx.moveTo(...a);ctx.lineTo(...b)}
   ctx.strokeStyle='#c6ac83';ctx.lineWidth=Math.max(3.2,DIRECT_LIMITS.roadHalf*2*scale+1.25);ctx.stroke();
   ctx.strokeStyle='#f7e6be';ctx.lineWidth=Math.max(2.0,DIRECT_LIMITS.roadHalf*2*scale);ctx.stroke();
+  // Optional contextual styles use one stroke for each present material.
+  const themed=new Map();for(const r of plan.roads)if(r.surface&&NATURE_ROAD_STYLES[r.surface]){if(!themed.has(r.surface))themed.set(r.surface,[]);themed.get(r.surface).push(r)}
+  for(const [style,list] of themed){ctx.strokeStyle=NATURE_ROAD_STYLES[style].paving;ctx.beginPath();for(const r of list){const a=project(r.a),b=project(r.b);if(visible(bounds([a,b]),w,h,12)){ctx.moveTo(...a);ctx.lineTo(...b)}}ctx.stroke()}
   visibleHouses=0;
   for(const p of plan.places){
    const {center,b,t,project:proj,r}=marker(p,project);if(!visible(b,w,h,10))continue;
-   if(p.kind==='garden'){ctx.fillStyle=p.asset==='flower-pot'?'#ba8d8d':'#86a275';ctx.beginPath();ctx.arc(...center,Math.min(3.5,Math.max(1.5,r*.55)),0,Math.PI*2);ctx.fill();continue}
+   if(p.kind==='garden'){ctx.fillStyle=NATURE_GROUND_COLORS[p.natureGround]??(p.asset==='flower-pot'?'#ba8d8d':'#86a275');ctx.beginPath();ctx.arc(...center,Math.min(3.5,Math.max(1.5,r*.55)),0,Math.PI*2);ctx.fill();continue}
    visibleHouses++;
    ctx.fillStyle=colors[p.color]??'#bfaa82';ctx.strokeStyle=p.link?'#766b56':'#fff9e6';ctx.lineWidth=p.link?.85:1.15;
    const bw=b[1]-b[0],bh=b[3]-b[2];

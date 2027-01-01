@@ -76,7 +76,9 @@
     "check:direct-tile-cold": "node tools/direct-tile-cold-browser.mjs",
     "check:direct-tile-textures": "node tools/direct-tile-textures-browser.mjs",
     "check:race-lab": "node tools/race-lab-browser.mjs",
-    "check:apartment-lab": "node tools/apartment-lab-browser.mjs"
+    "check:apartment-lab": "node tools/apartment-lab-browser.mjs",
+    "check:nature-town": "node tools/nature-town-browser.mjs",
+    "check:nature-race": "node tools/nature-race-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

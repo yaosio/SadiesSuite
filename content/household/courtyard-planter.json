@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "courtyard-planter",
+  "foot": [
+    0.86,
+    0.86
+  ],
+  "height": 0.67,
+  "parts": [
+    {
+      "name": "planter",
+      "shape": "block",
+      "size": [
+        0.86,
+        0.3,
+        0.86
+      ],
+      "position": [
+        0,
+        0.15,
+        0
+      ],
+      "finish": "light"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.31,
+        0.31,
+        0.31
+      ],
+      "position": [
+        -0.2,
+        0.455,
+        -0.17
+      ],
+      "finish": "sage"
+    },
+    {
+      "name": "leaf",
+      "shape": "dome",
+      "size": [
+        0.31,
+        0.37,
+        0.31
+      ],
+      "position": [
+        0.2,
+        0.485,
+        0.17
+      ],
+      "finish": "hue"
+    },
+    {
+      "name": "flower",
+      "shape": "sphere",
+      "size": [
+        0.21,
+        0.21,
+        0.21
+      ],
+      "position": [
+        0.19,
+        0.405,
+        -0.21
+      ],
+      "finish": "coral"
+    },
+    {
+      "name": "flower",
+      "shape": "sphere",
+      "size": [
+        0.21,
+        0.21,
+        0.21
+      ],
+      "position": [
+        -0.21,
+        0.405,
+        0.21
+      ],
+      "finish": "glaze"
+    }
+  ],
+  "strokes": [],
+  "spots": {}
+}
