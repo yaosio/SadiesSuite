@@ -14,6 +14,7 @@ export const PATIENT_ACTIONS=Object.freeze([
  action('race-bay','region','race','grow-side-loop',[CONDITION('closed','eq',false),CONDITION('length','gte',8)],{requiresClosed:true,minEvidence:2}),
  action('park-close','region','park','join-open-ends',[CONDITION('closed','eq',false),CONDITION('insideNature','gte',1)],{requiresClosed:true}),
  action('courtyard-close','region','courtyard','join-open-ends',[CONDITION('closed','eq',false),CONDITION('adjacentHouses','gte',2)],{requiresClosed:true}),
+ action('garden-spur','path','garden','grow-garden-spur',[CONDITION('length','gte',4)],{maxRoadRecords:4,maxLength:6,threshold:.55}),
  action('walk-join','path','walk','connect-neighbor',[CONDITION('connected','eq',false)]),
  action('green-edge','path','garden','decorate-edge',[CONDITION('nearNature','gte',1)],{maxRoadRecords:0,maxLength:0,maxDecorations:1,threshold:.55}),
 ]);

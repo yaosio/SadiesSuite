@@ -3,6 +3,7 @@
 // expected by the existing streaming renderer, retaining exact oriented
 // triangle/position/normal/color multisets despite reordering.
 import {readFile,writeFile} from 'node:fs/promises';import {resolve,dirname} from 'node:path';import {gzipSync,gunzipSync} from 'node:zlib';import {MeshoptEncoder as E,MeshoptDecoder as D} from 'meshoptimizer';import assert from 'node:assert/strict';
+import {packFile,publishPack} from './immutable-pack.mjs';
 await Promise.all([E.ready,D.ready]);
 const path=resolve(process.argv[2]??'content/storybook-assets/tableware-hierarchy/tableware-hierarchy.json'),base=dirname(path),m=JSON.parse(await readFile(path,'utf8')),output=path.replace(/-hierarchy\.json$/,'-codec.json');
 const records=new Map();for(const d of [...m.nodes.map(n=>n.geometry),...m.fine.filter(Boolean),...Object.values(m.leafExact??{})]){if(d.pack===0)continue;if(!records.has(d.pack))records.set(d.pack,[]);records.get(d.pack).push(d)}
@@ -21,9 +22,9 @@ for(const [id,ds] of records){const orig=await readFile(resolve(base,m.packs[id]
   descs.push([d.offsets,used,d.indices,I.BYTES_PER_ELEMENT,cursor,vb.length,ib.length]);parts.push(vb,ib);cursor+=vb.length+ib.length;recordsCount++;
  }
  const gz=gzipSync(Buffer.concat(parts),{level:9});if(gz.length>=orig.length)continue;
- const file=m.packs[id].file.split('?')[0].replace('.bin.gz','.meshopt.gz');
- result.packs[id]={file:file+'?source='+m.sourceHash,decodedBytes:b.length,encodedBytes:cursor,packedBytes:gz.length,records:descs};oldBytes+=orig.length;newBytes+=gz.length;
- if(check)assert.deepEqual(gz,await readFile(resolve(base,file)));else await writeFile(resolve(base,file),gz);
+ const file=packFile(gz,'.meshopt.gz');
+ result.packs[id]={file,decodedBytes:b.length,encodedBytes:cursor,packedBytes:gz.length,records:descs};oldBytes+=orig.length;newBytes+=gz.length;
+ if(check)assert.deepEqual(gz,await readFile(resolve(base,file)));else await publishPack(resolve(base,file),gz,b=>b.equals(gz));
 }
 const content=JSON.stringify(result)+'\n';if(check)assert.equal(content,await readFile(output,'utf8'));else await writeFile(output,content);
 console.log(JSON.stringify({packs:Object.keys(result.packs).length,records:recordsCount,oldBytes,newBytes,metadataBytes:Buffer.byteLength(content),saved:oldBytes-newBytes}));

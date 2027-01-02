@@ -41,3 +41,11 @@ test('local authored evidence eventually earns a real spur; unchanged frames and
  for(const wish of nature.patientCandidates(r,grown,'road'))assert.notEqual(w.observe(wish,{...wish.event,origin:'auto'}).status,'evaluate');
  w.veto(start.lineage);const restored=createPathWishes({seed:p.seed,restore:w.save()});assert.equal(restored.state(start.lineage).status,'vetoed')
 });
+test('a garden-loving ordinary path can grow one checked useful spur after later local decoration',()=>{
+ const roads=[[0,0],[2,0],[4,0],[6,0],[8,0]].slice(1).map((b,i)=>({id:'r'+i,a:[i*2,0],b,family:0})),p=loadDirectPlan({...emptyDirectPlan(12),roads,nextRoad:roads.length}),nature=createNatureContext({discovery:true}),w=createPathWishes({seed:p.seed});
+ nature.project(p,0);const wishes=nature.patientCandidates(null,p),start=wishes.find(x=>x.action==='grow-garden-spur');assert.ok(start);assert.equal(w.observe(start).status,'armed');
+ for(let t=0;t<5000;t+=120)nature.project(p,t);assert.equal(w.stats().fulfilled,0);
+ const garden={id:'p0',kind:'garden',anchor:[4,5.2],yaw:0,scale:1,asset:'nature-patch'},q=loadDirectPlan({...p,places:[garden],nextPlace:1});nature.project(q,6000);const wish=nature.patientCandidates(p,q,'garden').find(x=>x.lineage===start.lineage);assert.ok(wish?.gardenId===garden.id,JSON.stringify(wish));const event=w.observe(wish,wish.event);assert.equal(event.status,'evaluate');
+ const e=createDirectEditor(q,{pathCurious:true,pathPull:true,natureMode:true}),prior=e.snapshot(),proposal=e.proposePatient(wish,prior);assert.ok(proposal,JSON.stringify(wish));assert.equal(proposal.kind,'grow-garden-spur');const candidate=nature.patientEvaluate(wish,proposal),chosen=w.choose(event.request.token,candidate?[candidate]:[]);assert.ok(chosen,JSON.stringify(candidate));assert.ok(w.canCommit(chosen.token,wish));
+ const out=e.commitPatient(proposal,prior);assert.ok(out);assert.ok(w.commit(chosen.token,wish));assert.deepEqual(out.plan.roads.slice(0,roads.length),p.roads);assert.deepEqual(out.plan.places,q.places);assert.ok(out.plan.roads.length>roads.length);assert.equal(w.observe(wish,wish.event).status,'fulfilled');assert.deepEqual(loadDirectPlan(out.plan),out.plan);
+});

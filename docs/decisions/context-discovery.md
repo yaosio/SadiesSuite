@@ -22,3 +22,5 @@
 
 ### Intent trail and junction spacing
 The curious/patient path shows the player's bounded suggested trail as a world-reprojected dotted overlay while held and during post-release growth. Zoom/pan must not discard the growth state. New path authoring rejects closely packed junctions, acute/higher-degree fans and almost-touching parallel corridors; existing saved geometry is not retroactively changed. Regression: `npm run check:path-intent-zoom` exercises mouse and native pinch during incomplete extrusion and checks exact committed save preservation.
+
+Ordinary path families with a garden desire and sufficient curiosity may arm a garden-spur wish. A real newly unserved garden within its local reach can provide one meaningful changed context; the exact checked route remains additive and terminates outside the garden envelope. Existing race wishes still require their stronger two-class evidence. Generated branches are excluded from becoming autonomous source lineages, and the existing area budget/Undo veto applies.

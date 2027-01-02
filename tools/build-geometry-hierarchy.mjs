@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {MeshoptSimplifier as S} from 'meshoptimizer';
 import * as T from '../vendor/three.module.min.js';
 import {encodePosePalette} from '../packages/view3d/hierarchy-compact.js';
+import {packFile,publishPack} from './immutable-pack.mjs';
 await S.ready;
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),'..'),roomArg=process.argv.find(a=>a==='--room'||a.startsWith('--room=')),room=Boolean(roomArg),mixed=room||process.argv.includes('--mixed'),storyBase=resolve(repo,'content/storybook-assets');
 const roomKey=roomArg?.split('=')[1]??'room',roomSpec=room?JSON.parse(await readFile(resolve(storyBase,'review-scenes.json'),'utf8'))[roomKey]:null;
@@ -175,13 +176,13 @@ if(check&&old.packs.length!==packs.length)throw Error('stale hierarchy pack coun
 await mkdir(base,{recursive:true});
 const packetMeta=[];
 for(let i=0;i<packs.length;i++){
- const p=packs[i],file=prefix+'-level-'+i+'.bin.gz'+(room?'?content='+sourceHash:''),path=resolve(base,file.split('?')[0]),raw=Buffer.concat(p.chunks);
+ const p=packs[i],raw=Buffer.concat(p.chunks),file=room?packFile(raw,'.bin.gz'):prefix+'-level-'+i+'.bin.gz',path=resolve(base,file);
  // The historical check compared decompressed content and actual compressed
  // length, not regenerated gzip encoding (zlib versions may differ). Skip
  // the expensive recompression entirely without weakening that invariant.
  let packed;
  if(check){packed=await readFile(path);if(old.packs[i].packedBytes!==packed.length||!gunzipSync(packed).equals(raw))throw Error('stale hierarchy pack '+i);}
- else {packed=gzipSync(raw,{level:9});await writeFile(path,packed);}
+ else {packed=gzipSync(raw,{level:9});if(room)packed=await publishPack(path,packed,b=>gunzipSync(b).equals(raw));else await writeFile(path,packed);}
  packetMeta.push({file,bytes:p.bytes,packedBytes:packed.length});
 }
 const meta={type:'geometry-hierarchy-v2',sourceHash,root,nodes:hier,partCount:nodes.length,opaqueParts:opaque,fine,sourceMapPack:mapIndex,glass:glassMeshes,sourceTriangles:nodes.reduce((s,n)=>s+n.i.length/3,0),opaqueTriangles:opaque.reduce((s,id)=>s+nodes[id].i.length/3,0),packs:packetMeta};
