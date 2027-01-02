@@ -1,6 +1,6 @@
 // Pure geometry proposal registry for contextual path wishes. No clocks,
 // randomness, world mutation, simulation tick or per-frame computation.
-import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.33';
+import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.34';
 const WIDTH=1.04,MAX_EDGES=16,MAX_PROBES=192;
 const same=(a,b)=>dist(a,b)<1e-5;
 const sharesEnd=(a,b)=>same(a.a,b.a)||same(a.a,b.b)||same(a.b,b.a)||same(a.b,b.b);

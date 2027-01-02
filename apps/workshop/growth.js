@@ -1,7 +1,7 @@
-import {touchAction} from './touch-action.js?v=0.17.33';
-import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight,growthHalf} from '../../packages/model/index.js?v=0.17.33';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.17.33';
-import {createGrowthView} from '../../packages/view3d/index.js?v=0.17.33';
+import {touchAction} from './touch-action.js?v=0.17.34';
+import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight,growthHalf} from '../../packages/model/index.js?v=0.17.34';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.17.34';
+import {createGrowthView} from '../../packages/view3d/index.js?v=0.17.34';
 // Historical fixtures remain accessible through their established URLs,
 // but normal play has exactly one creative gesture.
 const params=new URLSearchParams(location.search);

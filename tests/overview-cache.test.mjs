@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {overviewResolution,overviewSharpEnough,overviewUV,OVERVIEW_SPAN} from '../packages/view3d/overview-cache.js';
+import {overviewResolution,overviewSharpEnough,overviewUV,OVERVIEW_SPAN,selectOverviewWindow,overviewCovers,overviewCaptureRegion} from '../packages/view3d/overview-cache.js';
 import {initialView,viewCommand,cameraFrame} from '../packages/camera/index.js';
 test('distant cache resolution is bounded and does not upscale the high-density view',()=>{
  const state=viewCommand(initialView(),{type:'zoom',factor:.48,range:'toy'});
@@ -27,5 +27,16 @@ test('a larger continuous-city atlas maps exactly and falls back if the full vie
   const sx=Math.sin(state.yaw),cx=Math.cos(state.yaw),sp=Math.sin(state.pitch),cp=Math.cos(state.pitch),axes=[[cx,0,-sx],[-sx*sp,cp,-cx*sp]],dot=(a,b)=>a.reduce((n,v,j)=>n+v*b[j],0);
   for(let axis=0;axis<2;axis++){const width=axis===0?frame.verticalSpan*frame.aspect:frame.verticalSpan,screen=.5+(dot(p,axes[axis])-dot(frame.target,axes[axis]))/width;assert.ok(Math.abs(uv.offset[axis]+uv.repeat[axis]*screen-(.5+dot(p,axes[axis])/span))<1e-12)}
   const far=viewCommand(state,{type:'zoom',factor:.001,range:'growth'});assert.equal(overviewCovers(far,cameraFrame(far,390/844),span),false);
+ }
+});
+
+test('adaptive bounded window removes large-world cliff, preserves exact projected coordinates off center and stable pan',()=>{
+ for(let turn=0;turn<4;turn++){
+  const base=viewCommand(initialView(),{type:'turn',steps:turn}),at=(x,z,zoom=.115)=>viewCommand(base,{type:'focus',x,z,height:2,zoom,range:'direct'}),state=at(190,-170),frame=cameraFrame(state,390/844),w=selectOverviewWindow(state,frame,390,4096);
+  assert.ok(w);assert.equal(w.span,480);assert.equal(w.resolution,1664);assert.ok(overviewCovers(state,frame,w.span,w.center));assert.ok(overviewSharpEnough(390,frame,4096,w.span));assert.equal(overviewSharpEnough(390,frame,4096,2000),false);
+  const region=overviewCaptureRegion(state,w),uv=overviewUV(state,frame,w.span,w.center),p=[170,3,-180],axes=[region.right,region.up],dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+  for(let i=0;i<2;i++){const span=i?frame.verticalSpan:frame.verticalSpan*frame.aspect,screen=.5+(dot(p,axes[i])-dot(frame.target,axes[i]))/span;assert.ok(Math.abs(uv.offset[i]+uv.repeat[i]*screen-(.5+(dot(p,axes[i])-w.center[i])/w.span))<1e-12)}
+  const nearby=at(205,-160);assert.strictEqual(selectOverviewWindow(nearby,cameraFrame(nearby,390/844),390,4096,w),w);
+  const opposite=at(-190,170),f=cameraFrame(opposite,390/844),next=selectOverviewWindow(opposite,f,390,4096,w);assert.ok(next);assert.notStrictEqual(next,w);assert.ok(overviewCovers(opposite,f,next.span,next.center));assert.equal(selectOverviewWindow(state,frame,2200,1024),null)
  }
 });
