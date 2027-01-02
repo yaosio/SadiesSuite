@@ -4,7 +4,7 @@
 // two Jacobian columns have length <= .54 and ||D displacement|| < .764.
 // Identity + displacement is globally injective and has a unique
 // contraction inverse. All geometry uses this same mapping.
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.35';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.36';
 const CELL=DIRECT_LIMITS.room,MAX=DIRECT_LIMITS.localCell+3,MIN=-MAX,MAX_NODES=DIRECT_LIMITS.maxFlexNodes,MAX_DIFF=.36*CELL,EPS=1e-8;
 const gridIndex=(field,x,z)=>((z-field.minZ+1)*field.width+x-field.minX+1)*2;
 const key=(x,z)=>x+','+z;

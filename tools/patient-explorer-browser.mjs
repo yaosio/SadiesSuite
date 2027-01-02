@@ -4,7 +4,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromiu
 try{for(const [width,height] of [[1180,800],[390,824]]){
  const touch=width<500,page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const key='sadies-direct-nature-discover-patient-v3';await page.addInitScript(({key,p})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(p))},{key,p:emptyDirectPlan(46)});
- await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/nature-town.html?patient=1&direct-test=1&nature-test=1'+(process.env.FAR_CACHE==='1'?'&far-cache=1':''));
+ await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/nature-town.html?patient=1&direct-test=1&nature-test=1'+(process.env.FAR_CACHE==='1'?'&far-cache=1':'')+(process.env.TINT_BATCHES==='1'?'&tint-batches=1':''));
  await page.waitForFunction(()=>document.querySelector('#town').dataset.patientWishes==='0');await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,740);await page.waitForTimeout(280);await page.locator('[data-brush=path]')[touch?'tap':'click']();
  const canvas=page.locator('#town'),view=JSON.parse(await canvas.getAttribute('data-view')),rect={left:0,top:0,width,height},project=p=>projectWorldPoint(view,rect,[p[0],0,p[1]]),cdp=touch?await page.context().newCDPSession(page):null;
  const finger=async(type,xy)=>touch?cdp.send('Input.dispatchTouchEvent',{type:({down:'touchStart',move:'touchMove',up:'touchEnd'})[type],touchPoints:xy?[{x:xy[0],y:xy[1],id:1}]:[]}):(xy&&await page.mouse.move(...xy),type==='down'?await page.mouse.down():type==='up'?await page.mouse.up():null);

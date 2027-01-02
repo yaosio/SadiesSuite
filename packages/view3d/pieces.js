@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.35';
+import {PRIMITIVE_PROFILES,primitiveHull} from '../model/index.js?v=0.17.36';
 
 // Normalized, reusable building shapes. All are centered at the origin,
 // so the editor can scale them independently without changing their pivot.
@@ -188,7 +188,7 @@ export function configureContinuousMaterial(material,componentOrigin=null){
 export function createPieceLibrary({onMaterialReady=()=>{}}={}){
  const geometries={};
  const factories={block:roundedBlock,panel:()=>hullGeometry('panel',false),cylinder:()=>roundedLathe('cylinder'),cone:()=>roundedLathe('cone'),dome:()=>roundedLathe('dome'),sphere:()=>new THREE.SphereGeometry(.5,24,16),wedge:roundedWedge,pyramid:()=>hullGeometry('pyramid',false)};
- const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map();
+ const materials=new Map(),componentMaterials=new Map(),textures=new Map(),joined=new Map(),dynamicGeometries=new Map(),localTintKeys=new WeakMap();
  function geometryFor(piece){
   if(piece.joinHull){
    const h=piece.joinHull;if(!dynamicGeometries.has(h.key))dynamicGeometries.set(h.key,hullGeometry(piece.shape==='sphere'?'sphere':'block',true,piece.joinMask,h));
@@ -254,6 +254,10 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
    }),component?.origin));
   }
   const mat=cache.get(cacheKey);mat.userData.cacheKey=cacheKey;
+  // Only library-owned, local opaque pigment materials are certified
+  // equivalent except for color. Clones/paint layers/GPU warp materials
+  // never enter this WeakMap.
+  if(!component&&mat.map&&!localTintKeys.has(mat))localTintKeys.set(mat,[mat.map.uuid,mat.roughness,mat.bumpScale].join(':'));
   if(component){mat.userData.textureOrigin.set(...component.origin);mat.userData.joinMaterialKey=cacheKey}
   return mat;
  }
@@ -280,5 +284,5 @@ export function createPieceLibrary({onMaterialReady=()=>{}}={}){
   for(const texture of textures.values())texture.dispose();
   materials.clear();componentMaterials.clear();textures.clear();joined.clear();dynamicGeometries.clear();
  }
- return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,stats:()=>({dynamicGeometries:dynamicGeometries.size,joinedGeometries:joined.size,baseGeometries:Object.keys(geometries).length,pendingTextures,failedTextures}),dispose});
+ return Object.freeze({meshFor,geometryFor,setColor,pruneComponents,pruneMaterials,pruneGeometry,tintBatchKey:m=>localTintKeys.get(m),stats:()=>({dynamicGeometries:dynamicGeometries.size,joinedGeometries:joined.size,baseGeometries:Object.keys(geometries).length,pendingTextures,failedTextures}),dispose});
 }
