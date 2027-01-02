@@ -1,0 +1,10 @@
+# Original Clubhouse theme (opt-in)
+
+`toy.html?music=1` and `nature-town.html?music=1` imply sound=1. The owner approved the actual original Sadie’s Clubhouse procedural audition. Source: owner-controlled repository yaosio/sadies-clubhouse, commit 9ecc60d4bc546580b124e4b399ca3af84b222387, src/clubhouse/music/compose.js and voices.js. No external tracks, melodies or recordings. The original composer’s generated motifs, modes, harmony, meters, instrument assignments, phrase order and rests are preserved. Only the default seed moves from the model's wall clock to the caller (normal play fresh session seed, diagnostic music-seed override). The original synthesis topology, note envelopes and dual soft echoes are retained; node teardown is added.
+
+- Model: clubhouse-theme-composer.js, music-director.js. A seed yields the same original note stream; pieces are generated lazily with no fixed loop or accumulating history. Audio-clock events use a 1.2s lookahead, capped simultaneous/scheduled notes, no frame scanning or per-frame synthesis.
+- Audio: clubhouse-theme-voices.js, music-player.js and index.js. One shared context, one separately controlled music bus under the common limiter; semantic SFX priority ducks the music. Sound-only never loads music. Unsupported or failed music leaves SFX independent; failed SFX bank can leave music playing.
+- Native gesture required to initialize audio. Mute/hidden cancels future notes and fades existing ones, clears echo, stops timers; resume generates from the next bar, no late catch-up. Quiet SFX-only context still suspends; music keeps it active when audible including phrase rests. Music volume is independently bounded in the adapter, common mute controls both.
+- Little Town toolbar/Undo silent; advanced Workshop still has its semantic magnetic snap cue. World sound events remain.
+
+Verify: `node --test tests/clubhouse-music.test.mjs tests/sound-director.test.mjs`; `npm run check:town-music` (real browser desktop & portrait, lazy/optional loading, gestures, duck, mute/hidden/resume, one context, independent failures).

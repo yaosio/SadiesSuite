@@ -1,17 +1,17 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.29';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.29';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.29';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.29';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.29';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.29';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.29';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.29';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.29';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.29';
-import {pathPersonality} from './scenic-path.js?v=0.17.29';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.30';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.30';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.30';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.30';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.30';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.30';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.30';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.30';
+import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.30';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.30';
+import {pathPersonality} from './scenic-path.js?v=0.17.30';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';

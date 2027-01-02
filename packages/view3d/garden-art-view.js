@@ -1,11 +1,11 @@
 // The showcase uses the ordinary checked asset catalog and shared primitives.
 // A single detail level changes small primitive tessellation, not authored parts.
 import * as THREE from '../../vendor/three.module.min.js';
-import {buildHouseholdObject,householdSpecs,GARDEN_ART_LAYOUT} from '../model/index.js?v=0.17.29';
-import {cameraFrame} from '../camera/index.js?v=0.17.29';
-import {createPieceLibrary} from './pieces.js?v=0.17.29';
-import {loadBotanicalMeshes} from './botanical-meshes.js?v=0.17.29';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.29';
+import {buildHouseholdObject,householdSpecs,GARDEN_ART_LAYOUT} from '../model/index.js?v=0.17.30';
+import {cameraFrame} from '../camera/index.js?v=0.17.30';
+import {createPieceLibrary} from './pieces.js?v=0.17.30';
+import {loadBotanicalMeshes} from './botanical-meshes.js?v=0.17.30';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.30';
 const matrix=(x,y,z,angle=0,scale=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),angle),new THREE.Vector3(scale,scale,scale));
 export async function createGardenArtView(canvas,{onReady=()=>{},compact=true,primitive=false}={}){
  const sculpted=primitive?null:await loadBotanicalMeshes({full:!compact});

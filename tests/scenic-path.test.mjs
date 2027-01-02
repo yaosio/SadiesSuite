@@ -66,3 +66,14 @@ test('parallel overlap union and shared crossing are independent of existing roa
  const cross=ribbonClearance([.5,-1],[.5,1],split);assert.equal(cross.ok,true);assert.equal(cross.crossings.length,1);
  const known=[];assert.equal(appendRibbonCrossings(known,cross.crossings,[.5,-1],0),true);assert.equal(known.length,1);assert.equal(appendRibbonCrossings(known,[[.5,.55]],[.5,0],1),false);
 });
+test('new joins preserve open space and legible degree without erasing old dense roads',async()=>{
+ const {ribbonClearance}=await import('../packages/model/ribbon-clearance.js');
+ const trunk={a:[-4,0],b:[4,0]},cross={a:[0,-4],b:[0,4]};
+ assert.equal(ribbonClearance([0,0],[3,3],[trunk,cross]).ok,false,'no fifth ray at a complete junction');
+ assert.equal(ribbonClearance([0,0],[3,.9],[trunk]).ok,false,'no shallow crowded branch');
+ assert.equal(ribbonClearance([1.0,-3],[1.0,3],[trunk,cross]).ok,false,'no crossing next to existing junction');
+ assert.equal(ribbonClearance([2,-3],[2,3],[trunk,cross]).ok,true,'spaced crossing remains allowed');
+ assert.equal(ribbonClearance([0,0],[0,3],[trunk]).ok,true,'ordinary T remains allowed');
+ assert.equal(ribbonClearance([-3,1.19],[3,1.19],[trunk]).ok,false,'tiny median is not new usable ground');
+ assert.equal(ribbonClearance([-3,1.32],[3,1.32],[trunk]).ok,true,'separate parallel ribbons still legal');
+});

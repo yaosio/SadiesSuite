@@ -1,0 +1,23 @@
+import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {resolve,extname} from 'node:path';
+import {emptyDirectPlan} from '../packages/model/index.js';import {projectWorldPoint} from '../packages/camera/index.js';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.svg':'image/svg+xml'},server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+'/'))throw Error('bad');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],headless:true});
+try{for(const [width,height] of [[1180,800],[390,824]]){
+ const touch=width<500,page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const key='sadies-direct-nature-discover-patient-v3';await page.addInitScript(({key,p})=>localStorage.setItem(key,JSON.stringify(p)),{key,p:emptyDirectPlan(12)});
+ await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/nature-town.html?patient=1&direct-test=1&nature-test=1&path-speed=4');
+ await page.waitForFunction(()=>document.querySelector('#town').dataset.view);
+ await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,740);await page.waitForTimeout(280);await page.locator('[data-brush=path]')[touch?'tap':'click']();
+ const canvas=page.locator('#town'),guide=page.locator('.path-intent-guide .line'),view=JSON.parse(await canvas.getAttribute('data-view')),rect={left:0,top:0,width,height},project=p=>projectWorldPoint(view,rect,[p[0],0,p[1]]),cdp=touch?await page.context().newCDPSession(page):null;
+ const finger=async(type,xy)=>touch?cdp.send('Input.dispatchTouchEvent',{type:({down:'touchStart',move:'touchMove',up:'touchEnd'})[type],touchPoints:xy?[{x:xy[0],y:xy[1],id:1}]:[]}):(xy&&await page.mouse.move(...xy),type==='down'?await page.mouse.down():type==='up'?await page.mouse.up():null);
+ await finger('down',project([-7,-3]));for(const p of [[-5,0],[0,2],[4,0],[7,-3]])await finger('move',project(p));
+ await page.waitForFunction(()=>document.querySelector('.path-intent-guide .line').getAttribute('points')?.split(' ').length>3);
+ const held=await guide.getAttribute('points');assert.equal(+await canvas.getAttribute('data-roads'),0);await finger('up');
+ await page.waitForFunction(()=>{const d=document.querySelector('#town').dataset;return +d.committedPathTotal>10&&+d.committedPathGrowth>=.5&&+d.committedPathGrowth<+d.committedPathTotal-5});
+ const before=+await canvas.getAttribute('data-committed-path-growth'),old=await guide.getAttribute('points'),saved=await page.evaluate(k=>localStorage.getItem(k),key);
+ if(touch){const x=width/2,y=height/2,send=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(([x,y],i)=>({x,y,id:i+1}))});await send('touchStart',[[x-35,y]]);await send('touchStart',[[x-35,y],[x+35,y]]);await send('touchMove',[[x-57,y],[x+57,y]]);await send('touchEnd',[])}else{await page.mouse.move(width/2,height/2);await page.mouse.wheel(0,-250);await page.mouse.down({button:'right'});await page.mouse.move(width/2+18,height/2+12);await page.mouse.up({button:'right'})}
+ await page.waitForFunction(old=>document.querySelector('.path-intent-guide .line').getAttribute('points')!==old,old);
+ const after=+await canvas.getAttribute('data-committed-path-growth'),total=+await canvas.getAttribute('data-committed-path-total');assert.ok(after>=before&&after<total-1,JSON.stringify({before,after,total}));assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),saved);assert.ok(await page.locator('.path-intent-guide').isVisible());
+ await page.waitForFunction(()=>!document.querySelector('#town').dataset.committedPathTotal||+document.querySelector('#town').dataset.committedPathTotal===0,{},{timeout:30000});assert.equal(await page.locator('.path-intent-guide').isVisible(),false);assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({width,start:before,after,total,guidePoints:held.split(' ').length,errors}));await page.close()
+}}finally{await browser.close();server.close()}
