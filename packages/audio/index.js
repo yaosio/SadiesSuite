@@ -1,6 +1,6 @@
 // The only browser audio boundary in Sadie's Suite. All audible cues are
 // semantic Sound Director events; the adapter applies policy actions only.
-import {loadSoundDirector,loadMusicDirector} from '../model/index.js?v=0.17.31';
+import {loadSoundDirector,loadMusicDirector} from '../model/index.js?v=0.17.32';
 const bankRoot=new URL('../../content/sounds/',import.meta.url),now=()=>performance.now();
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const SHARED_GAIN=.72,MAX_PENDING_SCENES=24;
@@ -55,7 +55,7 @@ export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fet
   }finally{pumping=false}
  }
  async function loadMusic(){
-  const [model,player]=await Promise.all([loadMusicDirector(),import('./music-player.js?v=0.17.31')]);if(closed)return;
+  const [model,player]=await Promise.all([loadMusicDirector(),import('./music-player.js?v=0.17.32')]);if(closed)return;
   musicPlayer=player.createMusicPlayer({ctx,out:master,director:model.createMusicDirector({seed:musicSeed}),onState:report,onError:()=>{musicFailed=true;maybeRest(policy?.stats()??{});report()}});
   syncMusic();report()
  }

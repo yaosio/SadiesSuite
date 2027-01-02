@@ -49,3 +49,16 @@ test('a garden-loving ordinary path can grow one checked useful spur after later
  const e=createDirectEditor(q,{pathCurious:true,pathPull:true,natureMode:true}),prior=e.snapshot(),proposal=e.proposePatient(wish,prior);assert.ok(proposal,JSON.stringify(wish));assert.equal(proposal.kind,'grow-garden-spur');const candidate=nature.patientEvaluate(wish,proposal),chosen=w.choose(event.request.token,candidate?[candidate]:[]);assert.ok(chosen,JSON.stringify(candidate));assert.ok(w.canCommit(chosen.token,wish));
  const out=e.commitPatient(proposal,prior);assert.ok(out);assert.ok(w.commit(chosen.token,wish));assert.deepEqual(out.plan.roads.slice(0,roads.length),p.roads);assert.deepEqual(out.plan.places,q.places);assert.ok(out.plan.roads.length>roads.length);assert.equal(w.observe(wish,wish.event).status,'fulfilled');assert.deepEqual(loadDirectPlan(out.plan),out.plan);
 });
+test('rare explorer can grow an additive spur in totally empty land on a real completed path, never from restore or repeated frames',()=>{
+ const roads=[[2,0],[4,0],[6,0],[8,0]].map((b,i)=>({id:'r'+i,a:[i*2,0],b,family:0})),before=emptyDirectPlan(42),p=loadDirectPlan({...before,roads,nextRoad:4}),n=createNatureContext({discovery:true}),w=createPathWishes({seed:p.seed});
+ n.project(p,10);const restore=n.patientCandidates(null,p).find(v=>v.action==='grow-explore-spur');assert.ok(restore);assert.equal(w.observe(restore).status,'armed');for(let t=100;t<5000;t+=100)n.project(p,t);assert.equal(w.stats().fulfilled,0);
+ const fresh=createPathWishes({seed:p.seed}),intent=n.patientCandidates(before,p,'path').find(v=>v.action==='grow-explore-spur');assert.ok(intent?.facts.freshFamily);
+ const event=fresh.observe(intent,intent.event);assert.equal(event.status,'evaluate');
+ const e=createDirectEditor(p,{pathCurious:true,pathPull:true,natureMode:true}),prior=e.snapshot(),proposal=e.proposePatient(intent,prior);assert.ok(proposal,JSON.stringify(intent));const chosen=fresh.choose(event.request.token,[n.patientEvaluate(intent,proposal)]);assert.ok(chosen);
+ const out=e.commitPatient(proposal,prior);assert.ok(out);assert.ok(fresh.commit(chosen.token,intent));assert.equal(out.plan.roads.length,6);assert.deepEqual(out.plan.roads.slice(0,4),roads);assert.deepEqual(out.plan.places,[]);assert.deepEqual(loadDirectPlan(out.plan),out.plan);assert.equal(fresh.observe(intent,intent.event).status,'fulfilled');
+});
+test('empty exploratory spurs are a small minority of distinct stable personalities',()=>{
+ const roads=[[2,0],[4,0],[6,0],[8,0]].map((b,i)=>({id:'r'+i,a:[i*2,0],b,family:0}));let active=0;
+ for(let seed=0;seed<200;seed++){const n=createNatureContext({discovery:true}),p=loadDirectPlan({...emptyDirectPlan(seed),roads,nextRoad:4});n.project(p,0);if(n.patientCandidates(null,p).some(v=>v.action==='grow-explore-spur'))active++}
+ assert.ok(active>=4&&active<=20,active+' of 200');
+});

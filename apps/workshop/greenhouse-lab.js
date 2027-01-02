@@ -1,4 +1,4 @@
-import {createGreenhouseLabView} from '../../packages/view3d/index.js?v=0.17.31';
+import {createGreenhouseLabView} from '../../packages/view3d/index.js?v=0.17.32';
 const canvas=document.querySelector('canvas'),stats=document.querySelector('#stats');
 const params=new URLSearchParams(location.search),select=document.querySelector('#hero'),finishSelect=document.querySelector('#finish'),requested=params.get('asset')??'greenhouse',simpleAssets=new Set(['garden-bench','storybook-cottage']);
 const storyBase=new URL('../../content/storybook-assets/',import.meta.url),review=await fetch(new URL('review-scenes.json?revision=17',storyBase)).then(r=>{if(!r.ok)throw Error('Review registry unavailable');return r.json()}),sceneByAsset=new Map(),masterByAsset=new Map(),catalogReviewKey=new Map(),masterIdByKey=new Map();
