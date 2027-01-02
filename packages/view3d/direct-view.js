@@ -1,22 +1,22 @@
-import {createDirectAmbient} from './direct-ambient.js?v=0.17.22';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.22';
-import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.22';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.23';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.23';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.23';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.22';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.22';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.22';
-import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.22';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.22';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.22';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.22';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.22';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.22';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.23';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.23';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.23';
+import {createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.23';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.23';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.23';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.23';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.23';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.23';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
 // chunk-local instancing. Just the changed object lives in an animated
 // rigid assembly until its brief spring settles.
-export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,shadowMapSize=pixelRatioCap<=1?512:1024,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false,natureMode=false,storybook=false,storybookInteriors=false,storybookNature=false}={}){
+export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.getBoundingClientRect(),pixelRatioCap=1,shadowMapSize=pixelRatioCap<=1?512:1024,animations=true,cacheOverview=true,coarseLive=true,diagnostic=false,profiling=false,gpuBackbone=false,clayMesh=false,depthTiles=false,bootstrapTiles=false,realShadow=false,lazyTemplates=false,natureMode=false,storybook=false,storybookInteriors=false,storybookNature=false,ribbonPaths=false}={}){
  let materialEpoch=0,lastDrawn=null,retainedFrame=false,coldTemplateTimer=null;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'}),gpuProfile=profiling?createDirectGpuProfile(renderer.getContext()):null;
  gpuBackbone=!!gpuBackbone&&renderer.capabilities.maxVertexTextures>=3;
@@ -27,9 +27,9 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{materialEpoch++;overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const ambient=natureMode?createDirectAmbient(scene,library,painter):null;
  let storyFurniture=null,storyFurnitureDisposed=false,storyFurnitureFailed=false,storyNature=null,storyNatureDisposed=false,storyNatureFailed=false;
- if(storybookNature||storybookInteriors)void import('./direct-storybook-nature.js?v=0.17.22').then(async({createNatureMasterStore})=>{
+ if(storybookNature||storybookInteriors)void import('./direct-storybook-nature.js?v=0.17.23').then(async({createNatureMasterStore})=>{
   if(storyNatureDisposed)return;storyNature=createNatureMasterStore({invalidate,allAssets:storybookInteriors});
-  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.22');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
+  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.23');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
   if(!storyNatureDisposed)invalidate()
  }).catch(()=>{storyNatureFailed=true;storyFurnitureFailed=true;invalidate()});
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
@@ -207,7 +207,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   return entry(naturePadGeometry,naturePads.get(color),new THREE.Matrix4().makeTranslation(0,-.009,0),false,0)
  }
  const facade=(piece,joins,owner,house)=>storybook?storybookFacade(piece,joins,owner,house):facadeRenderPiece(piece,joins,owner);
- const roadStyles=new Map(),straightRoads=createStraightRoadJoinProjector();
+ const roadStyles=new Map(),straightRoads=createStraightRoadJoinProjector({roundTurns:ribbonPaths});
  function styleMaterials(surface){
   if(!storybook&&(!natureMode||!surface||surface==='trail'||!NATURE_ROAD_STYLES[surface]))return {edge,paving};
   surface=natureMode&&NATURE_ROAD_STYLES[surface]?surface:'trail';
@@ -879,7 +879,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.22',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.23',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }

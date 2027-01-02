@@ -1,17 +1,18 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.22';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.22';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.22';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.23';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.23';
+import {advanceRibbon} from './ribbon-path.js?v=0.17.23';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.23';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.22';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.22';
-import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.22';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.22';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.22';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.22';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.22';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.22';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.23';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.23';
+import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.23';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.23';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.23';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.23';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.23';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.23';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -258,13 +259,19 @@ function stateFrom(plan,validateHouse){
  }
  function nearestPath(point,r=5,street=false){let best=null,main=null;for(const v of query(pathIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r])){const n=closest(point,v.a,v.b);if(n.distance<=r){if(!best||n.distance<best.distance-EPS)best={...n,road:v};if(!v.autoFor&&(!main||n.distance<main.distance-EPS))main={...n,road:v}}}return street&&main?main:best}
  function nearHouses(point,r=4){return [...new Set(query(roomIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r]).filter(v=>dist(point,v.physical.center)<r+1.5).map(v=>v.owner))].map(id=>byId.get(id))}
+ function ribbonSnap(point,r=.76){
+  let end=null;for(const road of query(pathIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r]))for(const endpoint of ['a','b']){
+   const v=road[endpoint],d=dist(point,v);if(d<=Math.min(r,.55)&&(!end||d<end.distance-EPS||Math.abs(d-end.distance)<=EPS&&road.id<end.road.id))end={point:v,road,endpoint,distance:d}
+  }
+  return end??nearestPath(point,r)
+ }
  function nearbyHouse(point,r=4){return query(roomIndex,[point[0]-r,point[0]+r,point[1]-r,point[1]+r]).some(v=>dist(point,v.physical.center)<r)}
  function housesNearRoads(list){return [...new Set(list.flatMap(r=>query(roomIndex,pad(roadBox(r,0),NEAR_PATH+1.5)).map(v=>v.owner)))].map(id=>byId.get(id))}
  function roomAt(point){return query(roomIndex,[point[0],point[0],point[1],point[1]]).find(v=>{const p=byId.get(v.owner),local=directLocal(p,point);return Math.abs(local[0]-v.cell[0]*CELL)<=CELL/2+EPS&&Math.abs(local[1]-v.cell[1]*CELL)<=CELL/2+EPS})??null}
  const houseAt=point=>roomAt(point)?.owner??null;
  function gardenAt(point){return query(gardenIndex,[point[0],point[0],point[1],point[1]]).find(v=>{const d=sub(point,v.rect.center);return Math.abs(dot(d,v.rect.right))<=v.rect.half[0]+EPS&&Math.abs(dot(d,v.rect.front))<=v.rect.half[1]+EPS})?.owner??null}
  function setCounters(road,place){if(!Number.isSafeInteger(road)||!Number.isSafeInteger(place)||road<nextRoad||place<nextPlace||road>=1e9||place>=1e9)throw Error('Invalid direct town identity counters.');nextRoad=road;nextPlace=place}
- return {roads,places,byId,houseCells,stats,budget,appendRoad,appendHouse,appendGarden,extendHouse,addFloor,attachExisting,canHouse,canShape,nearestPath,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
+ return {roads,places,byId,houseCells,stats,budget,appendRoad,appendHouse,appendGarden,extendHouse,addFloor,attachExisting,canHouse,canShape,nearestPath,ribbonSnap,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
    snapshot:()=>Object.freeze({type:'direct-town',version:3,seed:plan.seed,nextRoad,nextPlace,roads:roadSnapshot??=Object.freeze([...roads]),places:placeSnapshot??=Object.freeze([...places])})};
 }
 function checkedDirectState(input,validateHouse){
@@ -294,7 +301,7 @@ export function loadDirectPlanInternal(input,validateHouse){return checkedDirect
 // Stroke transactions use world-distance sampling, not device event rate.
 // A local house can only grow from its actual connected footprint; another
 // house never gets absorbed just because its neighbor was brushed.
-export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false,clayMesh=false,natureMode=false){
+export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false,clayMesh=false,natureMode=false,ribbonPath=false){
  let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records,lastOutcome=null,shapeProbe=null;
  const rebuild=next=>{s=checkedDirectState(next,validateHouse);plan=s.snapshot();syncedRecords=s.budget.records;stroke=null;return plan};
  function sync(){if(s.budget.records!==syncedRecords){plan=s.snapshot();syncedRecords=s.budget.records}return plan}
@@ -1247,6 +1254,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }return best
  }
  function brushPath(from,to){
+  if(ribbonPath)return advanceRibbon(stroke,from,to,{nearest:(p,r)=>s.nearestPath(p,r),snap:(p,r)=>s.ribbonSnap(p,r),append:(a,b)=>!!s.appendRoad({id:'r'+s.nextRoad(),a:q(a),b:q(b)})});
   if(natureMode){
    // Snap the cursor to existing centerlines and move along them without
    // stamping parallel strips. Once a path starts, blocked input cannot
@@ -1284,7 +1292,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    const selected=brush==='building'?(atRequested?houseId:s.houseAt(point)):brush==='shape'&&requested?.kind==='house'?houseId:null,p=s.byId.get(selected),local=p?directLocal(p,point):null;
    if(brush==='shape'&&(!p||!['move','edge','door','roof'].includes(shapeMode)||shapeMode==='roof'&&(!cellOK(cell)||!p.cells.some(c=>key(c)===key(cell)))||shapeMode==='edge'&&(!edge||![0,1].includes(edge.axis)||![-1,1].includes(edge.sign)||edge.cell!==undefined&&(!cellOK(edge.cell)||!p.cells.some(c=>key(c)===key(edge.cell))))))return false;
    lastOutcome=null;stroke={brush,...(pathStart?{pathHouse:houseId}:{}),...(brush==='shape'?{shape:{house:p,index:plan.places.findIndex(v=>v.id===p.id),mode:shapeMode,edge,cell,localGrip:validPoint(localGrip)?localGrip:null,intent:['bend','stretch','elastic','grow'].includes(shapeIntent)?shapeIntent:null}}:{}),hit:houseId&&cellOK(cell)?{houseId,cell,face,roof}:null,erased:new Set(),prior:plan,start:[...point],sample:[...point],last:[...point],remaining:0,house:selected,started:!!selected,lastCell:p?p.cells.reduce((a,b)=>dist(mul(a,CELL),local)<=dist(mul(b,CELL),local)?a:b):null};
-   stroke.remaining=spacing();return true
+   if(ribbonPath&&pathStart)stroke.pathCursor=q(pathStart.approach);stroke.remaining=spacing();return true
   },
   extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){const inputStep=dist(stroke.last,point);stroke.last=[...point];const sh=stroke.shape,beforeHouse=plan.places[sh.index];sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;sh.worldContact=null;sh.lastRejectReason=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,obstacleGuides:0,contactSlides:0,cachedRejects:0,rejectionReasons:{},worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay),afterHouse=plan.places[sh.index];
   let sectionTravel=0,curveChange=0;
@@ -1312,7 +1320,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
     if(stroke.brush==='path'){
      if(tap&&stroke.pathHouse){const p=s.byId.get(stroke.pathHouse),door=p&&directDoor(p);if(door&&!p.link)brushPath(door.approach,add(door.approach,mul(door.front,.9)))}
      else if(tap&&!stroke.started)brushPath(add(stroke.start,[-.18,0]),add(stroke.start,[.18,0]));
-     else{const target=nearestDoor(stroke.last);if(!target||!brushPath(stroke.sample,target.door.approach)){if(moved>=.36)brushPath(q(stroke.sample),q(stroke.last))}}
+     else{const target=nearestDoor(stroke.last);if(!target||!brushPath(stroke.sample,target.door.approach)){if(moved>=.36||ribbonPath&&stroke.pathCursor&&dist(stroke.pathCursor,stroke.last)>=.32)brushPath(q(stroke.sample),q(stroke.last))}}
      connectNearbyHouses(s.roads.slice(stroke.prior.roads.length));
     }else if(moved>=.36)step(q(stroke.sample),q(stroke.last));
     else if(tap&&!stroke.started){if(stroke.brush==='erase')eraseAt(stroke.start,stroke.hit);else if(stroke.brush==='garden')brushGarden(stroke.start)}
