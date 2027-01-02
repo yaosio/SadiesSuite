@@ -27,24 +27,26 @@ test('review master meshes fit every existing catalog envelope and keep semantic
 // triangle/part counts are computed from immutable source once, not the
 // generated hierarchy counters. Historical representative budgets stay fixed.
 test('review districts preserve source counts, exact leaves and their detail budgets',async()=>{
- const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),budgets={dining:[9,51,36,.08],reading:[9,58,42,.08],market:[9,74,48,.08],park:[9,85,54,.08]};
+ const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),budgets={room:[13,9,6,.25],bedroom:[11,17,12,.15],kitchen:[9,25,18,.12],crockery:[9,33,24],bathroom:[9,39,30,.10],dining:[9,51,36,.08],reading:[9,58,42,.08],market:[9,74,48,.08],park:[9,85,54,.08],race:[9,96,60],village:[9,104,66],woodland:[9,113,72],flowerbeds:[9,121,78],'orchard-pond':[9,145,92]};
  for(const [scene,spec] of Object.entries(registry)){
   const m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all((spec.benchmarkLayouts??[{layout:spec.layout}]).map(q=>readFile(new URL(q.layout,base)).then(JSON.parse)))).flat();
   const ids=placements.map(p=>p.path.split('/').at(-1).replace('.glb',''));
   assert.equal(m.defaultSide,spec.side,scene);assert.equal(m.objectsPerPlacement,spec.objects,scene);assert.equal(ids.length,spec.objects,scene);assert.equal(m.assetTypes,spec.types,scene);assert.equal(new Set(ids).size,spec.types,scene);
   let tris=0,parts=0;for(const id of ids){const a=await master(id);tris+=a.tris;parts+=a.g.nodes.length}
   assert.equal(m.sourceTriangles,tris,scene);assert.equal(m.partCount,parts,scene);
-  if(spec.exactLeaves){assert.ok(m.leafExact,scene);assert.equal(Object.values(m.leafExact).reduce((n,p)=>n+p.triangles,0),m.opaqueTriangles,scene)}
-  if(budgets[scene]){const [side,count,types,fraction]=budgets[scene];assert.equal(m.defaultSide,side,scene);assert.equal(m.objectsPerPlacement,count,scene);assert.equal(m.assetTypes,types,scene);assert.ok(m.nodes[m.root].triangles<tris*fraction,scene)}
+  if(spec.exactLeaves||['crockery','bathroom','dining','reading','market','park'].includes(scene)){assert.ok(m.leafExact,scene);assert.equal(Object.values(m.leafExact).reduce((n,p)=>n+p.triangles,0),m.opaqueTriangles,scene)}
+  if(['room','bedroom','kitchen'].includes(scene)){
+   const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all),expected=[...m.opaqueParts].sort((a,b)=>a-b);
+   for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),expected,scene)}
+  }
+  if(budgets[scene]){const [side,count,types,fraction]=budgets[scene];assert.equal(m.defaultSide,side,scene);assert.equal(m.objectsPerPlacement,count,scene);assert.equal(m.assetTypes,types,scene);if(fraction)assert.ok(m.nodes[m.root].triangles<tris*fraction,scene)}
  }
 });
 
 test('mixed room stress fixture shares source geometry and retains a complete logical cut',async()=>{
- assert.equal(meta.assetTypes,Object.keys(batch.assets).length);assert.equal(meta.objectsPerPlacement,room.length);assert.equal(meta.defaultSide,13);assert.equal(meta.focusY,.55);
- let parts=0,tris=0,meshDefs=0;for(const p of room){const id=p.path.split('/').at(-1).replace(/\.glb$/,'');const a=await master(id);parts+=a.g.nodes.length;tris+=a.tris;meshDefs+=a.g.meshes.length}
- assert.equal(meta.partCount,parts);assert.equal(meta.sourceTriangles,tris);assert.ok(meta.fine.length<meshDefs,'shared source meshes must dedup');assert.ok(meta.nodes[meta.root].triangles<.25*meta.sourceTriangles);
- const all=id=>meta.nodes[id].parts??meta.nodes[id].children.flatMap(all);
- for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(meta.nodes,meta.root,px),resolved=residentHierarchyCut(meta.nodes,meta.root,target.out,(_,id)=>id===meta.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...meta.opaqueParts].sort((a,b)=>a-b))}
+ assert.equal(meta.assetTypes,Object.keys(batch.assets).length);assert.equal(meta.objectsPerPlacement,room.length);assert.equal(meta.focusY,.55);
+ let meshDefs=0;for(const p of room){const id=p.path.split('/').at(-1).replace(/\.glb$/,'');meshDefs+=(await master(id)).g.meshes.length}
+ assert.ok(meta.fine.length<meshDefs,'shared source meshes must dedup');
 });
 test('room fixture uses independent props at real support heights, not duplicated decorated meshes',()=>{
  const id=p=>p.path.split('/').at(-1).replace(/\.glb$/,'');
@@ -87,15 +89,8 @@ test('review registry and mixed suite cover the approved and new assets; real de
  const review=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=review.bedroom;
  assert.deepEqual(review.room.assets,Object.keys(batch.assets));
  assert.deepEqual(spec.assets,Object.keys(batch2.assets));
- const fixture=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
- const m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.equal(m.objectsPerPlacement,17);assert.equal(m.assetTypes,12);assert.equal(m.defaultSide,11);assert.deepEqual(m.spacing,[7,3.8]);
- let tris=0,parts=0;for(const p of fixture){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}
- assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);
- assert.ok(m.nodes[m.root].triangles<.15*tris);
+ const m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));assert.deepEqual(m.spacing,[7,3.8]);
  assert.ok(m.packs.every(p=>/^\.\.\/pack-store\/[0-9a-f]{64}\.bin\.gz$/.test(p.file)));
- const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);
- for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
  const rocket=await master('toy-rocket'),fins=rocket.g.nodes.filter(n=>n.name.startsWith('rocket_fin_'));
  assert.equal(fins.length,3);assert.equal(new Set(fins.map(n=>n.mesh)).size,1,'three fins use one source mesh');
 });
@@ -143,13 +138,8 @@ test('kitchen sink and toaster have genuine cavities; water mouth is over the ba
 test('kitchen registry adds six distinct assets and an independently placed 2,025-object combined fixture',async()=>{
  const review=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=review.kitchen;
  assert.deepEqual(spec.assets,Object.keys(batch3.assets));
- const fixture=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat(),m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.equal(m.objectsPerPlacement,25);assert.equal(m.assetTypes,18);assert.equal(m.defaultSide,9);assert.deepEqual(m.spacing,[10.5,3.8]);
- let tris=0,parts=0;for(const p of fixture){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}
- assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);assert.ok(m.nodes[m.root].triangles<.12*tris);
+ const m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));assert.deepEqual(m.spacing,[10.5,3.8]);
  assert.ok(m.packs.every(p=>/^\.\.\/pack-store\/[0-9a-f]{64}\.bin\.gz$/.test(p.file)));
- const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);
- for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
  const layout=JSON.parse(await readFile(new URL('kitchen.json',base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),cabinets=layout.filter(p=>id(p)==='kitchen-cabinet');
  for(const p of layout.filter(p=>p.at[1]>0)){assert.ok(batch3.assets['kitchen-cabinet'].spots.top.allows.includes(id(p)));assert.equal(p.at[1],.845);assert.ok(cabinets.some(c=>Math.abs(c.at[0]-p.at[0])+HOUSEHOLD_CATALOG[id(p)].foot[0]/2<=.68+.001))}
 });
@@ -162,7 +152,7 @@ test('crockery has real hollow vessels and a flat fruit support',async()=>{
 });
 test('exact leaf batches retain every triangle in the 24-type review fixture and preserve local source vertices',async()=>{
  const review=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=review.crockery,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.deepEqual(spec.assets,Object.keys(batch4.assets));assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,33);assert.equal(meta.assetTypes,24);
+ assert.deepEqual(spec.assets,Object.keys(batch4.assets));
  const layouts=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base))).map(p=>({...p,at:p.at.map((v,i)=>v+q.offset[i])}))))).flat(),sourceParts=[];
  for(const p of layouts){
   const b=await readFile(new URL(p.path.replace('content/storybook-assets/',''),base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,outer=new T.Matrix4().makeRotationY(p.yaw??0);outer.setPosition(...p.at);
@@ -207,7 +197,6 @@ test('bathroom gallery placements do not intersect and the cumulative fixture co
  const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=registry.bathroom,layout=JSON.parse(await readFile(new URL(spec.layout,base)));
  for(let i=0;i<layout.length;i++)for(let j=i+1;j<layout.length;j++){const a=layout[i],b=layout[j],id=p=>p.path.split('/').at(-1).replace('.glb',''),A=HOUSEHOLD_CATALOG[id(a)].foot,B=HOUSEHOLD_CATALOG[id(b)].foot;
   assert.ok(Math.abs(a.at[0]-b.at[0])>=(A[0]+B[0])/2-.001||Math.abs(a.at[2]-b.at[2])>=(A[1]+B[1])/2-.001,[id(a),id(b)])}
- const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));assert.equal(meta.assetTypes,30);assert.equal(meta.objectsPerPlacement,39);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<meta.sourceTriangles*.10);
 });
 
 test('tea room supports real independent tableware and maintains usable seating clearances',async()=>{
@@ -351,8 +340,7 @@ test('far district proxies preserve a representation per item and a complete fin
   const cut=hierarchyCut(m.nodes,m.root,2.8,{threshold:2.5});assert.deepEqual(cut.out,[{id:m.root,kind:'proxy'}]);
   const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);assert.deepEqual([...all(m.root)].sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b));
  }
- const spec=specs.race,m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();assert.equal(m.assetTypes,60);assert.equal(m.objectsPerPlacement,96);assert.equal(placements.length,96);
- let tris=0,parts=0;for(const p of placements){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);
+
 });
 
 test('Sadie has a continuous painted head surface and every outer ear base is embedded in it',async()=>{
@@ -391,9 +379,7 @@ test('village fixtures have true hollow sink, open rail, and recessed mail slots
  for(const z of [.267,.52,.773])for(const x of [-.198,.198]){
   const from=[x,z+.044,1],front=await firstGeometryHit('apartment-mailboxes',[x,z-.005,1],[0,0,-1]),slot=await firstGeometryHit('apartment-mailboxes',from,[0,0,-1]);assert.ok(Number.isFinite(slot)&&Number.isFinite(front)&&slot>front+.02,[x,z,slot,front]);assert.equal(await firstGeometryHit('apartment-mailboxes',from,[0,0,-1],n=>n.startsWith('locker_door_')),Infinity);
  }
- const m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
- assert.equal(m.assetTypes,66);assert.equal(m.objectsPerPlacement,104);assert.equal(placements.length,104);
- let tris=0;for(const p of placements)tris+=(await master(id(p))).tris;assert.equal(m.sourceTriangles,tris);
+
 });
 
  async function meshRecords(id){
@@ -411,10 +397,6 @@ test('village fixtures have true hollow sink, open rail, and recessed mail slots
 test('woodland crowns and foliage are grounded, attached, and independent, with no floating decorative parts',async()=>{
  const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.woodland;
  assert.deepEqual(spec.assets,Object.keys(batch12.assets));
- const meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.equal(meta.assetTypes,72);assert.equal(meta.objectsPerPlacement,113);
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async p=>JSON.parse(await readFile(new URL(p.layout,base)))))).flat();
- assert.equal(placements.length,113);let tris=0;for(const p of placements)tris+=(await master(p.path.split('/').at(-1).replace('.glb',''))).tris;assert.equal(meta.sourceTriangles,tris);
  await assertAttached('oak-tree',/^oak_leaf_relief_/,/^oak_crown_/);
  await assertAttached('blossom-tree',/^flower_(corolla|calyx)_/,/^blossom_crown_/);
  await assertAttached('nature-shrubs',/^shrub_leaf_relief_/,/^shrub_mound_/);
@@ -425,7 +407,7 @@ test('woodland crowns and foliage are grounded, attached, and independent, with 
 
 test('approved botanical stepping stones keep every authored color byte in both reusable and exact leaves',async()=>{
  const specs=JSON.parse(await readFile(new URL('review-scenes.json',base))),spec=specs.flowerbeds,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- assert.deepEqual(spec.assets,Object.keys(batch13.assets));assert.equal(meta.assetTypes,78);assert.equal(meta.objectsPerPlacement,121);
+ assert.deepEqual(spec.assets,Object.keys(batch13.assets));
  const src=JSON.parse(await readFile(new URL('../nature-meshes/garden-stepping-stones.json',base))),expected=Buffer.from(src.levels.close.c,'base64');
  const b=await readFile(new URL(allAssets['garden-stepping-stones'].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,p=g.meshes[0].primitives[0],acc=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView];return {a,off:bin+(v.byteOffset??0)+(a.byteOffset??0)}},c=acc(p.attributes.COLOR_0),ix=acc(p.indices);
  assert.equal(c.a.componentType,5121);assert.ok(c.a.normalized);assert.deepEqual(b.subarray(c.off,c.off+c.a.count*3),expected);
@@ -458,7 +440,7 @@ test('flowerbeds retain real recessed soil and connected flowers, foliage and st
 for(const [scene,batch] of [['garden-walk',batch14],['flower-arch',batch15],['orchard-pond',batch16]])test(scene+' preserves authored botanical geometry and color through exact and reusable packets',async()=>{
  const {decodeBotanicalMesh}=await import('../packages/view3d/botanical-meshes.js'),{gunzipSync}=await import('node:zlib');
  const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))[scene],url=new URL(spec.hierarchy,base),meta=JSON.parse(await readFile(url));
- assert.deepEqual(spec.assets,Object.keys(batch.assets));assert.equal(meta.assetTypes,spec.types);assert.equal(meta.objectsPerPlacement,spec.objects);
+ assert.deepEqual(spec.assets,Object.keys(batch.assets));
  const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat(),counts=[],parts=new Map();
  for(const placement of placements){const id=placement.path.split('/').at(-1).replace('.glb',''),{g}=await master(id);if(batch.assets[id])parts.set(id,[...(parts.get(id)??[]),counts.length]);for(const n of g.nodes)counts.push(g.accessors[g.meshes[n.mesh].primitives[0].indices].count)}
  const packets=new Map(),pack=async d=>{if(!packets.has(d.pack))packets.set(d.pack,gunzipSync(await readFile(new URL(meta.packs[d.pack].file,url))));return packets.get(d.pack)};
@@ -489,12 +471,10 @@ for(const [scene,count] of [['flower-arch',7],['orchard-pond',9]])test(scene+' k
 });
 
 test('the completed botanical orchard catalog covers every authored household asset in the cumulative district',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['orchard-pond'],m=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
+ const spec=JSON.parse(await readFile(new URL('review-scenes.json',base)))['orchard-pond'];
  assert.deepEqual(Object.keys(allAssets).sort(),Object.keys(HOUSEHOLD_CATALOG).sort());
  const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
  const ids=placements.map(p=>p.path.split('/').at(-1).replace('.glb',''));
- assert.deepEqual([...new Set(ids)].sort(),Object.keys(HOUSEHOLD_CATALOG).sort());assert.equal(placements.length,spec.objects);assert.equal(spec.types,92);
- let triangles=0,parts=0;for(const id of ids){const a=await master(id);triangles+=a.tris;parts+=a.g.nodes.length}
- assert.equal(m.sourceTriangles,triangles);assert.equal(m.partCount,parts);assert.equal(m.objectsPerPlacement,145);assert.equal(m.assetTypes,92);
+ assert.deepEqual([...new Set(ids)].sort(),Object.keys(HOUSEHOLD_CATALOG).sort());
  for(const id of spec.assets){const a=(await master(id)).g,p=a.meshes[0].primitives[0],c=a.accessors[p.attributes.COLOR_0];assert.equal(c.componentType,5121);assert.ok(c.normalized)}
 });
