@@ -1,6 +1,6 @@
-import {compactHierarchyReport} from './hierarchy-report.js?v=0.17.31';
-import {createQualityGovernor,QUALITY_LEVELS} from './render-quality.js?v=0.17.31';
-import {createGeometryHierarchyView,createObjectCoverView} from '../../packages/view3d/index.js?v=0.17.31';
+import {compactHierarchyReport} from './hierarchy-report.js?v=0.17.32';
+import {createQualityGovernor,QUALITY_LEVELS} from './render-quality.js?v=0.17.32';
+import {createGeometryHierarchyView,createObjectCoverView} from '../../packages/view3d/index.js?v=0.17.32';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),state={yaw:.65,pitch:.64,span:100,side:9,mode:'adaptive',glassOn:true,shadows:true,tolerance:2.5,pixelRatioCap:1.35},pointers=new Map();let frame=0,view=null,report=null,running=false,navUntil=0,idleTimer=0;const options=new URLSearchParams(location.search),compact=!options.has('matrix'),auto=!options.has('fixed'),governor=createQualityGovernor();
 const room=options.has('room'),mixed=options.has('mixed'),roomKey=room?(options.get('room')==='1'||options.get('room')===''?'room':options.get('room')):null,storyBase=new URL('../../content/storybook-assets/',import.meta.url);
 let roomSpec=null;

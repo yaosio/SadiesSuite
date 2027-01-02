@@ -1,22 +1,22 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.31';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.31';
-import {advanceRibbon} from './ribbon-path.js?v=0.17.31';
-import {previewPullPath,pullHeading} from './path-pull.js?v=0.17.31';
-import {scenicPathPreview,pathPersonality} from './scenic-path.js?v=0.17.31';
-import {ribbonClearance} from './ribbon-clearance.js?v=0.17.31';
-import {patientGrowthProposal} from './patient-path-growth.js?v=0.17.31';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.31';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.32';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.32';
+import {advanceRibbon} from './ribbon-path.js?v=0.17.32';
+import {previewPullPath,pullHeading} from './path-pull.js?v=0.17.32';
+import {scenicPathPreview,pathPersonality,closedGuideIntent} from './scenic-path.js?v=0.17.32';
+import {ribbonClearance} from './ribbon-clearance.js?v=0.17.32';
+import {patientGrowthProposal} from './patient-path-growth.js?v=0.17.32';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.32';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance,segmentDistance} from './continuous-space.js?v=0.17.31';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.31';
-import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.31';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.31';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.31';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.31';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.31';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.31';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance,segmentDistance} from './continuous-space.js?v=0.17.32';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.32';
+import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.32';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.32';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.32';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.32';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.32';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.32';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -192,7 +192,7 @@ function stateFrom(plan,validateHouse){
   return ribbonClearance(a,b,nearby)
  }
  function patientEdge(edge,intent){
-  if(!canPreviewRoad(edge.a,edge.b)||intent.action==='grow-garden-spur'&&!inspectCuriousRoad(edge.a,edge.b).ok)return false;
+  if(!canPreviewRoad(edge.a,edge.b)||(intent.action==='grow-garden-spur'||intent.action==='grow-explore-spur')&&!inspectCuriousRoad(edge.a,edge.b).ok)return false;
   const allowed=new Set(intent.roadIds),same=(a,b)=>dist(a,b)<1e-5;
   for(const r of query(pathIndex,roadBox(edge,2*W+.02))){
    const shared=allowed.has(r.id)&&(same(edge.a,r.a)||same(edge.a,r.b)||same(edge.b,r.a)||same(edge.b,r.b));
@@ -1358,7 +1358,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   }
  }
  function updateRouteGuide(pull,point){
-  const guide=pull.guide??(pull.guide=[pull.anchor]);if(dist(guide.at(-1),point)<.85)return;
+  const guide=pull.guide??(pull.guide=[pull.anchor]);if(closedGuideIntent(pull.anchor,guide,point)||dist(guide.at(-1),point)<.85)return;
   // Retracing over the player's existing cue trail retracts it rather
   // than making a permanent scribble. It remains a bounded suggestion.
   let near=-1;for(let i=guide.length-2;i>=0;i--)if(dist(guide[i],point)<1.0){near=i;break}
@@ -1423,6 +1423,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   proposePatient(intent,expected=plan){
    if(stroke||plan!==expected||!intent||!Array.isArray(intent.roadIds)||!intent.roadIds.length||intent.roadIds.length>64||!intent.roadIds.every(id=>s.roadIds.has(id))||!Array.isArray(intent.points)||intent.points.length<3||intent.points.length>128||!intent.points.every(validPoint))return null;
    const source=intent.roadIds.map(id=>s.roadIds.get(id));if(!intent.points.every(p=>source.some(r=>closest(p,r.a,r.b).distance<1e-5)))return null;
+   if(intent.action==='grow-explore-spur'&&(!Array.isArray(intent.spurAnchors)||intent.spurAnchors.length>6||!intent.spurAnchors.every(v=>validPoint(v.point)&&source.some(r=>dist(v.point,r.a)<1e-5||dist(v.point,r.b)<1e-5)&&Array.isArray(v.tangent)&&v.tangent.length===2&&v.tangent.every(Number.isFinite))))return null;
    if(intent.action==='grow-garden-spur'){const garden=s.byId.get(intent.gardenId);if(!garden||garden.kind!=='garden'||!Array.isArray(intent.gardenPoint)||dist(garden.anchor,intent.gardenPoint)>1e-5)return null}
    const proposal=patientGrowthProposal(intent,{canEdge:(edge,source)=>s.patientEdge(edge,source),clearInterior:s.patientInterior,maxRecords:DIRECT_LIMITS.maxRecords-s.budget.records});
    if(!proposal)return null;
@@ -1475,7 +1476,7 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
      let target=stroke.pull.lastTarget,doorTarget=null;
      if(tap&&!stroke.pull.snappedStart)target=add(stroke.pull.anchor,[.58,0]);
      else if(tap&&stroke.pathHouse){const p=s.byId.get(stroke.pathHouse),d=p&&directDoor(p);if(d&&!p.link)target=add(d.approach,mul(d.front,.9))}
-     else if(!tap&&target){const d=nearestDoor(stroke.last);if(d&&dist(stroke.pull.tip,d.door.approach)<.95)doorTarget=d.door.approach}
+     else if(!tap&&target&&!closedGuideIntent(stroke.pull.anchor,stroke.pull.guide??[],target)){const d=nearestDoor(stroke.last);if(d&&dist(stroke.pull.tip,d.door.approach)<.95)doorTarget=d.door.approach}
      if(target){if(doorTarget){updatePathPull(doorTarget,true);if(!stroke.pull.preview.length)updatePathPull(target,true)}else updatePathPull(target,true)}
     }else if(tap&&!stroke.pull.snappedStart){const a=stroke.pull.anchor;updatePathPull(add(a,[.58,0]))}
     else if(tap&&stroke.pathHouse){const p=s.byId.get(stroke.pathHouse),d=p&&directDoor(p);if(d&&!p.link)updatePathPull(add(d.approach,mul(d.front,.9)))}

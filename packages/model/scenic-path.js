@@ -1,9 +1,9 @@
 // A route has a quiet, deterministic personality: choose a beautiful
 // feasible span, not the literal pointer trail or one compulsory arc.
-import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.31';
-import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.31';
-import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.31';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.31';
+import {add,sub,mul,dot,cross,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.32';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.32';
+import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.32';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.32';
 const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
 function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}
@@ -28,13 +28,13 @@ function smoothPolyline(points){
  // subsequent checked chord tests certify the actual visible ribbon.
  let p=points;for(let k=0;k<3;k++){const next=[p[0]];for(let i=1;i<p.length;i++){next.push(lerp(p[i-1],p[i],.25),lerp(p[i-1],p[i],.75))}next.push(p.at(-1));p=next}return p
 }
-function chords(points){
+function chords(points,spacing=.72){
  const total=length(points);if(total<MIN)return [];
  // Curves need short chords, straight sections need fewer. Resampling
  // every ~.9m then merging exact/near-collinear spans cuts record count.
- const samples=[q(points[0])];let at=points[0],carry=.72;
+ const samples=[q(points[0])];let at=points[0],carry=spacing;
  for(const next of points.slice(1)){
-  let a=at,d=dist(a,next);while(d>=carry&&d>1e-8){a=lerp(a,next,carry/d);samples.push(q(a));carry=.72;d=dist(a,next)}carry-=d;at=next
+  let a=at,d=dist(a,next);while(d>=carry&&d>1e-8){a=lerp(a,next,carry/d);samples.push(q(a));carry=spacing;d=dist(a,next)}carry-=d;at=next
  }
  const end=q(points.at(-1));if(dist(samples.at(-1),end)<MIN&&samples.length>1)samples.pop();samples.push(end);
  const out=[samples[0]];let i=1;
@@ -44,6 +44,26 @@ function chords(points){
  return out.slice(1)
 }
 function length(p){let l=0;for(let i=1;i<p.length;i++)l+=dist(p[i-1],p[i]);return l}
+// A return to the original start is different from retracing a line:
+// a substantial simple enclosed area, with a genuinely near-start end.
+// This uses only the existing bounded pointer guide, never world queries.
+export function closedGuideIntent(anchor,guide,target){
+ const gap=dist(anchor,target);if(gap>2.1)return null;
+ const raw=[anchor,...guide.filter((p,i)=>i||dist(p,anchor)>.05)],points=[raw[0]];
+ for(const p of raw.slice(1))if(dist(p,points.at(-1))>.30)points.push(p);
+ while(points.length>1&&dist(points.at(-1),anchor)<.40)points.pop();
+ if(points.length<5)return null;
+ const extent=Math.max(...points.map(p=>dist(anchor,p)));
+ if(extent<3.2||gap>Math.min(2.1,Math.max(1.05,.22*extent)))return null;
+ const loop=[...points,anchor],perimeter=length(loop);if(perimeter<9||perimeter>96)return null;
+ let area=0;for(let i=1;i<loop.length;i++)area+=cross(sub(loop[i-1],anchor),sub(loop[i],anchor));
+ area=Math.abs(area)/2;if(area<4||4*Math.PI*area/(perimeter*perimeter)<.26)return null;
+ for(let i=1;i<loop.length;i++)for(let j=i+2;j<loop.length;j++){
+  if(i===1&&j===loop.length-1)continue;
+  if(segmentDistance(loop[i-1],loop[i],loop[j-1],loop[j])<.06)return null
+ }
+ return {points:loop,perimeter,area}
+}
 function shapeScore(p){
  let bend=0;
  for(let i=1;i+1<p.length;i++){const x=unit(sub(p[i],p[i-1])),y=unit(sub(p[i+1],p[i])),angle=Math.acos(clamp(dot(x,y),-1,1));bend+=angle*angle}
@@ -156,6 +176,21 @@ function visibilityRoute(anchor,target,tangent,landscape,api,memory){
  return null
 }
 export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,inspect=null,maxRecords=64,guide=[]}){
+ // Give an actual closed guide its own endpoint semantics. The normal
+ // short-distance fast path must not erase a full circuit. Round the
+ // authored suggestion in place, retaining the exact start/end join.
+ const loop=closedGuideIntent(anchor,guide,target);
+ if(loop){
+  memory.probes??=new Map();memory.probeCount=0;const api={nearest,snap,canRoad,inspect,maxRecords};
+  let partial=null;
+  for(const points of [smoothPolyline(loop.points),loop.points]){
+   const spacing=clamp(length(points)/48,.85,2.1),path=check(anchor,chords(points,spacing),api,memory);
+   if(!path.blocked&&path.roads.length>3&&dist(path.tip,anchor)<.002){memory.choice='closed-guide';return {...path,snapped:true,choice:'closed-guide',probes:memory.probeCount}}
+   if(!partial||path.roads.reduce((n,r)=>n+dist(r.a,r.b),0)>partial.roads.reduce((n,r)=>n+dist(r.a,r.b),0))partial=path;
+   if(memory.probeCount>=MAX_PROBES)break;
+  }
+  return {...(partial??{roads:[],tip:anchor}),blocked:true,snapped:false,choice:null,probes:memory.probeCount}
+ }
  // Clamp before snapping so a road just beyond the length cap cannot
  // repeatedly snap a clamped endpoint back outside the bound.
  const raw=dist(anchor,target),limited=raw>MAX_SPAN?lerp(anchor,target,MAX_SPAN/raw):target;

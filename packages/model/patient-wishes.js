@@ -14,6 +14,7 @@ export const PATIENT_ACTIONS=Object.freeze([
  action('race-bay','region','race','grow-side-loop',[CONDITION('closed','eq',false),CONDITION('length','gte',8)],{requiresClosed:true,minEvidence:2}),
  action('park-close','region','park','join-open-ends',[CONDITION('closed','eq',false),CONDITION('insideNature','gte',1)],{requiresClosed:true}),
  action('courtyard-close','region','courtyard','join-open-ends',[CONDITION('closed','eq',false),CONDITION('adjacentHouses','gte',2)],{requiresClosed:true}),
+ action('explore-spur','path','explore','grow-explore-spur',[CONDITION('length','gte',6)],{maxRoadRecords:3,maxLength:5,threshold:.55,firstGrowth:true}),
  action('garden-spur','path','garden','grow-garden-spur',[CONDITION('length','gte',4)],{maxRoadRecords:4,maxLength:6,threshold:.55}),
  action('walk-join','path','walk','connect-neighbor',[CONDITION('connected','eq',false)]),
  action('green-edge','path','garden','decorate-edge',[CONDITION('nearNature','gte',1)],{maxRoadRecords:0,maxLength:0,maxDecorations:1,threshold:.55}),
@@ -51,18 +52,23 @@ export function createPathWishes({rules=PATIENT_ACTIONS,seed=0,maxWishes=LIMIT,m
  function cancel(token){const r=requests.get(token);if(r&&reservations.get(r.area)===token)reservations.delete(r.area);return requests.delete(token)}
  function cancelLineage(id){for(const [token,r] of requests)if(r.lineage===id)cancel(token)}
  function observe(o,event=null){
-  if(!o||!str(o.lineage))return {status:'ignored'};let entry=entries.get(o.lineage);const possible=eligibility(o)?ruleSet(o):[];
+  if(!o||!str(o.lineage))return {status:'ignored'};let entry=entries.get(o.lineage),firstGrowth=false;let possible=eligibility(o)?ruleSet(o):[];
   // Explicit user veto is never cleared by context churn. A caller with a
   // genuinely replaced source defines a new lineage, not a new fingerprint.
   if(entry?.status==='vetoed'||entry?.status==='fulfilled')return {status:entry.status};
   if(!possible.length||!room(o.area)){if(entry){entry.status='dormant';entry.evidence=[];cancelLineage(entry.lineage)}return {status:'dormant'}}
   if(!entry||entry.status==='dormant'||entry.subject!==o.subject||entry.target!==o.target){
    if(!entry&&entries.size>=maxWishes)return {status:'bounded'};
-   if(entry)cancelLineage(entry.lineage);entry={lineage:o.lineage,area:o.area,subject:o.subject,target:o.target,armEvent:str(event?.fingerprint,512)?event.fingerprint:null,sourceFingerprint:o.sourceFingerprint,contextFingerprint:o.contextFingerprint,armedContext:contextKey(o),status:'armed',evidence:[],seen:entry?.seen??[],attempted:entry?.attempted??[]};entries.set(o.lineage,entry);return {status:'armed'}
+   if(entry)cancelLineage(entry.lineage);entry={lineage:o.lineage,area:o.area,subject:o.subject,target:o.target,armEvent:str(event?.fingerprint,512)?event.fingerprint:null,sourceFingerprint:o.sourceFingerprint,contextFingerprint:o.contextFingerprint,armedContext:contextKey(o),status:'armed',evidence:[],seen:entry?.seen??[],attempted:entry?.attempted??[]};entries.set(o.lineage,entry);
+   // A distinctly authored explorer may continue its just-completed
+   // journey into vacant land. Only the explicit declarative first-growth
+   // rule can evaluate on its initial real player road event.
+   firstGrowth=o.facts?.freshFamily===true&&event?.origin==='player'&&event.kind==='road'&&relevantEvent(event)==='geometry'&&possible.some(r=>r.firstGrowth);
+   if(!firstGrowth)return {status:'armed'};possible=possible.filter(r=>r.firstGrowth)
   }
   const category=relevantEvent(event),currentKey=contextKey(o),changed=currentKey!==contextKey(entry);
   if(changed){cancelLineage(entry.lineage);entry.contextFingerprint=o.contextFingerprint;entry.sourceFingerprint=o.sourceFingerprint;entry.area=o.area}
-  if(!category||!changed||entry.armEvent===event.fingerprint||entry.armedContext===currentKey||entry.attempted.includes(currentKey)||entry.attempted.length>=EVENT_LIMIT)return {status:'waiting'};
+  if(!category||!firstGrowth&&(!changed||entry.armEvent===event.fingerprint||entry.armedContext===currentKey)||entry.attempted.includes(currentKey)||entry.attempted.length>=EVENT_LIMIT)return {status:'waiting'};
   const ek=eventKey(event);if(entry.seen.includes(ek)||entry.seen.length>=EVENT_LIMIT)return {status:'waiting'};
   entry.seen.push(ek);if(!entry.evidence.includes(category))entry.evidence.push(category);
   // Every new meaningful context can request at most one checked proposal

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDirectPlan,createDirectEditor,loadDirectPlan,directDoor,packDirectSave,unpackDirectSave} from '../packages/model/index.js';
-import {pathPersonality,scenicPathPreview} from '../packages/model/scenic-path.js';
+import {emptyDirectPlan,createDirectEditor,loadDirectPlan,createNatureContext,directDoor,packDirectSave,unpackDirectSave} from '../packages/model/index.js';
+import {pathPersonality,scenicPathPreview,closedGuideIntent} from '../packages/model/scenic-path.js';
 import {dist,closest,roadRectDistance,rect} from '../packages/model/continuous-space.js';
 const editor=p=>createDirectEditor(p,{pathCurious:true,pathPull:true,ribbonPath:true,natureMode:true});
 const pathLength=a=>a.reduce((sum,r)=>sum+dist(r.a,r.b),0);
@@ -76,4 +76,22 @@ test('new joins preserve open space and legible degree without erasing old dense
  assert.equal(ribbonClearance([0,0],[0,3],[trunk]).ok,true,'ordinary T remains allowed');
  assert.equal(ribbonClearance([-3,1.19],[3,1.19],[trunk]).ok,false,'tiny median is not new usable ground');
  assert.equal(ribbonClearance([-3,1.32],[3,1.32],[trunk]).ok,true,'separate parallel ribbons still legal');
+});
+
+test('one-gesture round, imperfect elliptical and large loops preserve authored route guide, exact endpoint, clearance and ordinary discovery',()=>{
+ for(const [rx,rz,n,gap,seed,sign] of [[4,4,80,0,41,1],[3,3,50,0,643,-1],[6,3,80,.15,12,1],[8,8,120,.15,9,-1],[15,15,150,.08,4,1]]){
+  const e=editor(emptyDirectPlan(seed)),origin=[rx,0];e.begin('path',origin);const prior=e.snapshot(),queries=e.statistics().queries;
+  for(let i=1;i<=n;i++){const a=sign*(Math.PI*2-gap)*i/n;e.extend([rx*Math.cos(a),rz*Math.sin(a)])}
+  assert.strictEqual(e.snapshot(),prior);assert.equal(e.statistics().queries,queries);assert.ok(closedGuideIntent(origin,e.pathPullPreview().guide,e.pathPullPreview().tip));assert.ok(e.pathPullPreview().guide.length<=14);assert.equal(e.pathPullPreview().routeProbes??0,0);
+  const out=e.end(),roads=out.roads.filter(r=>!r.autoFor),family=roads[0]?.family;assert.ok(roads.length>=8&&roads.length<=64);assert.deepEqual(roads[0].a,origin);assert.deepEqual(roads.at(-1).b,origin);assert.ok(roads.every((r,i)=>r.family===family&&(!i||dist(r.a,roads[i-1].b)<.0001)));assert.ok(roads.some(r=>r.b[0]<-rx*.7));assert.ok(roads.some(r=>r.b[1]<-rz*.7));assert.deepEqual(loadDirectPlan(unpackDirectSave(packDirectSave(out))),out);
+  const ctx=createNatureContext({discovery:true});let result=ctx.project(out,0);for(let i=1;result.pending&&i<=60;i++)result=ctx.project(out,i*120);assert.ok(!(result.plan.activities??[]).some(a=>a.type==='race')&&result.plan.roads.every(r=>r.surface!=='raceway'),JSON.stringify(result.plan.activities));
+ }
+});
+test('actual out-and-back retrace and crossing bowtie do not become a closed guide',()=>{
+ const e=editor(emptyDirectPlan(41));e.begin('path',[0,0]);for(const p of [[2,0],[4,0],[6,0],[4,0],[2,0],[0,0]])e.extend(p);assert.equal(e.end().roads.length,0);
+ assert.equal(closedGuideIntent([0,0],[[0,0],[4,4],[0,4],[4,0],[2,-1]],[0,0]),null);
+ assert.equal(closedGuideIntent([0,0],[[0,0],[2,0],[4,0],[2,.1],[.1,.1]],[0,0]),null);
+});
+test('blocked genuine loop yields only checked continuous partial, never fake closure through a house',()=>{
+ const house={id:'p0',kind:'house',anchor:[0,4],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]},base=loadDirectPlan({...emptyDirectPlan(41),places:[house],nextPlace:1}),e=editor(base);e.begin('path',[4,0]);for(let i=1;i<=80;i++){const a=2*Math.PI*i/80;e.extend([4*Math.cos(a),4*Math.sin(a)])}const out=e.end(),roads=out.roads.filter(r=>!r.autoFor);assert.ok(roads.length>0);assert.notDeepEqual(roads.at(-1).b,[4,0]);assert.deepEqual(out.places[0],base.places[0]);assert.deepEqual(loadDirectPlan(out),out)
 });
