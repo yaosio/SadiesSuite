@@ -129,7 +129,10 @@
     "check:actor-frame-cache": "node tools/actor-frame-cache-browser.mjs",
     "check:path-pull": "node tools/path-pull-browser.mjs",
     "check:direct-sprite-edit": "node tools/direct-sprite-edit-browser.mjs",
-    "check:discovery-context": "node tools/discovery-browser.mjs"
+    "check:discovery-context": "node tools/discovery-browser.mjs",
+    "check:scenic-path": "node tools/scenic-path-browser.mjs",
+    "benchmark:scenic-path": "node tools/benchmark-scenic-path.mjs",
+    "check:direct-residents": "node tools/direct-residents-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

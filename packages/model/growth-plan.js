@@ -1,7 +1,7 @@
 // Continuous storybook growth plan. The index is only a broad-phase lookup;
 // object placement, frontage, and street geometry use real coordinates.
-import {EPS,clamp,add,sub,mul,dot,cross,norm,dist,unit,near,round,q,freezePoint,closest,segmentDistance,roadBox,pad,spatial,rectOverlap,roadRectDistance} from "./continuous-space.js?v=0.17.26";
-import {householdSpecs} from './household-objects.js?v=0.17.26';
+import {EPS,clamp,add,sub,mul,dot,cross,norm,dist,unit,near,round,q,freezePoint,closest,segmentDistance,roadBox,pad,spatial,rectOverlap,roadRectDistance} from "./continuous-space.js?v=0.17.27";
+import {householdSpecs} from './household-objects.js?v=0.17.27';
 const BOUND=58,STEP=3.6,ROAD_HALF=.58,HOUSE_HALF=[1.50,1.72],CLEAR=.09;
 export const GROWTH_STYLES=Object.freeze(['cottage','townhouse','villa']);
 export const GROWTH_COLORS=Object.freeze(['cream','sage','coral','azure','plum','ochre']);

@@ -1,6 +1,6 @@
-import {createApartmentLabView} from '../../packages/view3d/index.js?v=0.17.26';
-import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.26';
-import {createDirectEditor,createApartmentRecognizer,directWorld,directTop} from '../../packages/model/index.js?v=0.17.26';
+import {createApartmentLabView} from '../../packages/view3d/index.js?v=0.17.27';
+import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.27';
+import {createDirectEditor,createApartmentRecognizer,directWorld,directTop} from '../../packages/model/index.js?v=0.17.27';
 const $=id=>document.getElementById(id),canvas=$('town'),pointers=new Map(),adapter=await createApartmentLabView(canvas,schedule);
 const seed=216;let editor,index,view=initialView(),history=[],brush='building',raf=0,nav=null,start=null,dragged=false,origin=[0,0],preview=true;
 const tower=(id,x,z,h,style,color,variant)=>({id,kind:'house',anchor:[x,z],yaw:0,style,color,variant,cells:[[0,0]],upper:Array.from({length:h-1},(_,i)=>[0,0,i+1])});

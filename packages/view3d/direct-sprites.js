@@ -1,8 +1,8 @@
 // One shared atlas and two instanced draws for ambient illustrated residents.
 // All motion is derived from the checked road network; no save mutations.
 import * as THREE from '../../vendor/three.module.min.js';
-import {loadTownWalkers} from '../model/index.js?v=0.17.26';
-import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.26';
+import {loadTownWalkers} from '../model/index.js?v=0.17.27';
+import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.27';
 
 const createTownWalkers=await loadTownWalkers();
 const LIMIT=56,{cols:COLS,rows:ROWS,frames:rows}=CHARACTER_SPRITE_ATLAS, ATLAS_URL=new URL('../../content/character-sprites/town-character-atlas.webp',import.meta.url);
@@ -54,8 +54,8 @@ export function spriteDirection(dx,dz,m,prior){
  const sector=drift<unit*.67?prior:requested;
  return {sector,dir:sector===0?'front':sector===4?'back':sector===3||sector===5?'rear':'side',flip:sector>=5?1:0}
 }
-export function createDirectSprites(scene,{invalidate=()=>{},diagnostic=false}={}){
- const route=createTownWalkers({limit:LIMIT}),root=new THREE.Group();scene.add(root);root.visible=false;
+export function createDirectSprites(scene,{invalidate=()=>{},diagnostic=false,residentFactory=null}={}){
+ const residentOrigins=!!residentFactory,route=(residentFactory??createTownWalkers)({limit:LIMIT}),root=new THREE.Group();scene.add(root);root.visible=false;
  const center=new THREE.InstancedBufferAttribute(new Float32Array(LIMIT*3),3).setUsage(THREE.DynamicDrawUsage);
  const style=new THREE.InstancedBufferAttribute(new Float32Array(LIMIT*2),2).setUsage(THREE.DynamicDrawUsage);
  const frame=new THREE.InstancedBufferAttribute(new Float32Array(LIMIT),1).setUsage(THREE.DynamicDrawUsage);
@@ -68,27 +68,28 @@ export function createDirectSprites(scene,{invalidate=()=>{},diagnostic=false}={
  const mesh=new THREE.Mesh(geo,material),shadow=new THREE.Mesh(shadowGeo,shadowMaterial);
  for(const m of [mesh,shadow]){m.frustumCulled=false;m.castShadow=false;m.receiveShadow=false;root.add(m)}
  geo.instanceCount=shadowGeo.instanceCount=0;
- let texture=null,requested=false,ready=false,disposed=false,active=false,visible=0,cats=0,people=0,frames=0,positions=[],frameIds=[],directions=new Map();
+ let texture=null,requested=false,ready=false,disposed=false,active=false,visible=0,cats=0,people=0,frames=0,positions=[],frameIds=[],residentIds=[],directions=new Map();
  function ensureTexture(){if(requested)return;requested=true;texture=new THREE.TextureLoader().load(ATLAS_URL.href,t=>{if(disposed){t.dispose();return}t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;material.uniforms.atlas.value=t;ready=true;invalidate()},undefined,()=>{ready=false;invalidate()})}
- function hide(now=0){root.visible=false;active=false;visible=cats=people=0;positions=[];frameIds=[];geo.instanceCount=shadowGeo.instanceCount=0;route.tick(now,false)}
+ function hide(now=0){root.visible=false;active=false;visible=cats=people=0;positions=[];frameIds=[];residentIds=[];geo.instanceCount=shadowGeo.instanceCount=0;route.tick(now,false)}
  function update(plan,now,camera,inView,enabled,pixelsPerUnit,deferGraph=false,pauseMotion=false,roadRecord=null){
+  if(residentOrigins&&!plan.roads?.length){if(!deferGraph)route.setTown(plan);hide(now);return false}
   if(!enabled||pixelsPerUnit<8||!plan.roads?.length){hide(now);return false}
-  if(!deferGraph&&route.setRoads(plan.roads,plan.seed))directions.clear();
+  if(!deferGraph&&(residentOrigins?route.setTown(plan):route.setRoads(plan.roads,plan.seed))){if(!residentOrigins)directions.clear();else{const alive=new Set(route.snapshot().map(a=>a.id));for(const id of directions.keys())if(!alive.has(id))directions.delete(id)}}
   const agents=pauseMotion?(route.tick(now,false),route.snapshot()):route.tick(now,true);if(!agents.length){hide(now);return false}
   ensureTexture();if(!ready){hide(now);return false}
-  visible=cats=people=0;positions=[];frameIds=[];
-  const m=camera.matrixWorld.elements;
+  visible=cats=people=0;positions=[];frameIds=[];residentIds=[];
+  const m=camera.matrixWorld.elements;let potential=0;
   for(const a of agents){
    if(deferGraph&&roadRecord&&!route.supports(a,roadRecord))continue;
-   if(a.size*pixelsPerUnit<6||!inView([a.x-.7,a.z-.7,a.x+.7,a.z+.7,a.size]))continue;
+   if(a.size*pixelsPerUnit<6||!inView([a.x-.7,a.z-.7,a.x+.7,a.z+.7,a.size]))continue;potential++;if(residentOrigins&&a.hidden)continue;
    const i=visible++,direction=spriteDirection(a.dx,a.dz,m,directions.get(a.id));directions.set(a.id,direction.sector);
    const sequence=rows[a.kind][direction.dir],phase=a.travel/(a.kind==='cat'?.67:.88),f=sequence[Math.floor(phase*sequence.length)%sequence.length];
-   center.setXYZ(i,a.x,.055,a.z);shadowPos.setXYZ(i,a.x,.047,a.z);style.setXY(i,a.size,direction.flip);frame.setX(i,f);if(diagnostic){positions.push([a.x,a.z]);frameIds.push(f)}
+   center.setXYZ(i,a.x,.055,a.z);shadowPos.setXYZ(i,a.x,.047,a.z);style.setXY(i,a.size,direction.flip);frame.setX(i,f);if(diagnostic){positions.push([a.x,a.z]);frameIds.push(f);if(residentOrigins)residentIds.push(a.id)}
    if(a.kind==='cat')cats++;else people++;
   }
   geo.instanceCount=shadowGeo.instanceCount=visible;
   for(const a of [center,shadowPos,style,frame]){if(visible){a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true}}
-  root.visible=visible>0;active=visible>0&&!pauseMotion;if(active)frames++;else route.tick(now,false);return active
+  root.visible=visible>0;active=(residentOrigins?potential>0:visible>0)&&!pauseMotion;if(active)frames++;else route.tick(now,false);return active
  }
- return Object.freeze({root,update,hide,active:()=>active,visibleCount:()=>visible,stats:()=>({...route.stats(),spriteReady:ready,spriteActive:active,spriteVisible:visible,spriteCats:cats,spritePeople:people,spriteFrames:frames,spritePositions:positions,spriteFrameIds:frameIds,spriteDraws:visible?2:0}),dispose(){disposed=true;hide();scene.remove(root);geo.dispose();shadowGeo.dispose();material.dispose();shadowMaterial.dispose();texture?.dispose()}})
+ return Object.freeze({root,update,hide,active:()=>active,visibleCount:()=>visible,stats:()=>({...route.stats(),spriteReady:ready,spriteActive:active,spriteVisible:visible,spriteCats:cats,spritePeople:people,spriteFrames:frames,spritePositions:positions,spriteFrameIds:frameIds,spriteResidentIds:residentIds,spriteDraws:visible?2:0}),dispose(){disposed=true;hide();scene.remove(root);geo.dispose();shadowGeo.dispose();material.dispose();shadowMaterial.dispose();texture?.dispose()}})
 }
