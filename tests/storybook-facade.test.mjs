@@ -10,7 +10,7 @@ test('storybook facade is a checked-shell skin, not a different house or door',a
  for(const piece of details.model.pieces){
   const owner=details.owners[piece.id],old=facadeRenderPiece(piece,joins,owner),styled=storybookFacade(piece,joins,owner,p);
   for(const key of ['size','position','rotation','tilt','shape','joinMask','joinHull'])assert.deepEqual(styled[key],old[key]);
-  assert.deepEqual(storybookFacade(piece,joins,owner,{...p,style:'villa'}),old);
+  assert.deepEqual(storybookFacade(piece,joins,owner,{...p,style:'villa'}),styled);
   if(owner.part==='roof'){roofs++;assert.ok(styled.tint==='#fff0ce'||styled.material==='storybook-roof')}
   if(owner.part==='wall'||owner.part==='lintel'){walls++;assert.equal(styled.material,'storybook-plaster')}
   if(owner.part==='door'){doors++;assert.equal(sourceKey(styled),sourceKey(old))}
@@ -23,3 +23,10 @@ test('storybook facade is a checked-shell skin, not a different house or door',a
 });
 
 test('editable Fondant cottages example is ordinary valid town data and its paths acquire recipes',async()=>{const raw=JSON.parse(await readFile(new URL('../content/examples/storybook-cottages-v1.json',import.meta.url))),p=loadDirectPlan(raw);assert.deepEqual(p,raw);const r=createNatureContext().project(p,0).plan.roads;assert.ok(r.some(v=>v.surface==='garden')&&r.some(v=>v.surface==='square')&&r.some(v=>v.surface==='trail'));assert.ok(p.places.every(x=>x.kind!=='house'||x.style==='cottage'))});
+
+test('all three mutable building families keep exact geometry pivots and real openings when decorated',()=>{
+ for(const style of ['cottage','villa','townhouse'])for(let variant=0;variant<3;variant++){
+  const p={id:'p0',kind:'house',style,color:'coral',variant,anchor:[0,0],yaw:0,cells:[[0,0],[1,0],[1,1]],upper:[[0,0,1],[0,0,2]],entry:{cell:[0,0],face:'2:-1'},entryPinned:true},d=buildDirectAssetDetails(p,{exterior:true}),joins=directJoinState(d),walls=d.model.pieces.filter(piece=>d.owners[piece.id]?.part==='wall');
+  assert.ok(walls.length>0);for(const piece of d.model.pieces){const owner=d.owners[piece.id],old=facadeRenderPiece(piece,joins,owner),next=storybookFacade(piece,joins,owner,p);for(const key of ['shape','size','position','rotation','tilt','joinMask','joinHull'])assert.deepEqual(next[key],old[key]);if(owner.part==='door')assert.equal(sourceKey(next),sourceKey(old));if(owner.part==='wall')assert.equal(next.material,'storybook-plaster')}
+ }
+});

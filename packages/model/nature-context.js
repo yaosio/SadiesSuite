@@ -1,13 +1,13 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.21';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.21';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.21';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.21';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.21';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.21';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.21';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.22';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.22';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.22';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.22';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.22';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.22';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.22';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
@@ -74,11 +74,11 @@ export function createNatureContext({recipes=NATURE_RECIPES}={}){
  }
  function factsFor(r,seed){
   const type=typeOf(r),point=centerOf(r),bbox=type==='road'?roadBox(r,0):pointBox(point),near=world.query(pad(bbox,LOCAL));stats.queries++;
-  const houses=new Set(),gardenIds=new Set(),nearNature=new Map(),roads=new Map(),seenDoors=new Set();let pathDistance=MIN,houseDistance=MIN,doorDistance=MIN,nearestPath=null,nearestHouse=null,nearHouseD=Infinity;
+  const houses=new Set(),gardenIds=new Set(),nearNature=new Map(),roads=new Map(),seenDoors=new Set();let pathDistance=MIN,houseDistance=MIN,doorDistance=MIN,nearestPath=null,nearestRoadId=null,nearestHouse=null,nearHouseD=Infinity;
   for(const item of near){
    const rec=records.get(item.id);if(!rec)continue;const q=rec.record;
    if(item.type==='road'){
-    roads.set(q.id,q);const p=closest(point,q.a,q.b),d=Math.max(0,p.distance-.52);if(d<pathDistance){pathDistance=d;nearestPath=p.point}
+    roads.set(q.id,q);const p=closest(point,q.a,q.b),d=Math.max(0,p.distance-.52);if(d<pathDistance){pathDistance=d;nearestPath=p.point;nearestRoadId=q.id}
    }else if(item.type==='house'){
     const d=type==='road'?roadRectDistance(r,item.rect):pointRectDistance(point,item.rect);
     if(d<houseDistance)houseDistance=d;
@@ -90,7 +90,7 @@ export function createNatureContext({recipes=NATURE_RECIPES}={}){
     const d=type==='road'?closest(q.anchor,r.a,r.b).distance:dist(q.anchor,point);if(d<GREEN)gardenIds.add(q.id)
    }
   }
-  const loop=loops([...roads.values()]),region=type==='nature'?loop.region(point):null,cycle=type==='road'?loop.forRoad(r.id):region,features=loopFeatures(cycle);
+  const loop=loops([...roads.values()]),region=type==='nature'?loop.region(point):null,cycle=type==='road'?loop.forRoad(r.id):region??(pathDistance<=2.5&&nearestRoadId?loop.forRoad(nearestRoadId):null),features=loopFeatures(cycle);
   // Rare landmarks gain a locally exclusive role, avoiding a dozen
   // identical fountains or signs when a player paints a dense patch.
   const rank=stableHash(seed,r.id),featured=type==='nature'&&[...nearNature.values()].every(q=>dist(q.anchor,point)>3||stableHash(seed,q.id)>rank||stableHash(seed,q.id)===rank&&q.id>r.id);
@@ -115,7 +115,7 @@ export function createNatureContext({recipes=NATURE_RECIPES}={}){
   // Guarantee the footprint of the rotated cosmetic representation is
   // contained in the original checked square reservation.
   const angle=yaw-r.yaw,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle)),hx=half[0]*c+half[1]*s,hz=half[0]*s+half[1]*c,factor=Math.min(1,reserved[0]/hx,reserved[1]/hz);
-  return Object.freeze({...r,asset,yaw,scale:r.scale*factor,natureGround:result.ground??'meadow'});
+  return Object.freeze({...r,asset,yaw,scale:r.scale*factor,natureGround:result.ground??'meadow',natureSource:'patch'});
  }
  const equivalent=(a,b)=>a===b||a&&b&&a.id===b.id&&a.asset===b.asset&&a.surface===b.surface&&a.yaw===b.yaw&&a.scale===b.scale&&a.natureGround===b.natureGround&&a.joinA===b.joinA&&a.joinB===b.joinB&&a.activityId===b.activityId;
  function sync(next,now,{append=null}={}){

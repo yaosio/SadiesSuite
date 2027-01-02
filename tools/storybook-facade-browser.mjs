@@ -13,7 +13,7 @@ try{
    const {createDirectView}=await import('/packages/view3d/direct-view.js?v='+version),api=await import('/packages/model/index.js?v='+version),camera=await import('/packages/camera/index.js?v='+version);
    const a=createDirectView(document.querySelector('canvas'),{pixelRatioCap:1,animations:false,cacheOverview:false,coarseLive:false,gpuBackbone:true,clayMesh:true,diagnostic:true,natureMode:true,storybook});
    const h=(id,anchor,cells,variant=0,extra={})=>({id,kind:'house',style:'cottage',color:'cream',variant,anchor,yaw:0,cells,...extra});
-   const base=api.emptyDirectPlan(43),houses=[h('p0',[-3.4,-1.8],[[0,0]],0),h('p1',[1.4,-1.8],[[0,0],[1,0],[0,1]],1,{color:'coral'}),h('p2',[2.5,4.7],[[0,0]],0,{color:'sage'})];
+   const base=api.emptyDirectPlan(43),houses=[h('p0',[-3.4,-1.8],[[0,0]],0),h('p1',[1.4,-1.8],[[0,0],[1,0],[0,1]],1,{color:'coral',style:'villa'}),h('p2',[2.5,4.7],[[0,0]],0,{color:'sage',style:'townhouse',upper:[[0,0,1],[0,0,2]]})];
    const plan=api.loadDirectPlan({...base,nextPlace:3,places:houses,nextRoad:8,roads:[{id:'r0',a:[-7,2],b:[-5,2]},{id:'r1',a:[-5,2],b:[-3,2]},{id:'r2',a:[-3,2],b:[-1,2.2]},{id:'r3',a:[-1,2.2],b:[-.75,4.1]},{id:'r4',a:[-.75,4.1],b:[-.5,6]},{id:'r5',a:[-3,2],b:[-3,4]},{id:'r6',a:[-3,4],b:[-3,6]},{id:'r7',a:[-3,6],b:[-.5,6]}]});
    const joined=api.createNatureContext().project(plan,0).plan;const displayed={...plan,roads:joined.roads.map((r,i)=>({...r,surface:['trail','trail','garden','garden','garden','street','street','square'][i]}))};
    // Use discrete quarter turns from the actual restricted camera.

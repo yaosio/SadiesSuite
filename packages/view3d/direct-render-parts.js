@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.21';
+import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.22';
 export const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
 // Compile exposed capsule surfaces independently of world/chunk state.
 const visibleFaces=(g,groups)=>{const index=g.index.array,indices=g.groups.filter(v=>groups.includes(v.materialIndex)).flatMap(v=>Array.from(index.subarray(v.start,v.start+v.count)));g.setIndex(indices);g.clearGroups();return g};
@@ -29,16 +29,26 @@ function archedArt(face){
 }
 export function storybookFacade(piece,joins,owner,house){
  const raw=facadeRenderPiece(piece,joins,owner);
- if(house?.style!=='cottage'||!owner||owner.kind||owner.part.startsWith('furniture-'))return raw;
+ if(!['cottage','villa','townhouse'].includes(house?.style)||!owner||owner.kind||owner.part.startsWith('furniture-'))return raw;
  const part=owner.part;
  // The existing eave panel joins the roof without a bevel gap.
  if(part==='roof'&&raw.shape==='panel')return {...raw,material:'paint',tint:'#fff0ce'};
  if(part==='roof'&&['wedge','pyramid','dome'].includes(raw.shape))return {...raw,material:'storybook-roof',softRoof:true,tint:({'azure':'#669f9f','coral':'#d38e79','sage':'#82a47d','plum':'#ae92ba','ochre':'#d4ad72','stone':'#91a7b0'})[raw.color]??raw.tint};
  if(part==='wall'||part==='lintel')return {...raw,material:'storybook-plaster'};
- if(part==='window'&&[0,1].includes(house.variant)&&raw.art?.length&&owner.face&&raw.size[1]>.65&&raw.size[2-owner.face.axis]>.75&&!raw.joinHull&&!raw.joinMask)
+ if(part==='window'&&house.style!=='townhouse'&&[0,1].includes(house.variant)&&raw.art?.length&&owner.face&&raw.size[1]>.65&&raw.size[2-owner.face.axis]>.75&&!raw.joinHull&&!raw.joinMask)
   return {...raw,archAxis:owner.face.axis,art:archedArt(owner.face),material:'paint',tint:'#77acb5'};
  if(['sill','window-cap','shutter','awning','base-trim','window-box','step'].includes(part))return {...raw,material:'paint',tint:part==='shutter'?'#83a6a0':part==='awning'&&raw.color!=='wood'&&raw.color!=='cream'?({'azure':'#8bb9b6','coral':'#dc9a88','sage':'#a2b88a','plum':'#b4a0c1','ochre':'#ddb97d','stone':'#a4b5bd'})[raw.color]??'#fff0ce':'#fff0ce',...(['slab','block'].includes(raw.shape)&&!raw.joinHull&&!raw.joinMask?{smallFacade:true}:{})};
  return raw;
+}
+// Dense instance ownership filter, used only while a whole replacement
+// household is active. No source geometry or live GPU buffer dimensions
+// change, and the original ordering returns exactly when art is hidden.
+export function compactStorybookBatch(b){
+ if(!b.storyDirty)return false;b.storyDirty=false;
+ const a=b.mesh.instanceMatrix.array,hidden=b.items.some(item=>item.mesh.userData.storybookHidden);
+ if(!hidden){if(b.fullMatrices){a.set(b.fullMatrices);b.fullMatrices=null}b.mesh.count=b.items.length}
+ else{b.fullMatrices??=a.slice();let n=0;for(let i=0;i<b.items.length;i++)if(!b.items[i].mesh.userData.storybookHidden){a.set(b.fullMatrices.subarray(i*16,i*16+16),n*16);n++}b.mesh.count=n}
+ b.mesh.instanceMatrix.needsUpdate=true;return true
 }
 export const sourceKey=p=>JSON.stringify([p.shape,p.size,p.position,p.rotation,p.tilt,p.color,p.material,p.tint,p.joinMask,p.joinHull?.key??null,p.art,!!p.smallFacade,p.archAxis??null,!!p.softRoof]);
 

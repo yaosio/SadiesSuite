@@ -1,5 +1,5 @@
-import {createRaceLabView} from '../../packages/view3d/index.js?v=0.17.21';
-import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.21';
+import {createRaceLabView} from '../../packages/view3d/index.js?v=0.17.22';
+import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.22';
 const $=id=>document.getElementById(id),canvas=$('race'),adapter=await createRaceLabView(canvas),pointers=new Map();
 let view=canvas.clientWidth<canvas.clientHeight?Object.freeze({...initialView(),yaw:Math.PI/2,pitch:Math.PI*.28}):initialView(),nav=null,paused=false,last=null,time=0,raf=0;
 const bounds=[[-11.5,0,-12],[11.5,0,-12],[-11.5,0,9],[11.5,0,9],[-11.5,4,-12],[11.5,4,-12]];

@@ -23,3 +23,10 @@ test('recorded household IDs include turned tub and repeat cup/book placements, 
  const tub=zoneBlueprint('bathroom-wall',7,3),record=zoneHouseholds(tub).find(x=>x.kind==='bathtub');assert.ok(record.ids.length>3);assert.ok(record.ids.every(id=>tub.pieces[Number(id.slice(1))].rotation===1));
  const desk=zoneBlueprint('study',9,3),books=zoneHouseholds(desk).filter(x=>x.kind==='book');assert.equal(books.length,3);assert.equal(new Set(books.flatMap(b=>b.ids)).size,books.flatMap(b=>b.ids).length);
 });
+
+test('large focus hides replaced primitives densely and restores exact original instance transforms',async()=>{
+ const T=await import('../vendor/three.module.min.js'),{compactStorybookBatch}=await import('../packages/view3d/direct-render-parts.js'),g=new T.BoxGeometry(),material=new T.MeshBasicMaterial(),mesh=new T.InstancedMesh(g,material,5);
+ const items=Array.from({length:5},(_,i)=>{mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(i*2,i*.1,i*-3));return {mesh:{userData:{}}}}),original=mesh.instanceMatrix.array.slice(),batch={mesh,items,storyDirty:true};
+ const apply=ids=>{for(const [i,item] of items.entries())item.mesh.userData.storybookHidden=ids.includes(i);batch.storyDirty=true;assert.ok(compactStorybookBatch(batch));const visible=items.map((_,i)=>i).filter(i=>!ids.includes(i));assert.equal(mesh.count,visible.length);assert.deepEqual([...mesh.instanceMatrix.array.subarray(0,mesh.count*16)],visible.flatMap(i=>[...original.subarray(i*16,i*16+16)]));};
+ try{apply([1,3]);apply([0,2,4]);apply([0,1,2,3,4]);apply([]);assert.equal(batch.fullMatrices,null);assert.deepEqual(mesh.instanceMatrix.array,original);assert.equal(compactStorybookBatch(batch),false)}finally{mesh.dispose();g.dispose();material.dispose()}
+});
