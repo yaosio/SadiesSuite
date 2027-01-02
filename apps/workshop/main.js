@@ -1,10 +1,10 @@
-import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js?v=0.17.22';
-import {createWorkbench} from '../../packages/view3d/index.js?v=0.17.22';
-import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.17.22';
-import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.17.22';
-import {createWorkshopCloud} from './cloud-controller.js?v=0.17.22';
-import {layoutActions} from './action-layout.js?v=0.17.22';
-import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.17.22';
+import {initialView,viewCommand,cameraFrame} from '../../packages/camera/index.js?v=0.17.23';
+import {createWorkbench} from '../../packages/view3d/index.js?v=0.17.23';
+import {createEditor,emptyDocument,loadDocument,makePiece,PALETTE,halfExtents,snapPlacement,applyCommand,resizeFromFace,normalizeProjectName,encodeProjectFile,decodeProjectFile,groupAnchor,snapGroupPlacement,extractGroupDocument,objectAnchor,snapObjectPlacement,assistPlacement,minimumY,clampPositionToFloor,verticalMoveRange,verticalMoveDelta} from '../../packages/model/index.js?v=0.17.23';
+import {buildProjectFile,downloadProjectFile,shareOrDownloadProject,readProjectFile,canShareProject} from './project-files.js?v=0.17.23';
+import {createWorkshopCloud} from './cloud-controller.js?v=0.17.23';
+import {layoutActions} from './action-layout.js?v=0.17.23';
+import {createSnapEngagement,createSnapSound} from './snap-feedback.js?v=0.17.23';
 const $=id=>document.getElementById(id),canvas=$('workbench');
 let view=initialView(),adapter,pan=false,look=false,scheduled=false;
 // Isolate v3 artwork from older cached Workshop versions, which cannot

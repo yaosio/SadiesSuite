@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.22';
+import {DIRECT_LIMITS,joinGeometry,deriveJoinState} from '../model/index.js?v=0.17.23';
 export const entry=(geometry,material,matrix,cast=true,order=0)=>({geometry,material,matrix,cast,order});
 // Compile exposed capsule surfaces independently of world/chunk state.
 const visibleFaces=(g,groups)=>{const index=g.index.array,indices=g.groups.filter(v=>groups.includes(v.materialIndex)).flatMap(v=>Array.from(index.subarray(v.start,v.start+v.count)));g.setIndex(indices);g.clearGroups();return g};
@@ -69,7 +69,7 @@ export function directJoinState(details){
 // segments can omit their two buried caps. At forks, turns, short strokes,
 // or nonidentical endpoints, preserve the original geometry. Render-only:
 // no save/model connectivity or collision rule is changed.
-export function createStraightRoadJoinProjector(){
+export function createStraightRoadJoinProjector({roundTurns=false}={}){
  const ends=new Map(),records=new Map(),projected=new Map();let previous=null,output=null;
  const minLength=DIRECT_LIMITS.roadHalf+.06;
  const key=p=>p.join(',');
@@ -77,6 +77,9 @@ export function createStraightRoadJoinProjector(){
   const list=ends.get(k);if(list?.size!==2)return false;const [a,b]=list.values();
   return a.r!==b.r&&a.length>=minLength&&b.length>=minLength&&a.x*b.x+a.z*b.z<0&&Math.abs(a.x*b.z-a.z*b.x)<=1e-10*a.length*b.length
  };
+ // A ribbon bend owns exactly one full round join at each shared
+ // endpoint. The ordinary straight/legacy projector is unchanged.
+ const join=(point,id)=>{const k=key(point);if(straight(k))return 0;const list=ends.get(k);if(!roundTurns||!list||list.size<2)return 1;return [...list.keys()].sort()[0]===id?2:0};
  function project(roads){
   if(roads===previous)return output;const next=new Map(roads.map(r=>[r.id,r])),dirty=new Set(),affected=new Set();
   const touch=k=>{dirty.add(k);for(const id of ends.get(k)?.keys()??[])affected.add(id)};
@@ -92,8 +95,8 @@ export function createStraightRoadJoinProjector(){
    }
   }
   for(const k of dirty)for(const id of ends.get(k)?.keys()??[])affected.add(id);
-  for(const id of affected){const r=next.get(id);if(!r)continue;const a=straight(key(r.a)),b=straight(key(r.b)),old=projected.get(id);if(old?.raw===r&&old.a===a&&old.b===b)continue;
-   projected.set(id,{raw:r,a,b,record:a||b?{...r,...(a?{joinA:0}:{}),...(b?{joinB:0}:{})}:r})
+  for(const id of affected){const r=next.get(id);if(!r)continue;const a=join(r.a,id),b=join(r.b,id),old=projected.get(id);if(old?.raw===r&&old.a===a&&old.b===b)continue;
+   projected.set(id,{raw:r,a,b,record:a!==1||b!==1?{...r,...(a!==1?{joinA:a}:{}),...(b!==1?{joinB:b}:{})}:r})
   }
   records.clear();for(const [id,r] of next)records.set(id,r);previous=roads;output=roads.map(r=>projected.get(r.id).record);return output
  }
