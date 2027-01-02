@@ -2,9 +2,9 @@
 // a persistent coarse mesh, not a fragment rescued from a merged district.
 // Exact/medium sources shared by asset and replaced atomically per object.
 import * as T from '../../vendor/three.module.min.js';
-import {createObjectCoverMask} from './object-cover-mask.js?v=0.17.36';
-import {compactGeometry} from './hierarchy-compact.js?v=0.17.36';
-import {translatedBoundsClass,translatedBoundsVisible} from './geometry-hierarchy-cut.js?v=0.17.36';
+import {createObjectCoverMask} from './object-cover-mask.js?v=0.17.37';
+import {compactGeometry} from './hierarchy-compact.js?v=0.17.37';
+import {translatedBoundsClass,translatedBoundsVisible} from './geometry-hierarchy-cut.js?v=0.17.37';
 const PAGE_LIMIT=6,PACKED_LIMIT=1024*1024,SOURCE_LIMIT=4*1024*1024+768*1024;
 const gz=async buf=>new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const get=async(url,signal)=>{const r=await fetch(url,{signal});if(!r.ok)throw Error('object cover unavailable');return r.arrayBuffer()};

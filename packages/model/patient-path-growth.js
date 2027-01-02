@@ -1,6 +1,6 @@
 // Pure geometry proposal registry for contextual path wishes. No clocks,
 // randomness, world mutation, simulation tick or per-frame computation.
-import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.36';
+import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.37';
 const WIDTH=1.04,MAX_EDGES=16,MAX_PROBES=192;
 const same=(a,b)=>dist(a,b)<1e-5;
 const sharesEnd=(a,b)=>same(a.a,b.a)||same(a.a,b.b)||same(a.b,b.a)||same(a.b,b.b);
@@ -33,8 +33,8 @@ function* gardenSpur(intent){
  const clearance=intent.gardenClearance;if(!Number.isFinite(clearance)||clearance<1.35||clearance>3.5)return;
  const starts=[...intent.points].sort((a,b)=>dist(a,target)-dist(b,target));
  for(const origin of starts.slice(0,6)){
-  const delta=sub(target,origin),d=norm(delta);if(d<clearance+1.25||d>7.25)continue;
-  const unit=mul(delta,1/d),end=q(add(target,mul(unit,-clearance))),len=dist(origin,end);if(len>6)continue;
+  const delta=sub(target,origin),d=norm(delta);if(d<clearance+1.25||d>10.5)continue;
+  const unit=mul(delta,1/d),end=q(add(target,mul(unit,-clearance))),len=dist(origin,end);if(len>9)continue;
   const n=Math.ceil(len/2.5),edges=[];let a=origin;
   for(let i=1;i<=n;i++){const b=i===n?end:q(add(origin,mul(sub(end,origin),i/n)));edges.push({a,b});a=b}
   yield {edges,ring:[],center:end,kind:'grow-garden-spur',target:intent.gardenId}
@@ -45,8 +45,13 @@ function* exploreSpur(intent){
   if(!Array.isArray(anchor?.point)||!Array.isArray(anchor?.tangent))continue;
   const d=norm(anchor.tangent);if(d<.01)continue;const forward=mul(anchor.tangent,1/d),side=intent.side===-1?-1:1;
   for(const angle of [side*Math.PI/2,-side*Math.PI/2,side*Math.PI*.36,-side*Math.PI*.36]){
-   const direction=rot(forward,angle),a=anchor.point,b=q(add(a,mul(direction,2.1))),c=q(add(b,mul(rot(direction,side*.20),1.9)));
-   yield {edges:[{a,b},{a:b,b:c}],ring:[],center:c,kind:'grow-explore-spur'}
+   const direction=rot(forward,angle);
+   // Prefer a visible little side journey, not just a two-cell nub.
+   // Fall back to shorter checked branches in a crowded neighborhood.
+   for(const length of [8,6,4]){const steps=Math.ceil(length/2.05),edges=[];let a=anchor.point;
+    for(let i=0;i<steps;i++){const b=q(add(a,mul(rot(direction,side*.15*i),length/steps)));edges.push({a,b});a=b}
+    yield {edges,ring:[],center:a,kind:'grow-explore-spur'}
+   }
   }
  }
 }

@@ -1,9 +1,9 @@
 // A route has a quiet, deterministic personality: choose a beautiful
 // feasible span, not the literal pointer trail or one compulsory arc.
-import {add,sub,mul,dot,cross,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.36';
-import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.36';
-import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.36';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.36';
+import {add,sub,mul,dot,cross,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.37';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.37';
+import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.37';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.37';
 const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
 function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}
@@ -52,12 +52,12 @@ export function closedGuideIntent(anchor,guide,target){
  const raw=[anchor,...guide.filter((p,i)=>i||dist(p,anchor)>.05)],points=[raw[0]];
  for(const p of raw.slice(1))if(dist(p,points.at(-1))>.30)points.push(p);
  while(points.length>1&&dist(points.at(-1),anchor)<.40)points.pop();
- if(points.length<5)return null;
+ if(points.length<4)return null;
  const extent=Math.max(...points.map(p=>dist(anchor,p)));
- if(extent<3.2||gap>Math.min(2.1,Math.max(1.05,.22*extent)))return null;
- const loop=[...points,anchor],perimeter=length(loop);if(perimeter<9||perimeter>96)return null;
+ if(extent<2.6||gap>Math.min(2.1,Math.max(1.15,.28*extent)))return null;
+ const loop=[...points,anchor],perimeter=length(loop);if(perimeter<7.5||perimeter>96)return null;
  let area=0;for(let i=1;i<loop.length;i++)area+=cross(sub(loop[i-1],anchor),sub(loop[i],anchor));
- area=Math.abs(area)/2;if(area<4||4*Math.PI*area/(perimeter*perimeter)<.26)return null;
+ area=Math.abs(area)/2;if(area<2.8||4*Math.PI*area/(perimeter*perimeter)<.13)return null;
  for(let i=1;i<loop.length;i++)for(let j=i+2;j<loop.length;j++){
   if(i===1&&j===loop.length-1)continue;
   if(segmentDistance(loop[i-1],loop[i],loop[j-1],loop[j])<.06)return null
@@ -110,13 +110,16 @@ function check(anchor,points,api,memory){
  return {roads,tip:a,blocked:false}
 }
 function score(points,anchor,target,profile,opportunities,id,previous,guide,tangent){
- const p=[anchor,...points],d=dist(anchor,target),l=length(p);
- if(!points.length||dist(p.at(-1),target)>.02||l>Math.max(d*1.8,d+5))return Infinity;
- // The chosen personality likes a modest detour. A quiet path is almost
- // straight; a meandering one prefers a longer, smooth scenic route.
- const intent=[anchor,...guide,target],guideLength=length(intent),desired=clamp(guideLength,d,Math.max(d*1.45,d+3)),bend=shapeScore(p);
- const guideError=guide.length?guide.reduce((sum,q)=>sum+Math.min(5,pathDistance(p,q)),0)/guide.length:0;
- let value=Math.abs(l-desired)*.85+l*.12+bend*.28+guideError*1.85;
+ const p=[anchor,...points],d=dist(anchor,target),l=length(p),intent=[anchor,...guide,target],guideLength=length(intent),limit=Math.min(96,Math.max(d*1.8,d+5,guideLength*1.16));
+ if(!points.length||dist(p.at(-1),target)>.02||l>limit)return Infinity;
+ // Distance to the destination is not a proxy for the player's travel.
+ // Preserve a returning/U-shaped route, while the path still rounds and
+ // chooses its own width and detours. Strong intent rules out shortcuts
+ // that miss most of the guide, not ordinary gentle variation.
+ const desired=clamp(d+(guideLength-d)*(.82+.13*profile.wander),d,limit),bend=shapeScore(p);
+ const guideError=guide.length?guide.reduce((sum,q)=>sum+Math.min(8,pathDistance(p,q)),0)/guide.length:0;
+ if(guideLength>d*1.8+3&&guideError>Math.max(1.5,Math.min(4,guideLength*.10)))return Infinity;
+ let value=Math.abs(l-desired)*.85+l*.10+bend*.23+guideError*2.6;
  if(tangent!==null&&tangent!==undefined){const h=unit(sub(p[1],anchor));value+=.35*(1-dot(h,[Math.cos(tangent),Math.sin(tangent)]))}
 
  for(const a of opportunities){const dd=pathDistance(p,a.point);if(dd<3.5)value-=Math.max(0,1-dd/3.5)*a.weight*profile.curiosity*(a.kind==='door'?profile.social+.5:1)}
@@ -126,9 +129,9 @@ function score(points,anchor,target,profile,opportunities,id,previous,guide,tang
 function candidates(anchor,target,tangent,profile,landscape,guide){
  const d=dist(anchor,target),v=unit(sub(target,anchor)),normal=[-v[1],v[0]],out=[];
  const aLead=tangent===null||tangent===undefined?null:add(anchor,mul([Math.cos(tangent),Math.sin(tangent)],Math.min(2.1,d*.23)));
- function addCandidate(id,p){out.push({id,points:chords(p)})}
+ function addCandidate(id,p){out.push({id,points:chords(p,clamp(length(p)/48,.72,2.1))})}
  addCandidate('straight',[anchor,target]);
- if(guide.length)addCandidate('guided',smoothPolyline([anchor,...guide,target]));
+ if(guide.length){const p=[anchor,...guide,target];addCandidate('guided',smoothPolyline(p));if(guide.length>3)addCandidate('guided-loose',smoothPolyline([anchor,...guide.filter((_,i)=>i%2===0),target]));addCandidate('guided-raw',p)}
  const arc=elasticPathPoints(anchor,target,tangent);
  if(arc.length)out.push({id:'arc',points:arc});
  // The simple route remains a candidate, not the universal winner.
@@ -198,7 +201,7 @@ export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,
  const b=q(snapped?snapped.point:limited),d=dist(anchor,b);
  if(d<MIN){memory.choice=null;return {roads:[],tip:anchor,blocked:false,snapped:false,choice:null,probes:0}}
  memory.probes??=new Map();memory.probeCount=0;const api={nearest,snap,canRoad,inspect,maxRecords};
- const cues=guide.filter(p=>dist(anchor,p)>.55&&dist(b,p)>.55&&dist(anchor,p)+dist(p,b)<Math.max(d*1.95,d+6)).slice(-12);
+ const cues=guide.filter(p=>dist(anchor,p)>.40&&dist(b,p)>.40).filter((_,i,a)=>a.length<=24||i===0||i===a.length-1||i%Math.ceil(a.length/24)===0);
  // For a genuinely straight gesture in an empty corridor, no reason to
  // construct and score every possible scenic detour. Certify the simple
  // path first; blocked edges still use the normal bounded search.
@@ -210,14 +213,14 @@ export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,
  const generated=candidates(anchor,b,tangent,profile,landscape,cues);
  if(memory.detour?.length&&dist(memory.detour.at(-1),b)<2.4)generated.push({id:'remembered-detour',points:chords(smoothPolyline([...memory.detour.slice(0,-1),b]))});
  const options=generated.map(c=>({...c,score:score(c.points,anchor,b,profile,landscape?.opportunities??[],c.id,memory.choice,cues,tangent)})).filter(c=>Number.isFinite(c.score)).sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id));
- let bestPartial=null;
+ let bestPartial=null;const stronglyGuided=length([anchor,...cues,b])>d*1.8+3,partialRank=r=>stronglyGuided?-r.roads.reduce((n,x)=>n+dist(x.a,x.b),0):dist(r.tip,b);
  for(const c of options){
   const result=check(anchor,c.points,api,memory);
   if(!result.blocked&&dist(result.tip,b)<.025){memory.choice=c.id;return {...result,snapped:!!snapped,choice:c.id,probes:memory.probeCount}}
-  if(!bestPartial||dist(result.tip,b)<dist(bestPartial.tip,b))bestPartial=result;
+  if(!bestPartial||partialRank(result)<partialRank(bestPartial))bestPartial=result;
   if(memory.probeCount>=150)break
  }
- if(memory.probeCount<MAX_PROBES){
+ if(!stronglyGuided&&memory.probeCount<MAX_PROBES){
   const path=visibilityRoute(anchor,b,tangent,landscape,api,memory);
   if(path){memory.detour=path;const rounded=chords(smoothPolyline(path)),result=check(anchor,rounded,api,memory);
    if(!result.blocked&&dist(result.tip,b)<.025){memory.choice='visibility';return {...result,snapped:!!snapped,choice:'visibility',probes:memory.probeCount}}
@@ -226,6 +229,7 @@ export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,
  }
  // When no full curved route fits, show a safe partial rather than jumping
  // past an obstacle. Retain the deterministic original constrained arc.
+ if(stronglyGuided){if(!bestPartial?.roads.length){const guided=generated.find(c=>c.id==='guided');if(guided)bestPartial=check(anchor,guided.points,api,memory)}return {...(bestPartial??{roads:[],tip:anchor,blocked:true}),snapped:!!bestPartial?.joined,choice:null,probes:memory.probeCount}}
  const rawFallback=previewPullPath(anchor,b,tangent,{nearest,snap:()=>null,canRoad:(a,b)=>edgeValid(a,b,api,memory),maxRecords}),fallback=inspect?check(anchor,rawFallback.roads.map(r=>r.b),api,memory):rawFallback;
  if(fallback.roads.length&&(!bestPartial||dist(fallback.tip,b)<dist(bestPartial.tip,b)))bestPartial=fallback;
  return {...(bestPartial??{roads:[],tip:anchor,blocked:true}),snapped:!!bestPartial?.joined,choice:null,probes:memory.probeCount}

@@ -1,7 +1,7 @@
 // Shared-context browser player for the authorized original Clubhouse theme
 // synth. Keep its FM voices, envelopes and soft two-tap echo; the new
 // scheduler owns all timing, ducking, cancellation and node lifetimes.
-import {playNote,makeEcho} from './clubhouse-theme-voices.js?v=0.17.36';
+import {playNote,makeEcho} from './clubhouse-theme-voices.js?v=0.17.37';
 export function createMusicPlayer({ctx,out,director,onState=()=>{},onError=()=>{}}={}){
  if(!ctx||!out||typeof director?.poll!=='function'||typeof director?.ended!=='function'||typeof director?.stats!=='function')throw Error('Shared audio context, output and policy required');
  const bus=ctx.createGain();bus.gain.value=0;bus.connect(out);

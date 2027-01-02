@@ -81,3 +81,24 @@ test('optional injected phase telemetry does not change contextual projection or
  const timing=measured.stats().timing;assert.ok(timing.totalMs>0&&timing.indexMs>=0&&timing.regionsMs>=0&&timing.targetMs>=0);
  const q=closed(p);for(let t=1500;t<3000;t+=120)assert.deepEqual(measured.project(q,t).plan,plain.project(q,t).plan);
 });
+
+test('venue roles govern all new Decorate patches, even unfeatured and beside ordinary paths/buildings',()=>{
+ const p=closed(seed()),c=createNatureContext({discovery:true}),before=settle(c,p,0),raceId=before.activities.find(a=>a.type==='race').id;
+ const e=createDirectEditor(p,{natureMode:true});
+ // The ordinary path is actually closer to two Decorate marks than the
+ // race circuit. Venue ownership still follows the visible region.
+ e.begin('path',[0,7.8]);e.extend([2.5,7.8]);e.end();
+ const marks=[[-2,0],[2,0],[0,6],[2.1,6],[0,10],[24,24]];
+ for(const pos of marks){e.begin('garden',pos);e.end({tap:true})}
+ const authored=e.snapshot();assert.equal(authored.places.length,p.places.length+marks.length);
+ const d=settle(c,authored,1000),source=authored.places.slice(p.places.length),props=d.places.filter(q=>source.some(v=>v.id===q.id));
+ assert.equal(d.activities.find(a=>a.type==='race').id,raceId);
+ const raceAssets=new Set(['race-barrier','race-start-totem','spectator-stand','ticket-kiosk']);
+ for(const q of props.slice(0,4))assert.ok(raceAssets.has(q.asset),JSON.stringify(q));
+ assert.ok(props.slice(0,2).every(q=>['race-barrier','race-start-totem'].includes(q.asset)));
+ assert.ok(props.slice(2,4).some(q=>['spectator-stand','ticket-kiosk'].includes(q.asset)),'featured trackside lots get real venues');
+ assert.ok(props.slice(2,4).some(q=>['race-barrier','race-start-totem'].includes(q.asset)),'nonfeatured lots still respect venue');
+ assert.ok(props.slice(4).every(q=>!raceAssets.has(q.asset)),'unrelated far lots do not inherit theme');
+ for(const q of props){const src=source.find(v=>v.id===q.id),a=directPlacement(q),b=directPlacement(src);assert.ok(a.corners.every(pt=>{const x=pt[0]-b.center[0],z=pt[1]-b.center[1];return Math.abs(x*b.right[0]+z*b.right[1])<=b.half[0]+1e-6&&Math.abs(x*b.front[0]+z*b.front[1])<=b.half[1]+1e-6}));assert.equal(src.asset,'nature-patch')}
+ assert.deepEqual(loadDirectPlan(authored),authored);
+});

@@ -20,11 +20,12 @@ try{
  async function drag(from,to,expected,hold=false){
   assert.ok([from,to].every(([x,y])=>x>12&&x<378&&y>70&&y<740),JSON.stringify({from,to,v}));
   const time=Date.now()/1000,delay=hold?.35:.035;await touch('touchStart',[from],time);if(hold)await page.waitForFunction(()=>document.querySelector('#town').dataset.shapeGrip==='clay');const step=.25;await touch('touchMove',[[from[0]+(to[0]-from[0])*step,from[1]+(to[1]-from[1])*step]],time+delay);
-  await page.waitForFunction(g=>document.querySelector('#town').dataset.shapeGrip===g,expected,{timeout:10000});let d=await stats();assert.equal(d.shapeIntentSource,'motion',JSON.stringify(d));for(let i=2;i<=12;i++){const f=step+(1-step)*(i-1)/11;await touch('touchMove',[[from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f]],time+delay+i*.050);await page.waitForTimeout(45);assert.equal((await stats()).shapeGrip,expected)}
+  await page.waitForFunction(g=>document.querySelector('#town').dataset.shapeGrip===g,expected,{timeout:10000});let d=await stats();assert.equal(d.shapeIntentSource,hold&&expected==='clay'?'hold':'motion',JSON.stringify(d));for(let i=2;i<=12;i++){const f=step+(1-step)*(i-1)/11;await touch('touchMove',[[from[0]+(to[0]-from[0])*f,from[1]+(to[1]-from[1])*f]],time+delay+i*.050);await page.waitForTimeout(45);assert.equal((await stats()).shapeGrip,expected)}
   await touch('touchEnd',[],time+delay+.8);await page.waitForTimeout(200)
  }
  const start=project(17.5,0);
- await drag(start,project(17.5,-5),'clay');const curved=loadDirectPlan(await read());assert.ok(curved.places[0].joints);assert.equal(curved.places[0].cells.length,8);await page.screenshot({path:resolve(root,'test-results/direct-quick-bend.png'),timeout:90000});
+ await drag(start,project(17.5,-5),'edge');const quick=loadDirectPlan(await read());assert.ok(!quick.places[0].joints&&!quick.places[0].cage,'quick sideways pull must never bend');if(JSON.stringify(quick)!==JSON.stringify(plan)){await page.locator('#undo').tap();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].cells.length===8)}
+ await drag(start,project(17.5,-5),'clay',true);const curved=loadDirectPlan(await read());assert.ok(curved.places[0].joints||curved.places[0].cage);assert.equal(curved.places[0].cells.length,8);await page.screenshot({path:resolve(root,'test-results/direct-quick-bend.png'),timeout:90000});
  await page.locator('#undo').tap();await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].joints);assert.deepEqual(loadDirectPlan(await read()),plan);
  await drag(start,project(21.5,0),'edge');const grown=loadDirectPlan(await read());assert.ok(grown.places[0].cells.length>8&&!grown.places[0].joints);await page.locator('#undo').tap();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].cells.length===8);
  assert.deepEqual(loadDirectPlan(await read()),plan);
@@ -35,6 +36,6 @@ try{
  const corner=project(17.5,.72,2.25);
  await drag(corner,project(21.5,.72,2.25),'edge');const cornerGrow=loadDirectPlan(await read());assert.ok(cornerGrow.places[0].cells.length>8&&!cornerGrow.places[0].joints);
  await page.locator('#undo').tap();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')).places[0].cells.length===8);
- assert.deepEqual(loadDirectPlan(await read()),plan);assert.deepEqual(errors,[]);console.log('Actual quick sideways roof-tip pull bends without holding or adding rooms; outward pull grows. Held straight pull and off-center roof tip also grow; intentions stay locked and Undo is exact.');
+ assert.deepEqual(loadDirectPlan(await read()),plan);assert.deepEqual(errors,[]);console.log('Actual quick sideways roof-tip pull cannot bend; stationary hold then sideways pull bends. Outward pull grows. Held straight pull and off-center roof tip also grow; intentions stay locked and Undo is exact.');
  await page.close()
 }finally{await browser.close();server.close()}

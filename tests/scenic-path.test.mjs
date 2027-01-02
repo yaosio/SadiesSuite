@@ -42,7 +42,7 @@ test('continuing an endpoint keeps family; a branch starts a different path and 
 });
 test('held route performs no checked world search, release solves once, cancel is exact',()=>{
  const e=editor(emptyDirectPlan(12));e.begin('path',[0,0]);const p=e.snapshot(),queries=e.statistics().queries;
- for(let i=0;i<300;i++)e.extend([i/25,Math.sin(i/15)*1.5]);assert.equal(e.statistics().queries,queries);assert.strictEqual(e.snapshot(),p);assert.ok(e.pathPullPreview().guide.length<=14);assert.equal(e.pathPullPreview().routeProbes??0,0);
+ for(let i=0;i<300;i++)e.extend([i/25,Math.sin(i/15)*1.5]);assert.equal(e.statistics().queries,queries);assert.strictEqual(e.snapshot(),p);assert.ok(e.pathPullPreview().guide.length<=24);assert.equal(e.pathPullPreview().routeProbes??0,0);
  e.cancel();assert.strictEqual(e.snapshot(),p);e.begin('path',[0,0]);e.extend([10,0]);const out=e.end();assert.ok(out.roads.length>0);assert.deepEqual(loadDirectPlan(out),out);
 });
 test('near parallel ribbon joins or detours instead of broad pavement; isolated crossing and continuous join remain valid',()=>{
@@ -82,7 +82,7 @@ test('one-gesture round, imperfect elliptical and large loops preserve authored 
  for(const [rx,rz,n,gap,seed,sign] of [[4,4,80,0,41,1],[3,3,50,0,643,-1],[6,3,80,.15,12,1],[8,8,120,.15,9,-1],[15,15,150,.08,4,1]]){
   const e=editor(emptyDirectPlan(seed)),origin=[rx,0];e.begin('path',origin);const prior=e.snapshot(),queries=e.statistics().queries;
   for(let i=1;i<=n;i++){const a=sign*(Math.PI*2-gap)*i/n;e.extend([rx*Math.cos(a),rz*Math.sin(a)])}
-  assert.strictEqual(e.snapshot(),prior);assert.equal(e.statistics().queries,queries);assert.ok(closedGuideIntent(origin,e.pathPullPreview().guide,e.pathPullPreview().tip));assert.ok(e.pathPullPreview().guide.length<=14);assert.equal(e.pathPullPreview().routeProbes??0,0);
+  assert.strictEqual(e.snapshot(),prior);assert.equal(e.statistics().queries,queries);assert.ok(closedGuideIntent(origin,e.pathPullPreview().guide,e.pathPullPreview().tip));assert.ok(e.pathPullPreview().guide.length<=24);assert.equal(e.pathPullPreview().routeProbes??0,0);
   const out=e.end(),roads=out.roads.filter(r=>!r.autoFor),family=roads[0]?.family;assert.ok(roads.length>=8&&roads.length<=64);assert.deepEqual(roads[0].a,origin);assert.deepEqual(roads.at(-1).b,origin);assert.ok(roads.every((r,i)=>r.family===family&&(!i||dist(r.a,roads[i-1].b)<.0001)));assert.ok(roads.some(r=>r.b[0]<-rx*.7));assert.ok(roads.some(r=>r.b[1]<-rz*.7));assert.deepEqual(loadDirectPlan(unpackDirectSave(packDirectSave(out))),out);
   const ctx=createNatureContext({discovery:true});let result=ctx.project(out,0);for(let i=1;result.pending&&i<=60;i++)result=ctx.project(out,i*120);assert.ok(!(result.plan.activities??[]).some(a=>a.type==='race')&&result.plan.roads.every(r=>r.surface!=='raceway'),JSON.stringify(result.plan.activities));
  }
@@ -94,4 +94,33 @@ test('actual out-and-back retrace and crossing bowtie do not become a closed gui
 });
 test('blocked genuine loop yields only checked continuous partial, never fake closure through a house',()=>{
  const house={id:'p0',kind:'house',anchor:[0,4],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]},base=loadDirectPlan({...emptyDirectPlan(41),places:[house],nextPlace:1}),e=editor(base);e.begin('path',[4,0]);for(let i=1;i<=80;i++){const a=2*Math.PI*i/80;e.extend([4*Math.cos(a),4*Math.sin(a)])}const out=e.end(),roads=out.roads.filter(r=>!r.autoFor);assert.ok(roads.length>0);assert.notDeepEqual(roads.at(-1).b,[4,0]);assert.deepEqual(out.places[0],base.places[0]);assert.deepEqual(loadDirectPlan(out),out)
+});
+
+test('a near-start open U-return keeps the traveled suggestion rather than shortcutting to its destination',()=>{
+ for(const points of [[[0,0],[4,0],[7,1],[7,5],[3,5],[1,2]],[[0,0],[4,0],[9,0],[9,2.3],[5,2.3],[.9,2.3]]]){
+  const e=editor(emptyDirectPlan(41));e.begin('path',points[0]);const queries=e.statistics().queries;for(const p of points.slice(1))e.extend(p);
+  assert.equal(e.statistics().queries,queries);const result=e.end(),roads=result.roads.filter(r=>!r.autoFor);assert.ok(pathLength(roads)>12);assert.deepEqual(roads.at(-1).b,points.at(-1));assert.ok(Math.max(...roads.map(r=>r.b[0]))>=6);assert.deepEqual(loadDirectPlan(result),result);
+ }
+});
+
+test('long curious streets choose multiple independently checked larger gifts, with bounded record cost and exact reload',()=>{
+ for(const [length,homes,gardens] of [[14,1,1],[26,2,1],[48,4,2],[60,4,3]]){
+  const prior=emptyDirectPlan(12),e=editor(prior);e.begin('path',[0,0]);e.extend([length,0]);assert.deepEqual(e.committedSnapshot(),prior);
+  const p=e.end(),hs=p.places.filter(v=>v.kind==='house'),gs=p.places.filter(v=>v.kind==='garden'),branches=p.roads.filter(r=>r.autoFor);
+  assert.equal(hs.length,homes);assert.equal(gs.length,gardens);if(length>=26)assert.ok(hs.every(h=>h.cells.length>=2));
+  assert.ok(hs.reduce((n,h)=>n+h.cells.length,0)+branches.length+gs.length<=24);assert.ok(branches.every(r=>r.autoFor.length===1&&hs.some(h=>h.id===r.autoFor[0])));
+  for(const h of hs){const link=p.roads.find(r=>r.id===h.link);assert.ok(link&&closest(directDoor(h).approach,link.a,link.b).distance<=.65)}
+  assert.deepEqual(loadDirectPlan(p),p);e.replace(prior);assert.deepEqual(e.snapshot(),prior);
+ }
+});
+test('roadside gifts respect existing reserved places and records at world cap with no partial approach',()=>{
+ const house={id:'p0',kind:'house',anchor:[16,3.2],yaw:Math.PI,style:'cottage',color:'cream',variant:0,cells:[[0,0]]};
+ const garden={id:'p1',kind:'garden',anchor:[26,-3.2],yaw:0,asset:'nature-patch',scale:1};
+ const prior=loadDirectPlan({...emptyDirectPlan(12),places:[house,garden],nextPlace:2}),e=editor(prior);e.begin('path',[0,0]);e.extend([60,0]);const p=e.end();assert.deepEqual(loadDirectPlan(p),p);
+ // The ordinary street may attach a previously unconnected doorway; no
+ // gift may resize/remove a player place or relocate an existing garden.
+ assert.deepEqual(p.places[0].cells,prior.places[0].cells);assert.deepEqual(p.places[1],prior.places[1]);assert.ok(p.places.length>prior.places.length);
+ const roads=Array.from({length:3970},(_,i)=>{const x=-245+(i%100)*4.5,z=25+Math.floor(i/100)*4.5;return {id:'r'+i,a:[x,z],b:[x+1,z]}});
+ const dense=loadDirectPlan({...emptyDirectPlan(12),roads,nextRoad:roads.length}),f=editor(dense);f.begin('path',[0,0]);f.extend([48,0]);const q=f.end();
+ assert.deepEqual(loadDirectPlan(q),q);assert.equal(q.roads.filter(r=>r.autoFor).every(r=>q.places.some(p=>p.id===r.autoFor[0]&&p.link)),true);assert.ok(f.statistics().records<=4000);assert.ok(q.roads.slice(0,roads.length).every((r,i)=>r===dense.roads[i]));
 });

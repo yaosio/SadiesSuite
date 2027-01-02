@@ -1,18 +1,18 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.36';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.36';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.36';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.36';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.36';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.36';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.36';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.36';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.36';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.36';
-import {pathPersonality} from './scenic-path.js?v=0.17.36';
-const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.37';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.37';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.37';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.37';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.37';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.37';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.37';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.37';
+import {DISCOVERY_RECIPES,DECORATION_THEMES,DECORATION_THEME_RADIUS} from './discovery-recipes.js?v=0.17.37';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.37';
+import {pathPersonality} from './scenic-path.js?v=0.17.37';
+const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20,REGION_DECOR_REACH=Math.max(4,DECORATION_THEME_RADIUS);
 // Conservative axis separation is a lower bound on exact rectangle/
 // segment distance. A distant room cannot change the nearest-house or
 // local-count facts; the 1e-6 guard protects threshold rounding.
@@ -48,9 +48,10 @@ function endpointJoin(r,end,roads){
  return firstId===r.id?2:0;
 }
 export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,measure=null}={}){
+ const activeThemes=new Set(),themeFor=decision=>decision&&DECORATION_THEMES.find(t=>t.surface===decision.surface&&(!t.visible||decision[t.visible]!==false));
  const regions=discovery?createDiscoveryRegions():null,matcher=compileRecipes(discovery?DISCOVERY_RECIPES:recipes),world=spatial(6),placeWorld=regions?spatial(6):null,targets=spatial(6),records=new Map(),states=new Map(),current=new Map(),pending=new Map(),loopCache=new Map(),loopFeatureCache=new Map(),activityByRoad=new Map();
  let syncFeatures=null,endpointMemo=null,changedBoxes=[],raw=null,display=null,placePos=new Map(),roadPos=new Map(),lastApply=-Infinity,stats={queries:0,dirty:0,evaluated:0,candidates:0,loopBuilds:0};
- function dirtyAround(box,dirty,type){if(regions)changedBoxes.push({box,type});for(const id of targets.query(pad(box,regions?8:LOCAL)))if(!regions||type!=='road'||records.get(id)?.type!=='road')dirty.add(id);if(regions&&type==='road')for(const id of targets.query(pad(box,1.6)))dirty.add(id)}
+ function dirtyAround(box,dirty,type){if(regions)changedBoxes.push({box,type});for(const id of targets.query(pad(box,regions?Math.max(8,REGION_DECOR_REACH):LOCAL)))if(!regions||type!=='road'||records.get(id)?.type!=='road')dirty.add(id);if(regions&&type==='road')for(const id of targets.query(pad(box,1.6)))dirty.add(id)}
  function remove(id,dirty){const e=records.get(id);if(!e)return;activityByRoad.delete(id);if(!regions)loopFeatureCache.clear();for(const h of e.handles){dirtyAround(h.box,dirty,e.type);world.remove(h)}if(e.target)targets.remove(e.target);for(const h of e.placeHandles??[])placeWorld.remove(h);records.delete(id);states.delete(id);current.delete(id);pending.delete(id);if(e.type==='road'){if(regions)regions.remove(id);else loopCache.clear()}}
  function insert(r,dirty,cold=false){
   if(!regions)loopFeatureCache.clear();const type=typeOf(r),handles=[],entity={record:r,type,handles,placeHandles:[],door:type==='house'?directDoor(r):null,target:null};if(regions&&type==='house')entity.floors=r.cells.reduce((n,c)=>Math.max(n,directTop(r,c)+1),0);records.set(r.id,entity);
@@ -88,6 +89,25 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   let column=endpointMemo?.get(point[0]);if(column?.has(point[1]))return column.get(point[1]);
   const roads=[];for(const v of world.query(pad(pointBox(point),.085)))if(v.type==='road')roads.push(records.get(v.id).record);if(endpointMemo){if(!column)endpointMemo.set(point[0],column=new Map());column.set(point[1],roads)}return roads
  }
+ // Match real region evidence, not whichever road happens to be nearest.
+ // A configured theme owns the region interior or a finite perimeter band.
+ // Nearby candidate ties prefer actual interior, then nearest boundary and
+ // stable region identity. Hidden semantic wishes never change decor.
+ function decorationContext(point){
+  if(!activeThemes.size)return null;
+  let best=null;
+  for(const region of regions.near(pad(pointBox(point),DECORATION_THEME_RADIUS))){
+   const decision=region.previous;
+   if(!decision)continue;
+   const theme=themeFor(decision);
+   if(!theme)continue;
+   const inside=region.closed&&region.contains(point);let distance=Infinity,nearest=null;
+   for(let i=1;i<region.samples.length;i++){const hit=closest(point,region.samples[i-1],region.samples[i]);if(hit.distance<distance){distance=hit.distance;nearest=hit.point}}
+   if(!inside&&distance>theme.radius)continue;
+   if(!best||Number(inside)>Number(best.inside)||inside===best.inside&&(distance<best.distance||distance===best.distance&&region.id<best.id))best={id:region.id,theme:theme.id,inside,distance,nearest};
+  }
+  return best
+ }
  function factsFor(r,seed){
   const type=typeOf(r),point=centerOf(r),bbox=type==='road'?roadBox(r,0):pointBox(point),near=(regions&&type==='road'?placeWorld:world).query(pad(bbox,regions?8:LOCAL));stats.queries++;
   const houses=new Set(),tallHouses=new Set(),gardenIds=new Set(),nearNature=new Map(),roads=new Map(),seenDoors=new Set();let pathDistance=regions&&type==='road'?0:MIN,houseDistance=MIN,doorDistance=MIN,nearestPath=regions&&type==='road'?point:null,nearestRoadId=regions&&type==='road'?r.id:null,nearestHouse=null,nearHouseD=Infinity;
@@ -124,7 +144,8 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
    const seats=candidates.filter(q=>q.id!==centerId).map(q=>({q,d:Math.min(...[...roads.values()].map(road=>closest(q.anchor,road.a,road.b).distance))})).sort((a,b)=>a.d-b.d||a.q.id.localeCompare(b.q.id));
    parkSeat=seats[0]?.q.id===r.id;
   }
-  return {cycle,regionDecision,joinA:type==='road'?endpointJoin(r,'a',regions?endpointRoads(r.a):roads.values()):null,joinB:type==='road'?endpointJoin(r,'b',regions?endpointRoads(r.b):roads.values()):null,facts:{type,...features,regionTheme:regionDecision?.ornament??'none',raceHint:regionDecision?.surface==='raceway'&&regionDecision.raceVisible!==false?Math.max(.42,1-(cycle.gap??0)/Math.max(1,cycle.length*.45)):0,pathDistance,houseDistance,doorDistance,natureCount:gardenIds.size,houseCount:houses.size,tallHouseCount:tallHouses.size,inLoop:type==='road'&&(regions?!!cycle?.closed:loop.inLoop(r.id)),insideLoop:!!region,centerpiece,parkSeat,featured,junction:loop.junctionNear(point)},nearestPath,nearestHouse}
+  const decor=regions&&type==='nature'?decorationContext(point):null;
+  return {cycle,regionDecision,joinA:type==='road'?endpointJoin(r,'a',regions?endpointRoads(r.a):roads.values()):null,joinB:type==='road'?endpointJoin(r,'b',regions?endpointRoads(r.b):roads.values()):null,facts:{type,...features,...(decor?{decorTheme:decor.theme,decorZone:decor.inside?'inside':'outside'}:null),regionTheme:regionDecision?.ornament??'none',raceHint:regionDecision?.surface==='raceway'&&regionDecision.raceVisible!==false?Math.max(.42,1-(cycle.gap??0)/Math.max(1,cycle.length*.45)):0,pathDistance,houseDistance,doorDistance,natureCount:gardenIds.size,houseCount:houses.size,tallHouseCount:tallHouses.size,inLoop:type==='road'&&(regions?!!cycle?.closed:loop.inLoop(r.id)),insideLoop:!!region,centerpiece,parkSeat,featured,junction:loop.junctionNear(point)},nearestPath:decor?.nearest??nearestPath,nearestHouse}
  }
  function representation(r,match,ctx,seed){
   const result=match.winners.get('appearance')?.output;if(!result)return r;
@@ -163,8 +184,8 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
    const topologyBounds=regions.refresh(),affected=new Set();
    if(cold){for(const region of regions.near([-DIRECT_LIMITS.bound,DIRECT_LIMITS.bound,-DIRECT_LIMITS.bound,DIRECT_LIMITS.bound]))affected.add(region)}
    else for(const box of [...changedBoxes.filter(q=>q.type!=='road').map(q=>q.box),...topologyBounds]){
-    for(const cycle of regions.near(pad(box,4)))affected.add(cycle);
-    for(const id of targets.query(pad(box,4)))dirty.add(id);
+    for(const cycle of regions.near(pad(box,REGION_DECOR_REACH)))affected.add(cycle);
+    for(const id of targets.query(pad(box,REGION_DECOR_REACH)))dirty.add(id);
    }
    // Preserve established local attractions first. New identical candidates
    // see diminishing local opportunity, not a town-wide arbitrary quota.
@@ -191,13 +212,15 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
     const activity=cycle.closed&&(choice.kind==='race'&&cycle.length>=12&&(established||features.insideHouses===0)?'race':choice.kind==='park'&&features.insideNature>=1?'park':choice.kind==='courtyard'?'courtyard':null);
     if(activity==='race')cycle.lineageRoadIds=cycle.roadIds;
     cycle.previous={surface:choice.surface,kind:choice.kind,activity,raceVisible,establishedRace:established,ornament:state.winners.get('ornament')?.output?.theme,state};
+    if(themeFor(cycle.previous))activeThemes.add(cycle.id);else activeThemes.delete(cycle.id);
     for(const id of cycle.roadIds)dirty.add(id);for(const id of targets.query(pad(cycle.bounds,3.7)))dirty.add(id);
    }
+   for(const id of activeThemes)if(!regions.get(id))activeThemes.delete(id);
   }
   const tRegions=measure?.();
   stats={queries:0,dirty:dirty.size,evaluated:0,candidates:0,loopBuilds:0,...(regions?{regionEvaluated,regionCandidates,regionDecisions}:{})};
   for(const id of dirty){
-   const e=records.get(id);if(!e?.target)continue;const r=e.record,ctx=factsFor(r,next.seed),state=matcher.choose(e.type,ctx.facts,states.get(id));states.set(id,state);stats.evaluated+=state.evaluated;stats.candidates+=state.candidates;
+   const e=records.get(id);if(!e?.target)continue;const r=e.record,ctx=factsFor(r,next.seed),theme=ctx.facts.decorTheme,prior=states.get(id),state=matcher.choose(theme?'venue:'+theme:e.type,ctx.facts,prior?.facts.decorTheme===theme?prior:null);states.set(id,state);stats.evaluated+=state.evaluated;stats.candidates+=state.candidates;
    const desired=representation(r,state,ctx,next.seed);let old=current.get(id);
    if(desired.activityId&&ctx.cycle){const {roadIds,samples,dist,length,bounds,center}=ctx.cycle;activityByRoad.set(id,{id:desired.activityId,type:ctx.regionDecision?.activity??state.winners.get('appearance').output.activity,roadIds,samples,dist,length,bounds,center,...(regions?{carScale:.35,laneWidth:.20,geometryId:ctx.cycle.geometryId}: {})})}else activityByRoad.delete(id);
    if(r.a&&old&&(old.joinA!==desired.joinA||old.joinB!==desired.joinB)){old=Object.freeze({...old,joinA:desired.joinA,joinB:desired.joinB});current.set(id,old);immediateRoads.set(id,old)}
@@ -304,21 +327,21 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   }
   for(const [family,{r,chosen,l,garden,explore,profile}] of families){
    const points=[...new Map(chosen.flatMap(v=>[v.a,v.b]).map(p=>[p.join(','),p])).values()];if(points.length<3)continue;
-   const box=[Math.min(...points.map(p=>p[0])),Math.max(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[1]))],nearby=world.query(pad(box,7));
+   const box=[Math.min(...points.map(p=>p[0])),Math.max(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[1]))],nearby=world.query(pad(box,10.5));
    const nearbyRoads=nearby.filter(v=>v.type==='road').map(v=>records.get(v.id)?.record).filter(v=>v?.a&&!v.autoFor),gardens=nearby.filter(v=>v.type==='nature').map(v=>records.get(v.id)?.record).filter(v=>v?.kind==='garden');
    let best=null;
    for(const g of garden?gardens:[]){
     const placement=directPlacement(g),clearance=Math.max(1.35,Math.hypot(...placement.half)+DIRECT_LIMITS.roadHalf+.20);
     if(clearance>3.5)continue;
     const d=Math.min(...points.map(p=>dist(p,g.anchor)));
-    if(d>7.0||d<clearance+1.7||nearbyRoads.some(v=>closest(g.anchor,v.a,v.b).distance<clearance+.7))continue;
+    if(d>10.5||d<clearance+1.7||nearbyRoads.some(v=>closest(g.anchor,v.a,v.b).distance<clearance+.7))continue;
     if(!best||d<best.d-.001||Math.abs(d-best.d)<.001&&g.id<best.g.id)best={g,d,clearance}
    }
    const center=best?best.g.anchor:r.a,area=Math.floor(center[0]/16)+':'+Math.floor(center[1]/16),source=chosen.map(v=>v.id);
    const facts={length:bin(l),gardenId:best?.g.id??'',gardenDistance:best?bin(best.d):0,gardenPosition:best?pointKey(best.g.anchor):''};
    const near=changed.filter(e=>!e.removed&&(e.r.a&&!e.r.autoFor||e.r.kind==='garden')&&dist(centerOf(e.r),center)<9).slice(0,8);
    const event=before?{origin:'player',kind:kind==='garden'?'decorate':kind==='building'||kind==='shape'?'house':'road',fingerprint:near.map(e=>'+'+e.r.id+':'+pointKey(centerOf(e.r))).join('|'),local:near.length>0,meaningful:near.length>0}:null;
-   if(garden)out.push({lineage:'garden:family:'+family,area,subject:'path',target:'garden',action:'grow-garden-spur',sourceFingerprint:String(family)+':'+source.join('|'),contextFingerprint:JSON.stringify(facts),currentScore:best?.d?Math.max(0,1-best.d/7):.08,bestAlternative:0,unrealized:true,established:false,facts,roadIds:source,points,center,event,gardenPoint:best?.g.anchor,gardenId:best?.g.id,gardenClearance:best?.clearance});
+   if(garden)out.push({lineage:'garden:family:'+family,area,subject:'path',target:'garden',action:'grow-garden-spur',sourceFingerprint:String(family)+':'+source.join('|'),contextFingerprint:JSON.stringify(facts),currentScore:best?.d?Math.max(0,1-best.d/10.5):.08,bestAlternative:0,unrealized:true,established:false,facts,roadIds:source,points,center,event,gardenPoint:best?.g.anchor,gardenId:best?.g.id,gardenClearance:best?.clearance});
    if(explore&&l>=6){
     // Interior authored nodes only: this is a side branch, not an unwanted
     // extension of the destination. Search a small bounded set near center.
@@ -338,13 +361,13 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
  function patientEvaluate(intent,proposal){
   if(!regions||!proposal)return null;
   if(proposal.kind==='grow-explore-spur'){
-   const newLength=proposal.edges.reduce((n,e)=>n+dist(e.a,e.b),0);if(proposal.edges.length!==2||newLength<3.5||newLength>5||!intent.spurAnchors.some(a=>dist(a.point,proposal.edges[0].a)<1e-5))return null;
+   const newLength=proposal.edges.reduce((n,e)=>n+dist(e.a,e.b),0);if(proposal.edges.length<2||proposal.edges.length>5||newLength<3.5||newLength>9||!intent.spurAnchors.some(a=>dist(a.point,proposal.edges[0].a)<1e-5))return null;
    return {id:'explore-spur',action:proposal.kind,target:'explore',contextFingerprint:intent.contextFingerprint,checked:true,safe:true,afterScore:.82,bestAlternative:0,newLength,newRoadRecords:proposal.edges.length,newDecorations:0,closed:false,realizesActivity:false,usefulVisualOrConnection:true}
   }
   if(proposal.kind==='grow-garden-spur'){
    const g=records.get(intent.gardenId)?.record;if(!g||g.kind!=='garden'||proposal.target!==g.id)return null;
    const end=proposal.edges.at(-1)?.b,d=end?dist(end,g.anchor):Infinity,newLength=proposal.edges.reduce((n,e)=>n+dist(e.a,e.b),0);
-   if(!end||d>intent.gardenClearance+.02||d<intent.gardenClearance-.02||newLength<1.25||newLength>6)return null;
+   if(!end||d>intent.gardenClearance+.02||d<intent.gardenClearance-.02||newLength<1.25||newLength>9)return null;
    const afterScore=Math.max(.7,1-d/9);
    return {id:'garden-spur',action:proposal.kind,target:intent.target,contextFingerprint:intent.contextFingerprint,checked:true,safe:true,afterScore,bestAlternative:0,newLength,newRoadRecords:proposal.edges.length,newDecorations:0,closed:false,realizesActivity:false,usefulVisualOrConnection:true}
   }
