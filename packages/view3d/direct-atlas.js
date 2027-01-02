@@ -1,7 +1,7 @@
 // Extreme zoom is a deliberately simplified cartographic view of actual
 // authored places and paths, not invented buildings or substitute model data.
-import {cameraFrame,orthographicProjector} from '../camera/index.js?v=0.17.27';
-import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.27';
+import {cameraFrame,orthographicProjector} from '../camera/index.js?v=0.17.28';
+import {directWorld,directPlacement,directLevels,directTop,DIRECT_LIMITS,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.28';
 const START=.105,FULL=.035,clamp=t=>Math.max(0,Math.min(1,t));
 export function atlasAmount(zoom){const t=clamp((START-zoom)/(START-FULL));return t*t*(3-2*t)}
 const colors={cream:'#ad8051',coral:'#be6c61',sage:'#688e58',azure:'#568da1',plum:'#9272b4',ochre:'#c48d38'};

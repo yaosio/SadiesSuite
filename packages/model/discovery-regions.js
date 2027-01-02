@@ -1,8 +1,8 @@
 // Opt-in topology provider: authoritative bounded faces per tile, shared by
 // all road/nature targets. Tile ownership is by polygon centroid, not target.
 // The 40m halo covers every <=80m perimeter face (diameter <= perimeter/2).
-import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.27';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.27';
+import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.28';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.28';
 const SIZE=64,HALO=41,coord=v=>Math.floor((v+SIZE/2)/SIZE),key=(x,z)=>x+':'+z,keyAt=p=>key(coord(p[0]),coord(p[1])),tileBox=k=>{const [x,z]=k.split(':').map(Number);return [(x-.5)*SIZE,(x+.5)*SIZE,(z-.5)*SIZE,(z+.5)*SIZE]};
 const overlap=(a,b)=>a[0]<=b[1]&&a[1]>=b[0]&&a[2]<=b[3]&&a[3]>=b[2];
 export function createDiscoveryRegions(){
@@ -26,19 +26,19 @@ export function createDiscoveryRegions(){
   const priorIndex=spatial(16);for(const r of old)priorIndex.add(r,r.bounds);const used=new Set();
   next.sort((a,b)=>Number(b.closed)-Number(a.closed)||a.id.localeCompare(b.id));
   for(const r of next){const ids=new Set(r.roadIds);let best=null,score=.45;for(const p of priorIndex.query(pad(r.bounds,4))){if(used.has(p.id))continue;const common=p.roadIds.reduce((n,id)=>n+Number(ids.has(id)),0),similar=common/(ids.size+p.roadIds.length-common);if(similar>score||similar===score&&p.id<(best?.id??'~')){score=similar;best=p}}
-   const unchanged=best&&!best.ghost&&best.geometryId===r.id;const value={...r,geometryId:r.id,id:best?.id??'region'+serial++,previous:best?.previous??null,lineageRoadIds:best?.lineageRoadIds??null};if(best)used.add(best.id);addRegion(value);tiles.get(r.tile).regions.push(value);if(!unchanged){if(best)bounds.push(best.bounds);bounds.push(value.bounds)}
+   const unchanged=best&&!best.ghost&&best.geometryId===r.id&&best.raceAccess===r.raceAccess;const value={...r,geometryId:r.id,id:best?.id??'region'+serial++,previous:best?.previous??null,lineageRoadIds:best?.lineageRoadIds??null};if(best)used.add(best.id);addRegion(value);tiles.get(r.tile).regions.push(value);if(!unchanged){if(best)bounds.push(best.bounds);bounds.push(value.bounds)}
   }
   // A broken circuit keeps existing style on its surviving source roads
   // through edits until the author actually removes most of it. No ghost
   // emits any activity. Region remains local and can rejoin later.
   for(const p of old)if(!used.has(p.id)){
-   bounds.push(p.bounds);const ids=p.roadIds.filter(id=>byId.has(id));if(ids.length>=Math.ceil((p.lineageRoadIds??p.roadIds).length*.6)&&ids.length>=3&&p.previous?.surface==='raceway'){
+   bounds.push(p.bounds);const ids=p.roadIds.filter(id=>byId.has(id));if(ids.length>=Math.ceil((p.lineageRoadIds??p.roadIds).length*.6)&&ids.length>=3&&p.previous?.surface==='raceway'&&p.previous.raceVisible!==false){
     const r={...p,roadIds:ids,lineageRoadIds:p.lineageRoadIds??p.roadIds,closed:false,ghost:true};addRegion(r);let tile=tiles.get(p.tile);if(!tile){tile={graph:null,regions:[]};tiles.set(p.tile,tile)}tile.regions.push(r);bounds.push(r.bounds)
    }
   }
   return bounds
  }
  const region=p=>regionIndex.query([p[0],p[0],p[1],p[1]]).filter(r=>r.closed&&r.contains(p)).sort((a,b)=>a.area-b.area||a.id.localeCompare(b.id))[0]??null;
- const forRoad=id=>[...(byRoad.get(id)??[])].map(id=>regions.get(id)).sort((a,b)=>Number(b.closed)-Number(a.closed)||Number(b.previous?.surface==='raceway')-Number(a.previous?.surface==='raceway')||a.area-b.area||a.id.localeCompare(b.id))[0]??null;
+ const forRoad=id=>[...(byRoad.get(id)??[])].map(id=>regions.get(id)).sort((a,b)=>Number(b.closed)-Number(a.closed)||Number(b.previous?.surface==='raceway'&&b.previous.raceVisible!==false)-Number(a.previous?.surface==='raceway'&&a.previous.raceVisible!==false)||a.area-b.area||a.id.localeCompare(b.id))[0]??null;
  return {insert,remove,refresh,region,forRoad,near:b=>regionIndex.query(b),junctionNear:p=>{for(let x=coord(p[0]-1.6);x<=coord(p[0]+1.6);x++)for(let z=coord(p[1]-1.6);z<=coord(p[1]+1.6);z++)if(tiles.get(key(x,z))?.graph?.junctionNear(p))return true;return false},stats:()=>({regionTiles:tiles.size,regionBuilds:builds,regions:regions.size}),get:id=>regions.get(id)}
 }

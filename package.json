@@ -132,7 +132,8 @@
     "check:discovery-context": "node tools/discovery-browser.mjs",
     "check:scenic-path": "node tools/scenic-path-browser.mjs",
     "benchmark:scenic-path": "node tools/benchmark-scenic-path.mjs",
-    "check:direct-residents": "node tools/direct-residents-browser.mjs"
+    "check:direct-residents": "node tools/direct-residents-browser.mjs",
+    "check:patient-path": "node tools/patient-path-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

@@ -1,15 +1,17 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.27';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.27';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.27';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.27';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.27';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.27';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.27';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.27';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.28';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.28';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.28';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.28';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.28';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.28';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.28';
+import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.28';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.28';
+import {pathPersonality} from './scenic-path.js?v=0.17.28';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
@@ -54,9 +56,9 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
   const key=list.map(r=>r.id).sort().join(',');if(loopCache.has(key))return loopCache.get(key);
   const info=roadLoopFacts(list);stats.loopBuilds++;loopCache.set(key,info);if(loopCache.size>80)loopCache.delete(loopCache.keys().next().value);return info;
  }
- function loopFeatures(cycle){
+ function loopFeatures(cycle,cache=true){
   if(!cycle)return {loopLength:0,loopAspect:0,insideNature:0,insideHouses:0,adjacentHouses:0,standScore:0};
-  if(loopFeatureCache.has(cycle.id))return loopFeatureCache.get(cycle.id);
+  if(cache&&loopFeatureCache.has(cycle.id))return loopFeatureCache.get(cycle.id);
   const nearby=world.query(pad(cycle.bounds,3.5)),nature=new Set(),houses=new Set(),checkedHouses=new Set(),adjacent=new Set(),raceProps=new Set();let standScore=0;
   const edges=cycle.samples.slice(1).map((b,i)=>({a:cycle.samples[i],b}));
   for(const v of nearby){const q=records.get(v.id)?.record;if(!q)continue;
@@ -72,7 +74,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
   }
   standScore=Math.max(standScore,Math.min(1,raceProps.size*.4));
   const result={loopLength:cycle.length,loopAspect:cycle.aspect,insideNature:nature.size,insideHouses:houses.size,adjacentHouses:adjacent.size,standScore};
-  loopFeatureCache.set(cycle.id,result);if(loopFeatureCache.size>80)loopFeatureCache.delete(loopFeatureCache.keys().next().value);return result;
+  if(cache){loopFeatureCache.set(cycle.id,result);if(loopFeatureCache.size>80)loopFeatureCache.delete(loopFeatureCache.keys().next().value)}return result;
  }
  function factsFor(r,seed){
   const type=typeOf(r),point=centerOf(r),bbox=type==='road'?roadBox(r,0):pointBox(point),near=world.query(pad(bbox,regions?8:LOCAL));stats.queries++;
@@ -104,11 +106,11 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
    const seats=candidates.filter(q=>q.id!==centerId).map(q=>({q,d:Math.min(...[...roads.values()].map(road=>closest(q.anchor,road.a,road.b).distance))})).sort((a,b)=>a.d-b.d||a.q.id.localeCompare(b.q.id));
    parkSeat=seats[0]?.q.id===r.id;
   }
-  return {cycle,regionDecision,joinA:type==='road'?endpointJoin(r,'a',regions?world.query(pad(pointBox(r.a),.085)).filter(v=>v.type==='road').map(v=>records.get(v.id).record):roads.values()):null,joinB:type==='road'?endpointJoin(r,'b',regions?world.query(pad(pointBox(r.b),.085)).filter(v=>v.type==='road').map(v=>records.get(v.id).record):roads.values()):null,facts:{type,...features,regionTheme:regionDecision?.ornament??'none',raceHint:regionDecision?.surface==='raceway'?Math.max(.42,1-(cycle.gap??0)/Math.max(1,cycle.length*.45)):0,pathDistance,houseDistance,doorDistance,natureCount:gardenIds.size,houseCount:houses.size,tallHouseCount:tallHouses.size,inLoop:type==='road'&&(regions?!!cycle?.closed:loop.inLoop(r.id)),insideLoop:!!region,centerpiece,parkSeat,featured,junction:loop.junctionNear(point)},nearestPath,nearestHouse}
+  return {cycle,regionDecision,joinA:type==='road'?endpointJoin(r,'a',regions?world.query(pad(pointBox(r.a),.085)).filter(v=>v.type==='road').map(v=>records.get(v.id).record):roads.values()):null,joinB:type==='road'?endpointJoin(r,'b',regions?world.query(pad(pointBox(r.b),.085)).filter(v=>v.type==='road').map(v=>records.get(v.id).record):roads.values()):null,facts:{type,...features,regionTheme:regionDecision?.ornament??'none',raceHint:regionDecision?.surface==='raceway'&&regionDecision.raceVisible!==false?Math.max(.42,1-(cycle.gap??0)/Math.max(1,cycle.length*.45)):0,pathDistance,houseDistance,doorDistance,natureCount:gardenIds.size,houseCount:houses.size,tallHouseCount:tallHouses.size,inLoop:type==='road'&&(regions?!!cycle?.closed:loop.inLoop(r.id)),insideLoop:!!region,centerpiece,parkSeat,featured,junction:loop.junctionNear(point)},nearestPath,nearestHouse}
  }
  function representation(r,match,ctx,seed){
   const result=match.winners.get('appearance')?.output;if(!result)return r;
-  if(r.a){const choice=ctx.regionDecision??result;return Object.freeze({...r,surface:choice.surface,joinA:ctx.joinA,joinB:ctx.joinB,...(choice.activity&&ctx.cycle?{activityId:choice.activity+':'+ctx.cycle.id}:{})})}
+  if(r.a){const choice=ctx.regionDecision?.surface==='raceway'&&ctx.regionDecision.raceVisible===false?result:ctx.regionDecision??result;return Object.freeze({...r,surface:choice.surface,joinA:ctx.joinA,joinB:ctx.joinB,...(choice.activity&&ctx.cycle?{activityId:choice.activity+':'+ctx.cycle.id}:{})})}
   if(r.asset!=='nature-patch'||!result.assets?.length)return r;
   const asset=result.assets[stableHash(seed,r.id)%result.assets.length],half=GROWTH_GARDEN_HALF[asset],reserved=GROWTH_GARDEN_HALF[r.asset];if(!half)return r;
   let yaw=r.yaw;
@@ -147,16 +149,27 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
    // see diminishing local opportunity, not a town-wide arbitrary quota.
    const ordered=[...affected].sort((a,b)=>Number(b.previous?.surface==='raceway')-Number(a.previous?.surface==='raceway')||a.geometryId.localeCompare(b.geometryId));
    for(const cycle of ordered){
-    loopFeatureCache.delete(cycle.id);const previous=cycle.previous,features=loopFeatures(cycle),bias=previous?.bias??((stableHash(next.seed,cycle.geometryId)%1000)/1000),pressure=regions.near(pad(cycle.bounds,20)).reduce((v,other)=>v+(other!==cycle&&other.previous?.surface==='raceway'?Math.max(0,1-dist(cycle.center,other.center)/24):0),0);
-    const facts={type:'region',...features,length:cycle.length,area:cycle.area,gapRatio:(cycle.gap??0)/Math.max(1,cycle.length),racePressure:previous?.surface==='raceway'?0:pressure,seedBias:bias};
+    loopFeatureCache.delete(cycle.id);const previous=cycle.previous,features=loopFeatures(cycle),pressure=regions.near(pad(cycle.bounds,20)).reduce((v,other)=>v+(other!==cycle&&(other.previous?.activity==='race'||other.previous?.establishedRace)?Math.max(0,1-dist(cycle.center,other.center)/24):0),0);
+    const raceAffordance=Math.max(features.standScore,cycle.raceAccess?(.45+.55*(cycle.raceShape??0)):0);
+    // Open semantic desire predicts a useful future circuit; visible race
+    // still requires actual independent contextual evidence.
+    const facts={type:'region',...features,length:cycle.length,area:cycle.area,gapRatio:(cycle.gap??0)/Math.max(1,cycle.length),racePressure:previous?.surface==='raceway'&&previous.raceVisible!==false?0:pressure,raceContext:cycle.closed?raceAffordance:Math.max(.65,raceAffordance),raceShape:cycle.closed?cycle.raceShape:Math.max(.7,cycle.raceShape??0)};
     const state=matcher.choose('region',facts,previous?.state);regionEvaluated+=state.evaluated;regionCandidates+=state.candidates;regionDecisions++;const out=state.winners.get('surface')?.output??{surface:'promenade',kind:'walk'};
-    const lineage=cycle.lineageRoadIds??cycle.roadIds,retained=cycle.roadIds.reduce((n,id)=>n+Number(lineage.includes(id)),0)/Math.max(1,lineage.length),established=!!previous?.establishedRace&&retained>=.6,keep=established||previous?.surface==='raceway'&&!cycle.closed&&features.insideNature<2&&features.insideHouses===0&&retained>=.6,choice=keep?{surface:'raceway',kind:'race'}:out;
+    const lineage=cycle.lineageRoadIds??cycle.roadIds,retained=cycle.roadIds.reduce((n,id)=>n+Number(lineage.includes(id)),0)/Math.max(1,lineage.length),established=!!previous?.establishedRace&&retained>=.6,keep=established||previous?.surface==='raceway'&&previous.raceVisible!==false&&!cycle.closed&&features.insideNature<2&&features.insideHouses===0&&retained>=.6,choice=keep?{surface:'raceway',kind:'race'}:out;
+    // An open shape can wish for a race long before it should paint one.
+    // Only a genuinely near-closed opening gives the full visual hint;
+    // slightly wider exit tolerance retains the visible hint while editing.
+    // Exact loops and established broken races retain ordinary lineage.
+    // These bounds are measured in world metres and perimeter fraction,
+    // independent of road count, subdivision or the player's gesture.
+    const entered=previous?.surface==='raceway'&&previous.raceVisible===true;
+    const raceVisible=choice.surface==='raceway'&&(cycle.closed||established||raceAffordance>=.40&&cycle.gap<=Math.min(entered?3:2.5,cycle.length*(entered ? .16 : .12)));
     // A real closed planar route is the only source of movers. The master
     // and fallback racer fit radius <= .252 at scale .35, lane <= .20.
     // Thus every corner lies <= .452 of an actual .52 road capsule.
     const activity=cycle.closed&&(choice.kind==='race'&&cycle.length>=12&&(established||features.insideHouses===0)?'race':choice.kind==='park'&&features.insideNature>=1?'park':choice.kind==='courtyard'?'courtyard':null);
     if(activity==='race')cycle.lineageRoadIds=cycle.roadIds;
-    cycle.previous={surface:choice.surface,kind:choice.kind,activity,establishedRace:established,ornament:state.winners.get('ornament')?.output?.theme,state,bias};
+    cycle.previous={surface:choice.surface,kind:choice.kind,activity,raceVisible,establishedRace:established,ornament:state.winners.get('ornament')?.output?.theme,state};
     for(const id of cycle.roadIds)dirty.add(id);for(const id of targets.query(pad(cycle.bounds,3.7)))dirty.add(id);
    }
   }
@@ -203,6 +216,64 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
   for(const a of activityByRoad.values())if(!checked.has(a.id)){checked.add(a.id);const regionalGround=regions&&a.type!=='race';if(a.roadIds.every(id=>records.has(id)&&(regionalGround||activityByRoad.get(id)?.id===a.id&&current.get(id)?.activityId===a.id))&&(!regionalGround||a.roadIds.some(id=>current.get(id)?.activityId===a.id))){ready.set(a.id,a);if(regions&&a.type==='race'){const cycle=regions.get(a.id.slice('race:'.length));if(cycle?.previous)cycle.previous.establishedRace=true}}}
   return Object.freeze({...plan,activities:Object.freeze([...ready.values()])});
  }
+ // These queries are called only after committed user edits, not per frame.
+ // The already refreshed region index supplies local candidate wishes.
+ function patientCandidates(before,next,kind='road'){
+  if(!regions||raw!==next)return [];
+  const changed=[];
+  function changes(a,b){
+   if(a===b)return;
+   const old=new Map((a??[]).map(r=>[r.id,r])),neu=new Map(b.map(r=>[r.id,r]));
+   for(const r of b){const prev=old.get(r.id);if(!prev||!footprintSame(prev,r))changed.push({r,removed:false})}
+   for(const r of a??[])if(!neu.has(r.id))changed.push({r,removed:true})
+  }
+  if(before){changes(before.roads,next.roads);changes(before.places,next.places);if(!changed.length)return []}
+  const boxOf=r=>r.a?roadBox(r,0):pad(pointBox(r.anchor),r.kind==='house'?4:1.5);
+  const local=new Set();
+  if(!before)for(const c of regions.near([-256,256,-256,256]))local.add(c);
+  else for(const e of changed.slice(0,128))for(const c of regions.near(pad(boxOf(e.r),8)))local.add(c);
+  const rank=id=>Number(id.slice(1))||0,bin=n=>Math.round(n*4)/4,pointKey=p=>p.map(bin).join(',');
+  const out=[];
+  for(const c of local){
+   const d=c.previous,st=d?.state;if(!st||c.closed||c.ghost||d.establishedRace||d.surface!=='raceway'||c.roadIds.length>64)continue;
+   const currentScore=st.scores.get('loop-race'),bestAlternative=Math.max(...['loop-promenade','loop-park','loop-courtyard'].map(id=>st.scores.get(id)??-1));
+   if(!Number.isFinite(currentScore)||currentScore<bestAlternative-.10)continue;
+   const area=Math.floor(c.center[0]/16)+':'+Math.floor(c.center[1]/16),source=[...c.roadIds].sort((a,b)=>rank(a)-rank(b)),first=records.get(source[0])?.record;if(!first)continue;
+   const personality=pathPersonality(next.seed,first.family??rank(source[0]));if(!personality.desires.includes('race')&&st.facts.standScore<.5)continue;
+   // Source identity persists when a nearby branch/decor changes, but a
+   // truly replaced source road geometry has a new lineage.
+   const lineage=first.family!==undefined?'race:family:'+first.family:'race:'+source[0]+':'+pointKey(first.a)+':'+pointKey(first.b),sourceFingerprint=source.join('|')+':'+c.points.map(pointKey).join('|');
+   const support=world.query(pad(c.bounds,5)),seen=new Set(),nearSupports=[];
+   for(const v of support){if(seen.has(v.id)||source.includes(v.id))continue;seen.add(v.id);const r=records.get(v.id)?.record;if(!r)continue;
+    if(r.a&&!r.autoFor)nearSupports.push(r.id+':'+pointKey(r.a)+':'+pointKey(r.b));
+    else if(r.kind==='house'&&r.link)nearSupports.push(r.id+':'+r.link+':'+pointKey(r.anchor));
+    else if(r.kind==='garden')nearSupports.push(r.id+':'+pointKey(r.anchor));
+   }
+   nearSupports.sort();const facts={closed:false,length:bin(c.length),gap:bin(c.gap),area:bin(c.area),insideNature:st.facts.insideNature,adjacentHouses:st.facts.adjacentHouses,standScore:bin(st.facts.standScore),racePressure:bin(st.facts.racePressure),nearSupportCount:nearSupports.length,nearSupportKey:nearSupports.slice(0,24).join('|')};
+   const contextFingerprint=JSON.stringify(facts),near=changed.filter(e=>{const b=boxOf(e.r),a=pad(c.bounds,5);return b[0]<=a[1]&&b[1]>=a[0]&&b[2]<=a[3]&&b[3]>=a[2]}).slice(0,8);
+   // One distinct semantic edit event. No clock, random draw, camera
+   // movement, redraw or resident animation counts as evidence.
+   const meaningful=near.some(e=>e.removed||!source.includes(e.r.id)||kind==='road');
+   const event=before?{origin:'player',kind:kind==='garden'?'decorate':kind==='building'||kind==='shape'?'house':'road',fingerprint:near.map(e=>(e.removed?'−':'+')+e.r.id+':'+pointKey(centerOf(e.r))).join('|'),local:near.length>0,meaningful}:null;
+   out.push({lineage,area,subject:'region',target:'race',action:'grow-side-loop',sourceFingerprint,contextFingerprint,currentScore,bestAlternative,unrealized:true,established:false,facts,roadIds:source,points:c.points,center:c.center,event})
+  }
+  return out.sort((a,b)=>b.currentScore-a.currentScore||a.lineage.localeCompare(b.lineage)).slice(0,32)
+ }
+ function patientEvaluate(intent,proposal){
+  if(!regions||!proposal?.ring?.length)return null;
+  const roads=proposal.ring.slice(1).map((b,i)=>({id:'patient'+i,a:proposal.ring[i],b})),cycle=roadPlanarRegions(roads).cycles[0];if(!cycle||cycle.roadIds.length!==roads.length)return null;
+  const features=loopFeatures(cycle,false),pressure=regions.near(pad(cycle.bounds,20)).reduce((n,o)=>n+(o.previous?.activity==='race'||o.previous?.establishedRace?Math.max(0,1-dist(cycle.center,o.center)/24):0),0);
+  // Counterfactual uses the same shape/affordance score as production.
+  // The checked planner's one spur connects this ring to an existing
+  // source >=8m, which proves the dedicated approach fact.
+  const approach=proposal.kind==='grow-side-loop'&&(intent.facts?.length??0)>=8;
+  const raceContext=Math.max(features.standScore,approach?(.45+.55*cycle.raceShape):0);
+  const facts={type:'region',...features,length:cycle.length,area:cycle.area,gapRatio:0,racePressure:pressure,raceContext,raceShape:cycle.raceShape};
+  const state=matcher.choose('region',facts),afterScore=state.scores.get('loop-race'),bestAlternative=Math.max(...['loop-promenade','loop-park','loop-courtyard'].map(id=>state.scores.get(id)??-1)),closed=cycle.closed&&cycle.length>=12&&features.insideHouses===0;
+  const newLength=proposal.edges.reduce((n,e)=>n+dist(e.a,e.b),0);
+  if(!closed||state.winners.get('surface')?.output?.kind!=='race')return null;
+  return {id:'side-loop',action:proposal.kind,target:intent.target,contextFingerprint:intent.contextFingerprint,checked:true,safe:true,afterScore,bestAlternative,newLength,newRoadRecords:proposal.edges.length,newDecorations:0,closed:true,realizesActivity:true,usefulVisualOrConnection:true}
+ }
  function project(next,now,{shapeId=null,append=null}={}){
   // Deformation samples update only the visible house; contextual nature
   // waits until release, so a bend need not reclassify the world 120 times/s.
@@ -213,5 +284,5 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
   const changes=apply(now);
   return {plan:display,recipeRecords:changed?null:changes,pending:pending.size>0,nextDelay:Math.max(0,115-(now-lastApply))}
  }
- return Object.freeze({project,stats:()=>({...stats,...(regions?.stats()??{}),rules:matcher.ruleCount,natureTargets:states.size,pending:pending.size,activities:display?.activities?.length??0,activityTypes:display?.activities?.map(a=>a.type)??[]}),state:id=>states.get(id),display:id=>current.get(id)})
+ return Object.freeze({project,patientCandidates,patientEvaluate,stats:()=>({...stats,...(regions?.stats()??{}),rules:matcher.ruleCount,natureTargets:states.size,pending:pending.size,activities:display?.activities?.length??0,activityTypes:display?.activities?.map(a=>a.type)??[]}),state:id=>states.get(id),display:id=>current.get(id)})
 }

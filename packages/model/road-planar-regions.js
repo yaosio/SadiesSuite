@@ -1,6 +1,6 @@
 // Experimental exact planar faces and nearly-closed simple open chains.
 // No bridge is added to the actual road graph. RoadIDs retain source ownership.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.27';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.28';
 const TOL=1e-5;
 function polygonKey(points){const v=points.filter((p,i)=>Math.abs(cross(sub(p,points[(i+points.length-1)%points.length]),sub(points[(i+1)%points.length],p)))>1e-7).map(p=>p.map(n=>Math.round(n*1e5)).join(','));if(!v.length)return '';let k=0;for(let i=1;i<v.length;i++)if(v[i]<v[k])k=i;return [...v.slice(k),...v.slice(0,k)].join(';')}
 export function roadGraph(roads){
@@ -22,6 +22,12 @@ export function roadGraph(roads){
   for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(a===b)continue;const k=a<b?a+':'+b:b+':'+a;let e=edges.get(k);if(!e){e={a,b,roads:new Set()};edges.set(k,e);graph[a].push(e);graph[b].push(e)}e.roads.add(r.id)}
  }
  return {vertices,graph,edges,nodes};
+}
+// Turning concentration is unchanged by subdividing straight edges.
+// 90-degree corners score zero, 30-degree or smaller bends score one.
+function raceShape(points){
+ let turns=0,squares=0;for(let i=0;i<points.length;i++){const u=sub(points[i],points[(i+points.length-1)%points.length]),v=sub(points[(i+1)%points.length],points[i]),a=Math.abs(Math.atan2(cross(u,v),u[0]*v[0]+u[1]*v[1]));turns+=a;squares+=a*a}
+ return turns?Math.max(0,Math.min(1,(Math.PI/2-squares/turns)/(Math.PI/3)))*Math.min(1,Math.PI*2/turns):0
 }
 export function roadPlanarRegions(roads){
  const {vertices,graph,edges,nodes}=roadGraph(roads.filter(r=>!r.autoFor));
@@ -47,7 +53,21 @@ export function roadPlanarRegions(roads){
   const roadIds=[...new Set(kept.flatMap(v=>[...v.e.roads]))].sort();for(const id of roadIds)cycleRoads.add(id);
   const samples=[...points,points[0]],distances=[0];for(let i=1;i<samples.length;i++)distances.push(distances.at(-1)+dist(samples[i-1],samples[i]));
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),bounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
-  if(distances.at(-1)<=80)cycles.push({id:roadIds.join('|')+'@'+polygonKey(points),roadIds,points,area,center,aspect,samples,dist:distances,length:distances.at(-1),bounds,closed:true,gap:0});
+  // A dedicated loop has exactly one outside connection to a substantial
+  // existing approach, not a through-route or a block in a street grid.
+  // Bound exploration; 8m of distinct exterior edges is enough evidence.
+  const perimeter=new Set(kept.map(v=>v.e)),boundary=new Set(kept.map(v=>v.p)),attachments=[];
+  for(const v of boundary)for(const e of graph[v])if(!perimeter.has(e))attachments.push({v,e});
+  let raceAccess=0;
+  if(attachments.length===1){const {v,e}=attachments[0],other=e.a===v?e.b:e.a,mid=vertices[v].map((x,i)=>(x+vertices[other][i])/2);
+   if(!contains(points,mid)){let length=0;const visited=new Set(),queue=[{v,e}];
+    while(queue.length&&visited.size<48&&length<8){const {v,e}=queue.pop();if(visited.has(e)||perimeter.has(e))continue;visited.add(e);
+     const to=e.a===v?e.b:e.a;if(boundary.has(to))continue;length+=dist(vertices[v],vertices[to]);for(const next of graph[to])if(!visited.has(next))queue.push({v:to,e:next})
+    }
+    raceAccess=length>=8?1:0
+   }
+  }
+  if(distances.at(-1)<=80)cycles.push({id:roadIds.join('|')+'@'+polygonKey(points),roadIds,points,area,center,aspect,samples,dist:distances,length:distances.at(-1),bounds,closed:true,gap:0,raceShape:raceShape(points),raceAccess});
  }
  const open=[],used=new Set(),pairs=new Set(),terminalIndex=spatial(3),terminals=[],component=new Map(),componentLengths=[];
  for(let i=0;i<vertices.length;i++)if(!component.has(i)){const id=componentLengths.length,stack=[i];component.set(i,id);let length=0;while(stack.length){const a=stack.pop();for(const e of graph[a]){const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b])*.5;if(!component.has(b)){component.set(b,id);stack.push(b)}}}componentLengths.push(length)}
@@ -57,7 +77,7 @@ export function roadPlanarRegions(roads){
   const area=Math.abs(points.reduce((v,p,i)=>v+cross(p,points[(i+1)%points.length]),0))/2;if(area<3||area>450)return;
   const center=points.reduce((v,p)=>[v[0]+p[0]/points.length,v[1]+p[1]/points.length],[0,0]),orderedRoadIds=[...roadIds],ids=[...roadIds].sort(),xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),bounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
   const k=walk[0]<walk.at(-1)?key(walk[0],walk.at(-1)):key(walk.at(-1),walk[0]);if(pairs.has(k))return;pairs.add(k);
-  open.push({id:ids.join('|')+'@open',roadIds:ids,orderedRoadIds,points,area,center,aspect:1,samples:points,length,gap,bounds,closed:false});
+  open.push({id:ids.join('|')+'@open',roadIds:ids,orderedRoadIds,points,area,center,aspect:1,samples:points,length,gap,bounds,closed:false,raceShape:raceShape(points),raceAccess:0});
  };
  for(let start=0;start<vertices.length;start++)if(graph[start].length===1&&componentLengths[component.get(start)]>=8){
   terminals.push(start);const p=vertices[start];terminalIndex.add(start,[p[0],p[0],p[1],p[1]]);
