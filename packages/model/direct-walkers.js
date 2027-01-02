@@ -1,6 +1,6 @@
 // Derived ambient routes; no authored state is changed or persisted.
-import {roadGraph} from './road-loop-facts.js?v=0.17.37';
-import {spatial,roadBox,closest,dist} from './continuous-space.js?v=0.17.37';
+import {roadGraph} from './road-loop-facts.js?v=0.17.38';
+import {spatial,roadBox,closest,dist} from './continuous-space.js?v=0.17.38';
 const MAX=56, STEP=6.8, OTHER=(e,v)=>e.a===v?e.b:e.a;
 const mix=(a,b,t)=>a+(b-a)*t;
 const chance=(i,n,seed)=>{let x=(Math.imul((i+1)^seed,0x9e3779b1)^Math.imul(n+1,0x85ebca6b))>>>0;x=Math.imul(x^(x>>>16),0x7feb352d)>>>0;x=Math.imul(x^(x>>>15),0x846ca68b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};

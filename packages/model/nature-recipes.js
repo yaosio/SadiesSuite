@@ -31,3 +31,8 @@ export const NATURE_RECIPES=Object.freeze([
 export const NATURE_ROAD_STYLES=Object.freeze({trail:{paving:'#d2bd9f',edge:'#b49f80',material:'paving',offset:0},garden:{paving:'#d0caac',edge:'#9fae83',material:'paving',offset:.001},street:{paving:'#b0bdb4',edge:'#929d94',material:'stone',offset:.002},promenade:{paving:'#d5aa91',edge:'#b78e75',material:'paving',offset:.003},square:{paving:'#c5b7a5',edge:'#9f9b8e',material:'tile',offset:.0035},raceway:{paving:'#607471',edge:'#cc8c77',material:'paint',offset:.005}});
 
 export const NATURE_GROUND_COLORS=Object.freeze({meadow:'#9eba78',wood:'#789764',garden:'#b3b582',park:'#8eb570'});
+
+// Low-growing decorative plants may use more of an already reserved
+// patch than their nominal stand-alone model. Large trees, seating,
+// landmarks and racing props retain the original placement scale.
+export const BOTANICAL_PATCH_GROWTH=Object.freeze({'wildflower-clump':1.45,'nature-fern':1.45,'nature-shrubs':1.35,'flower-border':1.45,'mushroom-patch':1.4,'flower-pot':1.45});

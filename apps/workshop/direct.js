@@ -1,10 +1,10 @@
-import {createPathGrowthVisual} from './path-growth-visual.js?v=0.17.37';
-import {directPixelRatioCap,denseNearBatches,staticPigmentBatches} from './render-quality.js?v=0.17.37';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.37';
-import {touchAction} from './touch-action.js?v=0.17.37';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.37';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.37';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.37';
+import {createPathGrowthVisual} from './path-growth-visual.js?v=0.17.38';
+import {directPixelRatioCap,denseNearBatches,staticPigmentBatches} from './render-quality.js?v=0.17.38';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.38';
+import {touchAction} from './touch-action.js?v=0.17.38';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.38';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.38';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.38';
 const params=new URLSearchParams(location.search),herdExperiment=params.has('herd')&&params.get('herd')!=='0',musicExperiment=params.has('music')&&params.get('music')!=='0',soundExperiment=musicExperiment||herdExperiment||params.has('sound')&&params.get('sound')!=='0',patientExperiment=location.pathname.endsWith('/nature-town.html')&&params.has('patient')&&params.get('patient')!=='0',residentOrigins=params.has('residents')&&params.get('residents')!=='0',spriteExperiment=residentOrigins||params.has('sprites')&&params.get('sprites')!=='0',pathCurious=patientExperiment||params.has('curious')&&params.get('curious')!=='0',pathPull=pathCurious||params.has('pull')&&params.get('pull')!=='0',ribbonPath=pathPull||params.has('ribbon')&&params.get('ribbon')!=='0',natureMode=location.pathname.endsWith('/nature-town.html'),discovery=natureMode&&(patientExperiment||params.has('discover')&&params.get('discover')!=='0'),natureContext=natureMode?createNatureContext({discovery}):null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',storybookShowcase=natureMode&&exampleName==='storybook-cottages',natureShowcase=natureMode&&['nature-walk','nature-race','storybook-cottages'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),baseStorage=natureMode?(natureShowcase?(storybookShowcase?'sadies-direct-storybook-cottages-v3':raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',storage=(discovery?baseStorage.replace(/-v3$/,'-discover-v3'):baseStorage).replace(/-v3$/,patientExperiment?'-patient-v3':pathCurious?'-curious-v4':pathPull?'-pull-v3':ribbonPath?'-ribbon-v3':'-v3'),legacyCuriousStorage=storage.replace(/-curious-v4$/,'-curious-v3'),oldStorage=storage.replace(/v[34]$/,'v2'),olderStorage=storage.replace(/v[34]$/,'v1'),history=[],pointers=new Map();
 if(discovery&&natureMode){const button=document.querySelector('[data-brush="garden"]');button.querySelector('small').textContent='Decorate';button.setAttribute('aria-label','Decorate brush')}
@@ -88,7 +88,7 @@ function patientObserve(plan,animateCount){
 if(patientExperiment)resetPatient();
 const soundToggle=soundExperiment?document.createElement('button'):null;
 if(soundToggle){soundToggle.id='town-sound-toggle';soundToggle.type='button';soundToggle.className='town-sound-toggle';soundToggle.textContent='🔊';soundToggle.setAttribute('aria-label','Mute town sounds');document.querySelector('main').append(soundToggle)}
-const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.37')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
+const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.38')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
 if(townAudio){try{townAudio.setMuted(localStorage.getItem('sadies-sound-muted')==='1')}catch{}
  document.addEventListener('pointerdown',e=>{if(e.isTrusted)void townAudio.unlock()},{capture:true,passive:true});
  soundToggle.addEventListener('click',()=>{const muted=!townAudio.stats().muted;townAudio.setMuted(muted);if(!muted)void townAudio.unlock();try{localStorage.setItem('sadies-sound-muted',muted?'1':'0')}catch{}});
@@ -150,6 +150,8 @@ function composePathPreview(base,tail){
 }
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
+ if(!adapter.artReady()){canvas.dataset.artReady='false';setText($('hint'),'Getting the town ready…');return}
+ if(canvas.dataset.artReady!=='true'){canvas.dataset.artReady='true';setText($('hint'),hints[brush])}
  const profileStart=profiler?.recording()?performance.now():null;
  profiler?.phase(gesture==='build'&&brush==='shape'?'shape':gesture==='build'?'draw':gesture==='navigate'||pointers.size>1?'navigate':'idle');
  processPinch();flushShape();const profileInput=profileStart===null?0:performance.now()-profileStart;
@@ -375,6 +377,7 @@ function flushShape(sample=null,finishing=false){
 const world=e=>{const p=groundAt(view,e.clientX,e.clientY);return p?[p[0]+dragOffset[0],p[1]+dragOffset[1]]:null};
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
+ if(!adapter.artReady())return;
  stopIdleInterior();if(e.pointerType==='mouse'&&![0,1,2].includes(e.button))return;clearShapeHold();adapter.cancelShapeWarmup();
  // A new primary touch means the preceding native gesture has ended,
  // even on a device/browser that missed its final pointer release.
@@ -472,7 +475,7 @@ function switchFloor(delta){
  focusLevel=level;focusLevelOwner=p.id;manualFloor=true;focusHint=focusHint??directPlacement(p).center;zoomRoom=null;floorTween={owner:p.id,from:view.targetHeight??0,to:level*2+.8,start:performance.now()};schedule();
 }
 touchAction($('direct-floor-down'),()=>switchFloor(-1));touchAction($('direct-floor-up'),()=>switchFloor(1));
-window.addEventListener('resize',refreshViewport);window.addEventListener('scroll',refreshViewport,{passive:true});if(typeof ResizeObserver==='function')new ResizeObserver(refreshViewport).observe(canvas);draw();if(migrated)persist();if(showcase&&(editor.snapshot().roads.length||editor.snapshot().places.length)){$('home').onclick();persist()}
+window.addEventListener('resize',refreshViewport);window.addEventListener('scroll',refreshViewport,{passive:true});if(typeof ResizeObserver==='function')new ResizeObserver(refreshViewport).observe(canvas);draw();void adapter.ready().then(ok=>{if(!ok&&(storybookNature||storybookInteriors))notice('New art could not load. Reload to try again.');schedule()});if(migrated)persist();if(showcase&&(editor.snapshot().roads.length||editor.snapshot().places.length)){$('home').onclick();persist()}
 
 if(natureMode&&params.has('nature-test'))window.natureLab=()=>({plan:editor.snapshot(),context:natureContext.stats(),ambient:adapter.stats(),view,display:editor.snapshot().places.map(p=>natureContext.display(p.id)??p),roads:editor.snapshot().roads.map(r=>natureContext.display(r.id)??r)});
 

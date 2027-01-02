@@ -1,7 +1,7 @@
 // Static reusable detail companions. Their whole envelope is checked against
 // the ordinary catalog. This is a rendering asset, not a new editable shape.
 import * as THREE from '../../vendor/three.module.min.js';
-import {householdSpecs} from '../model/index.js?v=0.17.37';
+import {householdSpecs} from '../model/index.js?v=0.17.38';
 export const BOTANICAL_IDS=Object.freeze(['orchard-apple','garden-cypress','daisy-meadow','cosmos-border','lavender-bunch','hydrangea-shrub','clipped-hedge','rose-hedge','lily-pond','garden-stone-wall','garden-trellis','garden-birdhouse','woodland-fern','creeping-thyme','garden-stepping-stones']);
 const invalid=()=>{throw Error('Invalid botanical mesh')};
 const bytes=(s,n)=>{
