@@ -1,6 +1,6 @@
 // Pure geometry proposal registry for contextual path wishes. No clocks,
 // randomness, world mutation, simulation tick or per-frame computation.
-import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.30';
+import {add,sub,mul,norm,dist,q,segmentDistance} from './continuous-space.js?v=0.17.31';
 const WIDTH=1.04,MAX_EDGES=16,MAX_PROBES=192;
 const same=(a,b)=>dist(a,b)<1e-5;
 const sharesEnd=(a,b)=>same(a.a,b.a)||same(a.a,b.b)||same(a.b,b.a)||same(a.b,b.b);
@@ -26,12 +26,26 @@ function* sideLoop(intent){
   }
  }
 }
-const registry=Object.freeze({'grow-side-loop':sideLoop});
+// A garden-seeking path may add a short, checked footpath towards a
+// presently unserved garden. The last point stops outside its envelope.
+function* gardenSpur(intent){
+ const target=intent.gardenPoint;if(!Array.isArray(target)||target.length!==2||!target.every(Number.isFinite))return;
+ const clearance=intent.gardenClearance;if(!Number.isFinite(clearance)||clearance<1.35||clearance>3.5)return;
+ const starts=[...intent.points].sort((a,b)=>dist(a,target)-dist(b,target));
+ for(const origin of starts.slice(0,6)){
+  const delta=sub(target,origin),d=norm(delta);if(d<clearance+1.25||d>7.25)continue;
+  const unit=mul(delta,1/d),end=q(add(target,mul(unit,-clearance))),len=dist(origin,end);if(len>6)continue;
+  const n=Math.ceil(len/2.5),edges=[];let a=origin;
+  for(let i=1;i<=n;i++){const b=i===n?end:q(add(origin,mul(sub(end,origin),i/n)));edges.push({a,b});a=b}
+  yield {edges,ring:[],center:end,kind:'grow-garden-spur',target:intent.gardenId}
+ }
+}
+const registry=Object.freeze({'grow-side-loop':sideLoop,'grow-garden-spur':gardenSpur});
 export function patientGrowthProposal(intent,{canEdge,clearInterior,maxRecords=MAX_EDGES}){
  const generate=registry[intent.action];if(!generate)return null;
  let probes=0;
  for(const c of generate(intent)){
-  if(c.edges.length>Math.min(maxRecords,MAX_EDGES)||c.edges.reduce((n,e)=>n+dist(e.a,e.b),0)>18||!clearInterior(c.ring))continue;
+  if(c.edges.length>Math.min(maxRecords,MAX_EDGES)||c.edges.reduce((n,e)=>n+dist(e.a,e.b),0)>18||c.ring.length>0&&!clearInterior(c.ring))continue;
   let valid=true;const accepted=[];
   for(const edge of c.edges){
    if(probes++>=MAX_PROBES)return null;

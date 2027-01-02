@@ -77,7 +77,7 @@ test('review registry and mixed suite cover the approved and new assets; real de
  let tris=0,parts=0;for(const p of fixture){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}
  assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);
  assert.ok(m.nodes[m.root].triangles<.15*tris);
- assert.ok(m.packs.every(p=>p.file.endsWith('?content='+m.sourceHash)));
+ assert.ok(m.packs.every(p=>/^\.\.\/pack-store\/[0-9a-f]{64}\.bin\.gz$/.test(p.file)));
  const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);
  for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
  const rocket=await master('toy-rocket'),fins=rocket.g.nodes.filter(n=>n.name.startsWith('rocket_fin_'));
@@ -131,7 +131,7 @@ test('kitchen registry adds six distinct assets and an independently placed 2,02
  assert.equal(m.objectsPerPlacement,25);assert.equal(m.assetTypes,18);assert.equal(m.defaultSide,9);assert.deepEqual(m.spacing,[10.5,3.8]);
  let tris=0,parts=0;for(const p of fixture){const a=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=a.tris;parts+=a.g.nodes.length}
  assert.equal(m.sourceTriangles,tris);assert.equal(m.partCount,parts);assert.ok(m.nodes[m.root].triangles<.12*tris);
- assert.ok(m.packs.every(p=>p.file.endsWith('?content='+m.sourceHash)));
+ assert.ok(m.packs.every(p=>/^\.\.\/pack-store\/[0-9a-f]{64}\.bin\.gz$/.test(p.file)));
  const all=id=>m.nodes[id].parts??m.nodes[id].children.flatMap(all);
  for(let px=.5;px<500;px*=1.5){const target=hierarchyCut(m.nodes,m.root,px),resolved=residentHierarchyCut(m.nodes,m.root,target.out,(_,id)=>id===m.root||id%3!==0);assert.deepEqual(resolved.flatMap(n=>all(n.id)).sort((a,b)=>a-b),[...m.opaqueParts].sort((a,b)=>a-b))}
  const layout=JSON.parse(await readFile(new URL('kitchen.json',base))),id=p=>p.path.split('/').at(-1).replace('.glb',''),cabinets=layout.filter(p=>id(p)==='kitchen-cabinet');

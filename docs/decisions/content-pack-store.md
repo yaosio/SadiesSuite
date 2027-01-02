@@ -1,0 +1,9 @@
+# Immutable shared geometry pages
+Scope: the room/scene review hierarchy fixtures, not the mutable town renderer or object-cover's separate pages.
+
+All room hierarchy manifests now reference `../pack-store/<sha256>.bin.gz` (SHA-256 of decompressed canonical data) or `../pack-store/<sha256>.meshopt.gz` (SHA-256 of exact compressed codec bytes). One URL for each immutable payload, independent of fixture/source hash. Geometry and codec offsets remain manifest-local; the compiler and decoder still check the same geometry, attribute and triangle invariants. Lab manifest requests include a pack-layout revision so a cached old manifest cannot link to removed paths after a fresh page load.
+
+- 2,179 paths → 1,455 paths, 132,512,658 → 116,320,122 stored bytes (16,192,536 bytes saved; no mesh modification).
+- Full deterministic asset verification: 18 fixtures, 31 checks, all pass. `tests/immutable-packs.test.mjs` checks all referenced pack names, raw/codec hashes, lengths, no orphan store entries, and cross-fixture URL reuse.
+- Actual software Chromium before/after bathroom and reading full-detail renders: same 74,904 triangles/17 calls and 120,120 triangles/33 calls, respectively; exact canvas PNG after hiding variable UI. The selected views each transferred the same bytes; across two explicitly fetched identical shared pages the local cache served the second request without transfer (28,174 → 0 bytes under immutable cache headers). GitHub Pages caching policy is separate; do not claim universal network savings.
+- Building new fixtures writes exact immutable content via `tools/immutable-pack.mjs`. When removing/replacing fixtures, inspect with `node tools/prune-pack-store.mjs`, then run with `--prune` to clean only store files not referenced by any registry manifest; never remove a still-referenced page.

@@ -41,3 +41,5 @@ Read only relevant rows. The checked source and tests are authoritative; the doc
 | Release, boundary enforcement | `architecture/rules.json`, `tools/check-architecture.mjs`, `.github/workflows/verify.yml` | `npm run check`, actual relevant browser regression, protected exact PR and deployed byte verification |
 
 Do not edit the original Clubhouse repo. Browser experiments require separate keys or explicit URL flags. No private user town or profile data in public source. New ideas belong in [idea box](idea-box.md), not an unbounded changelog.
+
+Geometry packs: [shared immutable pages](decisions/content-pack-store.md).
