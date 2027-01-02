@@ -55,7 +55,7 @@ test('rare explorer can grow an additive spur in totally empty land on a real co
  const fresh=createPathWishes({seed:p.seed}),intent=n.patientCandidates(before,p,'path').find(v=>v.action==='grow-explore-spur');assert.ok(intent?.facts.freshFamily);
  const event=fresh.observe(intent,intent.event);assert.equal(event.status,'evaluate');
  const e=createDirectEditor(p,{pathCurious:true,pathPull:true,natureMode:true}),prior=e.snapshot(),proposal=e.proposePatient(intent,prior);assert.ok(proposal,JSON.stringify(intent));const chosen=fresh.choose(event.request.token,[n.patientEvaluate(intent,proposal)]);assert.ok(chosen);
- const out=e.commitPatient(proposal,prior);assert.ok(out);assert.ok(fresh.commit(chosen.token,intent));assert.equal(out.plan.roads.length,6);assert.deepEqual(out.plan.roads.slice(0,4),roads);assert.deepEqual(out.plan.places,[]);assert.deepEqual(loadDirectPlan(out.plan),out.plan);assert.equal(fresh.observe(intent,intent.event).status,'fulfilled');
+ const out=e.commitPatient(proposal,prior);assert.ok(out);assert.ok(fresh.commit(chosen.token,intent));assert.ok(out.plan.roads.length>=7&&out.plan.roads.length<=9,'empty land should get a meaningful longer branch');assert.deepEqual(out.plan.roads.slice(0,4),roads);assert.deepEqual(out.plan.places,[]);assert.deepEqual(loadDirectPlan(out.plan),out.plan);assert.equal(fresh.observe(intent,intent.event).status,'fulfilled');
 });
 test('empty exploratory spurs are a small minority of distinct stable personalities',()=>{
  const roads=[[2,0],[4,0],[6,0],[8,0]].map((b,i)=>({id:'r'+i,a:[i*2,0],b,family:0}));let active=0;

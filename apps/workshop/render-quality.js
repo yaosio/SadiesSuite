@@ -16,6 +16,10 @@ export function directPixelRatioCap(coarse,override=null){
 export function denseNearBatches(coarse,override=null){
  return override===null?!!coarse:override!=='0';
 }
+// Physical A36 matched v36 showed fewer calls and lower near/first-cache
+// wall time for pigment batching. Keep desktop separate and comparison
+// flags authoritative; the benchmark remains explicitly controlled.
+export function staticPigmentBatches(coarse,override=null){return override===null?!!coarse:override==='1'}
 export function createQualityGovernor(){
  let detail=0,pixels=0,period=16.67,bad=0,good=0,badSince=null,lastChange=-Infinity,reason='full';
  const setting=()=>({tolerance:QUALITY_LEVELS[detail].tolerance,pixelRatioCap:QUALITY_LEVELS[pixels].pixelRatioCap});

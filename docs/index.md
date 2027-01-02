@@ -54,3 +54,5 @@ Next large-town experiments, primary-source research and acceptance gates: [larg
 AI context/relay and efficient diagnostic handoffs: [relay contract](decisions/context-relay.md).
 
 Static pigment batching experiment and exact parent-cache optimization: [contract](decisions/pigment-batches.md).
+
+Concurrent visual path growth: apps/workshop/path-growth-visual.js, tests/path-growth-visual.test.mjs. Venue-compatible decoration and bounded larger roadside gifts: [contract](decisions/venue-gifts.md).

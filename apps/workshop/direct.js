@@ -1,9 +1,10 @@
-import {directPixelRatioCap,denseNearBatches} from './render-quality.js?v=0.17.36';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.36';
-import {touchAction} from './touch-action.js?v=0.17.36';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.36';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.36';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.36';
+import {createPathGrowthVisual} from './path-growth-visual.js?v=0.17.37';
+import {directPixelRatioCap,denseNearBatches,staticPigmentBatches} from './render-quality.js?v=0.17.37';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.37';
+import {touchAction} from './touch-action.js?v=0.17.37';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.37';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.37';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.37';
 const params=new URLSearchParams(location.search),herdExperiment=params.has('herd')&&params.get('herd')!=='0',musicExperiment=params.has('music')&&params.get('music')!=='0',soundExperiment=musicExperiment||herdExperiment||params.has('sound')&&params.get('sound')!=='0',patientExperiment=location.pathname.endsWith('/nature-town.html')&&params.has('patient')&&params.get('patient')!=='0',residentOrigins=params.has('residents')&&params.get('residents')!=='0',spriteExperiment=residentOrigins||params.has('sprites')&&params.get('sprites')!=='0',pathCurious=patientExperiment||params.has('curious')&&params.get('curious')!=='0',pathPull=pathCurious||params.has('pull')&&params.get('pull')!=='0',ribbonPath=pathPull||params.has('ribbon')&&params.get('ribbon')!=='0',natureMode=location.pathname.endsWith('/nature-town.html'),discovery=natureMode&&(patientExperiment||params.has('discover')&&params.get('discover')!=='0'),natureContext=natureMode?createNatureContext({discovery}):null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',storybookShowcase=natureMode&&exampleName==='storybook-cottages',natureShowcase=natureMode&&['nature-walk','nature-race','storybook-cottages'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),baseStorage=natureMode?(natureShowcase?(storybookShowcase?'sadies-direct-storybook-cottages-v3':raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',storage=(discovery?baseStorage.replace(/-v3$/,'-discover-v3'):baseStorage).replace(/-v3$/,patientExperiment?'-patient-v3':pathCurious?'-curious-v4':pathPull?'-pull-v3':ribbonPath?'-ribbon-v3':'-v3'),legacyCuriousStorage=storage.replace(/-curious-v4$/,'-curious-v3'),oldStorage=storage.replace(/v[34]$/,'v2'),olderStorage=storage.replace(/v[34]$/,'v1'),history=[],pointers=new Map();
 if(discovery&&natureMode){const button=document.querySelector('[data-brush="garden"]');button.querySelector('small').textContent='Decorate';button.setAttribute('aria-label','Decorate brush')}
@@ -27,7 +28,7 @@ releaseBadge.dataset.profileVersion=[releaseBadge.textContent,...releaseModes].j
 releaseBadge.title=[townTitle,releaseBadge.dataset.profileVersion].join(' · ');
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
 let spriteCaptureResolve=null;if(diagnostic&&spriteExperiment)window.spriteLabCapture=()=>new Promise(resolve=>{spriteCaptureResolve=resolve;schedule()});
-let shapePerf=null,shapeTrace=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPlaces=null,countedHouses=[],countedRooms=0,countedShapeId=null,countedShapeEpoch=null,shapeGestureSeq=0,countedShapeIndex=-1,countedHouseIndex=-1,frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,lastZoomPoint=null,focusLevel=null,focusLevelOwner=null,manualFloor=false,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0],shapeSelected=null,shapeGrip=null,shapeBaseGrip=null,shapeIntentSource=null,interiorIdleTimer=null,shapeCanHold=false,shapeWarmPoint=null,shapeWarmLocal=null,shapeRoofEdge=null,shapePending=null,shapeHoldTimer=null,shapePulseStart=-Infinity,inspectionEnabled=false,settleVisual=null,pinchPending=false,pinchApplied=null,pinchDistance=0,pinchPick=null,lastWheelAt=-Infinity,wheelTimer=null,lastShapeRelease=-Infinity;
+let shapePerf=null,shapeTrace=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPlaces=null,countedHouses=[],countedRooms=0,countedShapeId=null,countedShapeEpoch=null,shapeGestureSeq=0,countedShapeIndex=-1,countedHouseIndex=-1,frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,lastZoomPoint=null,focusLevel=null,focusLevelOwner=null,manualFloor=false,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0],shapeSelected=null,shapeGrip=null,shapeBaseGrip=null,shapeIntentSource=null,interiorIdleTimer=null,shapeCanHold=false,shapeHoldArmed=false,shapeWarmPoint=null,shapeWarmLocal=null,shapeRoofEdge=null,shapePending=null,shapeHoldTimer=null,shapePulseStart=-Infinity,inspectionEnabled=false,settleVisual=null,pinchPending=false,pinchApplied=null,pinchDistance=0,pinchPick=null,lastWheelAt=-Infinity,wheelTimer=null,lastShapeRelease=-Infinity;
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 let pullEnds=[],pullEndCache=null;const pullDots=pathPull?['anchor','tip'].map((kind)=>{const d=document.createElement('div');d.className='path-pull-dot '+kind;d.hidden=true;d.setAttribute('aria-hidden','true');document.querySelector('main').append(d);return d}):[];
 // The warm dotted ribbon is the player's suggestion, not committed road
@@ -37,24 +38,25 @@ let guideLine=null,guideRim=null,guideSignature=null;
 if(pathGuide){pathGuide.classList.add('path-intent-guide');pathGuide.setAttribute('aria-hidden','true');pathGuide.style.display='none';for(const kind of ['rim','line']){const line=document.createElementNS(pathGuide.namespaceURI,'polyline');line.classList.add(kind);pathGuide.append(line);if(kind==='rim')guideRim=line;else guideLine=line}document.querySelector('main').insertBefore(pathGuide,$('town-controls'))}
 function authoredGuide(pull){return pull?.anchor?[...((pull.guide?.length?pull.guide:[pull.anchor]).map(p=>[...p])),[...pull.tip]]:null}
 function paintPathGuide(pull){
- if(!pathGuide)return;const hasTrail=pull&&Math.hypot(pull.tip[0]-pull.anchor[0],pull.tip[1]-pull.anchor[1])>.08;const points=(hasTrail?authoredGuide(pull):null)??postGrowth?.guide;
+ if(!pathGuide)return;const hasTrail=pull&&(pull.guide?.length>1||Math.hypot(pull.tip[0]-pull.anchor[0],pull.tip[1]-pull.anchor[1])>.08);const points=(hasTrail?authoredGuide(pull):null)??pathGrowth.guide();
  if(!points||points.length<2){pathGuide.style.display='none';guideSignature=null;return}
  pathGuide.style.display='';const signature=points.map(p=>p.join(',')).join('|');
  if(guideSignature?.view===view&&guideSignature?.viewport===viewport()&&guideSignature?.points===signature)return;
  const rect=viewport(),project=orthographicProjector(view,rect),coords=points.map(p=>{const at=project([p[0],.12,p[1]]);return (at[0]-rect.left).toFixed(1)+','+(at[1]-rect.top).toFixed(1)}).join(' ');
  pathGuide.setAttribute('viewBox','0 0 '+rect.width+' '+rect.height);guideRim.setAttribute('points',coords);guideLine.setAttribute('points',coords);guideSignature={view,viewport:rect,points:signature}
 }
-const hints={building:'Tap ground or roof to build',path:pathCurious?'Guide a path · Release to grow':pathPull?'Pull a path from anywhere':ribbonPath?'Drag a ribbon · Round bends and join paths':'Draw connected paths wherever you like',garden:discovery?'Decorate · watch the town respond':natureMode?'Paint Nature · watch it respond to the town':'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull out to grow · Pull sideways to bend'};
+const hints={building:'Tap ground or roof to build',path:pathCurious?'Guide a path · Release to grow':pathPull?'Pull a path from anywhere':ribbonPath?'Drag a ribbon · Round bends and join paths':'Draw connected paths wherever you like',garden:discovery?'Decorate · watch the town respond':natureMode?'Paint Nature · watch it respond to the town':'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull to grow · Hold to bend'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
 let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??(pathCurious&&!patientExperiment?localStorage.getItem(legacyCuriousStorage):null)??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage)??(clayMesh&&!natureMode&&!diagnostic&&!showcase&&!ribbonPath?localStorage.getItem('sadies-direct-town-v3'):null);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/'+(natureShowcase?(storybookShowcase?'storybook-cottages-v1.json':raceShowcase?'nature-race-v1.json':'nature-walk-v1.json'):gardenShowcase?'garden-walk-v1.json':fairShowcase?'village-fair-v1.json':'direct-town-v1.json')+'?v=0.18-nature1')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious});notice('This town could not be opened.')}
 const wishFactory=patientExperiment?await loadPathWishes():null;
-let patientWishes=null,patientLedger=[],patientEvent=null,patientInitial=patientExperiment,patientDisabled=false,postGrowth=null;
+const speedParam=Number(params.get('path-speed')),pathGrowthSpeed=Number.isFinite(speedParam)&&speedParam>0?Math.max(4,Math.min(12,speedParam)):8,pathGrowth=createPathGrowthVisual({speed:pathGrowthSpeed});
+let patientWishes=null,patientLedger=[],patientEvent=null,patientInitial=patientExperiment,patientDisabled=false;
 const patientKey=seed=>storage+'-wishes-'+seed;
 function resetPatient(){
  if(!wishFactory)return;const p=editor.snapshot();let sidecar=null;try{sidecar=JSON.parse(localStorage.getItem(patientKey(p.seed))??'null')}catch{}
  patientWishes=wishFactory({seed:p.seed,restore:sidecar?.wishes});
  patientLedger=sidecar?.wishes?.seed===p.seed&&Array.isArray(sidecar.ledger)?sidecar.ledger.filter(e=>typeof e?.lineage==='string'&&Array.isArray(e.ids)&&e.ids.length<=16&&e.ids.every(id=>typeof id==='string')).slice(0,64):[];
- patientEvent=null;patientInitial=true;postGrowth=null;patientDisabled=false;
+ patientEvent=null;patientInitial=true;pathGrowth.clear();patientDisabled=false;
 }
 function savePatient(){if(!patientWishes||patientDisabled)return false;try{const wishes=patientWishes.save();localStorage.setItem(patientKey(wishes.seed),JSON.stringify({wishes,ledger:patientLedger}));return true}catch{patientDisabled=true;return false}}
 function vetoMissingPatientRoads(plan){
@@ -64,7 +66,7 @@ function vetoMissingPatientRoads(plan){
 function patientObserve(plan,animateCount){
  if(!patientWishes||patientDisabled||gesture||pointers.size||document.hidden)return;
  if(patientInitial){patientInitial=false;const autonomous=new Set(patientLedger.flatMap(e=>e.ids));for(const wish of natureContext.patientCandidates(null,plan))if(!wish.roadIds.some(id=>autonomous.has(id)))patientWishes.observe(wish);if(!savePatient())return}
- if(!patientEvent||animateCount||postGrowth)return;
+ if(!patientEvent||patientEvent.kind!=='path'&&(animateCount||pathGrowth.active()))return;
  const event=patientEvent;patientEvent=null;if(event.after!==plan)return;
  vetoMissingPatientRoads(plan);
  if(event.kind==='erase'){savePatient();return}
@@ -78,7 +80,7 @@ function patientObserve(plan,animateCount){
   const result=editor.commitPatient(proposal,plan);if(!result){patientWishes.cancel(chosen.token);continue}
   if(!patientWishes.commit(chosen.token,wish))throw Error('Patient growth decision lost its revision.');
   const ids=result.plan.roads.slice(plan.roads.length).map(r=>r.id);
-  patientLedger.push({lineage:wish.lineage,ids});postGrowth={plan:result.plan,start:plan.roads.length,ids:new Set(ids),shown:0,time:performance.now()};
+  patientLedger.push({lineage:wish.lineage,ids});pathGrowth.enqueue(plan,result.plan,{branch:true,now:performance.now()});
   savePatient();townAudio?.emit({type:'world.autonomous',source:wish.lineage,position:proposal.center});push(plan);persist();animateNext=true;schedule();break
  }
  savePatient()
@@ -86,7 +88,7 @@ function patientObserve(plan,animateCount){
 if(patientExperiment)resetPatient();
 const soundToggle=soundExperiment?document.createElement('button'):null;
 if(soundToggle){soundToggle.id='town-sound-toggle';soundToggle.type='button';soundToggle.className='town-sound-toggle';soundToggle.textContent='🔊';soundToggle.setAttribute('aria-label','Mute town sounds');document.querySelector('main').append(soundToggle)}
-const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.36')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
+const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.37')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
 if(townAudio){try{townAudio.setMuted(localStorage.getItem('sadies-sound-muted')==='1')}catch{}
  document.addEventListener('pointerdown',e=>{if(e.isTrusted)void townAudio.unlock()},{capture:true,passive:true});
  soundToggle.addEventListener('click',()=>{const muted=!townAudio.stats().muted;townAudio.setMuted(muted);if(!muted)void townAudio.unlock();try{localStorage.setItem('sadies-sound-muted',muted?'1':'0')}catch{}});
@@ -125,8 +127,8 @@ function syncAudio(plan){
 }
 function updateHerd(plan,rawPlan,now){
  if(!herdController)return null;if(herdSeed!==rawPlan.seed)resetHerd(rawPlan);
- if(!gesture&&!pointers.size&&!postGrowth&&lastHerdPlan!==plan){herdController.setTown(plan);lastHerdPlan=plan}
- if(herdEvent&&!gesture&&!pointers.size&&!postGrowth&&!document.hidden){const e=herdEvent;herdEvent=null;if(e.after===rawPlan){herdController.observe(plan,e);saveHerd()}}
+ if(!gesture&&!pointers.size&&!pathGrowth.active()&&lastHerdPlan!==plan){herdController.setTown(plan);lastHerdPlan=plan}
+ if(herdEvent&&!gesture&&!pointers.size&&!pathGrowth.active()&&!document.hidden){const e=herdEvent;herdEvent=null;if(e.after===rawPlan){herdController.observe(plan,e);saveHerd()}}
  let supported=true;
  if(herdController.snapshot()&&gesture==='build'&&brush==='erase'){
   if(herdRoadArray!==plan.roads){herdRoadArray=plan.roads;herdRoadMap=new Map(plan.roads.map(r=>[r.id,r]))}
@@ -138,27 +140,10 @@ function updateHerd(plan,rawPlan,now){
  return pose
 }
 const atlasEnabled=!(diagnostic&&params.has('no-atlas')),atlas=createDirectAtlas($('town-atlas'),{panCache:params.get('atlas-pan-cache')==='1'||params.get('far-cache')==='1'});
-const adapter=createDirectView(canvas,{viewport,spriteExperiment,residentOrigins,herdExperiment,spriteCacheEnabled:params.get('sprite-cache')!=='0',diagnostic,profiling:profileMode,gpuBackbone:params.has('gpu')||clayMesh,clayMesh,depthTiles:params.has('tiles'),bootstrapTiles:params.has('bootstrap'),natureMode,ribbonPaths:ribbonPath,storybook:storybookArt,storybookInteriors,storybookNature,realShadow:params.has('realShadow')||clayMesh&&!matchMedia('(pointer:coarse)').matches&&!params.has('proxyShadow'),lazyTemplates:clayMesh&&!params.has('eager'),invalidate:schedule,cacheOverview:!(diagnostic&&params.has('no-overview')),coarseLive:!(diagnostic&&params.has('fine-batches')),tintBatches:params.get('tint-batches')==='1',adaptiveOverview:params.get('wide-cache')==='1'||params.get('far-cache')==='1',adaptiveNearBroad:denseNearBatches(natureMode&&matchMedia('(pointer:coarse)').matches,params.has('dense-batches')?params.get('dense-batches'):null),pixelRatioCap:directPixelRatioCap(matchMedia('(pointer:coarse)').matches,params.get('pixels')),shadowMapSize:matchMedia('(pointer:coarse)').matches?512:1024,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
+const adapter=createDirectView(canvas,{viewport,spriteExperiment,residentOrigins,herdExperiment,spriteCacheEnabled:params.get('sprite-cache')!=='0',diagnostic,profiling:profileMode,gpuBackbone:params.has('gpu')||clayMesh,clayMesh,depthTiles:params.has('tiles'),bootstrapTiles:params.has('bootstrap'),natureMode,ribbonPaths:ribbonPath,storybook:storybookArt,storybookInteriors,storybookNature,realShadow:params.has('realShadow')||clayMesh&&!matchMedia('(pointer:coarse)').matches&&!params.has('proxyShadow'),lazyTemplates:clayMesh&&!params.has('eager'),invalidate:schedule,cacheOverview:!(diagnostic&&params.has('no-overview')),coarseLive:!(diagnostic&&params.has('fine-batches')),tintBatches:staticPigmentBatches(natureMode&&matchMedia('(pointer:coarse)').matches,params.has('tint-batches')?params.get('tint-batches'):null),adaptiveOverview:params.get('wide-cache')==='1'||params.get('far-cache')==='1',adaptiveNearBroad:denseNearBatches(natureMode&&matchMedia('(pointer:coarse)').matches,params.has('dense-batches')?params.get('dense-batches'):null),pixelRatioCap:directPixelRatioCap(matchMedia('(pointer:coarse)').matches,params.get('pixels')),shadowMapSize:matchMedia('(pointer:coarse)').matches?512:1024,animations:!matchMedia('(prefers-reduced-motion: reduce)').matches});
 canvas.dataset.pixelRatioCap=String(directPixelRatioCap(matchMedia('(pointer:coarse)').matches,params.get('pixels')));
 const profiler=profileMode?createDirectProfiler(adapter.gpuProfile,{exportTown:()=>editor.snapshot(),memory:adapter.memoryStats}):null;
 let recipeTimer=0,ambientTimer=0,previewComposed=null;
-const speedParam=Number(params.get('path-speed')),pathGrowthSpeed=Number.isFinite(speedParam)&&speedParam>0?Math.max(4,Math.min(12,speedParam)):8;
-function extrudeCommittedPath(renderPlan,plan,now,recipeRecords=null){
- const v=postGrowth;if(!v)return renderPlan;
- if(v.plan!==plan){postGrowth=null;return renderPlan}
- const suffix=renderPlan.roads.slice(v.start),roads=suffix.filter(r=>v.ids.has(r.id)),lens=roads.map(r=>Math.hypot(r.b[0]-r.a[0],r.b[1]-r.a[1])),total=lens.reduce((a,b)=>a+b,0),dt=Math.max(0,Math.min(.12,(now-v.time)/1000));v.time=now;v.total=total;
- v.shown=Math.min(total,Math.max(Math.min(.42,total),v.shown+dt*pathGrowthSpeed));
- if(v.shown>=total-.001){postGrowth=null;animateNext=true;return renderPlan}
- let left=v.shown,visible=new Map(),full=new Set();
- for(let i=0;i<roads.length;i++){const r=roads[i],l=lens[i];if(left>=l-.0001){visible.set(r.id,r);full.add(r.id);left-=l;continue}
-  if(left>=.32&&l>0)visible.set(r.id,Object.freeze({...r,joinB:1,b:Object.freeze(r.a.map((n,k)=>n+(r.b[k]-n)*left/l))}));break
- }
- v.visibleRoads=visible.size;v.frame={token:v,baseRoads:renderPlan.roads,records:[...visible.values()],newRoadIds:v.newRoadIds??=new Set(suffix.map(r=>r.id)),changes:recipeRecords};
- // The authoring model has committed atomically. Only the visual ribbon
- // and new route actors are progressively revealed; the checked world and
- // undo are not edited again by the animation.
- schedule();return {...renderPlan,roads:[...renderPlan.roads.slice(0,v.start),...suffix.flatMap(r=>v.ids.has(r.id)?visible.has(r.id)?[visible.get(r.id)]:[]:r.autoFor?[]:[r])],places:v.priorPlaces??renderPlan.places,activities:renderPlan.activities?.filter(a=>a.roadIds.every(id=>!v.ids.has(id)||full.has(id)))}
-}
 function composePathPreview(base,tail){
  if(previewComposed?.base===base&&previewComposed.tail===tail)return previewComposed.plan;
  const plan={...base,roads:[...base.roads,...tail]};previewComposed={base,tail,plan};return plan
@@ -170,7 +155,7 @@ function draw(){
  processPinch();flushShape();const profileInput=profileStart===null?0:performance.now()-profileStart;
  const started=diagnostic?performance.now():0,p=editor.snapshot(),committed=pathPull?editor.committedSnapshot():p;
  const context=natureContext?.project(committed,performance.now(),{shapeId:brush==='shape'&&gesture==='build'?shapeSelected:null,append:gesture==='build'?(brush==='garden'?'nature':brush==='path'&&!pathPull?'road':null):null});let renderPlan=committed!==p?composePathPreview(context?.plan??committed,p.roads.slice(committed.roads.length)):(previewComposed=null,context?.plan??p);
- const growingRoadIds=postGrowth?.ids;renderPlan=extrudeCommittedPath(renderPlan,p,performance.now(),context?.recipeRecords??null);const growthFrame=diagnostic&&params.has('no-growth-local')?null:postGrowth?.frame??null;
+ const growth=pathGrowth.project(renderPlan,p,performance.now(),context?.recipeRecords??null);renderPlan=growth.plan;const growingRoadIds=growth.ids,growthFrame=diagnostic&&params.has('no-growth-local')?null:growth.frame;if(pathGrowth.active())schedule();if(growth.finished)animateNext=true;
  syncAudio(renderPlan);herdPose=updateHerd(renderPlan,p,performance.now());
  if(context?.pending&&!recipeTimer)recipeTimer=setTimeout(()=>{recipeTimer=0;schedule()},Math.max(16,context.nextDelay??115));else if(!context?.pending&&recipeTimer){clearTimeout(recipeTimer);recipeTimer=0}if(context?.recipeRecords?.length)animateNext=true;
  if(floorTween){const t=Math.min(1,(performance.now()-floorTween.start)/250),a=t*t*(3-2*t);const old=view;view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:floorTween.from+(floorTween.to-floorTween.from)*a,zoom:view.zoom,range:'direct'});if(floorTween.anchor)view=preserveScreenAnchor(old,view,viewport(),floorTween.anchor.x,floorTween.anchor.y,floorTween.anchor.height);if(t===1)floorTween=null;else schedule()}
@@ -181,11 +166,11 @@ function draw(){
  let visual=editor.visualPreview();if(!visual&&settleVisual){const t=Math.min(1,(performance.now()-settleVisual.started)/230),residual=Math.round(settleVisual.residual*(1-t)**3*20)/20;if(t>=1||!residual)settleVisual=null;else{visual={...settleVisual,residual};schedule()}}
  const map=atlasEnabled?atlas.draw(view,renderPlan,shapeSelected):{opacity:0,full:false,visibleHouses:0,ms:0};$('atlas-tag').hidden=map.opacity<.6;
  const renderStart=profileStart===null?0:performance.now();profiler?.beginGpu();
- try{adapter.draw(view,renderPlan,{ambientPaused:gesture==='build'||!!postGrowth,recipeRecords:committed!==p||growingRoadIds?null:context?.recipeRecords??null,growingRoadIds,growthFrame,herdPose,skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,focusLevelOwner,focusScreen:lastZoomPoint?.screen??null,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:floorTween?.owner??(manualFloor?focusLevelOwner:null),shapeOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,shapeEpoch:brush==='shape'&&gesture==='build'?shapeGestureSeq:null,shapePulse,shapeMotion:shapeGrip,visual})}finally{profiler?.endGpu()}if(pulsePending)shapePulseStart=pulseActive?performance.now()-36:-Infinity;const profileRender=profileStart===null?0:performance.now()-renderStart;animateNext=false;if(spriteCaptureResolve){spriteCaptureResolve(canvas.toDataURL('image/png'));spriteCaptureResolve=null}
+ try{adapter.draw(view,renderPlan,{ambientPaused:gesture==='build'||pathGrowth.active(),recipeRecords:committed!==p||growingRoadIds?null:context?.recipeRecords??null,growingRoadIds,growthFrame,herdPose,skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,focusLevelOwner,focusScreen:lastZoomPoint?.screen??null,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:floorTween?.owner??(manualFloor?focusLevelOwner:null),shapeOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,shapeEpoch:brush==='shape'&&gesture==='build'?shapeGestureSeq:null,shapePulse,shapeMotion:shapeGrip,visual})}finally{profiler?.endGpu()}if(pulsePending)shapePulseStart=pulseActive?performance.now()-36:-Infinity;const profileRender=profileStart===null?0:performance.now()-renderStart;animateNext=false;if(spriteCaptureResolve){spriteCaptureResolve(canvas.toDataURL('image/png'));spriteCaptureResolve=null}
  if(brush==='shape'&&gesture==='build'&&shapeGrip==='edge'&&dragged)adapter.warmNextShape(editor.nextShapePreview());else adapter.cancelNextShapeWarmup();
  if(brush==='shape'&&(!pointers.size&&performance.now()-lastWheelAt>120&&performance.now()-lastShapeRelease>650||gesture==='build'&&!dragged&&shapeGrip!=='door'))adapter.warmShape(view,shapeSelected,pointers.size?shapeWarmPoint:null);else adapter.cancelShapeWarmup();
  const s=adapter.stats();
- if(diagnostic&&pathCurious)updateDataset(canvas,{pathRevealLength:0,pathRevealTotal:0,pathVisibleRoads:0,pathGuidePoints:editor.pathPullPreview()?.guide?.length??0,pathRouteProbes:editor.pathPullPreview()?.routeProbes??0,committedPathGrowth:postGrowth?.shown??0,committedPathTotal:postGrowth?.total??0,committedPathVisibleRoads:postGrowth?.visibleRoads??0,committedPathVisiblePlaces:renderPlan.places.length});
+ if(diagnostic&&pathCurious){const g=pathGrowth.status();updateDataset(canvas,{pathRevealLength:0,pathRevealTotal:0,pathVisibleRoads:0,pathGuidePoints:editor.pathPullPreview()?.guide?.length??0,pathRouteProbes:editor.pathPullPreview()?.routeProbes??0,committedPathGrowth:g.shown,committedPathTotal:g.total,committedPathVisibleRoads:g.visibleRoads,committedPathVisiblePlaces:renderPlan.places.length,committedPathJobs:g.jobs,committedPathPrimary:g.primary,committedPathBranches:g.branches,committedPathVisibleBranches:g.visibleBranches})}
  if(patientExperiment){patientObserve(p,s.animations);if(diagnostic)updateDataset(canvas,{patientWishes:patientWishes.stats().wishes,patientFulfilled:patientWishes.stats().fulfilled,patientVetoed:patientWishes.stats().vetoed})}
  // Decorative activity does not demand a full display refresh at 120 Hz.
  // Input and existing building animations still request their normal rAF.
@@ -237,7 +222,7 @@ function commitBuild(tap=false){
  if(preview?.residual)settleVisual={...preview,started:performance.now()};
  if(next!==prior){committedCue(prior,next,brush,pullCue);if(pathCurious&&brush==='path'){
    const span=next.roads.slice(prior.roads.length).filter(r=>!r.autoFor);
-   if(span.length){const visiblePrior=natureContext?.project(prior,performance.now()).plan.places??prior.places;postGrowth={plan:next,start:prior.roads.length,ids:new Set(span.map(r=>r.id)),priorPlaces:visiblePrior,guide,shown:0,time:performance.now()};animateNext=true}
+   if(span.length){const visiblePrior=natureContext?.project(prior,performance.now()).plan.places??prior.places;pathGrowth.enqueue(prior,next,{priorDisplay:visiblePrior,guide,now:performance.now()});animateNext=true}
   }
   if(patientWishes)patientEvent={before:patientEvent?.after===prior&&patientEvent.kind!=='erase'?patientEvent.before:prior,after:next,kind:brush};push(prior);persist();if(next!==before&&brush!=='shape')animateNext=true;if(brush==='shape'&&!inspectionEnabled){const edited=next.places.find(p=>p.id===shapeSelected),old=prior?.places.find(p=>p.id===shapeSelected);clearTimeout(interiorIdleTimer);
    // A pure pose/bend does not alter the local interior recipe. Do not
@@ -341,18 +326,17 @@ function terminalRoofEdge(hit){
 function quickShapeIntent(e,held=false){
  const base=shapeBaseGrip,edge=shapeRoofEdge,dx=e.clientX-tapStart.x,dy=e.clientY-tapStart.y;
  // A clear vertical roof gesture keeps its existing height operation.
- // A clear normal wall pull grows/retracts; a transverse or ambiguous
- // pull bends. Determine this once after the finger clears the dead
- // zone, and never switch modes on later movement.
+ // A quick wall/terminal pull only grows/retracts; bending requires
+ // an actual stationary hold. Lock intent after the initial motion.
  if(!held&&base==='roof'&&Math.abs(dy)>Math.abs(dx)*2)return 'height';
  if(!edge)return held?'clay':base==='roof'?'move':base;
+ if(!held)return 'edge';
  const house=editor.snapshot().places.find(p=>p.id===shapeSelected),point=world(e);if(!house||!point||!shapeWarmPoint)return 'clay';
  const local=shapeWarmLocal??directLocal(house,shapeWarmPoint),ahead=[...local];ahead[edge.axis]+=.2*edge.sign;
  const a=directWorld(house,...local),b=directWorld(house,...ahead),nx=b[0]-a[0],nz=b[1]-a[1],mx=point[0]-shapeWarmPoint[0],mz=point[1]-shapeWarmPoint[1];
  const alignment=Math.abs(nx*mx+nz*mz)/(Math.hypot(nx,nz)*Math.hypot(mx,mz)||1);
  // A hold is a hint, not a veto: a clearly normal pull must still grow.
- if(held)return alignment>.90?'edge':'clay';
- return alignment>.82?'edge':'clay'
+ return alignment>.90?'edge':'clay'
 }
 function doorGripHit(hit,e){
  if(!hit||hit.place.kind!=='house')return false;
@@ -413,8 +397,8 @@ canvas.addEventListener('pointerdown',e=>{
  if(brush==='shape'){
   if(!hit?.place||hit.place.kind!=='house'){gesture='navigate';shapeSelected=null;schedule();return}
   shapeSelected=hit.place.id;if(inspectionEnabled)focusHint=hit.cell?roomCenter(hit.place,...hit.cell):hit.point;dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
-  const isDoor=!mapPick&&doorGripHit(hit,e),edge=isDoor?null:terminalRoofEdge(hit)??shapeEdge(hit),mode=isDoor?'door':!mapPick&&hit.roof?'roof':edge?'edge':'move';shapeGrip=shapeBaseGrip=mode;shapePulseStart=-Infinity;shapeIntentSource=null;shapeCanHold=!mapPick&&!isDoor;shapeWarmPoint=hit.point;shapeWarmLocal=hit.local??null;shapeRoofEdge=edge;if(isDoor){const door=directDoor(hit.place);dragOffset=[door.step[0]-p[0],door.step[1]-p[1]]}
-  if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:'grow',edge,cell:hit.cell,localGrip:hit.local})){prior=editor.snapshot();gesture='build';shapeGestureSeq++;shapeTrace={received:0,native:0,coalesced:0,applied:0,finalSamples:0,retries:0,blocked:0,partial:0,maxAge:0,lastAge:0,maxNativeAge:0,status:'tracking',distance:0,progress:0};if(diagnostic)shapePerf={last:prior,first:null,firstReconcile:null,peak:0,peakReconcile:0,changed:0,lastRooms:countedRooms,topologyPeak:0,topologyReconcile:0};if(shapeCanHold){shapeHoldTimer=setTimeout(()=>{if(gesture==='build'&&brush==='shape'&&pointers.size===1&&!dragged){shapeGrip='clay';shapePulseStart=NaN;schedule()}},235)}schedule()}return
+  const isDoor=!mapPick&&doorGripHit(hit,e),edge=isDoor?null:terminalRoofEdge(hit)??shapeEdge(hit),mode=isDoor?'door':!mapPick&&hit.roof?'roof':edge?'edge':'move';shapeGrip=shapeBaseGrip=mode;shapePulseStart=-Infinity;shapeIntentSource=null;shapeCanHold=!mapPick&&!isDoor;shapeHoldArmed=shapeCanHold;shapeWarmPoint=hit.point;shapeWarmLocal=hit.local??null;shapeRoofEdge=edge;if(isDoor){const door=directDoor(hit.place);dragOffset=[door.step[0]-p[0],door.step[1]-p[1]]}
+  if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:'grow',edge,cell:hit.cell,localGrip:hit.local})){prior=editor.snapshot();gesture='build';shapeGestureSeq++;shapeTrace={received:0,native:0,coalesced:0,applied:0,finalSamples:0,retries:0,blocked:0,partial:0,maxAge:0,lastAge:0,maxNativeAge:0,status:'tracking',distance:0,progress:0};if(diagnostic)shapePerf={last:prior,first:null,firstReconcile:null,peak:0,peakReconcile:0,changed:0,lastRooms:countedRooms,topologyPeak:0,topologyReconcile:0};if(shapeCanHold){shapeHoldTimer=setTimeout(()=>{if(gesture==='build'&&brush==='shape'&&pointers.size===1&&!dragged&&shapeHoldArmed){shapeGrip='clay';shapePulseStart=NaN;schedule()}},235)}schedule()}return
  }
 
  if(p&&mapPick&&hit?.place.kind==='house'&&brush==='path'){const door=directDoor(hit.place);dragOffset=[door.approach[0]-p[0],door.approach[1]-p[1]]}
@@ -428,8 +412,9 @@ function onMove(e){
  if(gesture==='navigate'){zoomRoom=null;pan(e.clientX-old.x,e.clientY-old.y,true);return}
  if(gesture==='inspect-pan'){const dx=e.clientX-old.x,dy=e.clientY-old.y;if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5)return;zoomRoom=null;pan(dragged?dx:e.clientX-tapStart.x,dragged?dy:e.clientY-tapStart.y,true);dragged=true;return}
  if(gesture!=='build')return;
+ if(!dragged&&tapStart&&brush==='shape'&&shapeHoldArmed&&e.timeStamp-tapStart.time<235&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)>3){shapeHoldArmed=false;clearShapeHold();if(shapeGrip==='clay'){shapeGrip=shapeBaseGrip;shapePulseStart=-Infinity}}
  if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5)return;
- if(!dragged&&brush==='shape'&&shapeCanHold&&tapStart){const held=e.timeStamp-tapStart.time>=235;const mode=quickShapeIntent(e,held);shapeIntentSource=held&&mode==='clay'?'hold':'motion';if(mode==='clay'&&shapeGrip!=='clay')shapePulseStart=NaN;else if(mode!=='clay')shapePulseStart=-Infinity;shapeGrip=mode}
+ if(!dragged&&brush==='shape'&&shapeCanHold&&tapStart){const held=shapeHoldArmed&&e.timeStamp-tapStart.time>=235;const mode=quickShapeIntent(e,held);shapeIntentSource=held&&mode==='clay'?'hold':'motion';if(mode==='clay'&&shapeGrip!=='clay')shapePulseStart=NaN;else if(mode!=='clay')shapePulseStart=-Infinity;shapeGrip=mode}
  dragged=true;clearShapeHold();adapter.cancelShapeWarmup();
  if(brush==='shape'){queueShape(shapeSample(e));return}
  const started=performance.now(),before=editor.snapshot(),events=e.getCoalescedEvents?.()??[],samples=events.length?events:[e];
@@ -446,11 +431,11 @@ function finish(e,cancel=false){
    commitBuild(true);
   }else{const before=editor.snapshot(),mapHit=brush==='path'&&atlasEnabled?atlas.hit(view,before,e.clientX,e.clientY):null,p=mapHit?.place.kind==='house'?directDoor(mapHit.place).approach:world(e);if(p)editor.extend(p);if(before!==editor.snapshot())animateNext=true;commitBuild()}
  }
- if(!pointers.size){gesture=null;shapeGrip=null;shapeBaseGrip=null;shapeIntentSource=null;shapeCanHold=false;shapeWarmPoint=null;shapeWarmLocal=null;shapeRoofEdge=null;prior=null;tapStart=null;dragged=false;dragOffset=[0,0];zoomRoom=null}schedule();
+ if(!pointers.size){gesture=null;shapeGrip=null;shapeBaseGrip=null;shapeIntentSource=null;shapeCanHold=false;shapeHoldArmed=false;shapeWarmPoint=null;shapeWarmLocal=null;shapeRoofEdge=null;prior=null;tapStart=null;dragged=false;dragOffset=[0,0];zoomRoom=null}schedule();
 }
 canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopIdleInterior();adapter.cancelShapeWarmup();lastWheelAt=performance.now();clearTimeout(wheelTimer);wheelTimer=setTimeout(schedule,140);if(zoomRoom&&Math.hypot(e.clientX-zoomRoom.screen[0],e.clientY-zoomRoom.screen[1])>24){zoomRoom=null;focusHint=null}zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<=DIRECT_REVEAL.start){zoomRoom=null;focusLevel=null;focusLevelOwner=null;manualFloor=false}},{passive:false});
-touchAction($('undo'),()=>{stopIdleInterior();if(history.length){editor.replace(history.pop());herdEvent=null;if(patientWishes){patientEvent=null;postGrowth=null;if(patientWishes.save().seed!==editor.snapshot().seed)resetPatient();vetoMissingPatientRoads(editor.snapshot());savePatient()}animateNext=false;persist();schedule()}});
+touchAction($('undo'),()=>{stopIdleInterior();if(history.length){editor.replace(history.pop());herdEvent=null;if(patientWishes){patientEvent=null;pathGrowth.sync(editor.snapshot());if(patientWishes.save().seed!==editor.snapshot().seed)resetPatient();vetoMissingPatientRoads(editor.snapshot());savePatient()}animateNext=false;persist();schedule()}});
  touchAction($('door-grab'),()=>{stopIdleInterior();if(pointers.size||!shapeSelected)return;const before=editor.snapshot(),next=editor.toggleAnchor(shapeSelected);if(next!==before){push(before);persist();animateNext=false}if(editor.outcome())notice(editor.outcome());schedule()},{maxTravel:6});
 $('new-town').onclick=()=>{stopIdleInterior();const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));townAudio?.clear();audioActivities=null;audioRaceScenes.clear();if(herdController)resetHerd(editor.snapshot());if(patientWishes)resetPatient();animateNext=false;persist();schedule()}};
 // Local autosave is convenient, not the user's only copy. Files use
