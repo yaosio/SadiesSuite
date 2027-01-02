@@ -24,9 +24,13 @@ async function sourceParts(spec){
  }
  return {parts,placements}
 }
-const vertexKey=(x,y,z,nx,ny,nz,r,g,b)=>[x,nx,r,y,ny,g,z,nz,b].join(',');
+// Each key is an exact integer (at most 48 bits). Reject unmatched
+// positions before quantizing normal/color; no hash or tolerance collision.
+const positionKey=(x,y,z)=>x+65536*y+4294967296*z;
+const attributeKey=(nx,ny,nz,r,g,b)=>(nx+128)+256*(ny+128)+65536*(nz+128)+16777216*r+4294967296*g+1099511627776*b;
 const q=(v,lo,hi)=>Math.round(65535*Math.max(0,Math.min(1,(v-lo)/Math.max(1e-9,hi-lo))));
-function sourceKey(part,i,b){const p=part.p,n=part.n,c=part.c,j=i*3;return vertexKey(q(p[j],b[0],b[3]),q(p[j+1],b[1],b[4]),q(p[j+2],b[2],b[5]),Math.round(127*Math.max(-1,Math.min(1,n[j]))),Math.round(127*Math.max(-1,Math.min(1,n[j+1]))),Math.round(127*Math.max(-1,Math.min(1,n[j+2]))),Math.round(255*Math.max(0,Math.min(1,c[j]))),Math.round(255*Math.max(0,Math.min(1,c[j+1]))),Math.round(255*Math.max(0,Math.min(1,c[j+2]))))}
+const normalByte=v=>Math.round(127*Math.max(-1,Math.min(1,v)));
+const colorByte=v=>Math.round(255*Math.max(0,Math.min(1,v)));
 function nondegenerate(p,a,b,c){const x=p[b*3]-p[a*3],y=p[b*3+1]-p[a*3+1],z=p[b*3+2]-p[a*3+2],X=p[c*3]-p[a*3],Y=p[c*3+1]-p[a*3+1],Z=p[c*3+2]-p[a*3+2];return y*Z-z*Y!==0||z*X-x*Z!==0||x*Y-y*X!==0}
 
 test('every actual packed proxy represents every intersecting object, with bounded unique rescue faces',async()=>{
@@ -39,17 +43,24 @@ test('every actual packed proxy represents every intersecting object, with bound
    const n=meta.nodes[id],source=all(id).map(i=>parts[i]),expected=new Set(source.map(p=>p.owner)),d=n.geometry,[po,no,co,io]=d.offsets,box=n.bounds;
    assert.equal(n.objectCount,expected.size,key+' node '+id);assert.ok(n.rescuedObjects<=expected.size);assert.ok(n.rescuedTriangles<=24*n.rescuedObjects);
    if(!packs.has(d.pack))packs.set(d.pack,gunzipSync(await readFile(new URL(meta.packs[d.pack].file,url))));
-   const raw=packs.get(d.pack),pos=new Uint16Array(d.vertices*3),keys=[],keyOwners=new Map(),ownersByVertex=[];
-   for(let i=0;i<d.vertices;i++){const j=i*3,x=raw.readUInt16LE(po+j*2),y=raw.readUInt16LE(po+j*2+2),z=raw.readUInt16LE(po+j*2+4);pos.set([x,y,z],j);const k=vertexKey(x,y,z,raw.readInt8(no+j),raw.readInt8(no+j+1),raw.readInt8(no+j+2),raw.readUInt8(co+j),raw.readUInt8(co+j+1),raw.readUInt8(co+j+2));keys.push(k);if(!keyOwners.has(k))keyOwners.set(k,new Set());ownersByVertex.push(keyOwners.get(k))}
-   for(const part of source)for(let i=0;i<part.p.length/3;i++)keyOwners.get(sourceKey(part,i,box))?.add(part.owner);
+   const raw=packs.get(d.pack),pos=new Uint16Array(d.vertices*3),keys=[],byPosition=new Map(),ownersByVertex=[];let nextKey=0;
+   for(let i=0;i<d.vertices;i++){
+    const j=i*3,x=raw.readUInt16LE(po+j*2),y=raw.readUInt16LE(po+j*2+2),z=raw.readUInt16LE(po+j*2+4);pos[j]=x;pos[j+1]=y;pos[j+2]=z;
+    const pk=positionKey(x,y,z),ak=attributeKey(raw.readInt8(no+j),raw.readInt8(no+j+1),raw.readInt8(no+j+2),raw.readUInt8(co+j),raw.readUInt8(co+j+1),raw.readUInt8(co+j+2));
+    let attrs=byPosition.get(pk);if(!attrs)byPosition.set(pk,attrs=new Map());let entry=attrs.get(ak);if(!entry)attrs.set(ak,entry={id:nextKey++,owners:new Set()});keys.push(entry.id);ownersByVertex.push(entry.owners);
+   }
+   for(const part of source){const {p,n,c}=part;for(let j=0;j<p.length;j+=3){
+    const attrs=byPosition.get(positionKey(q(p[j],box[0],box[3]),q(p[j+1],box[1],box[4]),q(p[j+2],box[2],box[5])));if(!attrs)continue;
+    attrs.get(attributeKey(normalByte(n[j]),normalByte(n[j+1]),normalByte(n[j+2]),colorByte(c[j]),colorByte(c[j+1]),colorByte(c[j+2])))?.owners.add(part.owner);
+   }}
    // All proxy vertices derive from the source parts belonging to this
    // exact node, including vertex-colored stepping stones.
    assert.ok(ownersByVertex.every(o=>o.size),key+' node '+id+' contains a non-source vertex');
    const represented=new Set(),seen=new Set(),read=i=>d.index32?raw.readUInt32LE(io+i*4):raw.readUInt16LE(io+i*2);
    assert.equal(d.indices,n.triangles*3);
    for(let i=0;i<d.indices;i+=3){const a=read(i),b=read(i+1),c=read(i+2);assert.ok(Math.max(a,b,c)<d.vertices);
-    const unique=[keys[a],keys[b],keys[c]].sort().join('|');if(i/3>=n.triangles-n.rescuedTriangles){assert.ok(nondegenerate(pos,a,b,c),key+' degenerate rescue '+id);assert.ok(!seen.has(unique),key+' duplicate rescue '+id)}seen.add(unique);
-    if(nondegenerate(pos,a,b,c))for(const owner of ownersByVertex[a])if(ownersByVertex[b].has(owner)&&ownersByVertex[c].has(owner))represented.add(owner);
+    const x=keys[a],y=keys[b],z=keys[c],lo=Math.min(x,y,z),hi=Math.max(x,y,z),unique=lo+'|'+(x+y+z-lo-hi)+'|'+hi,area=nondegenerate(pos,a,b,c);if(i/3>=n.triangles-n.rescuedTriangles){assert.ok(area,key+' degenerate rescue '+id);assert.ok(!seen.has(unique),key+' duplicate rescue '+id)}seen.add(unique);
+    if(area)for(const owner of ownersByVertex[a])if(ownersByVertex[b].has(owner)&&ownersByVertex[c].has(owner))represented.add(owner);
    }
    assert.deepEqual([...expected].filter(owner=>!represented.has(owner)).map(i=>placements[i].path),[],key+' missing objects in node '+id);
    for(const child of n.children)await visit(child);
