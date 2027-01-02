@@ -1,7 +1,7 @@
 // Optional connected ribbon stroke. The saved road stays an ordinary
 // checked line segment. Only transient stroke steering is new.
-import {EPS,clamp,add,sub,mul,dot,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.24';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.24';
+import {EPS,clamp,add,sub,mul,dot,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.25';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.25';
 export const RIBBON_SETTINGS=Object.freeze({radius:1.05,maxStep:1.55,minStep:.32,maxTurn:.38,snap:.76,trace:.22,parallel:DIRECT_LIMITS.roadHalf*2});
 const angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const heading=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);

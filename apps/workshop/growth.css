@@ -40,3 +40,10 @@
 /* Direct town: a version-only badge leaves the complete action row accessible. */
 #town-controls>#app-version{flex:none;white-space:nowrap;font-size:11px;font-weight:650;line-height:16px;font-variant-numeric:tabular-nums;color:#718779;background:#fffaf0e8;padding:6px 9px;border-radius:12px;box-shadow:0 3px 10px #4c604324}
 #town-controls>nav{flex:none;margin-left:auto}
+
+.path-pull-dot{position:absolute;z-index:5;pointer-events:none;width:16px;height:16px;border:2px solid #fff8e9;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 1px 4px #526d4b88;background:#e8a975}
+.path-pull-dot.tip{width:20px;height:20px;background:#76b19a}
+.path-pull-dot.tip.joined{background:#5ab3d2}
+.path-pull-dot.tip.blocked{background:#c96a5d}
+
+.path-end-knob{position:absolute;z-index:5;pointer-events:none;width:13px;height:13px;border:2px solid #fff8e9;border-radius:50%;transform:translate(-50%,-50%);background:#76b19a;box-shadow:0 1px 4px #526d4b88}

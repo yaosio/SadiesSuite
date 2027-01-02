@@ -126,7 +126,8 @@
     "check:storybook-facade": "node tools/storybook-facade-browser.mjs",
     "check:storybook-texture": "node tools/storybook-texture-browser.mjs",
     "check:direct-sprites": "node tools/direct-sprites-browser.mjs",
-    "check:actor-frame-cache": "node tools/actor-frame-cache-browser.mjs"
+    "check:actor-frame-cache": "node tools/actor-frame-cache-browser.mjs",
+    "check:path-pull": "node tools/path-pull-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

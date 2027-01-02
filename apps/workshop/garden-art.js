@@ -1,6 +1,6 @@
-import {createGardenArtView} from '../../packages/view3d/index.js?v=0.17.24';
-import {GARDEN_ART_ASSETS,GARDEN_ART_LAYOUT,householdSpecs} from '../../packages/model/index.js?v=0.17.24';
-import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.24';
+import {createGardenArtView} from '../../packages/view3d/index.js?v=0.17.25';
+import {GARDEN_ART_ASSETS,GARDEN_ART_LAYOUT,householdSpecs} from '../../packages/model/index.js?v=0.17.25';
+import {initialView,viewCommand,fitGrowthPoints,screenPlanePoint,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.25';
 const $=id=>document.getElementById(id),canvas=$('garden'),pointers=new Map(),params=new URLSearchParams(location.search);
 let view=canvas.clientWidth<canvas.clientHeight?Object.freeze({...initialView(),yaw:.17,pitch:.72}):initialView(),nav=null,raf=0,selection='garden',adapter;
 function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;adapter?.draw(view)})}
