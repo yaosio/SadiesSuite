@@ -1,8 +1,8 @@
 // Opt-in topology provider: authoritative bounded faces per tile, shared by
 // all road/nature targets. Tile ownership is by polygon centroid, not target.
 // The 40m halo covers every <=80m perimeter face (diameter <= perimeter/2).
-import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.32';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.32';
+import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.33';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.33';
 const SIZE=64,HALO=41,coord=v=>Math.floor((v+SIZE/2)/SIZE),key=(x,z)=>x+':'+z,keyAt=p=>key(coord(p[0]),coord(p[1])),tileBox=k=>{const [x,z]=k.split(':').map(Number);return [(x-.5)*SIZE,(x+.5)*SIZE,(z-.5)*SIZE,(z+.5)*SIZE]};
 const overlap=(a,b)=>a[0]<=b[1]&&a[1]>=b[0]&&a[2]<=b[3]&&a[3]>=b[2];
 export function createDiscoveryRegions(){
@@ -13,11 +13,11 @@ export function createDiscoveryRegions(){
  function removeRegion(r){regionIndex.remove(r.handle);regions.delete(r.id);for(const id of r.roadIds){const set=byRoad.get(id);set?.delete(r.id);if(!set?.size)byRoad.delete(id)}}
  function addRegion(r){r.handle=regionIndex.add(r,r.bounds);regions.set(r.id,r);for(const id of r.roadIds){let set=byRoad.get(id);if(!set)byRoad.set(id,set=new Set());set.add(r.id)}}
  function refresh(){
-  const old=[],next=[],bounds=[];builds=0;
+  const old=[],next=[],bounds=[],splitCache=new WeakMap();builds=0;
   for(const k of [...dirty].sort()){
    const box=tileBox(k),prior=tiles.get(k);if(prior){for(const r of prior.regions)if(regions.get(r.id)===r){old.push(r);removeRegion(r)}tiles.delete(k)}
    if(!index.query(box).length)continue;
-   const graph=roadPlanarRegions(index.query(pad(box,HALO)));builds++;
+   const graph=roadPlanarRegions(index.query(pad(box,HALO)),splitCache);builds++;
    const candidates=[...graph.cycles,...graph.open].filter(r=>keyAt(r.center)===k),tile={graph,regions:[]};tiles.set(k,tile);for(const r of candidates)next.push({...r,tile:k});
   }
   dirty.clear();

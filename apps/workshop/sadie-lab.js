@@ -1,4 +1,4 @@
-import {createSadieAnimationView} from '../../packages/view3d/index.js?v=0.17.32';
+import {createSadieAnimationView} from '../../packages/view3d/index.js?v=0.17.33';
 const canvas=document.querySelector('canvas'),status=document.querySelector('#status'),pause=document.querySelector('#pause'),walk=document.querySelector('#walk'),idleButton=document.querySelector('#idle'),parameters=new URLSearchParams(location.search);
 const view=await createSadieAnimationView(canvas,{assetURL:new URL('../../content/character-lab/sadie-walk.glb?rev=4',import.meta.url),metaURL:new URL('../../content/character-lab/sadie-walk.json?rev=4',import.meta.url)});
 let slow=parameters.has('slow');let stopped=parameters.has('test'),moving=true,idle=false,travelTime=0,yaw=parameters.has('side')?0:.76,pitch=parameters.has('top')?1.50:parameters.has('side')?.12:.47,span=2.35,time=0,last=0,stats,pointers=new Map();

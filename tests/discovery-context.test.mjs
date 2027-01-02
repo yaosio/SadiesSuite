@@ -68,3 +68,16 @@ test('bare near-loop stays ordinary yet wishes, checked patient offshoot evaluat
  const fresh=settle(createNatureContext({discovery:true}),loadDirectPlan(result.plan),0);assert.deepEqual(fresh.activities.map(a=>a.type),['race']);
  assert.deepEqual(fresh.activities[0].roadIds,actual.activities[0].roadIds);
 });
+test('cached shared split pairs, forest components and junction index preserve exact separate graph results',()=>{
+ const forest=Array.from({length:20},(_,i)=>({id:'f'+i,a:[i*2,0],b:[(i+1)*2,0]})),cross=[{id:'c0',a:[4,-2],b:[4,2]},{id:'c1',a:[4,2],b:[6,2]},{id:'c2',a:[6,2],b:[6,0]}],roads=[...forest,...cross],cache=new WeakMap();
+ const baseline=roadPlanarRegions(roads),cached=roadPlanarRegions(roads,cache),again=roadPlanarRegions(roads,cache),serialize=x=>JSON.stringify({cycles:x.cycles,open:x.open});
+ assert.equal(serialize(cached),serialize(baseline));assert.equal(serialize(again),serialize(baseline));assert.equal(cached.cycles.length,1);
+ assert.equal(roadPlanarRegions(forest,cache).cycles.length,0);assert.equal(roadPlanarRegions(forest,cache).junctionNear([4,0]),false);assert.equal(cached.junctionNear([4,0]),true);
+ for(let i=0;i<20;i++)assert.equal(cached.junctionNear([i*2,0]),baseline.junctionNear([i*2,0]));
+});
+test('optional injected phase telemetry does not change contextual projection or dirty edit behavior',()=>{
+ const p=seed(),plain=createNatureContext({discovery:true});let tick=0;const measured=createNatureContext({discovery:true,measure:()=>++tick});
+ for(let t=0;t<1200;t+=120)assert.deepEqual(measured.project(p,t).plan,plain.project(p,t).plan);
+ const timing=measured.stats().timing;assert.ok(timing.totalMs>0&&timing.indexMs>=0&&timing.regionsMs>=0&&timing.targetMs>=0);
+ const q=closed(p);for(let t=1500;t<3000;t+=120)assert.deepEqual(measured.project(q,t).plan,plain.project(q,t).plan);
+});

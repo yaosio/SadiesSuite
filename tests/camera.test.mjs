@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialView,viewCommand,cameraFrame,ISOMETRIC_PITCH,LIMITS,projectWorldPoint,screenPlanePoint,preserveScreenAnchor} from '../packages/camera/index.js';
+import {initialView,viewCommand,cameraFrame,ISOMETRIC_PITCH,LIMITS,projectWorldPoint,orthographicGroundProjector,screenPlanePoint,preserveScreenAnchor} from '../packages/camera/index.js';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test('restricted camera is isometric orthographic and four turns restore direction',()=>{
  const start=initialView();let v=start;for(let i=0;i<4;i++)v=viewCommand(v,{type:'turn',steps:1});
@@ -80,4 +80,8 @@ test('direct orthographic depth covers every visible ground and tower point when
    near(projectWorldPoint(v,{width:aspect*100,height:100},world)[1],50-u/fr.verticalSpan*100);
   }
  }
+});
+
+test('reusable atlas ground projection is bit-identical to the checked three-coordinate camera projection',()=>{
+ for(const zoom of [.018,.035,.12,.8])for(const yaw of [0,Math.PI/4,Math.PI/2,Math.PI]){const v={...viewCommand(initialView(),{type:'focus',x:12,z:-18,height:7,zoom,range:'direct'}),yaw},rect={left:17,top:23,width:390,height:844},ground=orthographicGroundProjector(v,rect),scratch=[0,0];for(const p of [[0,0],[-256,256],[12,-18],[1.234567,-.75]]){assert.equal(ground(p,scratch),scratch);assert.deepEqual(scratch,projectWorldPoint(v,rect,[p[0],0,p[1]]));assert.deepEqual(ground(p),scratch)}}
 });

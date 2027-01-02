@@ -26,3 +26,13 @@ test('a few pulled spans form a smoothly closed loop, with no loose grip at join
  for(let i=1;i<points.length;i++){e.begin('path',points[i-1]);e.extend(points[i]);e.end()}
  const p=e.snapshot();assert.equal(roadLoopFacts(p.roads).cycleCount,1);assert.equal(e.pathEndPoints([4,2],20).length,0);assert.deepEqual(loadDirectPlan(p),p);
 });
+test('additive pull releases only new checked suffix near capacity, preserving old owners and exact full-loader parity',()=>{
+ const n=3950,roads=Array.from({length:n},(_,i)=>{const x=-240+i%100*4.8,z=-240+Math.floor(i/100)*4;return {id:'r'+i,a:[x,z],b:[x+1.8,z]}});
+ const places=Array.from({length:30},(_,i)=>i<20?{id:'p'+i,kind:'house',anchor:[-230+i*9,60],yaw:0,style:'cottage',color:'cream',variant:i%6,cells:[[0,0]]}:{id:'p'+i,kind:'garden',anchor:[-230+i*9,60],yaw:0,asset:'flower-pot',scale:1});
+ const e=pull(loadDirectPlan({...emptyDirectPlan(41),roads,places,nextRoad:n,nextPlace:places.length})),before=e.snapshot(),queries=e.statistics().queries;assert.equal(before.roads.length+before.places.length,3980);
+ e.begin('path',[0,0]);e.extend([18,0]);const preview=e.snapshot(),after=e.end();assert.ok(after.roads.length>n);
+ assert.deepEqual(after,loadDirectPlan(preview));assert.deepEqual(after,loadDirectPlan(after));assert.strictEqual(after.places,before.places);assert.ok(before.roads.every((r,i)=>after.roads[i]===r));assert.ok(after.roads.length+after.places.length<=4000);
+ const delta=e.statistics().queries-queries;assert.ok(delta>=0&&delta<500,'existing certified records should not be scanned/rebuilt by local append: '+delta);
+ const tip=after.roads.at(-1).b;e.begin('path',tip);e.extend([64,0]);const capped=e.end();assert.ok(capped.roads.length+places.length<=4000);assert.deepEqual(capped,loadDirectPlan(capped));assert.ok(after.roads.every((r,i)=>capped.roads[i]===r));
+ const prior=e.snapshot();e.begin('path',[0,10]);e.extend([10,10]);e.cancel();assert.strictEqual(e.snapshot(),prior);assert.deepEqual(e.snapshot(),loadDirectPlan(e.snapshot()))
+});
