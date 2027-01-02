@@ -1,8 +1,8 @@
 // Standalone experimental cage viewer. Rendering lives on the ordinary
 // view layer; the app owns input, presets and private local imports.
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.17.28';
-import {cagePoint} from '../model/index.js?v=0.17.28';
+import {cameraFrame} from '../camera/index.js?v=0.17.29';
+import {cagePoint} from '../model/index.js?v=0.17.29';
 export function createGraphLabView(canvas){
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false}),scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(),ray=new THREE.Raycaster();
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;scene.background=new THREE.Color('#bed1a5');

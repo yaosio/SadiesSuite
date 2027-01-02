@@ -1,0 +1,90 @@
+{
+  "format": "sadies-original-sfx-atlas-v1",
+  "sampleRate": 24000,
+  "frames": 825672,
+  "clips": {
+    "ui.select": {
+      "start": 1320,
+      "frames": 2280
+    },
+    "ui.undo": {
+      "start": 4920,
+      "frames": 4320
+    },
+    "ui.blocked": {
+      "start": 10560,
+      "frames": 3360
+    },
+    "build.house": {
+      "start": 15240,
+      "frames": 11040
+    },
+    "build.grow": {
+      "start": 27600,
+      "frames": 8880
+    },
+    "build.erase": {
+      "start": 37800,
+      "frames": 8400
+    },
+    "sculpt.move": {
+      "start": 47520,
+      "frames": 5280
+    },
+    "sculpt.blocked": {
+      "start": 54120,
+      "frames": 3360
+    },
+    "path.grow": {
+      "start": 58800,
+      "frames": 13920
+    },
+    "path.join": {
+      "start": 74040,
+      "frames": 4320
+    },
+    "nature.decorate": {
+      "start": 79680,
+      "frames": 4800
+    },
+    "world.transform": {
+      "start": 85800,
+      "frames": 19200
+    },
+    "world.autonomous": {
+      "start": 106320,
+      "frames": 22560
+    },
+    "actor.cat": {
+      "start": 130200,
+      "frames": 17280
+    },
+    "actor.step": {
+      "start": 148800,
+      "frames": 1752
+    },
+    "actor.herd": {
+      "start": 151872,
+      "frames": 384000
+    },
+    "race.loop": {
+      "start": 537192,
+      "frames": 57600
+    },
+    "nature.water": {
+      "start": 596112,
+      "frames": 67200
+    },
+    "nature.birds": {
+      "start": 664632,
+      "frames": 76800
+    },
+    "town.breeze": {
+      "start": 742752,
+      "frames": 81600
+    }
+  },
+  "pcmSha256": "b95f3f84b3e0134e6141028f39df06297b39ba3fb45f4ba1a41392732622ffc5",
+  "oggSha256": "de89a0deb5a02ea52aa421d4347b0956114171910ee4bf2ec9098eb7bdb5a9cc",
+  "herdSourceSha256": "cd7a79c1f181293479293446d928403c168993d46c53cc4c042e827b581917d3"
+}
