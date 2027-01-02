@@ -107,3 +107,6 @@ Waterfront walk / bridge / fishing pond; train stop and miniature railway; park 
 - Expand the catalog based on actual play, tune emergence, competing scores, diversity and stability, and revisit optimization systematically.
 
 The route, region and content ideas above are a design backlog, not a claim that every transformation is implemented.
+
+## Sound and music
+The Sound Director arbitrates semantic events and group scenes centrally, with distance, coalescing, voice/volume caps and quiet gaps. The herd meows and pounding paws are one sound scene. Future original procedural music should evolve indefinitely rather than loop a fixed track; give the director a separate music bus, gentle volume and ducking around discoveries. Review the owner’s previous Clubhouse procedural music engine only as a reference, without modifying that project.

@@ -1,6 +1,6 @@
 // Experimental exact planar faces and nearly-closed simple open chains.
 // No bridge is added to the actual road graph. RoadIDs retain source ownership.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.28';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.29';
 const TOL=1e-5;
 function polygonKey(points){const v=points.filter((p,i)=>Math.abs(cross(sub(p,points[(i+points.length-1)%points.length]),sub(points[(i+1)%points.length],p)))>1e-7).map(p=>p.map(n=>Math.round(n*1e5)).join(','));if(!v.length)return '';let k=0;for(let i=1;i<v.length;i++)if(v[i]<v[k])k=i;return [...v.slice(k),...v.slice(0,k)].join(';')}
 export function roadGraph(roads){

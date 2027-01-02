@@ -39,7 +39,16 @@
         "cancelAnimationFrame",
         "clearInterval",
         "clearTimeout",
-        "queueMicrotask"
+        "queueMicrotask",
+        "AudioContext",
+        "webkitAudioContext",
+        "AudioBufferSourceNode",
+        "OscillatorNode",
+        "Audio",
+        "AudioBuffer",
+        "GainNode",
+        "DynamicsCompressorNode",
+        "StereoPannerNode"
       ],
       "forbidMembers": [
         "Math.random"
@@ -83,7 +92,16 @@
         "cancelAnimationFrame",
         "clearInterval",
         "clearTimeout",
-        "queueMicrotask"
+        "queueMicrotask",
+        "AudioContext",
+        "webkitAudioContext",
+        "AudioBufferSourceNode",
+        "OscillatorNode",
+        "Audio",
+        "AudioBuffer",
+        "GainNode",
+        "DynamicsCompressorNode",
+        "StereoPannerNode"
       ],
       "forbidMembers": [
         "Math.random"
@@ -99,6 +117,24 @@
         "vendor/meshopt_decoder.mjs",
         "vendor/three-r180/GLTFLoader.js"
       ],
+      "forbidGlobals": [
+        "AudioContext",
+        "webkitAudioContext",
+        "AudioBufferSourceNode",
+        "OscillatorNode",
+        "Audio",
+        "AudioBuffer",
+        "GainNode",
+        "DynamicsCompressorNode",
+        "StereoPannerNode"
+      ]
+    },
+    {
+      "prefix": "packages/audio/",
+      "publicEntry": "packages/audio/index.js",
+      "allowedImports": [
+        "packages/model/index.js"
+      ],
       "forbidGlobals": []
     },
     {
@@ -110,9 +146,20 @@
         "packages/view3d/index.js",
         "vendor/firebase-app.js",
         "vendor/firebase-auth.js",
-        "vendor/firebase-firestore-lite.js"
+        "vendor/firebase-firestore-lite.js",
+        "packages/audio/index.js"
       ],
-      "forbidGlobals": []
+      "forbidGlobals": [
+        "AudioContext",
+        "webkitAudioContext",
+        "AudioBufferSourceNode",
+        "OscillatorNode",
+        "Audio",
+        "AudioBuffer",
+        "GainNode",
+        "DynamicsCompressorNode",
+        "StereoPannerNode"
+      ]
     }
   ],
   "pages": {

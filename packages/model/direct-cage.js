@@ -1,11 +1,11 @@
 // The production clay map uses the same checked connected corner cage as
 // the lab. Geometry, interaction and disk transport share one authored
 // cell coordinate system; only node positions vary with a sculpt gesture.
-import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.28';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
-import {flexPoint} from './direct-flex.js?v=0.17.28';
-import {jointPoint} from './direct-joints.js?v=0.17.28';
-import {arcPoint,bendOf} from './direct-arc.js?v=0.17.28';
+import {makeBuildingCage,validCage,cagePoint} from './direct-graph-lab.js?v=0.17.29';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.29';
+import {flexPoint} from './direct-flex.js?v=0.17.29';
+import {jointPoint} from './direct-joints.js?v=0.17.29';
+import {arcPoint,bendOf} from './direct-arc.js?v=0.17.29';
 const C=DIRECT_LIMITS.room,topologies=new WeakMap(),fields=new WeakMap(),checkedRefs=new WeakMap(),checkedPoses=new WeakMap(),footprintBounds=new WeakMap(),EPS=1e-7;
 const key=(x,z)=>x+','+z,sorted=cells=>[...cells].sort((a,b)=>a[1]-b[1]||a[0]-b[0]),clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),round=x=>Math.round(x*1e6)/1e6;
 const weights=(u,v)=>[(1-u)*(1-v),u*(1-v),u*v,(1-u)*v];

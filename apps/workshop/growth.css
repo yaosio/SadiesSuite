@@ -47,3 +47,5 @@
 .path-pull-dot.tip.blocked{background:#c96a5d}
 
 .path-end-knob{position:absolute;z-index:5;pointer-events:none;width:13px;height:13px;border:2px solid #fff8e9;border-radius:50%;transform:translate(-50%,-50%);background:#76b19a;box-shadow:0 1px 4px #526d4b88}
+
+.town-sound-toggle{position:absolute;left:10px;top:52px;z-index:8;width:38px;height:38px;border:0;border-radius:12px;background:#fff9e9;color:#496457;box-shadow:0 2px 7px #465b4026;font-size:17px;touch-action:manipulation}

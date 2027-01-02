@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node tools/build-object-cover.mjs --scene=orchard-pond --check && node --test tests/*.test.mjs",
+    "check": "node tools/stamp-runtime.mjs --check && node tools/build-botanical-meshes.mjs --check && node tools/build-household-catalog.mjs --check && node tools/check-asset-packs.mjs && node tools/build-object-cover.mjs --scene=orchard-pond --check && node tools/build-sound-effects.mjs --check && node --test tests/*.test.mjs",
     "serve": "python3 -m http.server 8000",
     "check:browser": "node tools/smoke-browser.mjs && node tools/selection-regression.mjs && node tools/snap-feedback-browser.mjs && node tools/meld-browser.mjs && node tools/vertical-browser.mjs && node tools/continuous-material-browser.mjs && node tools/partial-meld-browser.mjs && node tools/curved-meld-browser.mjs && node tools/multi-face-meld-browser.mjs && node tools/look-slide-browser.mjs && node tools/toy-town-browser.mjs && node tools/dirty-cache-browser.mjs",
     "assets:build": "node tools/build-household-catalog.mjs",
@@ -133,7 +133,9 @@
     "check:scenic-path": "node tools/scenic-path-browser.mjs",
     "benchmark:scenic-path": "node tools/benchmark-scenic-path.mjs",
     "check:direct-residents": "node tools/direct-residents-browser.mjs",
-    "check:patient-path": "node tools/patient-path-browser.mjs"
+    "check:patient-path": "node tools/patient-path-browser.mjs",
+    "check:sound-director": "node tools/sound-director-browser.mjs",
+    "benchmark:path-growth-local": "node tools/direct-growth-local-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

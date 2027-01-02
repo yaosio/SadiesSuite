@@ -62,3 +62,11 @@ test('workers must use a registered same-origin module entry',()=>{
   assert.notEqual(checkSource('apps/workshop/toy.js',s,paths).length,0,s);
  assert.notEqual(checkSource('apps/workshop/main.js',src,paths).length,0);
 });
+
+test('browser playback belongs only to the sound adapter',()=>{
+ const paths=new Set([...known,'packages/audio/index.js','packages/model/index.js']);
+ assert.deepEqual(checkSource('apps/workshop/main.js',"import {} from '../../packages/audio/index.js';",paths),[]);
+ for(const s of ["new AudioContext()","new Audio('x')","new globalThis.AudioContext()","window['webkitAudioContext']"])assert.notEqual(checkSource('apps/workshop/main.js',s,paths).length,0,s);
+ assert.notEqual(checkSource('packages/view3d/index.js',"new AudioContext()",paths).length,0);
+ assert.deepEqual(checkSource('packages/audio/index.js',"new AudioContext()",paths),[]);
+});

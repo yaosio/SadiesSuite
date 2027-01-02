@@ -1,8 +1,9 @@
 // A route has a quiet, deterministic personality: choose a beautiful
 // feasible span, not the literal pointer trail or one compulsory arc.
-import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.28';
-import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.28';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
+import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.29';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.29';
+import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.29';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.29';
 const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
 function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}
@@ -54,18 +55,39 @@ function parallelOverlap(a,b,nearest){
  const r=n.road,d=sub(b,a),v=sub(r.b,r.a),dl=norm(d),vl=norm(v);if(dl<1e-6||vl<1e-6||Math.abs(dot(d,v)/(dl*vl))<.92)return false;
  const x=closest(a,r.a,r.b),z=closest(b,r.a,r.b);return x.distance<DIRECT_LIMITS.roadHalf*2&&z.distance<DIRECT_LIMITS.roadHalf*2&&dist(x.point,z.point)>.20
 }
-function edgeValid(a,b,api,memory){
+function inspectEdge(a,b,api,memory){
  const aa=q(a).join(','),bb=q(b).join(','),key=aa<bb?aa+'|'+bb:bb+'|'+aa;
  if(memory.probes.has(key))return memory.probes.get(key);
- if(memory.probeCount>=MAX_PROBES)return false;
- memory.probeCount++;const ok=!parallelOverlap(a,b,api.nearest)&&api.canRoad(a,b);if(memory.probes.size>2048)memory.probes.clear();memory.probes.set(key,ok);return ok
+ if(memory.probeCount>=MAX_PROBES)return {ok:false,crossings:[]};
+ memory.probeCount++;const result=api.inspect?api.inspect(a,b):{ok:!parallelOverlap(a,b,api.nearest)&&api.canRoad(a,b),crossings:[]};
+ if(memory.probes.size>2048)memory.probes.clear();memory.probes.set(key,result);return result
 }
+const edgeValid=(a,b,api,memory)=>inspectEdge(a,b,api,memory).ok;
 function check(anchor,points,api,memory){
- let a=anchor;const roads=[];
- for(const b of points){
-  if(roads.length>=api.maxRecords||dist(a,b)<MIN-.002||dist(a,b)>3.2||!edgeValid(a,b,api,memory))return {roads,tip:a,blocked:true};
-  roads.push({a,b});a=b
- }return {roads,tip:a,blocked:false}
+ let a=anchor,travel=0;const roads=[],crossings=[];
+ const append=b=>{
+  const len=dist(a,b);if(roads.length>=api.maxRecords||len<MIN-.002||len>3.2)return false;
+  const result=inspectEdge(a,b,api,memory);if(!result.ok)return false;
+  if(api.inspect){
+   // The candidate itself also cannot fold into parallel painted strips.
+   const own=ribbonClearance(a,b,roads.slice(0,-1));if(!own.ok||!appendRibbonCrossings(crossings,[...result.crossings,...own.crossings],a,travel))return false
+  }
+  roads.push({a,b});a=b;travel+=len;return true
+ };
+ for(const b of points){if(append(b))continue;
+  // Prefer arriving at a real compatible road rather than leaving a
+  // near-miss painted slab. The ordinary checked prefix is still valid.
+  const join=api.inspect&&api.snap?.(b,1.14);if(join&&dist(a,join.point)>=MIN&&dist(a,join.point)<=3.2&&append(q(join.point)))return {roads,tip:a,blocked:true,joined:true};
+  // A recently crossed existing road is a meaningful place to stop if
+  // the next close crossing would create a slab. Trim the already checked
+  // last chord back to that exact junction instead of stopping in its cap.
+  const last=roads.at(-1),junction=crossings.at(-1);
+  if(last&&junction&&travel-junction.at<1.35&&closest(junction.point,last.a,last.b).distance<1e-5&&dist(last.a,junction.point)>=MIN){
+   last.b=q(junction.point);return {roads,tip:last.b,blocked:true,joined:true}
+  }
+  return {roads,tip:a,blocked:true}
+ }
+ return {roads,tip:a,blocked:false}
 }
 function score(points,anchor,target,profile,opportunities,id,previous,guide,tangent){
  const p=[anchor,...points],d=dist(anchor,target),l=length(p);
@@ -133,14 +155,14 @@ function visibilityRoute(anchor,target,tangent,landscape,api,memory){
  }
  return null
 }
-export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,maxRecords=64,guide=[]}){
+export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,inspect=null,maxRecords=64,guide=[]}){
  // Clamp before snapping so a road just beyond the length cap cannot
  // repeatedly snap a clamped endpoint back outside the bound.
  const raw=dist(anchor,target),limited=raw>MAX_SPAN?lerp(anchor,target,MAX_SPAN/raw):target;
  const hit=snap(limited,.80),snapped=hit&&dist(anchor,hit.point)<=MAX_SPAN&&dist(anchor,hit.point)>.33?hit:null;
  const b=q(snapped?snapped.point:limited),d=dist(anchor,b);
  if(d<MIN){memory.choice=null;return {roads:[],tip:anchor,blocked:false,snapped:false,choice:null,probes:0}}
- memory.probes??=new Map();memory.probeCount=0;const api={nearest,canRoad,maxRecords};
+ memory.probes??=new Map();memory.probeCount=0;const api={nearest,snap,canRoad,inspect,maxRecords};
  const cues=guide.filter(p=>dist(anchor,p)>.55&&dist(b,p)>.55&&dist(anchor,p)+dist(p,b)<Math.max(d*1.95,d+6)).slice(-12);
  // For a genuinely straight gesture in an empty corridor, no reason to
  // construct and score every possible scenic detour. Certify the simple
@@ -169,7 +191,7 @@ export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,
  }
  // When no full curved route fits, show a safe partial rather than jumping
  // past an obstacle. Retain the deterministic original constrained arc.
- const fallback=previewPullPath(anchor,b,tangent,{nearest,snap:()=>null,canRoad:(a,b)=>edgeValid(a,b,api,memory),maxRecords});
+ const rawFallback=previewPullPath(anchor,b,tangent,{nearest,snap:()=>null,canRoad:(a,b)=>edgeValid(a,b,api,memory),maxRecords}),fallback=inspect?check(anchor,rawFallback.roads.map(r=>r.b),api,memory):rawFallback;
  if(fallback.roads.length&&(!bestPartial||dist(fallback.tip,b)<dist(bestPartial.tip,b)))bestPartial=fallback;
- return {...(bestPartial??{roads:[],tip:anchor,blocked:true}),snapped:false,choice:null,probes:memory.probeCount}
+ return {...(bestPartial??{roads:[],tip:anchor,blocked:true}),snapped:!!bestPartial?.joined,choice:null,probes:memory.probeCount}
 }

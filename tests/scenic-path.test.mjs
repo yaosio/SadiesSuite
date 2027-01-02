@@ -7,15 +7,15 @@ const editor=p=>createDirectEditor(p,{pathCurious:true,pathPull:true,ribbonPath:
 const pathLength=a=>a.reduce((sum,r)=>sum+dist(r.a,r.b),0);
 test('straight intent remains straight; a loose guide bends naturally without painting its exact trail',()=>{
  const straight=editor(emptyDirectPlan(12));straight.begin('path',[0,0]);for(const p of [[3,0],[7,0],[14,0]])straight.extend(p);
- assert.ok(Math.abs(pathLength(straight.snapshot().roads)-14)<.01);assert.ok(straight.snapshot().roads.every(r=>Math.abs(r.b[1])<.01));
+ assert.equal(straight.snapshot().roads.length,0);const straightResult=straight.end();assert.ok(Math.abs(pathLength(straightResult.roads.filter(r=>!r.autoFor))-14)<.01);assert.ok(straightResult.roads.filter(r=>!r.autoFor).every(r=>Math.abs(r.b[1])<.01));
  const e=editor(emptyDirectPlan(12));e.begin('path',[0,0]);for(const p of [[3,3],[6,5],[10,2],[14,0]])e.extend(p);
- const preview=e.snapshot();assert.equal(e.committedSnapshot().roads.length,0);assert.ok(pathLength(preview.roads)>15&&pathLength(preview.roads)<20);assert.ok(Math.max(...preview.roads.map(r=>r.b[1]))>2.5);assert.ok(dist(e.pathPullPreview().tip,[14,0])<.01);
- e.extend([14,0]);assert.strictEqual(e.snapshot(),preview);
+ const preview=e.snapshot();assert.equal(e.committedSnapshot().roads.length,0);assert.equal(preview.roads.length,0);assert.ok(dist(e.pathPullPreview().tip,[14,0])<.01);assert.equal(e.pathPullPreview().routeProbes??0,0);
+ e.extend([14,0]);assert.strictEqual(e.snapshot(),preview);const result=e.end(),roads=result.roads.filter(r=>!r.autoFor);assert.ok(pathLength(roads)>15&&pathLength(roads)<20);assert.ok(Math.max(...roads.map(r=>r.b[1]))>2.5);
 });
 test('scenic route finds checked route around a house without moving or erasing the existing structure',()=>{
  const house={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]};
  const base=loadDirectPlan({...emptyDirectPlan(4),places:[house],nextPlace:1});const e=editor(base);
- e.begin('path',[-7,0]);e.extend([7,0]);assert.ok(!e.pathPullPreview().blocked);assert.ok(dist(e.pathPullPreview().tip,[7,0])<.01);assert.ok(e.pathPullPreview().routeProbes<=256);
+ e.begin('path',[-7,0]);e.extend([7,0]);assert.ok(!e.pathPullPreview().blocked);assert.ok(dist(e.pathPullPreview().tip,[7,0])<.01);assert.equal(e.pathPullPreview().routeProbes??0,0);
  assert.deepEqual(e.committedSnapshot(),base);const p=e.end();assert.deepEqual(loadDirectPlan(p),p);assert.equal(p.places[0].id,house.id);assert.deepEqual(p.places[0].anchor,house.anchor);assert.ok(p.places[0].cells.length===1);
 });
 test('curious path grows sparse additive checkable gifts only on release, including a real linked house origin for some seeds',()=>{
@@ -39,4 +39,30 @@ test('continuing an endpoint keeps family; a branch starts a different path and 
  e.begin('path',tip);e.extend([10,0]);const b=e.end();assert.ok(b.roads.slice(a.roads.length).filter(r=>!r.autoFor).every(r=>r.family===family));
  e.begin('path',[3,0]);e.extend([3,4]);const c=e.end(),branch=c.roads.slice(b.roads.length).filter(r=>!r.autoFor);assert.ok(branch.length&&branch[0].family!==family);assert.ok(branch.every(r=>r.family===branch[0].family));
  assert.deepEqual(loadDirectPlan(unpackDirectSave(packDirectSave(c))),c)
+});
+test('held route performs no checked world search, release solves once, cancel is exact',()=>{
+ const e=editor(emptyDirectPlan(12));e.begin('path',[0,0]);const p=e.snapshot(),queries=e.statistics().queries;
+ for(let i=0;i<300;i++)e.extend([i/25,Math.sin(i/15)*1.5]);assert.equal(e.statistics().queries,queries);assert.strictEqual(e.snapshot(),p);assert.ok(e.pathPullPreview().guide.length<=14);assert.equal(e.pathPullPreview().routeProbes??0,0);
+ e.cancel();assert.strictEqual(e.snapshot(),p);e.begin('path',[0,0]);e.extend([10,0]);const out=e.end();assert.ok(out.roads.length>0);assert.deepEqual(loadDirectPlan(out),out);
+});
+test('near parallel ribbon joins or detours instead of broad pavement; isolated crossing and continuous join remain valid',()=>{
+ const roads=Array.from({length:5},(_,i)=>({id:'r'+i,a:[i*2,0],b:[i*2+2,0]})),base=loadDirectPlan({...emptyDirectPlan(12),roads,nextRoad:5});
+ const run=(a,b)=>{const e=editor(base);e.begin('path',a);e.extend(b);const p=e.end();assert.deepEqual(p.roads.slice(0,roads.length),base.roads);assert.deepEqual(loadDirectPlan(p),p);return p.roads.slice(roads.length).filter(r=>!r.autoFor)};
+ assert.equal(run([0,.7],[10,.7]).length,0,'nearby compatible existing path is used, not duplicated');
+ const crossing=run([5,-4],[5,4]);assert.ok(crossing.length&&dist(crossing.at(-1).b,[5,4])<.01);
+ const extension=run([10,0],[14,0]);assert.ok(extension.length&&dist(extension[0].a,[10,0])<.01&&dist(extension.at(-1).b,[14,0])<.01);
+ const separated=run([0,1.3],[10,1.3]);assert.ok(separated.length&&dist(separated.at(-1).b,[10,1.3])<.01);
+ const shallow=run([0,1.05],[10,1.05]);assert.ok(shallow.length&&Math.abs(shallow.at(-1).b[1])<.01,'stop at compatible checked join rather than paint an overlapping ribbon');
+});
+test('dense old path slabs remain loadable, but new route stops at real first junction instead of adding packed crossings',()=>{
+ const roads=[];for(const z of [0,.55,1.1])for(let i=0;i<5;i++)roads.push({id:'r'+roads.length,a:[i*2,z],b:[i*2+2,z]});
+ const base=loadDirectPlan({...emptyDirectPlan(12),roads,nextRoad:roads.length}),e=editor(base);e.begin('path',[5,-4]);e.extend([5,5]);const p=e.end(),added=p.roads.slice(roads.length).filter(r=>!r.autoFor);
+ assert.ok(added.length);assert.ok(Math.abs(added.at(-1).b[1])<1e-6);assert.deepEqual(p.roads.slice(0,roads.length),base.roads);assert.deepEqual(loadDirectPlan(p),p);
+});
+test('parallel overlap union and shared crossing are independent of existing road subdivision',async()=>{
+ const {ribbonClearance,appendRibbonCrossings}=await import('../packages/model/ribbon-clearance.js');
+ const whole=[{a:[0,0],b:[1,0]}],split=[{a:[0,0],b:[.5,0]},{a:[.5,0],b:[1,0]}];
+ for(const roads of [whole,split])assert.equal(ribbonClearance([.3,.9],[.7,.9],roads).ok,false,'two .2 overlap intervals still reject the .4 slab');
+ const cross=ribbonClearance([.5,-1],[.5,1],split);assert.equal(cross.ok,true);assert.equal(cross.crossings.length,1);
+ const known=[];assert.equal(appendRibbonCrossings(known,cross.crossings,[.5,-1],0),true);assert.equal(known.length,1);assert.equal(appendRibbonCrossings(known,[[.5,.55]],[.5,0],1),false);
 });
