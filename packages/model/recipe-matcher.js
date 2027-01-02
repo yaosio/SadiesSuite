@@ -29,7 +29,7 @@ export function compileRecipes(rules,{margin=.12}={}){
    relevant=[...changed].filter(fact=>dep?.has(fact));
    if(!relevant.length)return {...previous,facts:{...facts},evaluated:0,candidates:0};
   }
-  const scores=new Map(),gates=new Map(),winners=new Map();let evaluated=0;
+  const scores=new Map(),gates=new Map(),winners=new Map();let evaluated=0,held=false;
   // Each rule has exactly one primary gate, so there is no duplicate
   // candidate to deduplicate. Score and select in the same ordered pass.
   for(const fact of keys){const g=groups?.get(fact);if(!g)continue;
@@ -42,8 +42,8 @@ export function compileRecipes(rules,{margin=.12}={}){
     if(score===null)continue;const old=winners.get(r.slot);if(!old||score>old.score||score===old.score&&id<old.id)winners.set(r.slot,{id,score,output:r.output})
    }
   }
-  for(const [slot,old] of previous?.winners??[]){const best=winners.get(slot),score=scores.get(old.id);if(score!=null&&best&&best.id!==old.id&&best.score-score<margin)winners.set(slot,{id:old.id,score,output:byId.get(old.id).output})}
-  return {facts:{...facts},gates,scores,winners,evaluated,candidates:scores.size}
+  for(const [slot,old] of previous?.winners??[]){const best=winners.get(slot),score=scores.get(old.id);if(score!=null&&best&&best.id!==old.id&&best.score-score<margin){held=true;winners.set(slot,{id:old.id,score,output:byId.get(old.id).output})}}
+  return {facts:{...facts},gates,scores,winners,evaluated,candidates:scores.size,held}
  }
  return Object.freeze({choose,ruleCount:byId.size})
 }

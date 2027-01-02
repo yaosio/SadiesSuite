@@ -1,7 +1,7 @@
 // Authoring-only checked ribbon clearance. Existing v3 worlds, ordinary
 // validation and render union are untouched. Geometry is subdivision
 // independent along the tested span; true crossing/join nodes stay legal.
-import {sub,dot,cross,norm,dist,segmentDistance,add,mul,closest} from './continuous-space.js?v=0.17.38';
+import {sub,dot,cross,norm,dist,segmentDistance,add,mul,closest} from './continuous-space.js?v=0.17.39';
 const WIDTH=1.04,CLEAR=WIDTH+.20,JUNCTION_SPACE=1.46,RAY_JOIN=.075,EPS=1e-7;
 const fail=()=>({ok:false,crossings:[]});
 function intersection(a,b,c,d){const v=sub(b,a),w=sub(d,c),det=cross(v,w);if(Math.abs(det)<EPS)return null;const delta=sub(c,a),t=cross(delta,w)/det,u=cross(delta,v)/det;return t>=-EPS&&t<=1+EPS&&u>=-EPS&&u<=1+EPS?{p:add(a,mul(v,Math.max(0,Math.min(1,t)))),t,u}:null}

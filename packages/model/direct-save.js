@@ -1,13 +1,13 @@
 // Local storage transport only. The authoritative public document remains
 // direct-town v3 and always passes the ordinary town loader after decoding.
 // Fixed field positions and appearance IDs avoid repeating property names.
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.38';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.39';
 const MAGIC='DT3-packed-1',STYLES=['cottage','townhouse','villa'],COLORS=['cream','sage','coral','azure','plum','ochre'];
 const OPTIONAL=['bend','flexNodes','joints','upper','link','entry','entryPinned','anchorDetached','cage'];
 const idNumber=id=>Number(id.slice(1));
 const id=(p,n)=>{if(!Number.isSafeInteger(n)||n<0||n>=1e9)throw Error('Invalid packed town ID.');return p+n};
 const fail=()=>{throw Error('Invalid packed town.')};
-export function packDirectSave(plan){
+export function packDirectSave(plan,discovery=null){
  const roads=plan.roads.map(r=>[idNumber(r.id),...r.a,...r.b,...(r.autoFor?[r.autoFor.map(idNumber)]:r.family!==undefined?[r.family]:[])]);
  const places=plan.places.map(p=>{
   const a=[idNumber(p.id),...p.anchor,p.yaw];
@@ -18,13 +18,13 @@ export function packDirectSave(plan){
   if(p.cells.length!==1||p.cells[0][0]!==0||p.cells[0][1]!==0||mask)a.push(p.cells.length===1&&p.cells[0][0]===0&&p.cells[0][1]===0?null:p.cells);
   if(mask)a.push([mask,...rest]);return a
  });
- return [MAGIC,plan.seed,plan.nextRoad,plan.nextPlace,roads,places];
+ return [MAGIC,plan.seed,plan.nextRoad,plan.nextPlace,roads,places,...(discovery?[discovery]:[])];
 }
 export function unpackDirectSave(value){
  // Backward compatibility: earlier raw v1/v2/v3 saves are still accepted
  // by the same ordinary loader; no conversion bypasses model validation.
  if(!Array.isArray(value))return value;
- if(value.length!==6||value[0]!==MAGIC||!Array.isArray(value[4])||!Array.isArray(value[5])||value[4].length+value[5].length>DIRECT_LIMITS.maxRecords)fail();
+ if(![6,7].includes(value.length)||value[0]!==MAGIC||!Array.isArray(value[4])||!Array.isArray(value[5])||value[4].length+value[5].length>DIRECT_LIMITS.maxRecords)fail();
  const roads=value[4].map(r=>{
   if(!Array.isArray(r)||r.length<5||r.length>6||r.length===6&&!Array.isArray(r[5])&&!Number.isSafeInteger(r[5]))fail();
   return {id:id('r',r[0]),a:[r[1],r[2]],b:[r[3],r[4]],...(r.length===6?(Array.isArray(r[5])?{autoFor:r[5].map(n=>id('p',n))}:{family:r[5]}):{})}

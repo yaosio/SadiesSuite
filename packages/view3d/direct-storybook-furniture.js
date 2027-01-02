@@ -2,8 +2,8 @@
 // independent portable masters. Start with the resident authored cover;
 // finer packets never reintroduce primitive fallback or change save state.
 import * as T from '../../vendor/three.module.min.js';
-import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.38';
-import {cageFurniturePose,settledFurniturePose} from './direct-warp.js?v=0.17.38';
+import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.39';
+import {cageFurniturePose,settledFurniturePose} from './direct-warp.js?v=0.17.39';
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 function placedBounds(origin,turn,bounds,scale=1){
  const [x,y,z]=origin,[sx,sy,sz]=Array.isArray(scale)?scale:[scale,scale,scale],cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn],box=[Infinity,y+bounds[1]*sy,Infinity,-Infinity,y+bounds[4]*sy,-Infinity];
