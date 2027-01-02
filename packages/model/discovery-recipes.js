@@ -1,6 +1,6 @@
 // Soft local context terms; only true activity safety is gated strictly.
 // Existing authored reservations, road widths and topology are unchanged.
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.27';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.28';
 const g=(fact,op,value)=>({fact,op,value}),t=(fact,from,to,weight)=>({fact,from,to,weight});
 const r=(id,subject,slot,base,gate,terms,output,requirements=[])=>({id,subject,slot,base,gate,terms,output,requirements});
 const nature=(id,base,gate,terms,assets,orient='fixed',ground='garden',requirements=[])=>r(id,'nature','appearance',base,gate,terms,{assets,orient,ground},requirements);
@@ -29,7 +29,7 @@ export const DISCOVERY_RECIPES=Object.freeze([
  r('loop-promenade','region','surface',.65,g('type','eq','region'),[t('length',6,25,.23)],{surface:'promenade',kind:'walk'}),
  r('loop-park','region','surface',.35,g('type','eq','region'),[t('insideNature',0,2,1.2),t('insideNature',2,5,.20),t('adjacentHouses',0,4,.08)],{surface:'promenade',kind:'park'}),
  r('loop-courtyard','region','surface',.30,g('type','eq','region'),[t('adjacentHouses',0,4,.85),t('insideNature',2,0,.10)],{surface:'square',kind:'courtyard'}),
- r('loop-race','region','surface',.28,g('type','eq','region'),[t('length',10,20,.42),t('area',3,14,.18),t('gapRatio',.40,0,.40),t('standScore',0,1,.24),t('insideNature',2,0,.14),t('insideNature',1,2,-.55),t('insideHouses',0,1,-.70),t('racePressure',0,1,-1.40),t('seedBias',0,1,.16)],{surface:'raceway',kind:'race'}),
+ r('loop-race','region','surface',.04,g('type','eq','region'),[t('length',10,20,.20),t('area',3,14,.10),t('gapRatio',.40,0,.18),t('raceContext',0,1,.40),t('raceShape',0,1,.35),t('insideNature',2,0,.07),t('insideNature',1,2,-.55),t('insideHouses',0,1,-.70),t('racePressure',0,1,-1.40)],{surface:'raceway',kind:'race'},[g('raceContext','gte',.40)]),
  r('loop-flowers','region','ornament',.50,g('type','eq','region'),[t('insideNature',0,4,.30)],{theme:'flowers'}),
  r('loop-social','region','ornament',.45,g('type','eq','region'),[t('adjacentHouses',0,5,.45)],{theme:'social'}),
  r('loop-sport','region','ornament',.40,g('type','eq','region'),[t('standScore',0,1,.65)],{theme:'sport'}),

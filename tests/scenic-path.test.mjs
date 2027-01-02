@@ -1,18 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDirectPlan,createDirectEditor,loadDirectPlan,directDoor} from '../packages/model/index.js';
+import {emptyDirectPlan,createDirectEditor,loadDirectPlan,directDoor,packDirectSave,unpackDirectSave} from '../packages/model/index.js';
 import {pathPersonality,scenicPathPreview} from '../packages/model/scenic-path.js';
 import {dist,closest,roadRectDistance,rect} from '../packages/model/continuous-space.js';
 const editor=p=>createDirectEditor(p,{pathCurious:true,pathPull:true,ribbonPath:true,natureMode:true});
 const pathLength=a=>a.reduce((sum,r)=>sum+dist(r.a,r.b),0);
-test('seeded path personalities choose distinct scenic routes between same endpoints and remain stable under exact repeated input',()=>{
- const outcomes=[];
- for(const seed of [1,2,3,4]){
-  const e=editor(emptyDirectPlan(seed));e.begin('path',[0,0]);e.extend([14,0]);
-  const preview=e.snapshot();assert.equal(e.committedSnapshot().roads.length,0);assert.ok(pathLength(preview.roads)>14.02);assert.ok(dist(e.pathPullPreview().tip,[14,0])<.01);
-  e.extend([14,0]);assert.deepEqual(e.snapshot(),preview);outcomes.push(preview.roads.map(r=>r.b));
- }
- assert.ok(new Set(outcomes.map(JSON.stringify)).size>=3);
+test('straight intent remains straight; a loose guide bends naturally without painting its exact trail',()=>{
+ const straight=editor(emptyDirectPlan(12));straight.begin('path',[0,0]);for(const p of [[3,0],[7,0],[14,0]])straight.extend(p);
+ assert.ok(Math.abs(pathLength(straight.snapshot().roads)-14)<.01);assert.ok(straight.snapshot().roads.every(r=>Math.abs(r.b[1])<.01));
+ const e=editor(emptyDirectPlan(12));e.begin('path',[0,0]);for(const p of [[3,3],[6,5],[10,2],[14,0]])e.extend(p);
+ const preview=e.snapshot();assert.equal(e.committedSnapshot().roads.length,0);assert.ok(pathLength(preview.roads)>15&&pathLength(preview.roads)<20);assert.ok(Math.max(...preview.roads.map(r=>r.b[1]))>2.5);assert.ok(dist(e.pathPullPreview().tip,[14,0])<.01);
+ e.extend([14,0]);assert.strictEqual(e.snapshot(),preview);
 });
 test('scenic route finds checked route around a house without moving or erasing the existing structure',()=>{
  const house={id:'p0',kind:'house',anchor:[0,0],yaw:0,style:'cottage',color:'cream',variant:0,cells:[[0,0]]};
@@ -33,4 +31,12 @@ test('length cap cannot recursively snap past its own endpoint; failed probes ar
  const memory={},profile=pathPersonality(4,2);let checks=0;
  const r=scenicPathPreview([0,0],[70,0],null,{profile,memory,nearest:()=>null,snap:()=>({point:[64.2,0]}),canRoad:()=>{checks++;return false},maxRecords:64});
  assert.ok(r.blocked);assert.equal(r.roads.length,0);assert.ok(checks<=256);
+});
+test('continuing an endpoint keeps family; a branch starts a different path and save roundtrip preserves both',()=>{
+ const e=editor(emptyDirectPlan(12));
+ e.begin('path',[0,0]);e.extend([6,0]);const a=e.end(),main=a.roads.filter(r=>!r.autoFor),family=main[0].family,tip=main.at(-1).b;
+ assert.ok(main.every(r=>r.family===family));
+ e.begin('path',tip);e.extend([10,0]);const b=e.end();assert.ok(b.roads.slice(a.roads.length).filter(r=>!r.autoFor).every(r=>r.family===family));
+ e.begin('path',[3,0]);e.extend([3,4]);const c=e.end(),branch=c.roads.slice(b.roads.length).filter(r=>!r.autoFor);assert.ok(branch.length&&branch[0].family!==family);assert.ok(branch.every(r=>r.family===branch[0].family));
+ assert.deepEqual(loadDirectPlan(unpackDirectSave(packDirectSave(c))),c)
 });

@@ -1,16 +1,16 @@
-import {createDirectAmbient} from './direct-ambient.js?v=0.17.27';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.27';
-import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.27';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.28';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.28';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.28';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.27';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.27';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.27';
-import {loadResidentWalkers,createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.27';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.27';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.27';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.27';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.27';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.27';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.28';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.28';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.28';
+import {loadResidentWalkers,createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.28';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.28';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.28';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.28';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.28';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.28';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
@@ -27,11 +27,11 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{materialEpoch++;overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const ambient=natureMode?createDirectAmbient(scene,library,painter):null;
  let sprites=null,spritesDisposed=false,actorCache=null,actorCacheFrame=null;
- if(spriteExperiment)void import('./direct-sprites.js?v=0.17.27').then(async({createDirectSprites})=>{if(!spritesDisposed){const residentFactory=residentOrigins?await loadResidentWalkers():null;if(spritesDisposed)return;sprites=createDirectSprites(scene,{invalidate,diagnostic,residentFactory});if(spriteCacheEnabled){const {createActorFrameCache}=await import('./actor-frame-cache.js?v=0.17.27');if(!spritesDisposed)actorCache=createActorFrameCache(renderer,{maxBytes:(pixelRatioCap<=1.35?16:24)*1024*1024})}invalidate()}});
+ if(spriteExperiment)void import('./direct-sprites.js?v=0.17.28').then(async({createDirectSprites})=>{if(!spritesDisposed){const residentFactory=residentOrigins?await loadResidentWalkers():null;if(spritesDisposed)return;sprites=createDirectSprites(scene,{invalidate,diagnostic,residentFactory});if(spriteCacheEnabled){const {createActorFrameCache}=await import('./actor-frame-cache.js?v=0.17.28');if(!spritesDisposed)actorCache=createActorFrameCache(renderer,{maxBytes:(pixelRatioCap<=1.35?16:24)*1024*1024})}invalidate()}});
  let storyFurniture=null,storyFurnitureDisposed=false,storyFurnitureFailed=false,storyNature=null,storyNatureDisposed=false,storyNatureFailed=false;
- if(storybookNature||storybookInteriors)void import('./direct-storybook-nature.js?v=0.17.27').then(async({createNatureMasterStore})=>{
+ if(storybookNature||storybookInteriors)void import('./direct-storybook-nature.js?v=0.17.28').then(async({createNatureMasterStore})=>{
   if(storyNatureDisposed)return;storyNature=createNatureMasterStore({invalidate,allAssets:storybookInteriors});
-  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.27');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
+  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.28');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
   if(!storyNatureDisposed)invalidate()
  }).catch(()=>{storyNatureFailed=true;storyFurnitureFailed=true;invalidate()});
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
@@ -682,7 +682,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   updateShapeGroup(o,deform);
   shadowDirty=overviewDirty=true;return true
  }
- function reconcile(plan,animateEdits,now,visual=null,shapeOwner=null,shapeEpoch=null,recipeRecords=null){
+ function reconcile(plan,animateEdits,now,visual=null,shapeOwner=null,shapeEpoch=null,recipeRecords=null,growingRoadIds=null){
   changedOwners=0;const vk=visualKey(visual),continuing=!!shapeOwner&&shapeOwner===previousShapeOwner&&shapeEpoch!==null&&shapeEpoch===previousShapeEpoch;
   if(!continuing)shapeIndex=shapeOwner?plan.places.findIndex(p=>p.id===shapeOwner):-1;previousShapeOwner=shapeOwner;previousShapeEpoch=shapeEpoch;
   const localPreview=continuing&&previous?.places.length===plan.places.length&&shapeIndex>=0&&previous.places[shapeIndex]?.id===shapeOwner&&plan.places[shapeIndex]?.id===shapeOwner;
@@ -713,7 +713,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    if(keepFocus)focuses.delete(id);
    if(localShape&&!deferExterior&&old?.shapeGroup){o.shapeGroup=shapeBatches(o.parts,old.shapeGroup);old.shapeGroup=null;updateShapeGroup(o,true)}
    if(old)releaseOwner(old);owners.set(id,o);total+=o.parts.length;changedOwners++;if(!o.path)shadowDirty=true;
-   if(animations&&animateEdits&&!(old?.path&&old.record.a===p.a&&old.record.b===p.b))animate(o,!!old,now,old);else if(localShape&&!deferExterior){if(!o.shapeGroup)attachShapeGroup(o);if(privateRelease&&o.shapeGroup)settlePrivate(o)}else if(!deferExterior)settle(o,deferWorld);
+   if(animations&&animateEdits&&!growingRoadIds?.has(id)&&!(old?.path&&old.record.a===p.a&&old.record.b===p.b))animate(o,!!old,now,old);else if(localShape&&!deferExterior){if(!o.shapeGroup)attachShapeGroup(o);if(privateRelease&&o.shapeGroup)settlePrivate(o)}else if(!deferExterior)settle(o,deferWorld);
    if(keepFocus)openFocus(o,now,priorFocus.level,priorFocus);
 
   }
@@ -881,7 +881,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.27',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.28',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -1193,7 +1193,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   // unreferenced cold templates without resubmitting its existing frame.
   if(Number.isFinite(next))coldTemplateTimer=setTimeout(()=>{coldTemplateTimer=null;evictColdTemplates(performance.now(),margin,atlas)},Math.max(1,Math.ceil(next)));
  }
- function draw(view,plan,{ambientPaused=false,animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,focusLevelOwner=null,focusScreen=null,allowInterior=true,focusOwner=null,shapeOwner=null,shapeEpoch=null,shapePulse=0,shapeMotion=null,visual=null,skipRender=false,recipeRecords=null}={}){
+ function draw(view,plan,{ambientPaused=false,animateEdits=false,allowOverview=true,allowCapture=true,focusHint=null,focusLevel=null,focusLevelOwner=null,focusScreen=null,allowInterior=true,focusOwner=null,shapeOwner=null,shapeEpoch=null,shapePulse=0,shapeMotion=null,visual=null,skipRender=false,recipeRecords=null,growingRoadIds=null}={}){
   clearTimeout(coldTemplateTimer);coldTemplateTimer=null;const now=performance.now(),wasSkipped=renderSkipped;retainedFrame=false;actorCacheFrame=null;profile={reusedSources:0,reusedFocusSources:0};broadRebuilt=0;
   renderSkipped=!!skipRender;tileActive=false;tileCalls=tileTriangles=0;
   if(renderSkipped){
@@ -1213,7 +1213,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   if(!wasSkipped&&shapeOwner&&shapeOwner===activeShape&&!allowInterior&&!moving.size&&!focuses.size&&!retiredFocuses.length&&!geometryDirty&&!dirty.size&&!(realShadow&&shadowDirty)&&shapePulse===0&&priorDraw?.pulse===0&&priorDraw.plan===plan&&priorDraw.view===view&&priorDraw.owner===shapeOwner&&priorDraw.motion===shapeMotion&&priorDraw.visual===vkey&&priorDraw.material===materialEpoch&&width===Math.round(viewport().width)&&height===Math.round(viewport().height)){
    changedOwners=rebuiltChunks=0;retainedFrame=true;Object.assign(profile,{reconcile:0,focus:0,flush:0});return
   }
-  const cameraChanged=lastCameraView!==view,fr=setupCamera(view);setViewFrustum();changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner,shapeEpoch,recipeRecords);const afterReconcile=performance.now();tick(now);syncStoryNature(fr,plan.activities,view.zoom);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(storyFurniture){for(const f of focuses.values())if(f.o.record.cage)f.storybookCageField=cageField(f.o.record);storyFurniture.sync(focuses.values(),activeShape,canvas.height/fr.verticalSpan);for(const f of focuses.values())flushStorybookFocus(f)}if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(semanticPartEstimate()>=400&&view.zoom<.56&&!focuses.size);flush();storyNature?.sweep();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
+  const cameraChanged=lastCameraView!==view,fr=setupCamera(view);setViewFrustum();changeShapeOwner(shapeOwner);if(!allowInterior&&activeShape&&focuses.size){cancelInteriorJob();for(const f of [...focuses.values()])closeFocus(f)}reconcile(plan,animateEdits&&!wasSkipped,now,visual,shapeOwner,shapeEpoch,recipeRecords,growingRoadIds);const afterReconcile=performance.now();tick(now);syncStoryNature(fr,plan.activities,view.zoom);updateFocus(view,plan,focusHint,focusLevel,now,allowInterior,focusOwner,allowCapture,focusLevelOwner,focusScreen);if(storyFurniture){for(const f of focuses.values())if(f.o.record.cage)f.storybookCageField=cageField(f.o.record);storyFurniture.sync(focuses.values(),activeShape,canvas.height/fr.verticalSpan);for(const f of focuses.values())flushStorybookFocus(f)}if(activeShape){const o=owners.get(activeShape);attachShapeGroup(o);if(o?.shapeGroup)o.shapeGroup.scale.y=o.scale*(1+shapePulse)}for(const f of focuses.values())f.group.scale.y=1+(f.o.id===activeShape?shapePulse:0);if(allowInterior&&allowCapture&&!activeShape)for(const f of focuses.values())compactFocus(f);if(allowCapture&&!activeShape&&retiredFocuses.length){destroyFocus(retiredFocuses.shift());geometryDirty=true;if(retiredFocuses.length)invalidate()}const afterFocus=performance.now();updateLod(semanticPartEstimate()>=400&&view.zoom<.56&&!focuses.size);flush();storyNature?.sweep();const afterFlush=performance.now();Object.assign(profile,{reconcile:afterReconcile-now,focus:afterFocus-afterReconcile,flush:afterFlush-afterFocus});
   pruneUnusedGeometry()
   const span=worldRadius>125?2000:width<height?480:320,distant=semanticPartEstimate()>=1000&&view.zoom<=.2&&overviewSharpEnough(canvas.width,fr,renderer.capabilities.maxTextureSize,span)&&overviewCovers(view,fr,span);
   const spanTile=Math.max(16,2**Math.ceil(Math.log2(Math.max(fr.verticalSpan,fr.verticalSpan*fr.aspect)/5))),tileEligible=depthTiles&&!focuses.size&&!activeShape&&view.zoom<=.27&&(semanticPartEstimate()>=300||estimatedTownTriangles()>=100000)&&256/spanTile>=canvas.height/fr.verticalSpan*.65;

@@ -1,20 +1,21 @@
-import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.27';
-import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.27';
-import {advanceRibbon} from './ribbon-path.js?v=0.17.27';
-import {previewPullPath,pullHeading} from './path-pull.js?v=0.17.27';
-import {scenicPathPreview,pathPersonality} from './scenic-path.js?v=0.17.27';
-import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.27';
+import {cageRecord,cageField,cageLocalPoint,cageInverse,cageFootprintBounds,cageBounds,cageGripAt,cageStructure,freezeCage,validProductionCage,resizeProductionCage} from './direct-cage.js?v=0.17.28';
+import {beginCagePull,advanceCagePull,cagePoint} from './direct-graph-lab.js?v=0.17.28';
+import {advanceRibbon} from './ribbon-path.js?v=0.17.28';
+import {previewPullPath,pullHeading} from './path-pull.js?v=0.17.28';
+import {scenicPathPreview,pathPersonality} from './scenic-path.js?v=0.17.28';
+import {patientGrowthProposal} from './patient-path-growth.js?v=0.17.28';
+import {stepFreeString,guideFreeCoil} from './direct-string.js?v=0.17.28';
 // Versioned, player-directed building, path, and garden strokes. Positions
 // are continuous in the world. Room modules use only their own house's local
 // frame so the ordinary checked Workshop building recipe can be shared.
-import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance} from './continuous-space.js?v=0.17.27';
-import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.27';
-import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.27';
-import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.27';
-import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.27';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
-import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.27';
-export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
+import {EPS,clamp,add,sub,mul,dot,dist,norm,unit,q,round,freezePoint,closest,roadBox,pad,spatial,rect,rectOverlap,roadRectDistance,segmentDistance} from './continuous-space.js?v=0.17.28';
+import {directEntry,entryExposed} from './direct-room-layout.js?v=0.17.28';
+import {arcPoint,arcInverse,arcBounds,arcSafe,bendOf,maxBend} from './direct-arc.js?v=0.17.28';
+import {validFlex,flexPoint,flexInverse,flexBounds,flexAffects,pullFlex} from './direct-flex.js?v=0.17.28';
+import {GROWTH_STYLES,GROWTH_COLORS,GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.28';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
+import {validJoints,jointPoint,jointInverse,jointBounds,jointRadialSafe,jointClosureExact,jointExtents,straightJoints,resizedJoints,jointHeading,jointPose,posePoint,jointPoseJacobian,solveJoints,solveLooseJoints,anchoredJointPose,fitClosure,smoothJointHint,spiralJointHint,jointOpenings,axisCoords,fromAxis,jointField} from './direct-joints.js?v=0.17.28';
+export {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
 const B= DIRECT_LIMITS.bound,CELL=DIRECT_LIMITS.room,W=DIRECT_LIMITS.roadHalf,MARGIN=.09,NEAR_PATH=5.5,NEAR_HOME=8.5;
 export const DIRECT_BRUSHES=Object.freeze(['building','path','garden','erase','shape']);
 const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<=B);
@@ -39,7 +40,7 @@ const validId=(id,prefix)=>{const n=idNum(id,prefix);return Number.isSafeInteger
 // for these exact immutable records; world collision and path linkage still
 // run on every replay. Reuse also prevents needless copies into Undo.
 const checkedPlaces=new WeakSet(),checkedRoads=new WeakSet(),checkedRoomRects=new WeakMap();
-const freezeRoad=r=>checkedRoads.has(r)?r:Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.autoFor?{autoFor:Object.freeze([...r.autoFor])}:{})});
+const freezeRoad=r=>checkedRoads.has(r)?r:Object.freeze({id:r.id,a:freezePoint(r.a),b:freezePoint(r.b),...(r.autoFor?{autoFor:Object.freeze([...r.autoFor])}:{}),...(r.family!==undefined?{family:r.family}:{})});
 const canonicalCells=new WeakSet(),canonicalUpper=new WeakSet(),roomSummaries=new WeakMap(),upperSummaries=new WeakMap();
 const freezeRooms=(a,cert)=>{if(cert.has(a))return a;const v=Object.freeze(a.map(c=>freezePoint(c.map(n=>n===0?0:n))));cert.add(v);return v};
 const freezePlace=p=>{const {upper,flexNodes,joints,cage,...base}=p;return Object.freeze({...base,anchor:freezePoint(p.anchor),...(p.kind==='house'?{cells:freezeRooms(p.cells,canonicalCells),...(cage?{cage:freezeCage(cage)}:{}),...(joints?{joints:Object.freeze({...joints,turns:Object.freeze(joints.turns.map(v=>Object.freeze([...v])))})}:{}),...(flexNodes?.length?{flexNodes:Object.isFrozen(flexNodes)&&flexNodes.every(Object.isFrozen)?flexNodes:Object.freeze(flexNodes.map(n=>Object.freeze([...n])))}:{}),...(p.upper?.length?{upper:freezeRooms(p.upper,canonicalUpper)}:{}),...(p.entry?{entry:Object.freeze({cell:freezePoint(p.entry.cell),face:p.entry.face})}:{})}:{})})};
@@ -184,7 +185,28 @@ function stateFrom(plan,validateHouse){
  const retraced=(r,v)=>closest(r.a,v.a,v.b).distance<.16&&closest(r.b,v.a,v.b).distance<.16;
  function storeRoad(r){const v=freezeRoad(r);roads.push(v);roadSnapshot=null;roadIds.set(v.id,v);nextRoad=Math.max(nextRoad,idNum(v.id,'r')+1);pathIndex.add(v,roadBox(v,W));budget.records++;return v}
  function canPreviewRoad(a,b){const r={a,b};return roadFits(r)&&!query(pathIndex,roadBox(r,W)).some(v=>retraced(r,v))}
- function appendRoad(r){if(!validId(r.id,'r')||roadIds.has(r.id)||budget.records>=DIRECT_LIMITS.maxRecords||!roadFits(r)||r.autoFor!==undefined&&(!Array.isArray(r.autoFor)||!r.autoFor.length||r.autoFor.length>2||r.autoFor.some(id=>!validId(id,'p'))||new Set(r.autoFor).size!==r.autoFor.length))return null;
+ function patientEdge(edge,intent){
+  if(!canPreviewRoad(edge.a,edge.b))return false;
+  const allowed=new Set(intent.roadIds),same=(a,b)=>dist(a,b)<1e-5;
+  for(const r of query(pathIndex,roadBox(edge,2*W+.02))){
+   const shared=allowed.has(r.id)&&(same(edge.a,r.a)||same(edge.a,r.b)||same(edge.b,r.a)||same(edge.b,r.b));
+   if(!shared&&segmentDistance(edge.a,edge.b,r.a,r.b)<2*W+.02-EPS)return false;
+  }return true
+ }
+ function patientInterior(ring){
+  const box=[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))];
+  // Conservative empty pocket: do not surround even a small existing
+  // authored place. Exact edge tests run independently.
+  return !query(roomIndex,box).length&&!query(gardenIndex,box).length&&!query(pathIndex,box).length
+ }
+ function appendPatient(edges){
+  // All prospective edges were checked against the unchanged certified
+  // index, including pairwise clearance. No callbacks or partial edits.
+  if(budget.records+edges.length>DIRECT_LIMITS.maxRecords||nextRoad+edges.length>=1e9)return false;
+  const family=nextRoad;for(const edge of edges)storeRoad({...edge,id:'r'+nextRoad,family});
+  return true
+ }
+ function appendRoad(r){if(!validId(r.id,'r')||roadIds.has(r.id)||budget.records>=DIRECT_LIMITS.maxRecords||!roadFits(r)||r.family!==undefined&&(!Number.isSafeInteger(r.family)||r.family<0||r.family>idNum(r.id,'r')||r.autoFor!==undefined)||r.autoFor!==undefined&&(!Array.isArray(r.autoFor)||!r.autoFor.length||r.autoFor.length>2||r.autoFor.some(id=>!validId(id,'p'))||new Set(r.autoFor).size!==r.autoFor.length))return null;
   // Crossing paths are a union of paving; identical or nearly retraced
   // segments add no records. They do not require an arbitrary world grid.
   if(query(pathIndex,roadBox(r,W)).some(v=>retraced(r,v)))return null;
@@ -266,7 +288,7 @@ function stateFrom(plan,validateHouse){
  function pathFamily(road){
   // Find the oldest nearby joined span, within a bounded neighborhood.
   // This inherits a personality without adding any fields to saved roads.
-  if(!road)return nextRoad;
+  if(!road)return nextRoad;if(road.family!==undefined)return road.family;
   let oldest=idNum(road.id,'r');const seen=new Set([road.id]),queue=[road];
   for(let i=0;i<queue.length&&i<32;i++)for(const p of [queue[i].a,queue[i].b]){
    for(const n of query(pathIndex,[p[0]-.08,p[0]+.08,p[1]-.08,p[1]+.08])){
@@ -319,7 +341,7 @@ function stateFrom(plan,validateHouse){
  const houseAt=point=>roomAt(point)?.owner??null;
  function gardenAt(point){return query(gardenIndex,[point[0],point[0],point[1],point[1]]).find(v=>{const d=sub(point,v.rect.center);return Math.abs(dot(d,v.rect.right))<=v.rect.half[0]+EPS&&Math.abs(dot(d,v.rect.front))<=v.rect.half[1]+EPS})?.owner??null}
  function setCounters(road,place){if(!Number.isSafeInteger(road)||!Number.isSafeInteger(place)||road<nextRoad||place<nextPlace||road>=1e9||place>=1e9)throw Error('Invalid direct town identity counters.');nextRoad=road;nextPlace=place}
- return {roads,places,byId,houseCells,stats,budget,appendRoad,canPreviewRoad,appendHouse,appendGarden,extendHouse,addFloor,attachExisting,canHouse,canShape,nearestPath,ribbonSnap,isOpenPathEnd,pathFamily,routeLandscape,openPathEnds,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
+ return {roads,places,byId,houseCells,stats,budget,appendRoad,canPreviewRoad,patientEdge,patientInterior,appendPatient,appendHouse,appendGarden,extendHouse,addFloor,attachExisting,canHouse,canShape,nearestPath,ribbonSnap,isOpenPathEnd,pathFamily,routeLandscape,openPathEnds,nearbyHouse,nearHouses,housesNearRoads,houseAt,roomAt,gardenAt,roadIds,setCounters,nextRoad:()=>nextRoad,nextPlace:()=>nextPlace,
    snapshot:()=>Object.freeze({type:'direct-town',version:3,seed:plan.seed,nextRoad,nextPlace,roads:roadSnapshot??=Object.freeze([...roads]),places:placeSnapshot??=Object.freeze([...places])})};
 }
 function checkedDirectState(input,validateHouse){
@@ -350,6 +372,7 @@ export function loadDirectPlanInternal(input,validateHouse){return checkedDirect
 // A local house can only grow from its actual connected footprint; another
 // house never gets absorbed just because its neighbor was brushed.
 export function createDirectEditorInternal(initial,validateHouse,measure=null,freeString=false,clayMesh=false,natureMode=false,ribbonPath=false,pathPull=false,pathCurious=false){
+ const patientProofs=new WeakMap();
  let s=checkedDirectState(initial,validateHouse),plan=s.snapshot(),stroke=null,syncedRecords=s.budget.records,lastOutcome=null,shapeProbe=null;
  const rebuild=next=>{s=checkedDirectState(next,validateHouse);plan=s.snapshot();syncedRecords=s.budget.records;stroke=null;return plan};
  function sync(){if(s.budget.records!==syncedRecords){plan=s.snapshot();syncedRecords=s.budget.records}return plan}
@@ -1307,8 +1330,8 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   if(total<4||s.budget.records>=DIRECT_LIMITS.maxRecords-2)return;
   function alongSpan(t){let left=total*t;for(let i=0;i<roads.length;i++){if(left<=lengths[i]||i===roads.length-1){const r=roads[i],v=unit(sub(r.b,r.a));return {point:add(r.a,mul(v,Math.min(lengths[i],left))),v}}left-=lengths[i]}}
   let count=0;
-  const wantHouse=total>=8&&personality.social>.66&&personality.decoration>.32;
-  const leaveGarden=personality.decoration>.22||personality.curiosity>.74;
+  const wantHouse=total>=8&&personality.desires.includes('homes');
+  const leaveGarden=personality.desires.includes('garden');
   const kinds=[...(wantHouse?['house']:[]),...(leaveGarden?['garden']:[])];
   for(const kind of kinds){
    for(const t of (kind==='house'?[.64,.39,.82]:[.32,.73,.51])){
@@ -1328,6 +1351,16 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    }if(count>=2)break
   }
  }
+ function updateRouteGuide(pull,point){
+  const guide=pull.guide??(pull.guide=[pull.anchor]);if(dist(guide.at(-1),point)<.85)return;
+  // Retracing over the player's existing cue trail retracts it rather
+  // than making a permanent scribble. It remains a bounded suggestion.
+  let near=-1;for(let i=guide.length-2;i>=0;i--)if(dist(guide[i],point)<1.0){near=i;break}
+  if(near>=0){guide.splice(near+1);return}
+  if(guide.length>=2&&closest(guide.at(-1),guide.at(-2),point).distance<.24){guide[guide.length-1]=[...point]}
+  else guide.push([...point]);
+  if(guide.length>14)pull.guide=guide.filter((_,i)=>i===0||i===guide.length-1||i%2===0)
+ }
  function updatePathPull(point){
   const pull=stroke.pull;
   if(pathCurious&&pull.lastTarget&&dist(pull.lastTarget,point)<.0005)return plan;
@@ -1338,11 +1371,11 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    const d=dist(pull.anchor,point),target=d>64?add(pull.anchor,mul(sub(point,pull.anchor),64/d)):point;
    const key=target.map(v=>Math.floor(v/4)).join(',');
    if(pull.landscapeKey!==key){pull.landscapeKey=key;pull.landscape=s.routeLandscape(pull.anchor,target)}
-   options.profile=pull.personality;options.landscape=pull.landscape;options.memory=pull.memory;
+   updateRouteGuide(pull,target);options.profile=pull.personality;options.landscape=pull.landscape;options.memory=pull.memory;options.guide=pull.guide??[];
   }
   const result=pathCurious?scenicPathPreview(pull.anchor,point,pull.heading,options):previewPullPath(pull.anchor,point,pull.heading,options);
   pull.routeProbes=result.probes??0;
-  const preview=result.roads.map((r,i)=>freezeRoad({...r,id:'r'+(stroke.prior.nextRoad+i)}));pull.tip=result.tip;pull.blocked=result.blocked;pull.snapped=result.snapped;pull.preview=preview;
+  const preview=result.roads.map((r,i)=>freezeRoad({...r,id:'r'+(stroke.prior.nextRoad+i),...(pathCurious?{family:pull.family}:{})}));pull.tip=result.tip;pull.blocked=result.blocked;pull.snapped=result.snapped;pull.preview=preview;
   plan=preview.length?Object.freeze({...stroke.prior,roads:Object.freeze([...stroke.prior.roads,...preview]),nextRoad:stroke.prior.nextRoad+preview.length}):stroke.prior;
   return plan
  }
@@ -1376,7 +1409,23 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
   snapshot:()=>plan,
   committedSnapshot:()=>stroke?.pull?stroke.prior:plan,
   pathPullPreview:()=>stroke?.pull??null,
+  proposePatient(intent,expected=plan){
+   if(stroke||plan!==expected||!intent||!Array.isArray(intent.roadIds)||!intent.roadIds.length||intent.roadIds.length>64||!intent.roadIds.every(id=>s.roadIds.has(id))||!Array.isArray(intent.points)||intent.points.length<3||intent.points.length>128||!intent.points.every(validPoint))return null;
+   const source=intent.roadIds.map(id=>s.roadIds.get(id));if(!intent.points.every(p=>source.some(r=>closest(p,r.a,r.b).distance<1e-5)))return null;
+   const proposal=patientGrowthProposal(intent,{canEdge:(edge,source)=>s.patientEdge(edge,source),clearInterior:s.patientInterior,maxRecords:DIRECT_LIMITS.maxRecords-s.budget.records});
+   if(!proposal)return null;
+   patientProofs.set(proposal,plan);return proposal
+  },
+  commitPatient(proposal,expected=plan){
+   if(stroke||plan!==expected||patientProofs.get(proposal)!==plan)return null;
+   patientProofs.delete(proposal);if(!s.appendPatient(proposal.edges))return null;
+   return {plan:sync(),proposal}
+  },
+  growPatient(intent,expected=plan){
+   const proposal=this.proposePatient(intent,expected);return proposal?this.commitPatient(proposal,expected):null
+  },
   pathEndPoints:(point,radius)=>s.openPathEnds(point,radius),
+  pathNear:(point,radius=.65)=>s.nearestPath(point,radius),
   toggleAnchor(id){toggleAnchor(id);return sync()},
   visualPreview:()=>stroke?.shape?.visual??null,
   shapeFeedback:()=>stroke?.shape?.feedback??null,
@@ -1391,8 +1440,8 @@ export function createDirectEditorInternal(initial,validateHouse,measure=null,fr
    if(pathPull&&brush==='path'){
     const near=pathStart?null:s.ribbonSnap(point,.76),anchor=q(pathStart?.approach??near?.point??point);
     const outward=near?.endpoint&&(!pathCurious||s.isOpenPathEnd(anchor,near.road))?pullHeading(near.road[near.endpoint==='a'?'b':'a'],anchor):pathStart?Math.atan2(pathStart.front[1],pathStart.front[0]):null;
-    const personality=pathCurious?pathPersonality(plan.seed,s.pathFamily(near?.road)):null;
-    stroke.pull={anchor,tip:anchor,heading:outward,snappedStart:!!near||!!pathStart,preview:[],blocked:false,snapped:false,...(personality?{personality,memory:{probes:new Map(),choice:null}}:{})}
+    const family=pathCurious&&near?.endpoint&&s.isOpenPathEnd(anchor,near.road)?s.pathFamily(near.road):s.nextRoad(),personality=pathCurious?pathPersonality(plan.seed,family):null;
+    stroke.pull={anchor,tip:anchor,heading:outward,snappedStart:!!near||!!pathStart,preview:[],blocked:false,snapped:false,...(personality?{family,personality,memory:{probes:new Map(),choice:null}}:{})}
    }else if(ribbonPath&&pathStart)stroke.pathCursor=q(pathStart.approach);stroke.remaining=spacing();return true
   },
   extend(point,{heightDelta,clay}={}){if(!stroke||!validPoint(point)){shapeProbe=null;if(stroke?.shape)stroke.shape.feedback={status:'blocked',distance:0,progress:0};return plan;}if(stroke.pull)return updatePathPull(point);if(stroke.brush==='building'){stroke.last=[...point];return plan}if(stroke.brush==='shape'){const inputStep=dist(stroke.last,point);stroke.last=[...point];const sh=stroke.shape,beforeHouse=plan.places[sh.index];sh.feedback=null;sh.anchorBlocked=false;sh.contact=null;sh.worldContact=null;sh.lastRejectReason=null;const stats=s.stats,queries=stats.queries,candidates=stats.candidates;shapeProbe=measure?{attempts:0,rejected:0,dryChecks:0,selfChecks:0,selfRejects:0,selfMs:0,validationMs:0,spiralHints:0,smoothHints:0,closureFits:0,guidePasses:0,contactGuides:0,obstacleGuides:0,contactSlides:0,cachedRejects:0,rejectionReasons:{},worldQueries:0,worldCandidates:0}:null;const ok=updateShape(point,heightDelta,clay),afterHouse=plan.places[sh.index];

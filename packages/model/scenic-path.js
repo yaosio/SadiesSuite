@@ -1,12 +1,23 @@
 // A route has a quiet, deterministic personality: choose a beautiful
 // feasible span, not the literal pointer trail or one compulsory arc.
-import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.27';
-import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.27';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
+import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.28';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.28';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.28';
 const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
 function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}
-export function pathPersonality(seed,id){const h=hash((seed^Math.imul(id+1,0x9e3779b1))>>>0);return {wander:.15+.75*((h&255)/255),curiosity:.25+.75*(((h>>>8)&255)/255),social:.25+.75*(((h>>>16)&255)/255),side:(h&0x80000000)?1:-1,decoration:((h>>>24)&127)/127}}
+// Static appetites are data, not independent random decisions. Designers
+// control which personalities can pursue which transformations. Actual
+// actions still require checked contextual evidence and local diversity.
+export const PATH_DESIRES=Object.freeze([
+ {id:'homes',any:[[['social','gte',.66],['decoration','gte',.32]]]},
+ {id:'garden',any:[[['decoration','gte',.50]],[['curiosity','gte',.85]]]},
+ {id:'race',any:[[['wander','gte',.68],['curiosity','gte',.70],['social','lte',.60]]]},
+ {id:'explore',any:[[['curiosity','gte',.75],['wander','gte',.50]]]}
+].map(r=>Object.freeze(r)));
+export function pathPersonality(seed,id){const h=hash((seed^Math.imul(id+1,0x9e3779b1))>>>0),traits={wander:.15+.75*((h&255)/255),curiosity:.25+.75*(((h>>>8)&255)/255),social:.25+.75*(((h>>>16)&255)/255),side:(h&0x80000000)?1:-1,decoration:((h>>>24)&127)/127};
+ return {...traits,desires:Object.freeze(PATH_DESIRES.filter(r=>r.any.some(clause=>clause.every(([k,op,n])=>op==='gte'?traits[k]>=n:traits[k]<=n))).map(r=>r.id))}
+}
 function sampleBezier(a,c1,c2,b){
  const n=Math.max(12,Math.min(280,Math.ceil((dist(a,c1)+dist(c1,c2)+dist(c2,b))/.24))),points=[a];
  for(let i=1;i<=n;i++){const t=i/n,s=1-t;points.push(add(add(mul(a,s*s*s),mul(c1,3*s*s*t)),add(mul(c2,3*s*t*t),mul(b,t*t*t))))}return points
@@ -56,21 +67,26 @@ function check(anchor,points,api,memory){
   roads.push({a,b});a=b
  }return {roads,tip:a,blocked:false}
 }
-function score(points,anchor,target,profile,opportunities,id,previous){
+function score(points,anchor,target,profile,opportunities,id,previous,guide,tangent){
  const p=[anchor,...points],d=dist(anchor,target),l=length(p);
  if(!points.length||dist(p.at(-1),target)>.02||l>Math.max(d*1.8,d+5))return Infinity;
  // The chosen personality likes a modest detour. A quiet path is almost
  // straight; a meandering one prefers a longer, smooth scenic route.
- const desired=d*(1.04+.17*profile.wander),bend=shapeScore(p);
- let value=Math.abs(l-desired)*1.3+l*.14+bend*.38;
+ const intent=[anchor,...guide,target],guideLength=length(intent),desired=clamp(guideLength,d,Math.max(d*1.45,d+3)),bend=shapeScore(p);
+ const guideError=guide.length?guide.reduce((sum,q)=>sum+Math.min(5,pathDistance(p,q)),0)/guide.length:0;
+ let value=Math.abs(l-desired)*.85+l*.12+bend*.28+guideError*1.85;
+ if(tangent!==null&&tangent!==undefined){const h=unit(sub(p[1],anchor));value+=.35*(1-dot(h,[Math.cos(tangent),Math.sin(tangent)]))}
+
  for(const a of opportunities){const dd=pathDistance(p,a.point);if(dd<3.5)value-=Math.max(0,1-dd/3.5)*a.weight*profile.curiosity*(a.kind==='door'?profile.social+.5:1)}
- if(id===previous)value-=.6;
+ if(id===previous)value-=.18;
  return value
 }
-function candidates(anchor,target,tangent,profile,landscape){
+function candidates(anchor,target,tangent,profile,landscape,guide){
  const d=dist(anchor,target),v=unit(sub(target,anchor)),normal=[-v[1],v[0]],out=[];
  const aLead=tangent===null||tangent===undefined?null:add(anchor,mul([Math.cos(tangent),Math.sin(tangent)],Math.min(2.1,d*.23)));
  function addCandidate(id,p){out.push({id,points:chords(p)})}
+ addCandidate('straight',[anchor,target]);
+ if(guide.length)addCandidate('guided',smoothPolyline([anchor,...guide,target]));
  const arc=elasticPathPoints(anchor,target,tangent);
  if(arc.length)out.push({id:'arc',points:arc});
  // The simple route remains a candidate, not the universal winner.
@@ -117,7 +133,7 @@ function visibilityRoute(anchor,target,tangent,landscape,api,memory){
  }
  return null
 }
-export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,maxRecords=64}){
+export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,maxRecords=64,guide=[]}){
  // Clamp before snapping so a road just beyond the length cap cannot
  // repeatedly snap a clamped endpoint back outside the bound.
  const raw=dist(anchor,target),limited=raw>MAX_SPAN?lerp(anchor,target,MAX_SPAN/raw):target;
@@ -125,9 +141,18 @@ export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,
  const b=q(snapped?snapped.point:limited),d=dist(anchor,b);
  if(d<MIN){memory.choice=null;return {roads:[],tip:anchor,blocked:false,snapped:false,choice:null,probes:0}}
  memory.probes??=new Map();memory.probeCount=0;const api={nearest,canRoad,maxRecords};
- const generated=candidates(anchor,b,tangent,profile,landscape);
+ const cues=guide.filter(p=>dist(anchor,p)>.55&&dist(b,p)>.55&&dist(anchor,p)+dist(p,b)<Math.max(d*1.95,d+6)).slice(-12);
+ // For a genuinely straight gesture in an empty corridor, no reason to
+ // construct and score every possible scenic detour. Certify the simple
+ // path first; blocked edges still use the normal bounded search.
+ const straight=u=>closest(u,anchor,b).distance<.18,dir=unit(sub(b,anchor));
+ if((tangent===null||tangent===undefined||dot(dir,[Math.cos(tangent),Math.sin(tangent)])>.99)&&cues.every(straight)&&!landscape?.obstacles?.length&&!landscape?.opportunities?.length){
+  const direct=check(anchor,chords([anchor,b]),api,memory);
+  if(!direct.blocked&&dist(direct.tip,b)<.025){memory.choice='straight';return {...direct,snapped:!!snapped,choice:'straight',probes:memory.probeCount}}
+ }
+ const generated=candidates(anchor,b,tangent,profile,landscape,cues);
  if(memory.detour?.length&&dist(memory.detour.at(-1),b)<2.4)generated.push({id:'remembered-detour',points:chords(smoothPolyline([...memory.detour.slice(0,-1),b]))});
- const options=generated.map(c=>({...c,score:score(c.points,anchor,b,profile,landscape?.opportunities??[],c.id,memory.choice)})).filter(c=>Number.isFinite(c.score)).sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id));
+ const options=generated.map(c=>({...c,score:score(c.points,anchor,b,profile,landscape?.opportunities??[],c.id,memory.choice,cues,tangent)})).filter(c=>Number.isFinite(c.score)).sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id));
  let bestPartial=null;
  for(const c of options){
   const result=check(anchor,c.points,api,memory);
