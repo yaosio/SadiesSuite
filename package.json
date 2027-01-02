@@ -135,6 +135,8 @@
     "check:direct-residents": "node tools/direct-residents-browser.mjs",
     "check:patient-path": "node tools/patient-path-browser.mjs",
     "check:sound-director": "node tools/sound-director-browser.mjs",
+    "check:path-intent-zoom": "node tools/path-intent-zoom-browser.mjs",
+    "check:town-music": "node tools/town-music-browser.mjs",
     "benchmark:path-growth-local": "node tools/direct-growth-local-browser.mjs"
   },
   "devDependencies": {

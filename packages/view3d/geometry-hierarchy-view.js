@@ -1,12 +1,12 @@
 import * as T from '../../vendor/three.module.min.js';
-import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.29';
-import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.29';
-import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.29';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.29';
-import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.29';
-import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.29';
-import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.29';
-import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.29';
+import {compactGeometry,materialFor,compactBatch,setCompactBatch,disposeCompactBatch,compactBatchBytes,encodePosePalette} from './hierarchy-compact.js?v=0.17.30';
+import {createOwnerBVH} from './hierarchy-spatial.js?v=0.17.30';
+import {decodeHierarchyPack} from './hierarchy-codec.js?v=0.17.30';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.30';
+import {createMaskBatch} from './hierarchy-mask-batch.js?v=0.17.30';
+import {createPortableBatch} from './hierarchy-portable-batch.js?v=0.17.30';
+import {createSharedDraw} from './hierarchy-multidraw.js?v=0.17.30';
+import {hierarchyCut,residentHierarchyCut,translatedBoundsVisible,translatedBoundsClass} from './geometry-hierarchy-cut.js?v=0.17.30';
 const IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const bytes=g=>Object.values(g.attributes).reduce((s,a)=>s+a.array.byteLength,0)+(g.index?.array.byteLength??0);
 export async function createGeometryHierarchyView(canvas,{manifestURL,onReady=()=>{},compact=true,staticShadows=true,streamVisible=true,exactLeaves=true,multiDraw=false,portable=false,mask=false,codec=false,spatial=false,singleShadow=false,farProxy=true,completeCutPrefetch=true,onStats=()=>{}}){

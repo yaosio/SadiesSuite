@@ -1,18 +1,20 @@
 // The only browser audio boundary in Sadie's Suite. All audible cues are
 // semantic Sound Director events; the adapter applies policy actions only.
-import {loadSoundDirector} from '../model/index.js?v=0.17.29';
+import {loadSoundDirector,loadMusicDirector} from '../model/index.js?v=0.17.30';
 const bankRoot=new URL('../../content/sounds/',import.meta.url),now=()=>performance.now();
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const SHARED_GAIN=.72,MAX_PENDING_SCENES=24;
-export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fetch,contextFactory=null}={}){
+export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fetch,contextFactory=null,musicEnabled=false,musicSeed=1,musicVolume=1,uiFeedback=true}={}){
  let ctx=null,master=null,bank=null,manifest=null,policy=null,loading=null,ready=false,muted=false,visible=true,closed=false,failed=false,wake=null,wakeAt=Infinity,quietTimer=null,listener={position:[0,0],right:[1,0]},lastListener=null,pumping=false;
+ let musicPlayer=null,musicLoading=null,musicFailed=false,contextFailed=false,musicKey=null;musicVolume=Number.isFinite(musicVolume)?clamp(musicVolume):1;
+ const musicWanted=()=>musicEnabled&&!musicFailed&&!closed&&visible&&!muted&&musicVolume>0;
  const handles=new Map(),retiring=new Set(),intents=new Map();
- const stats=()=>({...policy?.stats(),ready,muted,visible,failed,context:ctx?.state??'uninitialized',physicalVoices:handles.size+retiring.size,retiringVoices:retiring.size,decodedBytes:bank?bank.length*bank.numberOfChannels*4:0,clips:manifest?Object.keys(manifest.clips).length:0});
+ const stats=()=>({...policy?.stats(),ready,muted,visible,failed,context:ctx?.state??'uninitialized',physicalVoices:handles.size+retiring.size,retiringVoices:retiring.size,decodedBytes:bank?bank.length*bank.numberOfChannels*4:0,clips:manifest?Object.keys(manifest.clips).length:0,musicEnabled,musicReady:!!musicPlayer,musicFailed,musicVolume,uiFeedback,music:musicPlayer?.stats()??null});
  function report(){onState(stats())}
  function cancelQuiet(){if(quietTimer!==null){clearTimeout(quietTimer);quietTimer=null}}
  function maybeRest(s){
-  if(!ctx||ctx.state!=='running'||s.voices||s.pending){cancelQuiet();return}
-  if(quietTimer===null)quietTimer=setTimeout(()=>{quietTimer=null;if(ctx?.state==='running'&&(!policy||!policy.stats().voices&&!policy.stats().pending))ctx.suspend().then(report,()=>{})},1200)
+  if(!ctx||ctx.state!=='running'||s.voices||s.pending||musicWanted()){cancelQuiet();return}
+  if(quietTimer===null)quietTimer=setTimeout(()=>{quietTimer=null;if(ctx?.state==='running'&&!musicWanted()&&(!policy||!policy.stats().voices&&!policy.stats().pending))ctx.suspend().then(report,()=>{})},1200)
  }
  function wakeAudio(){cancelQuiet();if(ctx?.state==='suspended')return ctx.resume().then(()=>{pump();return true},()=>false);return Promise.resolve(ctx?.state==='running')}
 
@@ -41,13 +43,21 @@ export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fet
   source.onended=()=>{retiring.delete(h);if(handles.get(a.id)===h){handles.delete(a.id);if(!h.ending)policy?.ended(a.id,clock());pump()}disconnect(h)};
   try{if(a.loop)source.start(t,start);else source.start(t,start,duration)}catch{handles.delete(a.id);policy.ended(a.id,clock());disconnect(h)}
  }
+ function syncMusic(s=policy?.stats()??{}){
+  if(!musicPlayer)return;const audible=musicWanted()&&ctx.state==='running',g=s.groups??{},key=[audible,musicVolume,!!g.discovery,!!g.construction,!!g.actor,!!g.ui,s.peakGain??0].join('|');
+  if(key===musicKey)return;musicKey=key;musicPlayer.update({audible,volume:musicVolume,sfxStats:s})
+ }
  function pump(){
-  if(!policy||pumping||closed)return;pumping=true;
-  try{const r=policy.flush(clock(),{...listener,audible:ready&&visible&&!muted&&ctx?.state==='running'});
-   for(const a of r.actions)if(a.op==='stop')apply(a);
-   for(const a of r.actions)if(a.op!=='stop')apply(a);
-   schedule(r.nextWakeMs);maybeRest(r.stats);if(r.actions.length)report();
+  if(!ctx||pumping||closed)return;pumping=true;
+  try{const r=policy?.flush(clock(),{...listener,audible:ready&&visible&&!muted&&ctx.state==='running'});
+   if(r){for(const a of r.actions)if(a.op==='stop')apply(a);for(const a of r.actions)if(a.op!=='stop')apply(a);schedule(r.nextWakeMs)}
+   syncMusic(r?.stats);maybeRest(r?.stats??{});if(r?.actions.length)report();
   }finally{pumping=false}
+ }
+ async function loadMusic(){
+  const [model,player]=await Promise.all([loadMusicDirector(),import('./music-player.js?v=0.17.30')]);if(closed)return;
+  musicPlayer=player.createMusicPlayer({ctx,out:master,director:model.createMusicDirector({seed:musicSeed}),onState:report,onError:()=>{musicFailed=true;maybeRest(policy?.stats()??{});report()}});
+  syncMusic();report()
  }
  async function loadBank(){
   const [m,mod]=await Promise.all([fetcher(new URL('town-sfx.json',bankRoot)).then(r=>{if(!r.ok)throw Error('Sound manifest unavailable');return r.json()}),loadSoundDirector()]);
@@ -56,21 +66,22 @@ export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fet
   let decoded=null;
   for(const ext of ['ogg','wav'])try{const r=await fetcher(new URL('town-sfx.'+ext,bankRoot));if(!r.ok)throw Error('Sound bank unavailable');decoded=await ctx.decodeAudioData(await r.arrayBuffer());if(decoded.duration+0.03<m.frames/m.sampleRate)throw Error('Truncated sound bank');break}catch{decoded=null}
   if(!decoded)throw Error('No supported sound bank');
-  if(closed)return;bank=decoded;manifest=m;policy=mod.createSoundDirector({rules:mod.DEFAULT_SOUND_EVENTS.map(r=>({...r,durationMs:r.loop?0:m.clips[r.clip].frames/m.sampleRate*1000+28}))});
+  if(closed)return;bank=decoded;manifest=m;policy=mod.createSoundDirector({rules:mod.DEFAULT_SOUND_EVENTS.filter(r=>uiFeedback||r.group!=='ui').map(r=>({...r,durationMs:r.loop?0:m.clips[r.clip].frames/m.sampleRate*1000+28}))});
   ready=true;for(const e of intents.values())policy.setScene(e,clock());intents.clear();policy.setMuted(muted,clock());pump();report()
  }
  function unlock(){
-  if(closed||failed||muted)return Promise.resolve(false);
+  if(closed||contextFailed||failed&&(!musicEnabled||musicFailed)||muted)return Promise.resolve(false);
   // AudioContext and resume happen synchronously in the native gesture.
   try{
-   if(!ctx){const Factory=contextFactory??(()=>{const C=globalThis.AudioContext??globalThis.webkitAudioContext;if(!C)return null;try{return new C({sampleRate:24000,latencyHint:'interactive'})}catch{return new C({latencyHint:'interactive'})}});ctx=Factory();if(!ctx){failed=true;report();return Promise.resolve(false)}
+   if(!ctx){const Factory=contextFactory??(()=>{const C=globalThis.AudioContext??globalThis.webkitAudioContext;if(!C)return null;try{return new C({sampleRate:24000,latencyHint:'interactive'})}catch{return new C({latencyHint:'interactive'})}});ctx=Factory();if(!ctx){contextFailed=failed=true;report();return Promise.resolve(false)}
     master=ctx.createGain();master.gain.value=SHARED_GAIN;
     const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-5;limiter.knee.value=4;limiter.ratio.value=12;limiter.attack.value=.003;limiter.release.value=.10;master.connect(limiter).connect(ctx.destination);
    }
    cancelQuiet();const res=ctx.state==='suspended'?ctx.resume():Promise.resolve();
-   if(!loading)loading=loadBank().catch(()=>{failed=true;void ctx?.suspend().catch(()=>{});report()});
-   return Promise.resolve(res).then(()=>loading).then(()=>{pump();return ready},()=>false)
-  }catch{failed=true;report();return Promise.resolve(false)}
+   if(!loading)loading=loadBank().catch(()=>{failed=true;maybeRest(policy?.stats()??{});report()});
+   if(musicEnabled&&!musicLoading)musicLoading=loadMusic().catch(()=>{musicFailed=true;maybeRest(policy?.stats()??{});report()});
+   return Promise.resolve(res).then(()=>Promise.all([loading,musicLoading])).then(()=>{pump();return ready||!!musicPlayer},()=>false)
+  }catch{contextFailed=failed=true;report();return Promise.resolve(false)}
  }
  function emit(e){if(!ready||muted||!visible||!ctx)return false;const yes=policy.emit(e,clock());if(yes){if(ctx.state==='suspended')void wakeAudio();else pump()}return yes}
  function scene(e){
@@ -87,9 +98,10 @@ export function createTownAudio({onState=()=>{},clock=now,fetcher=globalThis.fet
    lastListener=n;const active=policy?.stats();if(active&&(active.voices||active.scenes)){if(ctx?.state==='suspended'&&policy.hasAudibleScene(listener))void wakeAudio();else pump()}
   }
  }
- function setMuted(value){muted=!!value;policy?.setMuted(muted,clock());if(!muted&&visible&&policy?.hasAudibleScene(listener)&&ctx?.state==='suspended')void wakeAudio();else pump();report()}
- function setVisible(value){visible=!!value;if(visible&&!muted&&policy?.hasAudibleScene(listener)&&ctx?.state==='suspended')void wakeAudio();else pump();report()}
- function clear(){intents.clear();if(policy){const r=policy.clear(clock());for(const a of r.actions)apply(a)}clearWake();report()}
- function dispose(){clear();closed=true;ready=false;clearWake();cancelQuiet();for(const id of [...handles.keys()])stop(id);for(const h of retiring)disconnect(h);retiring.clear();ctx?.close().catch(()=>{});bank=null;manifest=null}
- return Object.freeze({unlock,emit,scene,setListener,setMuted,setVisible,clear,dispose,stats})
+ function setMuted(value){muted=!!value;policy?.setMuted(muted,clock());if(!muted&&visible&&(musicWanted()||policy?.hasAudibleScene(listener))&&ctx?.state==='suspended')void wakeAudio();else pump();report()}
+ function setVisible(value){visible=!!value;if(visible&&!muted&&(musicWanted()||policy?.hasAudibleScene(listener))&&ctx?.state==='suspended')void wakeAudio();else pump();report()}
+ function clear(){intents.clear();if(policy){const r=policy.clear(clock());for(const a of r.actions)apply(a)}clearWake();syncMusic();report()}
+ function setMusicVolume(value){if(!Number.isFinite(value))return;musicVolume=clamp(value);if(musicWanted()&&ctx?.state==='suspended')void wakeAudio();else pump();report()}
+ function dispose(){clear();closed=true;ready=false;musicPlayer?.dispose();clearWake();cancelQuiet();for(const id of [...handles.keys()])stop(id);for(const h of retiring)disconnect(h);retiring.clear();ctx?.close().catch(()=>{});bank=null;manifest=null}
+ return Object.freeze({unlock,emit,scene,setListener,setMuted,setVisible,setMusicVolume,clear,dispose,stats})
 }

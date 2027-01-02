@@ -1,4 +1,4 @@
-import {loadDirectPlan,cageRecord} from '../../packages/model/index.js?v=0.17.29';
+import {loadDirectPlan,cageRecord} from '../../packages/model/index.js?v=0.17.30';
 // Deterministic public workload; no player data or storage is read.
 export function makeBenchmarkTown(){
  const places=[],roads=[],styles=['cottage','villa','townhouse'],colors=['cream','sage','coral','azure','plum','ochre'],garden=['oak-tree','pine-tree','garden-bench','garden-fountain','flower-pot'];
