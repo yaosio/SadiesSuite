@@ -1,15 +1,15 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.26';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.26';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.26';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.26';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.26';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.26';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.26';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.26';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.26';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.27';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.27';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.27';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.27';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.27';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.27';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.27';
+import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.27';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
@@ -150,13 +150,13 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
     loopFeatureCache.delete(cycle.id);const previous=cycle.previous,features=loopFeatures(cycle),bias=previous?.bias??((stableHash(next.seed,cycle.geometryId)%1000)/1000),pressure=regions.near(pad(cycle.bounds,20)).reduce((v,other)=>v+(other!==cycle&&other.previous?.surface==='raceway'?Math.max(0,1-dist(cycle.center,other.center)/24):0),0);
     const facts={type:'region',...features,length:cycle.length,area:cycle.area,gapRatio:(cycle.gap??0)/Math.max(1,cycle.length),racePressure:previous?.surface==='raceway'?0:pressure,seedBias:bias};
     const state=matcher.choose('region',facts,previous?.state);regionEvaluated+=state.evaluated;regionCandidates+=state.candidates;regionDecisions++;const out=state.winners.get('surface')?.output??{surface:'promenade',kind:'walk'};
-    const keep=previous?.surface==='raceway'&&!cycle.closed&&features.insideNature<2&&features.insideHouses===0&&cycle.roadIds.length>=(cycle.lineageRoadIds?.length??cycle.roadIds.length)*.6,choice=keep?{surface:'raceway',kind:'race'}:out;
+    const lineage=cycle.lineageRoadIds??cycle.roadIds,retained=cycle.roadIds.reduce((n,id)=>n+Number(lineage.includes(id)),0)/Math.max(1,lineage.length),established=!!previous?.establishedRace&&retained>=.6,keep=established||previous?.surface==='raceway'&&!cycle.closed&&features.insideNature<2&&features.insideHouses===0&&retained>=.6,choice=keep?{surface:'raceway',kind:'race'}:out;
     // A real closed planar route is the only source of movers. The master
     // and fallback racer fit radius <= .252 at scale .35, lane <= .20.
     // Thus every corner lies <= .452 of an actual .52 road capsule.
-    const activity=cycle.closed&&(choice.kind==='race'&&cycle.length>=12&&features.insideHouses===0?'race':choice.kind==='park'&&features.insideNature>=1?'park':choice.kind==='courtyard'?'courtyard':null);
+    const activity=cycle.closed&&(choice.kind==='race'&&cycle.length>=12&&(established||features.insideHouses===0)?'race':choice.kind==='park'&&features.insideNature>=1?'park':choice.kind==='courtyard'?'courtyard':null);
     if(activity==='race')cycle.lineageRoadIds=cycle.roadIds;
-    cycle.previous={surface:choice.surface,kind:choice.kind,activity,ornament:state.winners.get('ornament')?.output?.theme,state,bias};
+    cycle.previous={surface:choice.surface,kind:choice.kind,activity,establishedRace:established,ornament:state.winners.get('ornament')?.output?.theme,state,bias};
     for(const id of cycle.roadIds)dirty.add(id);for(const id of targets.query(pad(cycle.bounds,3.7)))dirty.add(id);
    }
   }
@@ -200,7 +200,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false}={})
   // Activities are ephemeral visual consequences of the current recipe
   // wave. A broken circuit removes its actors immediately, even if the
   // adjacent road pigments have not yet completed their reverse wave.
-  for(const a of activityByRoad.values())if(!checked.has(a.id)){checked.add(a.id);const regionalGround=regions&&a.type!=='race';if(a.roadIds.every(id=>records.has(id)&&(regionalGround||activityByRoad.get(id)?.id===a.id&&current.get(id)?.activityId===a.id))&&(!regionalGround||a.roadIds.some(id=>current.get(id)?.activityId===a.id)))ready.set(a.id,a)}
+  for(const a of activityByRoad.values())if(!checked.has(a.id)){checked.add(a.id);const regionalGround=regions&&a.type!=='race';if(a.roadIds.every(id=>records.has(id)&&(regionalGround||activityByRoad.get(id)?.id===a.id&&current.get(id)?.activityId===a.id))&&(!regionalGround||a.roadIds.some(id=>current.get(id)?.activityId===a.id))){ready.set(a.id,a);if(regions&&a.type==='race'){const cycle=regions.get(a.id.slice('race:'.length));if(cycle?.previous)cycle.previous.establishedRace=true}}}
   return Object.freeze({...plan,activities:Object.freeze([...ready.values()])});
  }
  function project(next,now,{shapeId=null,append=null}={}){

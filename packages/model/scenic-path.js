@@ -1,0 +1,150 @@
+// A route has a quiet, deterministic personality: choose a beautiful
+// feasible span, not the literal pointer trail or one compulsory arc.
+import {add,sub,mul,dot,norm,dist,q,closest} from './continuous-space.js?v=0.17.27';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.27';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.27';
+const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
+function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}
+export function pathPersonality(seed,id){const h=hash((seed^Math.imul(id+1,0x9e3779b1))>>>0);return {wander:.15+.75*((h&255)/255),curiosity:.25+.75*(((h>>>8)&255)/255),social:.25+.75*(((h>>>16)&255)/255),side:(h&0x80000000)?1:-1,decoration:((h>>>24)&127)/127}}
+function sampleBezier(a,c1,c2,b){
+ const n=Math.max(12,Math.min(280,Math.ceil((dist(a,c1)+dist(c1,c2)+dist(c2,b))/.24))),points=[a];
+ for(let i=1;i<=n;i++){const t=i/n,s=1-t;points.push(add(add(mul(a,s*s*s),mul(c1,3*s*s*t)),add(mul(c2,3*s*t*t),mul(b,t*t*t))))}return points
+}
+function smoothPolyline(points){
+ // Endpoints remain exactly authored. Chaikin rounds guide corners;
+ // subsequent checked chord tests certify the actual visible ribbon.
+ let p=points;for(let k=0;k<3;k++){const next=[p[0]];for(let i=1;i<p.length;i++){next.push(lerp(p[i-1],p[i],.25),lerp(p[i-1],p[i],.75))}next.push(p.at(-1));p=next}return p
+}
+function chords(points){
+ const total=length(points);if(total<MIN)return [];
+ // Curves need short chords, straight sections need fewer. Resampling
+ // every ~.9m then merging exact/near-collinear spans cuts record count.
+ const samples=[q(points[0])];let at=points[0],carry=.72;
+ for(const next of points.slice(1)){
+  let a=at,d=dist(a,next);while(d>=carry&&d>1e-8){a=lerp(a,next,carry/d);samples.push(q(a));carry=.72;d=dist(a,next)}carry-=d;at=next
+ }
+ const end=q(points.at(-1));if(dist(samples.at(-1),end)<MIN&&samples.length>1)samples.pop();samples.push(end);
+ const out=[samples[0]];let i=1;
+ while(i<samples.length){let j=i;while(j+1<samples.length&&dist(out.at(-1),samples[j+1])<=2.75&&closest(samples[j],out.at(-1),samples[j+1]).distance<.028)j++;
+  if(dist(out.at(-1),samples[j])>=MIN-.002)out.push(samples[j]);i=j+1
+ }
+ return out.slice(1)
+}
+function length(p){let l=0;for(let i=1;i<p.length;i++)l+=dist(p[i-1],p[i]);return l}
+function shapeScore(p){
+ let bend=0;
+ for(let i=1;i+1<p.length;i++){const x=unit(sub(p[i],p[i-1])),y=unit(sub(p[i+1],p[i])),angle=Math.acos(clamp(dot(x,y),-1,1));bend+=angle*angle}
+ return bend
+}
+function pathDistance(p,point){let d=Infinity;for(let i=1;i<p.length;i++)d=Math.min(d,closest(point,p[i-1],p[i]).distance);return d}
+function parallelOverlap(a,b,nearest){
+ const n=nearest(lerp(a,b,.5),DIRECT_LIMITS.roadHalf*2);if(!n?.road)return false;
+ const r=n.road,d=sub(b,a),v=sub(r.b,r.a),dl=norm(d),vl=norm(v);if(dl<1e-6||vl<1e-6||Math.abs(dot(d,v)/(dl*vl))<.92)return false;
+ const x=closest(a,r.a,r.b),z=closest(b,r.a,r.b);return x.distance<DIRECT_LIMITS.roadHalf*2&&z.distance<DIRECT_LIMITS.roadHalf*2&&dist(x.point,z.point)>.20
+}
+function edgeValid(a,b,api,memory){
+ const aa=q(a).join(','),bb=q(b).join(','),key=aa<bb?aa+'|'+bb:bb+'|'+aa;
+ if(memory.probes.has(key))return memory.probes.get(key);
+ if(memory.probeCount>=MAX_PROBES)return false;
+ memory.probeCount++;const ok=!parallelOverlap(a,b,api.nearest)&&api.canRoad(a,b);if(memory.probes.size>2048)memory.probes.clear();memory.probes.set(key,ok);return ok
+}
+function check(anchor,points,api,memory){
+ let a=anchor;const roads=[];
+ for(const b of points){
+  if(roads.length>=api.maxRecords||dist(a,b)<MIN-.002||dist(a,b)>3.2||!edgeValid(a,b,api,memory))return {roads,tip:a,blocked:true};
+  roads.push({a,b});a=b
+ }return {roads,tip:a,blocked:false}
+}
+function score(points,anchor,target,profile,opportunities,id,previous){
+ const p=[anchor,...points],d=dist(anchor,target),l=length(p);
+ if(!points.length||dist(p.at(-1),target)>.02||l>Math.max(d*1.8,d+5))return Infinity;
+ // The chosen personality likes a modest detour. A quiet path is almost
+ // straight; a meandering one prefers a longer, smooth scenic route.
+ const desired=d*(1.04+.17*profile.wander),bend=shapeScore(p);
+ let value=Math.abs(l-desired)*1.3+l*.14+bend*.38;
+ for(const a of opportunities){const dd=pathDistance(p,a.point);if(dd<3.5)value-=Math.max(0,1-dd/3.5)*a.weight*profile.curiosity*(a.kind==='door'?profile.social+.5:1)}
+ if(id===previous)value-=.6;
+ return value
+}
+function candidates(anchor,target,tangent,profile,landscape){
+ const d=dist(anchor,target),v=unit(sub(target,anchor)),normal=[-v[1],v[0]],out=[];
+ const aLead=tangent===null||tangent===undefined?null:add(anchor,mul([Math.cos(tangent),Math.sin(tangent)],Math.min(2.1,d*.23)));
+ function addCandidate(id,p){out.push({id,points:chords(p)})}
+ const arc=elasticPathPoints(anchor,target,tangent);
+ if(arc.length)out.push({id:'arc',points:arc});
+ // The simple route remains a candidate, not the universal winner.
+ const off=Math.min(6,Math.max(.35,d*(.13+.18*profile.wander)));
+ for(const sign of [profile.side,-profile.side]){
+  for(const mode of ['sweep','snake']){
+   const c1=aLead??add(lerp(anchor,target,.34),mul(normal,off*sign)),c2=add(lerp(anchor,target,.66),mul(normal,off*sign*(mode==='snake'?-1:1)));
+   addCandidate(mode+sign,sampleBezier(anchor,c1,c2,target))
+  }
+ }
+ const through=(id,pts)=>addCandidate(id,smoothPolyline([anchor,...(aLead?[aLead]:[]),...pts,target]));
+ // Safe nearby landmarks are suggestions, not compulsory waypoints.
+ for(const [i,x] of (landscape?.opportunities??[]).slice(0,6).entries()){
+  if(dist(anchor,x.point)+dist(x.point,target)<=Math.max(d*1.65,d+4))through('interest'+i,[x.point])
+ }
+ // Around an obstacle, try the two reasonable sides before any search.
+ for(const [i,box] of (landscape?.obstacles??[]).slice(0,5).entries()){
+  const [x0,x1,z0,z1]=box,center=[(x0+x1)/2,(z0+z1)/2];
+  if(closest(center,anchor,target).distance>Math.hypot(x1-x0,z1-z0)/2+2)continue;
+  const margin=1.65,X=x0-margin,x=x1+margin,Z=z0-margin,z=z1+margin;
+  const sides=Math.abs(v[0])>=Math.abs(v[1])?[[[X,Z],[x,Z]],[[X,z],[x,z]]]:[[[X,Z],[X,z]],[[x,Z],[x,z]]];
+  for(const [j,side] of sides.entries()){
+   side.sort((a,b)=>dot(sub(a,anchor),v)-dot(sub(b,anchor),v));through('detour'+i+':'+j,side)
+  }
+ }
+ return out
+}
+function visibilityRoute(anchor,target,tangent,landscape,api,memory){
+ const nodes=[anchor,target];
+ // Fixed outgoing tangent is a soft continuation preference. A short
+ // lead point is included, but it may not force a dead-end behind us.
+ if(tangent!==null&&tangent!==undefined)nodes.push(add(anchor,mul([Math.cos(tangent),Math.sin(tangent)],1.35)));
+ for(const box of (landscape?.obstacles??[]).slice(0,6)){const [a,b,c,d]=box,m=1.65;for(const p of [[a-m,c-m],[b+m,c-m],[b+m,d+m],[a-m,d+m]])if(dist(anchor,p)+dist(p,target)<Math.max(dist(anchor,target)*2,dist(anchor,target)+7))nodes.push(q(p))}
+ if(nodes.length<=2)return null;
+ const line=(a,b)=>{const len=dist(a,b),n=Math.max(1,Math.ceil(len/2.65));let x=a;for(let i=1;i<=n;i++){const y=q(lerp(a,b,i/n));if(dist(x,y)<MIN-.002||!edgeValid(x,y,api,memory))return false;x=y}return true};
+ const n=nodes.length,g=Array(n).fill(Infinity),prev=Array(n).fill(-1),seen=new Set();g[0]=0;
+ while(seen.size<Math.min(n,20)&&memory.probeCount<MAX_PROBES){
+  let i=-1,f=Infinity;for(let j=0;j<n;j++)if(!seen.has(j)&&g[j]+dist(nodes[j],target)<f){i=j;f=g[j]+dist(nodes[j],target)}
+  if(i===-1)break;if(i===1){const p=[];while(i>=0){p.push(nodes[i]);i=prev[i]}p.reverse();return p}
+  seen.add(i);
+  // Try nearby nodes first, and the actual destination. No full world graph.
+  const order=Array.from({length:n},(_,j)=>j).filter(j=>i!==j&&!seen.has(j)).sort((u,v)=>dist(nodes[i],nodes[u])+dist(nodes[u],target)-dist(nodes[i],nodes[v])-dist(nodes[v],target));
+  for(const j of order){if(memory.probeCount>=MAX_PROBES)break;const d=dist(nodes[i],nodes[j]);if(d<MIN||g[i]+d>=g[j])continue;if(line(nodes[i],nodes[j])){g[j]=g[i]+d;prev[j]=i}}
+ }
+ return null
+}
+export function scenicPathPreview(anchor,target,tangent,{profile,landscape=null,memory,nearest,snap,canRoad,maxRecords=64}){
+ // Clamp before snapping so a road just beyond the length cap cannot
+ // repeatedly snap a clamped endpoint back outside the bound.
+ const raw=dist(anchor,target),limited=raw>MAX_SPAN?lerp(anchor,target,MAX_SPAN/raw):target;
+ const hit=snap(limited,.80),snapped=hit&&dist(anchor,hit.point)<=MAX_SPAN&&dist(anchor,hit.point)>.33?hit:null;
+ const b=q(snapped?snapped.point:limited),d=dist(anchor,b);
+ if(d<MIN){memory.choice=null;return {roads:[],tip:anchor,blocked:false,snapped:false,choice:null,probes:0}}
+ memory.probes??=new Map();memory.probeCount=0;const api={nearest,canRoad,maxRecords};
+ const generated=candidates(anchor,b,tangent,profile,landscape);
+ if(memory.detour?.length&&dist(memory.detour.at(-1),b)<2.4)generated.push({id:'remembered-detour',points:chords(smoothPolyline([...memory.detour.slice(0,-1),b]))});
+ const options=generated.map(c=>({...c,score:score(c.points,anchor,b,profile,landscape?.opportunities??[],c.id,memory.choice)})).filter(c=>Number.isFinite(c.score)).sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id));
+ let bestPartial=null;
+ for(const c of options){
+  const result=check(anchor,c.points,api,memory);
+  if(!result.blocked&&dist(result.tip,b)<.025){memory.choice=c.id;return {...result,snapped:!!snapped,choice:c.id,probes:memory.probeCount}}
+  if(!bestPartial||dist(result.tip,b)<dist(bestPartial.tip,b))bestPartial=result;
+  if(memory.probeCount>=150)break
+ }
+ if(memory.probeCount<MAX_PROBES){
+  const path=visibilityRoute(anchor,b,tangent,landscape,api,memory);
+  if(path){memory.detour=path;const rounded=chords(smoothPolyline(path)),result=check(anchor,rounded,api,memory);
+   if(!result.blocked&&dist(result.tip,b)<.025){memory.choice='visibility';return {...result,snapped:!!snapped,choice:'visibility',probes:memory.probeCount}}
+   if(!bestPartial||dist(result.tip,b)<dist(bestPartial.tip,b))bestPartial=result
+  }
+ }
+ // When no full curved route fits, show a safe partial rather than jumping
+ // past an obstacle. Retain the deterministic original constrained arc.
+ const fallback=previewPullPath(anchor,b,tangent,{nearest,snap:()=>null,canRoad:(a,b)=>edgeValid(a,b,api,memory),maxRecords});
+ if(fallback.roads.length&&(!bestPartial||dist(fallback.tip,b)<dist(bestPartial.tip,b)))bestPartial=fallback;
+ return {...(bestPartial??{roads:[],tip:anchor,blocked:true}),snapped:false,choice:null,probes:memory.probeCount}
+}
