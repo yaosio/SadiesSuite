@@ -1,9 +1,9 @@
 // Local planar graph extraction. Split at actual intersections and near
 // snapped endpoints; fundamental cycles describe enclosed little places.
 // Large city-scale cycles are deliberately outside this local recipe.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.23';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.24';
 const TOL=.075;
-export function roadLoopFacts(roads){
+export function roadGraph(roads){
  const n=roads.length,segments=roads.map(r=>({r,ts:[0,1]})),index=spatial(3);
  for(let i=0;i<n;i++){
   const a=segments[i],A=a.r,v=sub(A.b,A.a);
@@ -21,6 +21,10 @@ export function roadLoopFacts(roads){
   const points=[...new Set(ts.map(t=>Math.round(t*1e7)/1e7))].sort((a,b)=>a-b).map(t=>node([r.a[0]+(r.b[0]-r.a[0])*t,r.a[1]+(r.b[1]-r.a[1])*t]));
   for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(a===b)continue;const k=a<b?a+':'+b:b+':'+a;let e=edges.get(k);if(!e){e={a,b,roads:new Set()};edges.set(k,e);graph[a].push(e);graph[b].push(e)}e.roads.add(r.id)}
  }
+ return {vertices,graph,edges,nodes};
+}
+export function roadLoopFacts(roads){
+ const {vertices,graph,edges,nodes}=roadGraph(roads);
  const parent=new Map(),parentEdge=new Map(),tree=new Set(),cycles=[],cycleRoads=new Set();
  for(let i=0;i<vertices.length;i++){
   if(parent.has(i))continue;parent.set(i,-1);const stack=[i];while(stack.length){const a=stack.pop();for(const e of graph[a]){const b=e.a===a?e.b:e.a;if(parent.has(b))continue;parent.set(b,a);parentEdge.set(b,e);tree.add(e);stack.push(b)}}

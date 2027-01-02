@@ -2,8 +2,8 @@
 // independent portable masters. Keep primitive fallback until a complete
 // object is resident; never replace model/physics or save state.
 import * as T from '../../vendor/three.module.min.js';
-import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.23';
-import {cageFurniturePose} from './direct-warp.js?v=0.17.23';
+import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.24';
+import {cageFurniturePose} from './direct-warp.js?v=0.17.24';
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 function placedBounds(origin,turn,bounds,scale=1){
  const [x,y,z]=origin,cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn],box=[Infinity,y+bounds[1]*scale,Infinity,-Infinity,y+bounds[4]*scale,-Infinity];

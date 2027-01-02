@@ -124,7 +124,9 @@
     "check:object-cover-mask": "node tools/object-cover-mask-browser.mjs",
     "check:object-cover-packs": "node tools/build-object-cover.mjs --scene=orchard-pond --check",
     "check:storybook-facade": "node tools/storybook-facade-browser.mjs",
-    "check:storybook-texture": "node tools/storybook-texture-browser.mjs"
+    "check:storybook-texture": "node tools/storybook-texture-browser.mjs",
+    "check:direct-sprites": "node tools/direct-sprites-browser.mjs",
+    "check:actor-frame-cache": "node tools/actor-frame-cache-browser.mjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",
