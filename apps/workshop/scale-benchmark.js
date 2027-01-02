@@ -1,9 +1,9 @@
-import {scaleReportText} from './scale-report.js?v=0.17.37';
-import {denseNearBatches} from './render-quality.js?v=0.17.37';
-import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.37';
-import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.37';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.37';
-import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.37';
+import {scaleReportText} from './scale-report.js?v=0.17.38';
+import {denseNearBatches} from './render-quality.js?v=0.17.38';
+import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.38';
+import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.38';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.38';
+import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.38';
 const $=id=>document.getElementById(id),canvas=$('bench-town'),map=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),legalOnly=params.has('legal-only'),mapOnly=params.has('map-only'),coarse=matchMedia('(pointer:coarse)').matches,atlasPanCache=params.get('atlas-pan-cache')==='1'||params.get('far-cache')==='1',wideCache=params.get('wide-cache')==='1'||params.get('far-cache')==='1',denseBatches=denseNearBatches(coarse,params.has('dense-batches')?params.get('dense-batches'):null),steps=quick?5:Math.max(20,Math.min(120,Math.round(Number(params.get('frames'))||20)));
 const tintBatches=params.get('tint-batches')==='1';
 const levels=quick?[250,DIRECT_LIMITS.maxRecords]:SCALE_LEVELS.filter(n=>!legalOnly||n<=DIRECT_LIMITS.maxRecords);
@@ -33,7 +33,7 @@ async function run(){
    const generated=timed(()=>makeScaleTown(size)),{plan,counts,legal,verifiedShards}=generated.v,result={...counts,legal,verifiedShards,generateValidateMs:generated.ms,stages:{},flags:[]};report.results.push(result);
    let editor=null;if(legal){const e=timed(()=>createDirectEditor(plan,{natureMode:true,pathCurious:true,ribbonPath:true,pathPull:true,clayMesh:true}));editor=e.v;result.editorIndexMs=e.ms}
    const n=timed(()=>createNatureContext({discovery:true,measure:()=>performance.now()})),nature=n.v;const init=timed(()=>nature.project(plan,performance.now()));let display=init.v.plan;result.natureIndexMs=init.ms;result.naturePhases=nature.stats().timing??null;
-   if(!mapOnly){const make=timed(()=>createDirectView(canvas,{viewport,adaptiveNearBroad:denseBatches,tintBatches,adaptiveOverview:wideCache,diagnostic:false,profiling:true,gpuBackbone:true,clayMesh:true,lazyTemplates:true,natureMode:true,ribbonPaths:true,storybook:true,storybookInteriors:true,storybookNature:true,spriteExperiment:true,residentOrigins:true,realShadow:!coarse,animations:false,pixelRatioCap:coarse?1:1.5}));adapter=make.v;result.rendererCreateMs=make.ms;result.gpuSupported=!!adapter.gpuProfile?.supported;}atlas=createDirectAtlas(map,{panCache:atlasPanCache});
+   if(!mapOnly){const make=timed(()=>createDirectView(canvas,{viewport,adaptiveNearBroad:denseBatches,tintBatches,adaptiveOverview:wideCache,diagnostic:false,profiling:true,gpuBackbone:true,clayMesh:true,lazyTemplates:true,natureMode:true,ribbonPaths:true,storybook:true,storybookInteriors:true,storybookNature:true,spriteExperiment:true,residentOrigins:true,realShadow:!coarse,animations:false,pixelRatioCap:coarse?1:1.5}));adapter=make.v;result.rendererCreateMs=make.ms;result.gpuSupported=!!adapter.gpuProfile?.supported;const readyAt=performance.now();result.artReady=await adapter.ready();result.artBootstrapMs=performance.now()-readyAt;}atlas=createDirectAtlas(map,{panCache:atlasPanCache});
    let sequence=0,lastRaf=null,lastBakeCount=0;
    const stage=async(name,count,makeView,{mapOnly=false,pick=false}={})=>{
     status(size.toLocaleString()+' records · '+name);const rows=[],gpu=[],wall=performance.now(),firstGpuFrame=sequence;lastRaf=null;

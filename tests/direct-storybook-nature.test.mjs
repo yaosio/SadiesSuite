@@ -75,3 +75,17 @@ test('shared spectator companion placement matches approved stand layout and fit
  assert.equal(natureMasterScale(config.id,b),1);assert.equal(spectators.length,config.positions.length);
  for(let i=0;i<spectators.length;i++){const at=config.positions[i];assert.ok(at.every((v,k)=>Math.abs(v+stand.at[k]-spectators[i].at[k])<1e-6));assert.ok(at[0]+b[0]>=-h[0]&&at[0]+b[3]<=h[0]);assert.ok(at[2]+b[2]>=-h[1]&&at[2]+b[5]<=h[1]);assert.ok(at[1]+b[4]<=2)}
 });
+
+test('primed catalog cover is available for every authored asset before demand; no raw page or old-art fallback',async()=>{
+ const urls=[],store=createNatureMasterStore({allAssets:true,fetcher:async url=>{urls.push(String(url));return new Response(await readFile(new URL(url)))}});
+ try{
+  assert.equal(await store.prime(),true);assert.equal(await store.prime(),true);assert.equal(urls.length,2);
+  const first=store.stats();assert.equal(first.natureMasterAssets,manifest.assets.length);assert.equal(first.natureMasterCoverBytes,0);assert.ok(first.natureMasterPermanentBytes<800000);
+  for(const a of manifest.assets)assert.equal(store.selection(a.id)?.level,0,a.id);
+  const low=store.selection('coffee-table');store.sync(new Map([['coffee-table',1000]]),'furniture');assert.equal(store.selection('coffee-table'),low);
+  for(let i=0;i<150&&store.stats().natureMasterPending;i++)await new Promise(r=>setTimeout(r,10));
+  assert.equal(store.selection('coffee-table').level,2);store.sync(new Map(),'furniture');
+  assert.equal(store.selection('coffee-table'),low,'unseen/revisited object still has the approved cover without another download');
+  assert.equal(store.stats().natureMasterCoverBytes,0);assert.ok(store.stats().natureMasterSourceBytes<=3*1024*1024);
+ }finally{store.dispose()}
+});

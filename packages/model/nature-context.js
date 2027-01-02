@@ -1,17 +1,17 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.37';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.37';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.37';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.37';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.37';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.37';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.37';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.37';
-import {DISCOVERY_RECIPES,DECORATION_THEMES,DECORATION_THEME_RADIUS} from './discovery-recipes.js?v=0.17.37';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.37';
-import {pathPersonality} from './scenic-path.js?v=0.17.37';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.38';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.38';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.38';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.38';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.38';
+import {NATURE_RECIPES,BOTANICAL_PATCH_GROWTH} from './nature-recipes.js?v=0.17.38';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.38';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.38';
+import {DISCOVERY_RECIPES,DECORATION_THEMES,DECORATION_THEME_RADIUS} from './discovery-recipes.js?v=0.17.38';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.38';
+import {pathPersonality} from './scenic-path.js?v=0.17.38';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20,REGION_DECOR_REACH=Math.max(4,DECORATION_THEME_RADIUS);
 // Conservative axis separation is a lower bound on exact rectangle/
 // segment distance. A distant room cannot change the nearest-house or
@@ -158,7 +158,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   yaw=Math.round(yaw*1e6)/1e6;
   // Guarantee the footprint of the rotated cosmetic representation is
   // contained in the original checked square reservation.
-  const angle=yaw-r.yaw,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle)),hx=half[0]*c+half[1]*s,hz=half[0]*s+half[1]*c,factor=Math.min(1,reserved[0]/hx,reserved[1]/hz);
+  const angle=yaw-r.yaw,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle)),hx=half[0]*c+half[1]*s,hz=half[0]*s+half[1]*c,factor=Math.min(BOTANICAL_PATCH_GROWTH[asset]??1,reserved[0]/hx,reserved[1]/hz);
   return Object.freeze({...r,asset,yaw,scale:r.scale*factor,natureGround:result.ground??'meadow',natureSource:'patch'});
  }
  const equivalent=(a,b)=>a===b||a&&b&&a.id===b.id&&a.asset===b.asset&&a.surface===b.surface&&a.yaw===b.yaw&&a.scale===b.scale&&a.natureGround===b.natureGround&&a.joinA===b.joinA&&a.joinB===b.joinB&&a.activityId===b.activityId;

@@ -8,8 +8,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});page.on('request',r=>{if(r.url().includes('/object-cover-study/'))requests.push(r.url())});
   const plan=loadDirectPlan({...emptyDirectPlan(42),nextPlace:2,places:[{id:'p0',kind:'house',anchor:[-2.5,-1.25],yaw:0,cells:Array.from({length:6},(_,i)=>[i%3,Math.floor(i/3)]),style:'villa',color:'cream',variant:0},{id:'p1',kind:'garden',asset:'oak-tree',anchor:[5.4,0],yaw:0,scale:1}]});
   await page.addInitScript(p=>localStorage.setItem('sadies-direct-cage-v3',JSON.stringify(p)),plan);
+  if(enabled)await page.route('**/object-cover-study/**/*.gz*',async route=>{await new Promise(r=>setTimeout(r,route.request().url().includes('page-0.bin.gz')?350:1200));try{await route.continue()}catch{}});
   await page.goto(base+'toy.html?clay=1'+(enabled?'':'&storybook=0&storybook-interiors=0&storybook-nature=0'));
   await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
+  if(enabled){const first=await page.locator('#town').evaluate(c=>({owners:c.dataset.natureMasterOwners,ready:c.dataset.artReady,geo:c.dataset.natureMasterSourceBytes}));assert.equal(first.owners,'1','first visible startup frame uses authored mesh');assert.equal(first.ready,'true')}
   const modes=await page.locator('#app-version').getAttribute('data-profile-version');
   if(enabled){assert.ok(modes.includes('Fondant')&&modes.includes('Interiors')&&modes.includes('Nature art'));await page.waitForFunction(()=>document.querySelector('#town').dataset.natureMasterOwners==='1'&&document.querySelector('#town').dataset.natureMasterPending==='0')}else assert.ok(!modes.includes('Fondant')&&!modes.includes('Interiors')&&!modes.includes('Nature art'));
   await page.mouse.move(195,412);await page.mouse.wheel(0,-650);await page.locator('#roof-view').tap();

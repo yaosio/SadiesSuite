@@ -1,5 +1,5 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample} from '../model/index.js?v=0.17.37';
+import {flexField,flexSample,flexAffects,flexBounds,jointField,jointSample,cageSample,cageFacadeSample,directWorld} from '../model/index.js?v=0.17.38';
 const STEP=.25,EPS=1e-7,ARC_EPS=1e-8;
 const blend=(a,b,t)=>a+(b-a)*t;
 function mix(a,b,t){return {p:[blend(a.p[0],b.p[0],t),blend(a.p[1],b.p[1],t),blend(a.p[2],b.p[2],t)],n:[blend(a.n[0],b.n[0],t),blend(a.n[1],b.n[1],t),blend(a.n[2],b.n[2],t)],uv:[blend(a.uv[0],b.uv[0],t),blend(a.uv[1],b.uv[1],t)]}}
@@ -216,13 +216,43 @@ function clipFloor(poly,clip){
   poly=out
  }return poly
 }
-export function cageFurniturePose(field,support){
- const {x,z,y,half,rects}=Array.isArray(support)?{x:support[0],z:support[1],y:support[2],half:[1.25,1.25],rects:[[support[0]-1.25,support[0]+1.25,support[1]-1.25,support[1]+1.25]]}:support;
- const sample=(a,b)=>Array.from(cageSample(field,a,b,new Float64Array(6)).subarray(0,2)),m=cageSample(field,x,z,new Float64Array(6)),angle=Math.atan2(m[4]-m[3],m[2]+m[5]),c=Math.cos(angle),s=Math.sin(angle),a=m[0],b=m[1],floors=rects.map(([l,r,t,u])=>[sample(l,t),sample(r,t),sample(r,u),sample(l,u)]);
+function furnitureSupport(support){
+ return Array.isArray(support)?{x:support[0],z:support[1],y:support[2],half:[1.25,1.25],rects:[[support[0]-1.25,support[0]+1.25,support[1]-1.25,support[1]+1.25]]}:support;
+}
+function fittedFurniturePose({x,z,y,half},m,floors){
+ const angle=Math.atan2(m[4]-m[3],m[2]+m[5]),c=Math.cos(angle),s=Math.sin(angle),a=m[0],b=m[1];
  const fits=scale=>{const hx=(half[0]+.004)*scale,hz=(half[1]+.004)*scale,q=[[-hx,-hz],[hx,-hz],[hx,hz],[-hx,hz]].map(([dx,dz])=>[a+c*dx-s*dz,b+s*dx+c*dz]),area=4*hx*hz;let covered=0;for(const f of floors)covered+=polygonArea(clipFloor(q,f));return covered>=area-Math.max(1e-8,area*1e-7)};
  let scale=1;if(!fits(1)){let lo=0,hi=1;for(let i=0;i<15;i++){const mid=(lo+hi)/2;if(fits(mid))lo=mid;else hi=mid}scale=lo}
  // A degenerate pose is hidden rather than showing floating furniture.
  return {x,z,y,a,b,c,s,scale}
+}
+const cageFurniturePoses=new WeakMap();
+export function cageFurniturePose(field,support){
+ // Both hidden semantic source meshes and their authored replacements
+ // follow the same immutable support pose during each checked pull.
+ let cache=field&&cageFurniturePoses.get(field);if(field&&!cache)cageFurniturePoses.set(field,cache=new WeakMap());
+ const prior=cache?.get(support);if(prior)return prior;
+ const d=furnitureSupport(support),{x,z,rects}=d,sample=(a,b)=>Array.from(cageSample(field,a,b,new Float64Array(6)).subarray(0,2)),m=cageSample(field,x,z,new Float64Array(6)),floors=rects.map(([l,r,t,u])=>[sample(l,t),sample(r,t),sample(r,u),sample(l,u)]);
+ const pose=fittedFurniturePose(d,m,floors);cache?.set(support,pose);return pose
+}
+const supportCuts=(lo,hi,split)=>{const out=[lo];if(split)for(let i=Math.floor(lo/STEP)+1;i*STEP<hi-EPS;i++)if(i*STEP>lo+EPS)out.push(i*STEP);out.push(hi);return out};
+// Legacy settled arcs/joints/flex use the exact checked local map. Unlike
+// a single quadrilateral across a curved floor rectangle, these strips
+// follow the same global .25m subdivision planes used by floor rendering.
+// Use a numerical Jacobian solely for the rigid group's local orientation.
+export function settledFurniturePose(record,support){
+ const d=furnitureSupport(support),{x,z,rects}=d,p={...record,yaw:0,anchor:[0,0]},sample=(a,b)=>directWorld(p,a,b),h=1e-4,[a,b]=sample(x,z),u=sample(x+h,z),v=sample(x-h,z),w=sample(x,z+h),t=sample(x,z-h),m=[a,b,(u[0]-v[0])/(2*h),(w[0]-t[0])/(2*h),(u[1]-v[1])/(2*h),(w[1]-t[1])/(2*h)],floors=[];
+ for(const [l,r,f,n] of rects){
+  const flex=flexAffects(p.flexNodes,l,r,f,n),arc=!!p.bend,joint=p.joints?.axis,xs=supportCuts(l,r,flex||arc||joint===0),zs=supportCuts(f,n,flex||joint===1),rows=xs.map(a=>zs.map(b=>sample(a,b)));
+  for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+   const p0=rows[i-1][j-1],p1=rows[i][j-1],p2=rows[i][j],p3=rows[i-1][j];
+   if(flex){floors.push([p0,p1,p2],[p0,p2,p3])}else floors.push([p0,p1,p2,p3]);
+  }
+ }
+ // Restrict intersection work to the conservative maximum footprint
+ // disk, independent of the size of the surrounding logical room.
+ const radius=Math.hypot(d.half[0]+.004,d.half[1]+.004),near=floors.filter(poly=>Math.min(...poly.map(q=>q[0]))<=a+radius&&Math.max(...poly.map(q=>q[0]))>=a-radius&&Math.min(...poly.map(q=>q[1]))<=b+radius&&Math.max(...poly.map(q=>q[1]))>=b-radius);
+ return fittedFurniturePose(d,m,near)
 }
 function fill(out,section,k,visual){
  const position=out.getAttribute('position'),normal=out.getAttribute('normal'),points=position.array,normals=normal.array;if(points.length!==section.points.length)return false;

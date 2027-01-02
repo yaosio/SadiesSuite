@@ -3,8 +3,8 @@
 // geometric/model record. The caller retains sources until all templates
 // and their chunk instance buffers have been replaced.
 import * as T from '../../vendor/three.module.min.js';
-import {GROWTH_GARDEN_HALF} from '../model/index.js?v=0.17.37';
-import {compactGeometry} from './hierarchy-compact.js?v=0.17.37';
+import {GROWTH_GARDEN_HALF} from '../model/index.js?v=0.17.38';
+import {compactGeometry} from './hierarchy-compact.js?v=0.17.38';
 const URL_ROOT=new URL('../../content/object-cover-study/orchard-pond/manifest.json?revision=1',import.meta.url);
 const CAP=3*1024*1024,INACTIVE=512*1024,JOBS=3;
 const key=(id,level)=>id+':'+level;
@@ -60,15 +60,36 @@ function geometry(d,buffer){
 }
 const geometryBytes=g=>Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0)+g.index.array.byteLength;
 export function createNatureMasterStore({invalidate=()=>{},fetcher=fetch,allAssets=false}={}){
- const retired=new Set();let manifestAtLastSync=null,manifest=null,manifestLoading=false,manifestFailed=false,disposed=false,cover=null,retained=0,streamed=0,active=0,serial=0,revision=0,desired=new Map(),selected=new Map(),needs=new Map(),idle=null,cleanup=null;
+ const retired=new Set();let primed=false,primePromise=null,permanentBytes=0,manifestAtLastSync=null,manifest=null,manifestLoading=false,manifestFailed=false,disposed=false,cover=null,retained=0,streamed=0,active=0,serial=0,revision=0,desired=new Map(),selected=new Map(),needs=new Map(),idle=null,cleanup=null;
  const known=new Map(),jobs=new Map(),targets=new Map(),channels=new Map(),failures=new Set(),blocked=new Set(),abort=new AbortController();
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});
  const total=()=>retained+(cover?.byteLength??0);
  const get=async(url,signal)=>{const r=await fetcher(url,{signal});if(!r.ok)throw Error('Nature master unavailable');return r.arrayBuffer()};
- function loadManifest(){if(manifest||manifestLoading||manifestFailed)return;manifestLoading=true;void get(URL_ROOT,abort.signal).then(b=>{if(disposed)return;streamed+=b.byteLength;const m=JSON.parse(new TextDecoder().decode(b));if(m.type!=='object-cover-v1')throw Error('invalid Nature master manifest');
-  manifest={...m,assets:new Map(m.assets.flatMap(a=>{const renderScale=natureMasterScale(a.id,a.bounds)??(allAssets?1:null);return renderScale!==null?[ [a.id,{...a,renderScale}] ]:[]}))};revision++;invalidate()
+ function parseManifest(b){
+  streamed+=b.byteLength;const m=JSON.parse(new TextDecoder().decode(b));if(m.type!=='object-cover-v1')throw Error('invalid Nature master manifest');
+  return {...m,assets:new Map(m.assets.flatMap(a=>{const renderScale=natureMasterScale(a.id,a.bounds)??(allAssets?1:null);return renderScale!==null?[[a.id,{...a,renderScale}]]:[]}))};
+ }
+ // Decode the small catalog-wide authored cover before the first frame.
+ // Each type gets one immutable source. Once decoded, the raw page is
+ // unnecessary; fine sources still stream only for current demand.
+ function prime(){
+  if(primePromise)return primePromise;
+  manifestLoading=true;const deadline=setTimeout(()=>abort.abort(),10000);
+  primePromise=(async()=>{try{
+   manifest=parseManifest(await get(URL_ROOT,abort.signal));if(disposed)return false;
+   const p=manifest.packs[0],packed=await get(new URL(p.file+'?source='+manifest.sourceHash,URL_ROOT),abort.signal);if(disposed)return false;streamed+=packed.byteLength;
+   const raw=await unzip(packed);if(disposed)return false;if(raw.byteLength!==p.bytes)throw Error('invalid Nature packet length');
+   primed=true;for(const [id] of manifest.assets)if(!decode(key(id,0),id,0,raw))throw Error('catalog cover exceeds source budget');
+   permanentBytes=retained;revision++;return true;
+  }catch{
+   if(!disposed){for(const [k,v] of known)drop(k,v);primed=false;manifest=null;manifestFailed=true;blocked.clear()}
+   return false;
+  }finally{clearTimeout(deadline);manifestLoading=false;if(!disposed)invalidate()}})();
+  return primePromise;
+ }
+ function loadManifest(){if(manifest||manifestLoading||manifestFailed)return;manifestLoading=true;void get(URL_ROOT,abort.signal).then(b=>{if(disposed)return;manifest=parseManifest(b);revision++;invalidate()
  }).catch(()=>{manifestFailed=true;invalidate()}).finally(()=>manifestLoading=false)}
- function pinned(k,v){return retired.has(v)||v.refs>0||desired.has(k)||selected.get(v.id)===v}
+ function pinned(k,v){return primed&&v.level===0||retired.has(v)||v.refs>0||desired.has(k)||selected.get(v.id)===v}
  function drop(k,v){known.delete(k);retained-=v.bytes;v.geometry.dispose()}
  function trim(extra=0,keepWarm=true){
   const candidates=[...known].filter(([k,v])=>!pinned(k,v)).sort((a,b)=>a[1].last-b[1].last);let inactive=candidates.reduce((s,[,v])=>s+v.bytes,0);
@@ -115,7 +136,7 @@ export function createNatureMasterStore({invalidate=()=>{},fetcher=fetch,allAsse
    const ranked=[...visible].filter(([id])=>manifest.assets.has(id)).map(([id,px])=>({id,px,asset:manifest.assets.get(id)})).sort((a,b)=>b.px*b.asset.diam-a.px*a.asset.diam||a.id.localeCompare(b.id));
    // Admit at least a complete low representation per visible type; cap
    // includes the immutable low packet and the proposed fine sources.
-   let planned=manifest.packs[0].bytes+ranked.reduce((s,v)=>s+size(v.asset.lod[0]),0);
+   let planned=primed?permanentBytes:manifest.packs[0].bytes+ranked.reduce((s,v)=>s+size(v.asset.lod[0]),0);
    for(const {id,px,asset} of ranked){
     let l=natureMasterLevel(asset,px*asset.renderScale,targets.get(id)??0,asset.renderScale<1?1:2);if(asset.renderScale<1&&px>=120)l=2;else if(asset.renderScale<1&&px>=60)l=Math.max(l,1);targets.set(id,l);while(l>0&&planned+size(asset.lod[l])>CAP)l--;if(l)planned+=size(asset.lod[l]);
     next.set(id,l);for(const level of l?[0,l]:[0]){const d=asset.lod[level];demand.set(key(id,level),{id,level,pack:d.pack})}
@@ -134,8 +155,8 @@ export function createNatureMasterStore({invalidate=()=>{},fetcher=fetch,allAsse
  // Caller invokes after old chunk buffers have been disposed. Async
  // sources are never destroyed while any template has a reference.
  const sweep=()=>{if(retired.size){retired.clear();trim()}};
- return {sync,choice:natureMasterChoice,companion:id=>NATURE_COMPANIONS[id],spec:id=>manifest?.assets.get(id),bytesFor:ids=>[...known.values()].filter(v=>ids.has(v.id)).reduce((n,v)=>n+v.bytes,0),geometriesFor:ids=>[...known.values()].filter(v=>ids.has(v.id)).map(v=>v.geometry),revision:()=>revision,selection:id=>selected.get(id),retain:v=>{v.refs++},release,sweep,geometries:()=>[...known.values()].map(v=>v.geometry),coverBuffer:()=>cover,
-  stats:()=>({natureMasterAssets:known.size,natureMasterSourceBytes:retained,natureMasterCoverBytes:cover?.byteLength??0,natureMasterStreamedBytes:streamed,natureMasterPending:active+Number(manifestLoading),natureMasterFailures:failures.size+blocked.size+Number(manifestFailed),natureMasterLevels:[0,1,2].map(l=>[...selected.values()].filter(v=>v.level===l).length)}),
+ return {prime,sync,choice:natureMasterChoice,companion:id=>NATURE_COMPANIONS[id],spec:id=>manifest?.assets.get(id),bytesFor:ids=>[...known.values()].filter(v=>ids.has(v.id)).reduce((n,v)=>n+v.bytes,0),geometriesFor:ids=>[...known.values()].filter(v=>ids.has(v.id)).map(v=>v.geometry),revision:()=>revision,selection:id=>selected.get(id)??(primed?known.get(key(id,0)):undefined),retain:v=>{v.refs++},release,sweep,geometries:()=>[...known.values()].map(v=>v.geometry),coverBuffer:()=>cover,
+  stats:()=>({natureMasterAssets:known.size,natureMasterPermanentBytes:permanentBytes,natureMasterSourceBytes:retained,natureMasterCoverBytes:cover?.byteLength??0,natureMasterStreamedBytes:streamed,natureMasterPending:active+Number(manifestLoading),natureMasterFailures:failures.size+blocked.size+Number(manifestFailed),natureMasterLevels:[0,1,2].map(l=>[...selected.values()].filter(v=>v.level===l).length)}),
   dispose(){disposed=true;abort.abort();clearTimeout(idle);clearTimeout(cleanup);for(const j of jobs.values())j.abort.abort();for(const v of known.values())v.geometry.dispose();known.clear();cover=null;material.dispose()}
  };
 }

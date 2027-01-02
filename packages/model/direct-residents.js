@@ -1,8 +1,8 @@
 // Experimental door-origin residents. Checked authored routes only.
 // Independent of renderer: immutable graph/door facts and bounded excursions.
-import {roadGraph} from './road-loop-facts.js?v=0.17.37';
-import {directDoor} from './direct-plan.js?v=0.17.37';
-import {closest,dist,spatial,roadBox,segmentDistance} from './continuous-space.js?v=0.17.37';
+import {roadGraph} from './road-loop-facts.js?v=0.17.38';
+import {directDoor} from './direct-plan.js?v=0.17.38';
+import {closest,dist,spatial,roadBox,segmentDistance} from './continuous-space.js?v=0.17.38';
 const MAX=56,other=(e,v)=>e.a===v?e.b:e.a,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const racing=r=>r.activityId?.startsWith('race:')||r.surface?.startsWith('race');
 const hash=(seed,id)=>{let h=seed>>>0;for(const c of String(id))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;h^=h>>>16;return h>>>0};

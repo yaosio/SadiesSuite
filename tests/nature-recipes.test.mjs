@@ -77,3 +77,12 @@ test('incremental Nature road joins match a cold exact projection immediately',(
  }
  assert.equal(before.roads.length,0,'prior immutable view remains intact');
 });
+
+test('small outdoor plants grow to fill the checked patch without changing the saved world',()=>{
+ const p=loadDirectPlan({...emptyDirectPlan(31),nextPlace:16,places:Array.from({length:16},(_,i)=>({id:'p'+i,kind:'garden',asset:'nature-patch',anchor:[(i%4-1.5)*24,(Math.floor(i/4)-1.5)*24],yaw:[0,Math.PI/2,Math.PI,-Math.PI/2][i%4],scale:.96}))}),snapshot=JSON.stringify(p),result=createNatureContext().project(p,0).plan;
+ assert.ok(result.places.some((q,i)=>q.scale>p.places[i].scale*1.1),'smaller ground plants visibly use more of the footprint');
+ for(const [i,q] of result.places.entries()){
+  const a=directPlacement(q),b=directPlacement(p.places[i]);assert.ok(a.corners.every(pt=>{const x=pt[0]-b.center[0],z=pt[1]-b.center[1];return Math.abs(x*b.right[0]+z*b.right[1])<=b.half[0]+1e-6&&Math.abs(x*b.front[0]+z*b.front[1])<=b.half[1]+1e-6}),q.asset)
+ }
+ assert.equal(JSON.stringify(p),snapshot);
+});

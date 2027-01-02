@@ -1,8 +1,8 @@
 // One shared atlas and two instanced draws for ambient illustrated residents.
 // All motion is derived from the checked road network; no save mutations.
 import * as THREE from '../../vendor/three.module.min.js';
-import {loadTownWalkers} from '../model/index.js?v=0.17.37';
-import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.37';
+import {loadTownWalkers} from '../model/index.js?v=0.17.38';
+import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.38';
 
 const createTownWalkers=await loadTownWalkers();
 const LIMIT=56,{cols:COLS,rows:ROWS,frames:rows}=CHARACTER_SPRITE_ATLAS, ATLAS_URL=new URL('../../content/character-sprites/town-character-atlas.webp',import.meta.url);

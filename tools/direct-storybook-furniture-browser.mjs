@@ -20,7 +20,7 @@ try{
  const expected=buildDirectAssetDetails(plan.places[0],{furnished:true});assert.ok(expected.cells.flatMap(c=>c.zones??[]).length>=4);
  await page.addInitScript(p=>localStorage.setItem('sadies-direct-test-v3',JSON.stringify(p)),plan);
  await page.goto(url+(enabled?'&storybook-interiors=1&storybook=1':'&storybook=1'),{waitUntil:'load'});await page.waitForFunction(()=>document.querySelector('#town').dataset.houses==='1');
- assert.ok((await page.locator('#app-version').textContent()).startsWith(await directBrowserVersion(root)));assert.equal(requests.length,0,'no master packet before cutaway');
+ assert.ok((await page.locator('#app-version').textContent()).startsWith(await directBrowserVersion(root)));assert.equal(requests.length,enabled?2:0,'one manifest and authored cover before cutaway, no fine requests');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('sadies-direct-test-v3')));
  await page.locator('#home').click();
  await page.waitForTimeout(300);
@@ -30,7 +30,7 @@ try{
  const x=640+((p[0]-view.target[0])*c-(p[1]-view.target[1])*s)*900/fr.verticalSpan,y=450-((.8-(view.targetHeight??0))*cp-((p[0]-view.target[0])*s+(p[1]-view.target[1])*c)*sp)*900/fr.verticalSpan;
  await page.mouse.move(x,y);await page.mouse.wheel(0,-Math.log(Math.max(2.12,view.zoom*1.1)/view.zoom)/.0015);await page.locator('#roof-view').click();
  await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.95&&document.querySelector('#town').dataset.interiorReady==='true');
- if(enabled){await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.storybookObjects)>=8&&document.querySelector('#town').dataset.storybookPending==='0', {timeout:30000});assert.equal(await page.locator('#town').getAttribute('data-storybook-failures'),'0');assert.ok(requests.length>1&&requests.length<20);}
+ if(enabled){await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.storybookObjects)>=8&&document.querySelector('#town').dataset.storybookPending==='0', {timeout:30000});assert.equal(await page.locator('#town').getAttribute('data-storybook-failures'),'0');assert.ok(requests.length>=2&&requests.length<35);}
  await page.screenshot({path:resolve(root,'test-results/storybook-interior-'+enabled+'.png'),timeout:90000});
  console.log(JSON.stringify({enabled,...await page.locator('#town').evaluate(el=>Object.fromEntries(['interiorZones','interiorPieces','storybookObjects','storybookEligible','storybookReplacedParts','storybookSourceBytes','storybookStreamedBytes','triangles','drawCalls','interiorLevel','interiorFade'].map(k=>[k,el.dataset[k]])))}));
  assert.deepEqual(await saved(),plan);assert.deepEqual(errors,[]);
@@ -54,6 +54,14 @@ try{
   a.draw(v,curved,options);stats=a.stats();return {stats,geometry:a.memoryStats(),rooms:curved.places[0].cells.length+curved.places[0].upper.length,checked:api.directStorybookPlacements(api.buildDirectAssetDetails(curved.places[0],{furnished:true})).length}
  },await runtimeBrowserVersion(root));
  assert.ok(actual.stats.storybookObjects>=4,JSON.stringify(actual.stats));assert.ok(actual.stats.storybookSourceBytes<=3*1024*1024);assert.equal(actual.stats.storybookFailures,0);assert.ok(actual.geometry.categories.storybookMasters>0);await phone.screenshot({path:resolve(root,'test-results/storybook-interior-cage-phone.png')});console.log(JSON.stringify({cagePortrait:true,rooms:actual.rooms,checked:actual.checked,objects:actual.stats.storybookObjects,replaced:actual.stats.storybookReplacedParts,bytes:actual.stats.storybookSourceBytes,triangles:actual.stats.triangles,calls:actual.stats.drawCalls}));
+ const shape=await phone.evaluate(async(version)=>{
+  const {a,curved,v,options}=S,api=await import('/packages/model/index.js?v='+version),before=a.stats().storybookObjects;
+  const editor=api.createDirectEditor(curved,{clayMesh:true}),at=api.directWorld(curved.places[0],10,0);if(!editor.begin('shape',at,{houseId:'p0',shapeMode:'move',localGrip:[10,0]}))throw Error('cannot hold fixture');
+  const opts={...options,shapeOwner:'p0',shapeEpoch:1,shapePulse:.03,allowCapture:false};a.draw(v,editor.snapshot(),opts);const held=a.stats().storybookObjects;
+  const rows=[];for(let i=1;i<=5;i++){editor.extend([at[0]-.03*i,at[1]+.12*i],{clay:true});a.draw(v,editor.snapshot(),{...opts,visual:editor.visualPreview()});rows.push(a.stats().storybookObjects)}
+  const changed=JSON.stringify(curved)!==JSON.stringify(editor.snapshot());editor.cancel();a.draw(v,curved,options);return {before,held,rows,changed,after:a.stats().storybookObjects}
+ },await runtimeBrowserVersion(root));
+ assert.ok(shape.changed);assert.equal(shape.held,shape.before,'touching a furnished cage must retain authored art');assert.ok(shape.rows.every(n=>n===shape.before),JSON.stringify(shape));assert.equal(shape.after,shape.before);console.log(JSON.stringify({sculpt:shape}));
  const level=await phone.evaluate(async()=>{const {a,curved,focus,options}=S,v=focus(-5,0,3.0,3),opts={...options,focusLevel:1,focusHint:[-5,0]};let stats;const deadline=performance.now()+20000;do{a.draw(v,curved,opts);stats=a.stats();await new Promise(r=>setTimeout(r,55))}while((Math.abs(stats.interiorLevel-1)>.02||stats.storybookPending)&&performance.now()<deadline);return {level:stats.interiorLevel,objects:stats.storybookObjects,pending:stats.storybookPending}});
  assert.equal(Math.round(level.level),1);assert.ok(level.objects>0);await phone.screenshot({path:resolve(root,'test-results/storybook-interior-cage-upper.png')});
  const closed=await phone.evaluate(async()=>{const {a,curved,focus}=S,v=focus(0,0,1,.7),opts={allowInterior:false};for(let i=0;i<18;i++){a.draw(v,curved,opts);await new Promise(r=>setTimeout(r,30))}return a.stats()});assert.equal(closed.storybookObjects,0);assert.equal(closed.storybookPending,0);await phone.waitForTimeout(12500);assert.equal(await phone.evaluate(()=>S.a.stats().storybookSourceBytes),0,'idle release without a new draw');assert.deepEqual(phoneErrors,[]);await phone.close();

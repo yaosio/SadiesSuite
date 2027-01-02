@@ -1,8 +1,8 @@
 // Opt-in topology provider: authoritative bounded faces per tile, shared by
 // all road/nature targets. Tile ownership is by polygon centroid, not target.
 // The 40m halo covers every <=80m perimeter face (diameter <= perimeter/2).
-import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.37';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.37';
+import {spatial,pad,roadBox,dist} from './continuous-space.js?v=0.17.38';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.38';
 const SIZE=64,HALO=41,coord=v=>Math.floor((v+SIZE/2)/SIZE),key=(x,z)=>x+':'+z,keyAt=p=>key(coord(p[0]),coord(p[1])),tileBox=k=>{const [x,z]=k.split(':').map(Number);return [(x-.5)*SIZE,(x+.5)*SIZE,(z-.5)*SIZE,(z+.5)*SIZE]};
 const overlap=(a,b)=>a[0]<=b[1]&&a[1]>=b[0]&&a[2]<=b[3]&&a[3]>=b[2];
 export function createDiscoveryRegions(){
