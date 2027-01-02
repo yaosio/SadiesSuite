@@ -1,5 +1,7 @@
 # Future experiments (not commitments)
 
+**Current living-town idea catalog:** [Discovery, curious paths, and transformations](ideas/living-town.md). This is the newer design direction for emergent activity and additive path personalities.
+
 - More independent household, outdoor and building-detail assets using the shared catalog; readable scale-dependent detail and better material variety.
 - Better path/landscape transitions, parks, miniature attractions and child-authored landmarks; optional terrain elevation.
 - Actual stairs and room-to-room traversal with usable clearances when the user requests a first-person environment.
