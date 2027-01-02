@@ -38,6 +38,7 @@ Read only relevant rows. The checked source and tests are authoritative; the doc
 | Timings, memory, profiling | `apps/workshop/direct-profile.js`, `packages/view3d/direct-gpu-profile.js`, `direct-view.js:memoryStats`; [performance](performance.md) | `check:direct-profile`, `check:direct-facade`, `benchmark:direct-memory` |
 | Save/open, cloud adapter | [saving](saving.md), `apps/workshop/project-files.js`, `cloud-controller.js` | `check:direct-save`, `tests/direct-save.test.mjs` |
 | Canonical module URLs / bounded caches | `runtime-version.json`, `tools/stamp-runtime.mjs`, `packages/model/index.js` | `check:runtime-imports`, `benchmark:world-replay` |
+| Test design and speed | [verification contract](decisions/verification.md) | `npm run check`; focused tests via relevant rows, not every browser experiment |
 | Release, boundary enforcement | `architecture/rules.json`, `tools/check-architecture.mjs`, `.github/workflows/verify.yml` | `npm run check`, actual relevant browser regression, protected exact PR and deployed byte verification |
 
 Do not edit the original Clubhouse repo. Browser experiments require separate keys or explicit URL flags. No private user town or profile data in public source. New ideas belong in [idea box](idea-box.md), not an unbounded changelog.

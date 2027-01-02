@@ -14,9 +14,15 @@ test('independent object cover contains every original catalog master; exact ori
   let offset=0;
   for(const node of g.nodes){
    const p=g.meshes[node.mesh].primitives[0],pos=acc(p.attributes.POSITION),normal=acc(p.attributes.NORMAL),color=p.attributes.COLOR_0===undefined?null:acc(p.attributes.COLOR_0),ix=acc(p.indices),finish=g.materials[p.material].pbrMetallicRoughness.baseColorFactor,m=new T.Matrix4().compose(new T.Vector3().fromArray(node.translation??[0,0,0]),new T.Quaternion().fromArray(node.rotation??[0,0,0,1]),new T.Vector3().fromArray(node.scale??[1,1,1])),nm=new T.Matrix3().getNormalMatrix(m);
+   // Independently transform each source vertex once per node. Every
+   // oriented triangle corner is still compared, including duplicates.
+   const pp=new Uint16Array(pos.a.count*3),nn=new Int8Array(pp.length),cc=new Uint8Array(pp.length);
+   for(let source=0;source<pos.a.count;source++){
+    vec(pos,source,v).applyMatrix4(m);vec(normal,source,n).applyMatrix3(nm).normalize();for(let k=0;k<3;k++){const i=source*3+k;pp[i]=q(v.getComponent(k),k);nn[i]=Math.round(127*Math.max(-1,Math.min(1,Math.fround(n.getComponent(k)))));cc[i]=Math.round(255*Math.fround(finish[k]*(color?b.readUInt8(color.off+i)/255:1)))}
+   }
    for(let i=0;i<ix.a.count;i++){
-    const source=idx(ix,i),j=d.index32?r.readUInt32LE(d.offsets[3]+(offset+i)*4):r.readUInt16LE(d.offsets[3]+(offset+i)*2);vec(pos,source,v).applyMatrix4(m);vec(normal,source,n).applyMatrix3(nm).normalize();
-    for(let k=0;k<3;k++){assert.equal(r.readUInt16LE(d.offsets[0]+(j*3+k)*2),q(v.getComponent(k),k),a.id+' position');assert.equal(r.readInt8(d.offsets[1]+j*3+k),Math.round(127*Math.max(-1,Math.min(1,Math.fround(n.getComponent(k)))))||0,a.id+' normal');assert.equal(r.readUInt8(d.offsets[2]+j*3+k),Math.round(255*Math.fround(finish[k]*(color?b.readUInt8(color.off+source*3+k)/255:1))),a.id+' color')}
+    const source=idx(ix,i),j=d.index32?r.readUInt32LE(d.offsets[3]+(offset+i)*4):r.readUInt16LE(d.offsets[3]+(offset+i)*2);assert.ok(source<pos.a.count&&j<d.vertices,a.id+' index');
+    for(let k=0;k<3;k++){const v=source*3+k;assert.equal(r.readUInt16LE(d.offsets[0]+(j*3+k)*2),pp[v],a.id+' position');assert.equal(r.readInt8(d.offsets[1]+j*3+k),nn[v],a.id+' normal');assert.equal(r.readUInt8(d.offsets[2]+j*3+k),cc[v],a.id+' color')}
    }offset+=ix.a.count
   }assert.equal(offset,d.indices,a.id+' original exact triangle count')
  }

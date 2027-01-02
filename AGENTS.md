@@ -4,7 +4,7 @@ Start with the [task index](docs/index.md). Read only the relevant contracts and
 
 - Keep data, editing operations and rendering separate. Both UI and AI use the same checked operation boundary.
 - Do not expand into Map Editor, Activity Editor or Clubhouse until the owner directs it.
-- Add a small meaningful automated check when a new contract or feature is implemented; do not add test bureaucracy with no practical purpose.
+- Protect current behavior and invariants, not bug history or implementation details. Before adding a test, find the existing invariant/oracle in the task index: extend its input domain or data table when possible. Merge redundant checks; retain distinct boundary cases, independent oracles, and actual user-entry verification. Prefer fixture reuse, exact memoization within one run, deterministic bounded workloads and short failure-focused output. Never optimize by silently skipping failing checks.
 - Neither circumvent constraints nor weaken checks to make a failing change pass. A deliberate exception or contract change requires an explicit documented decision and owner awareness.
 - Demonstrate a feature through the actual user-facing browser entry point; be honest about unverified behavior and performance.
 - Avoid bespoke code for individual assets: content is editable data, and reusable geometry is loaded by a shared tool.

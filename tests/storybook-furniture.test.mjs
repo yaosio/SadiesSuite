@@ -23,6 +23,22 @@ test('review master meshes fit every existing catalog envelope and keep semantic
   if(id==='coffee-table')assert.ok(Math.abs(nodeBounds.get('table_top_001').max.y-.445)<.0001);
  }
 });
+// One invariant for all present and future review fixtures. Independent GLB
+// triangle/part counts are computed from immutable source once, not the
+// generated hierarchy counters. Historical representative budgets stay fixed.
+test('review districts preserve source counts, exact leaves and their detail budgets',async()=>{
+ const registry=JSON.parse(await readFile(new URL('review-scenes.json',base))),budgets={dining:[9,51,36,.08],reading:[9,58,42,.08],market:[9,74,48,.08],park:[9,85,54,.08]};
+ for(const [scene,spec] of Object.entries(registry)){
+  const m=JSON.parse(await readFile(new URL(spec.hierarchy,base))),placements=(await Promise.all((spec.benchmarkLayouts??[{layout:spec.layout}]).map(q=>readFile(new URL(q.layout,base)).then(JSON.parse)))).flat();
+  const ids=placements.map(p=>p.path.split('/').at(-1).replace('.glb',''));
+  assert.equal(m.defaultSide,spec.side,scene);assert.equal(m.objectsPerPlacement,spec.objects,scene);assert.equal(ids.length,spec.objects,scene);assert.equal(m.assetTypes,spec.types,scene);assert.equal(new Set(ids).size,spec.types,scene);
+  let tris=0,parts=0;for(const id of ids){const a=await master(id);tris+=a.tris;parts+=a.g.nodes.length}
+  assert.equal(m.sourceTriangles,tris,scene);assert.equal(m.partCount,parts,scene);
+  if(spec.exactLeaves){assert.ok(m.leafExact,scene);assert.equal(Object.values(m.leafExact).reduce((n,p)=>n+p.triangles,0),m.opaqueTriangles,scene)}
+  if(budgets[scene]){const [side,count,types,fraction]=budgets[scene];assert.equal(m.defaultSide,side,scene);assert.equal(m.objectsPerPlacement,count,scene);assert.equal(m.assetTypes,types,scene);assert.ok(m.nodes[m.root].triangles<tris*fraction,scene)}
+ }
+});
+
 test('mixed room stress fixture shares source geometry and retains a complete logical cut',async()=>{
  assert.equal(meta.assetTypes,Object.keys(batch.assets).length);assert.equal(meta.objectsPerPlacement,room.length);assert.equal(meta.defaultSide,13);assert.equal(meta.focusY,.55);
  let parts=0,tris=0,meshDefs=0;for(const p of room){const id=p.path.split('/').at(-1).replace(/\.glb$/,'');const a=await master(id);parts+=a.g.nodes.length;tris+=a.tris;meshDefs+=a.g.meshes.length}
@@ -222,14 +238,6 @@ test('tea room supports real independent tableware and maintains usable seating 
  const plant=await master('plant');assert.ok(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')||n.name.startsWith('plant_crown_leaf_')).length===13);
  assert.ok(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')).length>new Set(plant.g.nodes.filter(n=>n.name.startsWith('plant_leaf_')).map(n=>n.mesh)).size,'leaf meshes reused');
 });
-test('tea-room cumulative stress fixture uses 36 reusable masters and exact full-detail leaves',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).dining,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
- assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,51);assert.equal(meta.assetTypes,36);assert.equal(placements.length,51);
- let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
- assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
- assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
-});
 
 async function firstGeometryHit(id,from,direction,include=()=>true){
  const b=await readFile(new URL(allAssets[id].master,base)),n=b.readUInt32LE(12),g=JSON.parse(b.subarray(20,20+n)),bin=28+n,origin=new T.Vector3(...from),ray=new T.Ray(origin,new T.Vector3(...direction).normalize()),hit=new T.Vector3();let nearest=Infinity;
@@ -255,14 +263,6 @@ test('reading nook desk has real support, open knees, and a hollow mushroom shad
  assert.equal(await firstGeometryHit('parcel-crate',[.6,.329,0],[-1,0,0]),Infinity,'actual clear pass-through end handholds');
  const flowers=await master('flower-pot');assert.equal(flowers.g.nodes.filter(n=>n.name.startsWith('flower_corolla_')).length,3);
  const leaves=flowers.g.nodes.filter(n=>n.name.startsWith('flowerpot_leaf_'));assert.equal(leaves.length,6);assert.ok(new Set(leaves.map(n=>n.mesh)).size<6);
-});
-test('reading nook cumulative stress fixture preserves 42 assets and complete exact leaves',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).reading,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
- assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,58);assert.equal(meta.assetTypes,42);assert.equal(placements.length,58);
- let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
- assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
- assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
 });
 
 test('market scene reuses the same cup and crockery on two real support surfaces',async()=>{
@@ -293,14 +293,6 @@ test('street furniture has actual mail slot, double-sided clock, coherent foliag
  const sign=await master('path-signpost');assert.equal(sign.g.nodes.filter(n=>n.name.startsWith('sign_inset_')).length,2);assert.ok(sign.box.max.x>.37);
  const planter=await master('courtyard-planter');assert.equal(planter.g.nodes.filter(n=>n.name.startsWith('flower_corolla_')).length,4);const leaves=planter.g.nodes.filter(n=>n.name.startsWith('planter_leaf_'));assert.equal(leaves.length,14);assert.ok(new Set(leaves.map(n=>n.mesh)).size<leaves.length);
  assert.ok(Math.abs(.9-await firstGeometryHit('courtyard-planter',[0,.9,0],[0,-1,0],n=>n.startsWith('planter_soil_'))-.275)<1e-5);
-});
-test('market stress fixture has 48 masters and 5,994 independently placed objects across the adaptive neighborhood',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).market,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
- assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,74);assert.equal(meta.assetTypes,48);assert.equal(placements.length,74);
- let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
- assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
- assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
 });
 
 test('park fountain and birdbath have real recessed water; jets do not penetrate ceramic meshes',async()=>{
@@ -338,14 +330,6 @@ test('garden layout reuses seats and lamps, preserves original hero URLs, and do
   const a=layout[i],b=layout[j],A=size(a),B=size(b);
   assert.ok(Math.abs(a.at[0]-b.at[0])>=(A[0]+B[0])/2-.001||Math.abs(a.at[2]-b.at[2])>=(A[1]+B[1])/2-.001,[id(a),id(b)]);
  }
-});
-test('garden cumulative fixture retains all 54 masters and 6,885 object placements',async()=>{
- const spec=JSON.parse(await readFile(new URL('review-scenes.json',base))).park,meta=JSON.parse(await readFile(new URL(spec.hierarchy,base)));
- const placements=(await Promise.all(spec.benchmarkLayouts.map(async q=>JSON.parse(await readFile(new URL(q.layout,base)))))).flat();
- assert.equal(meta.defaultSide,9);assert.equal(meta.objectsPerPlacement,85);assert.equal(meta.assetTypes,54);assert.equal(placements.length,85);
- let tris=0,parts=0;for(const p of placements){const m=await master(p.path.split('/').at(-1).replace('.glb',''));tris+=m.tris;parts+=m.g.nodes.length}
- assert.equal(meta.sourceTriangles,tris);assert.equal(meta.partCount,parts);assert.ok(meta.leafExact);assert.ok(meta.nodes[meta.root].triangles<tris*.08);
- assert.equal(Object.values(meta.leafExact).reduce((n,p)=>n+p.triangles,0),meta.opaqueTriangles);
 });
 
 test('race day has independent spectators, shared wheels/axles and an open ticket window',async()=>{
