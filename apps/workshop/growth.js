@@ -1,7 +1,7 @@
-import {touchAction} from './touch-action.js?v=0.17.20';
-import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight,growthHalf} from '../../packages/model/index.js?v=0.17.20';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.17.20';
-import {createGrowthView} from '../../packages/view3d/index.js?v=0.17.20';
+import {touchAction} from './touch-action.js?v=0.17.21';
+import {emptyGrowthPlan,createGrowthEditor,GROWTH_LIMITS,growthPlacement,growthAssetHeight,growthHalf} from '../../packages/model/index.js?v=0.17.21';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints} from '../../packages/camera/index.js?v=0.17.21';
+import {createGrowthView} from '../../packages/view3d/index.js?v=0.17.21';
 // Historical fixtures remain accessible through their established URLs,
 // but normal play has exactly one creative gesture.
 const params=new URLSearchParams(location.search);
@@ -63,6 +63,9 @@ async function start(){
  }
  canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
  canvas.addEventListener('wheel',e=>{e.preventDefault();view=viewCommand(view,{type:'zoom',factor:Math.exp(-e.deltaY*.0015),range:'growth'});schedule()},{passive:false});
+ // Historical growth layouts share toy.html with direct Town. Restore
+ // their original brand without modifying the direct or inside header.
+ const badge=$('app-version');if(badge.parentElement.id==='town-controls'){const brand=document.createElement('div');brand.className='brand';brand.innerHTML='<span aria-hidden="true" class="cat">🐱</span><span><b>Little Town</b></span>';badge.replaceWith(brand);brand.lastElementChild.append(badge)}
  $('app-version').textContent=story?'v0.11.0':'v0.10.5';
  if(showcase)document.querySelector('.brand b').textContent='Storybook';
  if(story){$('welcome').querySelector('span').textContent='Brush your finger across the grass to discover a town.';$('hint').textContent='Brush to discover · Tap a house · Pinch'}

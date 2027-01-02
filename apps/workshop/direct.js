@@ -1,9 +1,9 @@
-import {directPixelRatioCap} from './render-quality.js?v=0.17.20';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.20';
-import {touchAction} from './touch-action.js?v=0.17.20';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.20';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.20';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.20';
+import {directPixelRatioCap} from './render-quality.js?v=0.17.21';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.21';
+import {touchAction} from './touch-action.js?v=0.17.21';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext} from '../../packages/model/index.js?v=0.17.21';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.21';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.21';
 const params=new URLSearchParams(location.search),natureMode=location.pathname.endsWith('/nature-town.html'),natureContext=natureMode?createNatureContext():null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',storybookShowcase=natureMode&&exampleName==='storybook-cottages',natureShowcase=natureMode&&['nature-walk','nature-race','storybook-cottages'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),storage=natureMode?(natureShowcase?(storybookShowcase?'sadies-direct-storybook-cottages-v3':raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',oldStorage=storage.replace(/v3$/,'v2'),olderStorage=storage.replace(/v3$/,'v1'),history=[],pointers=new Map();
 // The game canvas occupies a stable viewport. A resize/fullscreen/scroll
@@ -15,9 +15,11 @@ const setText=(node,value)=>{if(node.textContent!==value)node.textContent=value}
 const setAttribute=(node,name,value)=>{if(node.getAttribute(name)!==value)node.setAttribute(name,value)};
 const updateDataset=(node,values)=>{for(const [k,v] of Object.entries(values)){const next=String(v);if(node.dataset[k]!==next)node.dataset[k]=next}};
 
-if(freeString)$('app-version').textContent+=' · String lab';
-if(clayMesh)$('app-version').textContent+=' · Mesh';if(params.has('tiles'))$('app-version').textContent+=' · Tiles';if(params.has('realShadow')||clayMesh&&!matchMedia('(pointer:coarse)').matches&&!params.has('proxyShadow'))$('app-version').textContent+=' · Real shadow';
-if(params.has('gpu'))$('app-version').textContent+=' · GPU lab';if(storybookShowcase||params.has('storybook'))$('app-version').textContent+=' · Fondant';if(params.has('storybook-interiors'))$('app-version').textContent+=' · Interiors';if(params.has('storybook-nature'))$('app-version').textContent+=' · Nature art';
+// Keep the visible version badge compact; diagnostics retain the active modes.
+const releaseBadge=$('app-version'),townTitle=showcase?(natureShowcase?(storybookShowcase?'Fondant Town':raceShowcase?'Discovery Circuit':'Garden Walk'):fairShowcase?'Village Fair':'Build & play'):natureMode?'Nature & Paths':'Little Town';
+const releaseModes=[natureMode&&'Discovery experiment',freeString&&'String lab',clayMesh&&'Mesh',params.has('tiles')&&'Tiles',(params.has('realShadow')||clayMesh&&!matchMedia('(pointer:coarse)').matches&&!params.has('proxyShadow'))&&'Real shadow',params.has('gpu')&&'GPU lab',(storybookShowcase||params.has('storybook'))&&'Fondant',params.has('storybook-interiors')&&'Interiors',params.has('storybook-nature')&&'Nature art'].filter(Boolean);
+releaseBadge.dataset.profileVersion=[releaseBadge.textContent,...releaseModes].join(' · ');
+releaseBadge.title=[townTitle,releaseBadge.dataset.profileVersion].join(' · ');
 const initial=()=>viewCommand(initialView(),{type:'zoom',factor:innerWidth>innerHeight?.92:1.35,range:'direct'});
 let shapePerf=null,shapeTrace=null,shapeModelMs=0,inputMs=0,commitMs=0,countedPlaces=null,countedHouses=[],countedRooms=0,countedShapeId=null,countedShapeEpoch=null,shapeGestureSeq=0,countedShapeIndex=-1,countedHouseIndex=-1,frameId=0,editor,view=initial(),queued=false,noteTimer,gesture=null,prior=null,tapStart=null,dragged=false,focusHint=null,zoomRoom=null,lastZoomPoint=null,focusLevel=null,focusLevelOwner=null,manualFloor=false,floorTween=null,brush='building',animateNext=false,dragOffset=[0,0],shapeSelected=null,shapeGrip=null,shapeBaseGrip=null,shapeIntentSource=null,interiorIdleTimer=null,shapeCanHold=false,shapeWarmPoint=null,shapeWarmLocal=null,shapeRoofEdge=null,shapePending=null,shapeHoldTimer=null,shapePulseStart=-Infinity,inspectionEnabled=false,settleVisual=null,pinchPending=false,pinchApplied=null,pinchDistance=0,pinchPick=null,lastWheelAt=-Infinity,wheelTimer=null,lastShapeRelease=-Infinity;
 const seed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
@@ -97,8 +99,6 @@ function stopIdleInterior(){clearTimeout(interiorIdleTimer);interiorIdleTimer=nu
 function choose(next){clearShapeHold();if(next!=='shape')adapter.cancelShapeWarmup();brush=next;if(next!=='shape')shapeSelected=null;for(const b of $('brushes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.brush===brush));$('hint').textContent=hints[brush];schedule()}
 for(const b of $('brushes').querySelectorAll('button'))touchAction(b,()=>{if(!pointers.size)choose(b.dataset.brush)});
 $('brushes').hidden=false;choose('building');$('welcome').querySelector('span').textContent='Tap to build. Draw paths and gardens.';
-if(natureMode){document.querySelector('.brand b').textContent='Nature & Paths';const label=$('app-version'),art=params.has('storybook-nature'),rooms=params.has('storybook-interiors');label.textContent=art||rooms?label.textContent.split(' · ')[0]+' · '+(art&&rooms?'Storybook':art?'Nature art':'Interiors'):'Discovery experiment'}
-if(showcase)document.querySelector('.brand b').textContent=natureShowcase?(storybookShowcase?'Fondant Town':raceShowcase?'Discovery Circuit':'Garden Walk'):fairShowcase?'Village Fair':'Build & play';
 function pan(dx,dy,keepFloor=false,redraw=true){focusHint=null;floorTween=null;lastZoomPoint=null;if(!manualFloor||!keepFloor){focusLevel=null;focusLevelOwner=null;}const u=cameraFrame(view,viewport().width/Math.max(1,viewport().height)).verticalSpan/viewport().height;view=viewCommand(view,{type:'pan',right:-dx*u,back:-dy*u/Math.max(.35,Math.sin(view.pitch))});if(redraw)schedule()}
 function center(){const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}}
 // Native touch updates the two pointers separately. Apply their combined

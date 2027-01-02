@@ -2,9 +2,9 @@
 // independent portable masters. Keep primitive fallback until a complete
 // object is resident; never replace model/physics or save state.
 import * as T from '../../vendor/three.module.min.js';
-import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.20';
-import {cageFurniturePose} from './direct-warp.js?v=0.17.20';
-import {compactGeometry} from './hierarchy-compact.js?v=0.17.20';
+import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.21';
+import {cageFurniturePose} from './direct-warp.js?v=0.17.21';
+import {compactGeometry} from './hierarchy-compact.js?v=0.17.21';
 const MANIFEST=new URL('../../content/object-cover-study/orchard-pond/manifest.json?revision=1',import.meta.url);
 const CAP=3*1024*1024,MAX_JOBS=3;
 const gzip=async b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
