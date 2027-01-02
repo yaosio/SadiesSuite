@@ -1,16 +1,16 @@
 // Derived ambient routes; no authored state is changed or persisted.
-import {roadGraph} from './road-loop-facts.js?v=0.17.25';
-import {spatial,roadBox,closest,dist} from './continuous-space.js?v=0.17.25';
+import {roadGraph} from './road-loop-facts.js?v=0.17.26';
+import {spatial,roadBox,closest,dist} from './continuous-space.js?v=0.17.26';
 const MAX=56, STEP=6.8, OTHER=(e,v)=>e.a===v?e.b:e.a;
 const mix=(a,b,t)=>a+(b-a)*t;
 const chance=(i,n,seed)=>{let x=(Math.imul((i+1)^seed,0x9e3779b1)^Math.imul(n+1,0x85ebca6b))>>>0;x=Math.imul(x^(x>>>16),0x7feb352d)>>>0;x=Math.imul(x^(x>>>15),0x846ca68b)>>>0;return ((x^(x>>>16))>>>0)/4294967296};
 const excluded=r=>r.autoFor||r.activityId?.startsWith('race:')||r.surface?.startsWith('race');
 function sameGeometry(a,b){return a===b||!!a&&!!b&&a.length===b.length&&a.every((r,i)=>r===b[i]||r.id===b[i].id&&r.a[0]===b[i].a[0]&&r.a[1]===b[i].a[1]&&r.b[0]===b[i].b[0]&&r.b[1]===b[i].b[1]&&!!excluded(r)===!!excluded(b[i]))}
 export function createTownWalkers({limit=MAX}={}){
- let roads=null,agents=[],graph=null,seed=1,last=null,rebuilds=0,time=0;
+ let roads=null,agents=[],graph=null,seed=1,last=null,rebuilds=0,time=0,boundRoads=new Map();
  function setRoads(next, townSeed=1){
   if(townSeed===seed&&sameGeometry(roads,next)){roads=next;return false}
-  const old=agents,oldSeed=seed;roads=next;seed=townSeed;last=null;rebuilds++;graph=roadGraph(next.filter(r=>!excluded(r)));
+  const old=agents,oldSeed=seed;roads=next;seed=townSeed;last=null;rebuilds++;const eligible=next.filter(r=>!excluded(r));boundRoads=new Map(eligible.map(r=>[r.id,r]));graph=roadGraph(eligible);
   let total=0;const edges=[],prefix=[],index=spatial(4);
   for(const e of graph.edges.values()){
    e.length=dist(graph.vertices[e.a],graph.vertices[e.b]);if(e.length<.001)continue;
@@ -47,5 +47,9 @@ export function createTownWalkers({limit=MAX}={}){
   pose(a)
  }
  function tick(now,enabled=true){if(!enabled){last=null;return []}const dt=last===null?0:Math.max(0,Math.min(.12,(now-last)/1000));last=now;time+=dt;for(const a of agents)advance(a,a.speed*dt);return agents}
- return Object.freeze({setRoads,tick,snapshot:()=>agents,stats:()=>({walkers:agents.length,walkNetworkBuilds:rebuilds,walkNetworkNodes:graph?.vertices.length??0,walkTime:time})})
+ // During an edit, the old graph may contain a deleted segment.
+ // Only hide a resident whose actual underpinning road is no longer
+ // present; unrelated residents keep moving without a network rebuild.
+ function supports(a,current){for(const id of a.edge.roads){const before=boundRoads.get(id),after=current(id);if(before&&after&&!excluded(after)&&before.a[0]===after.a[0]&&before.a[1]===after.a[1]&&before.b[0]===after.b[0]&&before.b[1]===after.b[1])return true}return false}
+ return Object.freeze({setRoads,tick,supports,snapshot:()=>agents,stats:()=>({walkers:agents.length,walkNetworkBuilds:rebuilds,walkNetworkNodes:graph?.vertices.length??0,walkTime:time})})
 }

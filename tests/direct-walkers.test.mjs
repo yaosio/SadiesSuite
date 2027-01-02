@@ -42,3 +42,11 @@ test('authored atlas digest, dimensions, frame coverage and directional hysteres
  assert.equal(spriteDirection(Math.sin(.43),Math.cos(.43),camera,0).sector,0,'stay in old sector near boundary');
  assert.equal(spriteDirection(Math.sin(.65),Math.cos(.65),camera,0).sector,1);
 });
+test('a deferred route stays valid only while its supporting road survives',()=>{
+ const w=createTownWalkers(),base=fixture.map(r=>({...r}));w.setRoads(base,3);
+ const actors=w.tick(0),roadMap=new Map(base.map(r=>[r.id,r]));
+ assert.ok(actors.every(a=>w.supports(a,id=>roadMap.get(id))));
+ const chosen=actors[0],own=[...chosen.edge.roads];for(const id of own)roadMap.delete(id);
+ assert.equal(w.supports(chosen,id=>roadMap.get(id)),false);
+ const count=w.stats().walkNetworkBuilds;w.tick(100);assert.equal(w.stats().walkNetworkBuilds,count,'no route rebuild during edit');
+});

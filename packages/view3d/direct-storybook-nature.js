@@ -3,8 +3,8 @@
 // geometric/model record. The caller retains sources until all templates
 // and their chunk instance buffers have been replaced.
 import * as T from '../../vendor/three.module.min.js';
-import {GROWTH_GARDEN_HALF} from '../model/index.js?v=0.17.25';
-import {compactGeometry} from './hierarchy-compact.js?v=0.17.25';
+import {GROWTH_GARDEN_HALF} from '../model/index.js?v=0.17.26';
+import {compactGeometry} from './hierarchy-compact.js?v=0.17.26';
 const URL_ROOT=new URL('../../content/object-cover-study/orchard-pond/manifest.json?revision=1',import.meta.url);
 const CAP=3*1024*1024,INACTIVE=512*1024,JOBS=3;
 const key=(id,level)=>id+':'+level;

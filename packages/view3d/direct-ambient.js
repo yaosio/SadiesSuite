@@ -1,7 +1,7 @@
 // Ambient attractions consume derived semantic activity descriptors. A
 // renderer registry makes future activities independent of the rule engine.
 import * as THREE from '../../vendor/three.module.min.js';
-import {buildHouseholdObject,racePose} from '../model/index.js?v=0.17.25';
+import {buildHouseholdObject,racePose} from '../model/index.js?v=0.17.26';
 const COLORS=['#d57060','#609cad','#c3a75b','#84a66d'];
 const tint=(color,tint)=>({color,material:'paint',tint});
 export function createDirectAmbient(scene,library,painter){
@@ -45,9 +45,9 @@ export function createDirectAmbient(scene,library,painter){
  // Explicit renderer registered under the same activity type as the recipe.
  // The activity facts do not know about three.js, objects, or animation time.
  const handlers=new Map([['race',(route,time)=>{
-  const colors=prototypes,carScale=.42;
+  const colors=prototypes,carScale=route.carScale??.42;
   for(let i=0;i<4;i++){
-   const lane=i<2?-.235:.235,phase=i<2?.02+i*.5:.26+(i-2)*.5,speed=i<2?2.4:2.98,p=racePose(route,route.length*phase+time*speed,lane);
+   const lane=(i<2?-1:1)*(route.laneWidth??.235),phase=i<2?.02+i*.5:.26+(i-2)*.5,speed=i<2?2.4:2.98,p=racePose(route,route.length*phase+time*speed,lane);
    world.compose(pos.set(p.x,.044,p.z),quat.setFromAxisAngle(up,p.yaw),scale.setScalar(carScale));positions.push([p.x,p.z]);if(raceMasterPart)record(raceMasterPart,world,i);else for(const part of colors[i])record(part,world);count++;
   }
   const mark=racePose(route,1.4);for(let row=0;row<2;row++)for(let col=0;col<6;col++)if((row+col)%2===0){const p=racePose(route,1.4+row*.14,-.4+col*.16);world.compose(pos.set(p.x,.043,p.z),quat.setFromAxisAngle(up,mark.yaw),scale.setScalar(1));record(stripes,world)}
@@ -57,12 +57,12 @@ export function createDirectAmbient(scene,library,painter){
  // its actual graph region changes. The underlying town remains editable.
  const groundStyles={park:{color:'sage',material:'grass',tint:'#98bc7e'},courtyard:{color:'cream',material:'paving',tint:'#d4c5a9'}};
  function surface(a){
-  let m=surfaces.get(a.id);if(m)return m;
+  let m=surfaces.get(a.id);if(m&&m.userData.regionGeometry===(a.geometryId??a.id))return m;if(m){root.remove(m);m.geometry.dispose();surfaces.delete(a.id)}
   const p=a.samples.slice(0,-1),points=p.map(([x,z])=>new THREE.Vector2(x,z)),faces=THREE.ShapeUtils.triangulateShape(points,[]),vertices=[],uv=[];
   for(const face of faces){const v=face.map(i=>p[i]);const cross=(v[1][0]-v[0][0])*(v[2][1]-v[0][1])-(v[1][1]-v[0][1])*(v[2][0]-v[0][0]);if(cross>0)[v[1],v[2]]=[v[2],v[1]];for(const [x,z] of v){vertices.push(x,-.011,z);uv.push(x,z)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
   let mat=surfaceMaterials.get(a.type);if(!mat){mat=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],...groundStyles[a.type]}).material;surfaceMaterials.set(a.type,mat)}
-  m=new THREE.Mesh(g,mat);m.receiveShadow=true;root.add(m);surfaces.set(a.id,m);return m
+  m=new THREE.Mesh(g,mat);m.userData.regionGeometry=a.geometryId??a.id;m.receiveShadow=true;root.add(m);surfaces.set(a.id,m);return m
  }
  function hide(){setMaster(null);root.visible=false;active=false;count=activeCount=surfaceCount=0;positions=[]}
  function update(activities,now,visible,enabled=true,allowMoving=true,store=null){

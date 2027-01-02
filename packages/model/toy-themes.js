@@ -1,6 +1,6 @@
 // A small art kit rather than independently random furniture colors.
 // Every finish uses ordinary validated material/color/tint fields.
-import {floorRoomCells} from './floor-space.js?v=0.17.25';
+import {floorRoomCells} from './floor-space.js?v=0.17.26';
 const paint=(color,tint)=>Object.freeze({color,material:'paint',tint});
 const wood=tint=>Object.freeze({color:'wood',material:'timber',tint});
 const theme=(name,primary,accent,light,grain)=>Object.freeze({name,primary,accent,light:paint('cream',light),wood:wood(grain)});
