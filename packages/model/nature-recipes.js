@@ -16,6 +16,9 @@ export const NATURE_RECIPES=Object.freeze([
  r('courtyard-garden','nature',1.85,gate('insideLoop','eq',true),[term('houseCount',3,6,.2)],{assets:['courtyard-planter','flower-border','garden-lantern'],orient:'path',ground:'garden'},[gate('houseCount','gte',3)]),
  r('park-seat','nature',2.14,gate('parkSeat','eq',true),[],{assets:['stone-seat','garden-bench'],orient:'path',ground:'park'}),
  r('park-centerpiece','nature',2.2,gate('centerpiece','eq',true),[],{assets:['garden-fountain','birdbath'],orient:'fixed',ground:'park'}),
+ // A featured patch outside a plausible race loop can become a tiny
+ // trackside amenity, without adding controls or changing authored land.
+ r('race-side','nature',2.04,gate('standScore','gte',.55),[],{assets:['spectator-stand','spectator-stand','ticket-kiosk','spectator-stand','race-barrier'],orient:'path',ground:'garden'},[gate('insideLoop','eq',false),gate('featured','eq',true),gate('pathDistance','lte',2),gate('loopLength','gte',18),gate('loopAspect','gte',1.15),gate('insideNature','lte',1),gate('insideHouses','lte',0)]),
  r('trail','road',.4,gate('type','eq','road'),[],{surface:'trail'}),
  r('garden-walk','road',.75,gate('natureCount','gte',2),[term('natureCount',2,5,.45)],{surface:'garden'}),
  r('village-street','road',.75,gate('houseCount','gte',2),[term('houseCount',2,5,.5),term('doorDistance',5,.9,.18)],{surface:'street'}),

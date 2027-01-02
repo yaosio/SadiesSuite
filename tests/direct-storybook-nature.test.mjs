@@ -35,3 +35,43 @@ test('actual catalog packet loader retains object cover across zoom, shares geom
   s.release(base);assert.ok(s.geometries().includes(base.geometry));s.release(base);s.sweep();assert.ok(maxActive<=3);
  }finally{s.dispose()}
 });
+
+test('all fifteen approved botanical variants are reachable only through derived patches and fit old checked envelopes',async()=>{
+ const {natureMasterChoice,natureMasterScale}=await import('../packages/view3d/direct-storybook-nature.js');
+ const originals=new Set(GROWTH_ASSETS),seen=new Set();
+ for(const base of GROWTH_ASSETS){
+  for(let n=0;n<128;n++){
+   const p={kind:'garden',asset:base,id:'p'+n,anchor:[1,2],yaw:.72,scale:1.1};
+   assert.equal(natureMasterChoice(p),base);
+   const id=natureMasterChoice({...p,natureSource:'patch'});if(id===base)continue;
+   seen.add(id);const spec=byId.get(id),scale=natureMasterScale(id,spec.bounds),q=directPlacement(p);
+   assert.ok(scale>0&&scale<=1);const b=spec.bounds.map(v=>v*scale*p.scale);
+   assert.ok(-b[0]<=q.half[0]&&b[3]<=q.half[0]&&-b[2]<=q.half[1]&&b[5]<=q.half[1]&&b[4]<=q.height,id);
+  }
+ }
+ assert.deepEqual([...seen].sort(),['garden-birdhouse','garden-stone-wall','garden-stepping-stones','daisy-meadow','cosmos-border','woodland-fern','creeping-thyme','garden-trellis','clipped-hedge','hydrangea-shrub','lavender-bunch','orchard-apple','rose-hedge','garden-cypress','lily-pond'].sort());
+ const store=createNatureMasterStore({fetcher:async url=>new Response(await readFile(new URL(url)))});
+ try{
+  const ids=[...seen],wanted=new Map(ids.map(id=>[id,1]));store.sync(wanted);for(let t=0;t<100&&!ids.every(id=>store.selection(id));t++){await new Promise(r=>setTimeout(r,20));store.sync(wanted)}
+  assert.ok(ids.every(id=>store.selection(id)?.level===0));assert.ok(store.stats().natureMasterSourceBytes+store.stats().natureMasterCoverBytes<=3*1024*1024);
+  assert.ok(ids.every(id=>store.selection(id).renderScale===natureMasterScale(id,byId.get(id).bounds)));
+ }finally{store.dispose()}
+});
+
+test('shared master store merges Nature and furniture demand under one cover and one budget',async()=>{
+ const urls=[],s=createNatureMasterStore({allAssets:true,fetcher:async url=>{urls.push(String(url));return new Response(await readFile(new URL(url)))}});
+ try{
+  const natural=new Map([['oak-tree',30],['daisy-meadow',30]]),inside=new Map([['bed',80],['cup',80],['coffee-table',1000]]);
+  for(let i=0;i<200;i++){s.sync(natural);s.sync(inside,'furniture');if([...natural.keys(),...inside.keys()].every(id=>s.selection(id))&&!s.stats().natureMasterPending)break;await new Promise(r=>setTimeout(r,12))}
+  assert.ok([...natural.keys(),...inside.keys()].every(id=>s.selection(id)));assert.equal(s.selection('coffee-table').level,2);
+  assert.equal(urls.filter(u=>u.includes('manifest.json')).length,1);assert.equal(urls.filter(u=>u.includes(manifest.packs[0].file)).length,1);
+  assert.ok(s.stats().natureMasterSourceBytes+s.stats().natureMasterCoverBytes<=3*1024*1024);
+  const oak=s.selection('oak-tree');s.sync(new Map(),'furniture');assert.equal(s.selection('oak-tree'),oak);assert.equal(s.selection('bed'),undefined);
+ }finally{s.dispose()}
+});
+
+test('shared spectator companion placement matches approved stand layout and fits the checked stand',async()=>{
+ const {NATURE_COMPANIONS,natureMasterScale}=await import('../packages/view3d/direct-storybook-nature.js'),{GROWTH_GARDEN_HALF}=await import('../packages/model/index.js'),layout=JSON.parse(await readFile(new URL('../content/storybook-assets/race.json',import.meta.url))),stand=layout.find(p=>p.path.endsWith('/spectator-stand.glb')),spectators=layout.filter(p=>p.path.endsWith('/race-spectator.glb')),config=NATURE_COMPANIONS['spectator-stand'],b=byId.get(config.id).bounds,h=GROWTH_GARDEN_HALF['spectator-stand'];
+ assert.equal(natureMasterScale(config.id,b),1);assert.equal(spectators.length,config.positions.length);
+ for(let i=0;i<spectators.length;i++){const at=config.positions[i];assert.ok(at.every((v,k)=>Math.abs(v+stand.at[k]-spectators[i].at[k])<1e-6));assert.ok(at[0]+b[0]>=-h[0]&&at[0]+b[3]<=h[0]);assert.ok(at[2]+b[2]>=-h[1]&&at[2]+b[5]<=h[1]);assert.ok(at[1]+b[4]<=2)}
+});

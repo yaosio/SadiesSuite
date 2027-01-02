@@ -1,7 +1,7 @@
 // A room program, a real wall, and clear access are more important than
 // maximizing the number of individual items. Used only by direct town.
-import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.17.21';
-import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.17.21';
+import {createFloorSpaceReader,footprintOnFloor} from './floor-space.js?v=0.17.22';
+import {zoneBlueprint,zoneSupported,CURRENT_ZONE_VERSION} from './toy-zones.js?v=0.17.22';
 const CELL=2.5,STEP=.18,R=.17,GAP=.06,key=c=>[c.x,c.y,c.z].join(',');
 const turns=[[1,0],[0,1],[-1,0],[0,-1]],round=v=>Math.round(v*1000)/1000;
 const half=(b,t)=>t%2?[b.half[2],b.half[0]]:[b.half[0],b.half[2]];
@@ -162,10 +162,10 @@ export function furnishDirectRooms(cells,seed,theme,build,{pieceBudget=Infinity}
   else if(kitchen)programs=[['kitchen','kitchenette'],...(area>7?[['dining']]:[])];
   else if(privateRoom)programs=[['bedroom','bedroom-compact','bedroom-simple'],...(area>8?[['study','reading-nook']]:[])];
   else {
-   const index=common++;
-   if(initial.y>0)programs=[['study','reading-nook','play-nook'],...(area>8?[['living','living-compact']]:[])];
+   const index=common++,activity=(index+seed+initial.y)%3===0?['play-nook','study','reading-nook']:['study','reading-nook','play-nook'];
+   if(initial.y>0)programs=[activity,...(area>8?[['living','living-compact']]:[])];
    else if(index===0)programs=[area<7?['living-compact','living','reading-nook']:['living','living-compact','reading-nook'],...(area>11?[['dining']]:[])];
-   else programs=[...(!used.has('dining')?[['dining']]:[]),['study','reading-nook','play-nook']];
+   else programs=[...(!used.has('dining')?[['dining']]:[]),activity];
   }
   const ctx={initial,space,grid,groups:[],programs,privateRoom,bath,common:!privateRoom&&!bath&&!kitchen,essential:privateRoom||bath||kitchen};
   if(Number.isFinite(pieceBudget))contexts.push(ctx);else for(const options of programs)choose(ctx,options)

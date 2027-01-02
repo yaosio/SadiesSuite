@@ -2,13 +2,8 @@
 // independent portable masters. Keep primitive fallback until a complete
 // object is resident; never replace model/physics or save state.
 import * as T from '../../vendor/three.module.min.js';
-import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.21';
-import {cageFurniturePose} from './direct-warp.js?v=0.17.21';
-import {compactGeometry} from './hierarchy-compact.js?v=0.17.21';
-const MANIFEST=new URL('../../content/object-cover-study/orchard-pond/manifest.json?revision=1',import.meta.url);
-const CAP=3*1024*1024,MAX_JOBS=3;
-const gzip=async b=>new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-const bytes=g=>Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,0)+g.index.array.byteLength;
+import {directStorybookPlacements,directFurnitureSupports} from '../model/index.js?v=0.17.22';
+import {cageFurniturePose} from './direct-warp.js?v=0.17.22';
 const near=(a,b)=>Math.abs(a-b)<1e-6;
 function placedBounds(origin,turn,bounds,scale=1){
  const [x,y,z]=origin,cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn],box=[Infinity,y+bounds[1]*scale,Infinity,-Infinity,y+bounds[4]*scale,-Infinity];
@@ -29,65 +24,75 @@ export function storybookFit(placement,bounds){
  const x=Math.max(b[0]-q[0]*scale,Math.min(b[3]-q[3]*scale,at[0])),z=Math.max(b[2]-q[2]*scale,Math.min(b[5]-q[5]*scale,at[2])),origin=[x,at[1],z];
  return fits(placedBounds(origin,placement.turn,bounds,scale),b)?{origin,scale}:null;
 }
-function expandedGeometry(desc,buffer){
- const g=compactGeometry(desc,buffer),raw=g.attributes.position.array,p=new Float32Array(raw.length),b=desc.bounds;
- for(let i=0;i<p.length;i++){const k=i%3;p[i]=b[k]+raw[i]/65535*(b[k+3]-b[k])}
- g.setAttribute('position',new T.BufferAttribute(p,3));g.computeBoundingBox();g.computeBoundingSphere();return g;
-}
-export function createStorybookFurniture({invalidate=()=>{},onChange=()=>{}}={}){
- let manifest=null,loading=false,failed=false,disposed=false,clock=0,streamed=0,retained=0,active=0,idleTimer=null,desired=new Set(),instances=0,replaced=0,eligible=0;
- const cache=new Map(),jobs=new Map(),failures=new Set(),states=new Map(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.68}),abort=new AbortController();
- const get=async(url,signal)=>{const r=await fetch(url,{signal});if(!r.ok)throw Error('storybook furniture unavailable');return r.arrayBuffer()};
- function loadManifest(){if(loading||failed||manifest)return;loading=true;void get(MANIFEST,abort.signal).then(b=>{if(disposed)return;streamed+=b.byteLength;const m=JSON.parse(new TextDecoder().decode(b));if(m.type!=='object-cover-v1')throw Error('bad furniture manifest');manifest={...m,byId:new Map(m.assets.map(a=>[a.id,a]))};invalidate()}).catch(()=>{failed=true;invalidate()}).finally(()=>loading=false)}
- function evict(){if(retained<=CAP)return;for(const [id,v] of [...cache].sort((a,b)=>a[1].last-b[1].last)){if(retained<=CAP)break;if(desired.has(id)||v.refs)continue;cache.delete(id);v.g.dispose();retained-=v.bytes}}
- function schedule(){if(!manifest||disposed)return;
-  const wanted=new Map();for(const id of desired){const d=manifest.byId.get(id)?.lod[2];if(!d||cache.has(id)||failures.has(id))continue;let ids=wanted.get(d.pack);if(!ids){ids=[];wanted.set(d.pack,ids)}ids.push(id)}
-  for(const [page,job] of jobs)if(!wanted.has(page)){job.abort.abort();jobs.delete(page)}
-  for(const [page,ids] of wanted){if(active>=MAX_JOBS)break;if(jobs.has(page))continue;const job={abort:new AbortController()};jobs.set(page,job);active++;void(async()=>{try{
-   const pack=manifest.packs[page],b=await get(new URL(pack.file+'?source='+manifest.sourceHash,MANIFEST),job.abort.signal);if(jobs.get(page)!==job||disposed)return;streamed+=b.byteLength;const buffer=await gzip(b);if(buffer.byteLength!==pack.bytes)throw Error('bad furniture packet length');if(jobs.get(page)!==job||disposed)return;
-   for(const id of desired){if(cache.has(id))continue;const d=manifest.byId.get(id)?.lod[2];if(!d||d.pack!==page)continue;
-    const estimated=d.bytes+d.vertices*6;if(retained+estimated>CAP){for(const [k,v] of cache){if(desired.has(k)||v.refs)continue;cache.delete(k);v.g.dispose();retained-=v.bytes;if(retained+estimated<=CAP)break}}
-    if(retained+estimated>CAP){failures.add(id);continue}const g=expandedGeometry(d,buffer),n=bytes(g);cache.set(id,{g,bytes:n,last:clock,refs:0});retained+=n;
+export function createStorybookFurniture({store,invalidate=()=>{},onChange=()=>{}}={}){
+ if(!store)throw Error('Shared storybook source store required');
+ let last=null,disposed=false,instances=0,replaced=0,eligible=0,streamedBefore=null;
+ const states=new Map(),idsUsed=new Set(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.68});
+ function maskSource(source,hide){if(!!source.mesh.userData.storybookHidden===hide)return;if(hide)source.mesh.userData.storybookHidden=true;else delete source.mesh.userData.storybookHidden;for(const link of source.item.links??[])if(link.batch)link.batch.storyDirty=true}
+ function restore(item){for(const source of item.sources){maskSource(source,false);source.mesh.visible=source.visible;source.mesh.castShadow=source.cast}}
+ function removeItem(state,key,item){restore(item);state.group.remove(item.mesh);item.mesh.material.dispose();store.release(item.data);state.items.delete(key);state.batchDirty=true;onChange()}
+ function disposeBatch(state,b){state.group.remove(b.mesh);b.mesh.dispose();b.mesh.material.dispose()}
+ function clearBatches(state){for(const b of state.batches.values())disposeBatch(state,b);state.batches.clear()}
+ function clear(f){const state=states.get(f);if(!state)return;last=null;clearBatches(state);for(const [key,item] of state.items)removeItem(state,key,item);f.group.remove(state.group);states.delete(f)}
+ function syncBatches(state){
+  if(!state.large)return;
+  if(state.batchDirty){
+   const groups=new Map(),next=new Map();
+   for(const item of state.items.values()){
+    const o=item.sources[0].mesh.userData.directPieceOwner,k=[item.data.geometry.uuid,item.sources[0].item.mask,Math.floor(o.x/2),Math.floor(o.z/2)].join(':'),list=groups.get(k)??[];list.push(item);groups.set(k,list)
    }
-  }catch{if(jobs.get(page)===job&&!disposed)for(const id of ids)failures.add(id)}finally{active--;if(jobs.get(page)===job)jobs.delete(page);if(!disposed){invalidate();schedule()}}})()}
+   for(const [key,list] of groups){
+    const prior=state.batches.get(key);if(prior&&prior.list.length===list.length&&list.every((item,i)=>item===prior.list[i]&&item.poseRevision===prior.revisions[i])){next.set(key,prior);continue}
+    if(prior)disposeBatch(state,prior);
+    const first=list[0].mesh,m=new T.InstancedMesh(first.geometry,first.material.clone(),list.length);m.receiveShadow=true;
+    for(let i=0;i<list.length;i++)m.setMatrixAt(i,list[i].mesh.matrix);
+    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();state.group.add(m);next.set(key,{mesh:m,ref:first,list,revisions:list.map(item=>item.poseRevision)})
+   }
+   for(const [key,b] of state.batches)if(!next.has(key))disposeBatch(state,b);state.batches=next;state.batchDirty=false;onChange()
+  }
+  for(const {mesh,ref} of state.batches.values()){mesh.visible=ref.visible;mesh.castShadow=ref.castShadow;mesh.material.opacity=ref.material.opacity;mesh.material.depthWrite=ref.material.depthWrite;if(mesh.material.transparent!==ref.material.transparent){mesh.material.transparent=ref.material.transparent;mesh.material.needsUpdate=true}}
  }
- function restore(item){for(const source of item.sources){delete source.mesh.userData.storybookHidden;source.mesh.visible=source.visible;source.mesh.castShadow=source.cast}}
- function removeItem(state,key,item){restore(item);state.group.remove(item.mesh);item.mesh.material.dispose();item.data.refs--;state.items.delete(key);onChange()}
- function clear(f){const state=states.get(f);if(!state)return;for(const [key,item] of state.items)removeItem(state,key,item);f.group.remove(state.group);states.delete(f)}
- function sync(focuses,shapeOwner){
-  if(disposed)return;clock++;desired=new Set();instances=0;replaced=0;eligible=0;
-  const fs=[...focuses].filter(f=>!f.deferred&&!f.pending&&!f.large&&!f.progressive&&f.alpha>.03&&f.o.id!==shapeOwner&&(!f.o.record.bend&&!f.o.record.flexNodes&&!f.o.record.joints||f.o.record.cage));
+ function sync(focuses,shapeOwner,px=100){
+  if(disposed)return;const fsAll=[...focuses],stamps=fsAll.flatMap(f=>[f,f.o.record,f.details,f.alpha,f.level,f.deferred,!!f.pending,f.compactPending,f.renderDetail,f.renderWaveActive]);
+  if(last&&last.px===px&&last.shapeOwner===shapeOwner&&last.revision===store.revision()&&last.stamps.length===stamps.length&&stamps.every((v,i)=>v===last.stamps[i]))return;
+  instances=0;replaced=0;eligible=0;const desired=new Map(),prepared=[];
+  const fs=fsAll.filter(f=>!f.deferred&&!f.pending&&(!f.progressive||!f.compactPending)&&f.alpha>.03&&f.o.id!==shapeOwner&&(!f.o.record.bend&&!f.o.record.flexNodes&&!f.o.record.joints||f.o.record.cage));
   const alive=new Set(fs);for(const f of states.keys())if(!alive.has(f))clear(f);
-  if(fs.some(f=>directStorybookPlacements(f.details).length)&&!manifest&&!failed)loadManifest();
   for(const f of fs){
    const p=f.o.record,poses=directStorybookPlacements(f.details);if(!poses.length)continue;
-   let state=states.get(f);if(!state){state={group:new T.Group(),items:new Map(),details:f.details,poses:new Map(),record:null,source:new Map(f.meshes.filter(v=>!v.removed&&v.mesh.userData.directPieceId).map(v=>[v.mesh.userData.directPieceId,v.mesh]))};f.group.add(state.group);states.set(f,state)}
+   let state=states.get(f);if(!state){state={group:new T.Group(),items:new Map(),details:f.details,poses:new Map(),record:null,large:f.large,batchDirty:true,batches:new Map(),source:new Map(f.meshes.filter(v=>!v.removed&&v.mesh.userData.directPieceId).map(v=>[v.mesh.userData.directPieceId,v]))};f.group.add(state.group);states.set(f,state)}
    if(state.record!==p){state.poses.clear();state.record=p}
    const supports=p.cage?directFurnitureSupports(f.details):null,field=p.cage?f.storybookCageField:null;
    // The ordinary focus mask is authoritative. It has already been
    // applied to primitive materials; follow its exact opacity/level.
-   const wantedKeys=new Set();
-   for(const q of poses){const key=q.ids[0],sourceMeshes=q.ids.map(id=>state.source.get(id));if(sourceMeshes.some(v=>!v))continue;const first=sourceMeshes[0],owner=first.userData.directPieceOwner;
+   const wantedKeys=new Set(),candidates=[];
+   for(const q of poses){const key=q.ids[0],sourceItems=q.ids.map(id=>state.source.get(id));if(sourceItems.some(v=>!v))continue;const sourceMeshes=sourceItems.map(v=>v.mesh),first=sourceMeshes[0],owner=first.userData.directPieceOwner;
     if(!owner||Math.abs(owner.y-f.level)>1.01||p.cage&&(!field||!supports.has(q.ids[0])))continue;
-    const spec=manifest?.byId.get(q.kind),fit=spec?storybookFit(q,spec.bounds):null;if(manifest&&(!spec||!fit))continue;eligible++;desired.add(q.kind);wantedKeys.add(key);
-    const data=cache.get(q.kind);if(!data)continue;data.last=clock;let item=state.items.get(key);
-    if(!item){const mesh=new T.Mesh(data.g,material.clone());mesh.receiveShadow=true;state.group.add(mesh);data.refs++;item={mesh,data,sources:sourceMeshes.map(mesh=>({mesh,visible:mesh.visible,cast:mesh.castShadow})),record:null};state.items.set(key,item);onChange()}
+    const spec=store.spec(q.kind),fit=spec?storybookFit(q,spec.bounds):null;if(spec&&!fit)continue;eligible++;const exact=q.hasSpots||q.kind==='dining-rug';desired.set(q.kind,Math.max(desired.get(q.kind)??0,exact?1000:px*1.4));idsUsed.add(q.kind);if(!fit)continue;wantedKeys.add(key);candidates.push({q,key,sourceItems,first,fit})
+   }
+   prepared.push({f,state,p,supports,field,candidates,wantedKeys})
+  }
+  if(desired.size&&streamedBefore===null)streamedBefore=store.stats().natureMasterStreamedBytes;
+  store.sync(desired,'furniture');
+  for(const {state,p,supports,field,candidates,wantedKeys} of prepared){
+   for(const {q,key,sourceItems,first,fit} of candidates){
+    const data=store.selection(q.kind);if(!data)continue;if((q.hasSpots||q.kind==='dining-rug')&&data.level!==2){wantedKeys.delete(key);continue}let item=state.items.get(key);
+    if(item&&item.data!==data){removeItem(state,key,item);item=null}
+    if(!item){const mesh=new T.Mesh(data.geometry,material.clone());mesh.receiveShadow=true;if(!state.large)state.group.add(mesh);store.retain(data);item={mesh,data,sources:sourceItems.map(item=>({item,mesh:item.mesh,visible:item.mesh.visible,cast:item.mesh.castShadow})),record:null};state.items.set(key,item);state.batchDirty=true;onChange()}
     const mesh=item.mesh,alpha=first.material.opacity;mesh.material.opacity=alpha;if(mesh.material.transparent!==first.material.transparent){mesh.material.transparent=first.material.transparent;mesh.material.needsUpdate=true}mesh.material.depthWrite=first.material.depthWrite;
     const visible=alpha>.012,cast=visible&&alpha>.25;if(mesh.castShadow!==cast)onChange();mesh.visible=visible;mesh.castShadow=cast;
     if(item.record!==p){mesh.position.fromArray(fit.origin);mesh.rotation.y=q.turn*Math.PI/2;mesh.scale.setScalar(fit.scale);
      if(field){const support=supports.get(q.ids[0]);if(!support)continue;let pose=state.poses.get(support);if(!pose){pose=cageFurniturePose(field,support);state.poses.set(support,pose)}const [x,y,z]=fit.origin,dx=x-pose.x,dz=z-pose.z;
       mesh.position.set(pose.a+pose.scale*(dx*pose.c-dz*pose.s),pose.y+(y-pose.y)*pose.scale,pose.b+pose.scale*(dx*pose.s+dz*pose.c));mesh.rotation.y=q.turn*Math.PI/2-Math.atan2(pose.s,pose.c);mesh.scale.setScalar(pose.scale*fit.scale)}
-     item.record=p;mesh.updateMatrix();onChange()}
+     item.record=p;item.poseRevision=(item.poseRevision??0)+1;mesh.updateMatrix();state.batchDirty=true;onChange()}
     // On a frame where focus opacity was not recalculated, remember the
     // original flags from the previous frame rather than the hidden values.
-    for(const source of item.sources){source.visible=source.mesh.material.opacity>.012;source.cast=source.visible&&source.mesh.material.opacity>.25;source.mesh.userData.storybookHidden=true;source.mesh.visible=false;source.mesh.castShadow=false}
-    instances++;replaced+=sourceMeshes.length;
+    for(const source of item.sources){source.visible=source.mesh.material.opacity>.012;source.cast=source.visible&&source.mesh.material.opacity>.25;maskSource(source,true);source.mesh.visible=false;source.mesh.castShadow=false}
+    instances++;replaced+=sourceItems.length;
    }
-   for(const [key,item] of state.items)if(!wantedKeys.has(key))removeItem(state,key,item)
+   for(const [key,item] of state.items)if(!wantedKeys.has(key))removeItem(state,key,item);syncBatches(state)
   }
-  for(const id of failures)if(!desired.has(id))failures.delete(id);
-  if(!desired.size&&cache.size&&!idleTimer){idleTimer=setTimeout(()=>{idleTimer=null;if(!desired.size){for(const [id,data] of cache)if(!data.refs){data.g.dispose();retained-=data.bytes;cache.delete(id)}}},12000)}else if(desired.size&&idleTimer){clearTimeout(idleTimer);idleTimer=null}
-  evict();schedule()
+  last={px,shapeOwner,revision:store.revision(),stamps};
  }
- return {sync,clear,stats:()=>({storybookObjects:instances,storybookReplacedParts:replaced,storybookEligible:eligible,storybookSourceBytes:retained,storybookStreamedBytes:streamed,storybookPending:active+Number(loading),storybookFailures:failures.size+Number(failed)}),geometries:()=>[...cache.values()].map(v=>v.g),dispose(){disposed=true;clearTimeout(idleTimer);abort.abort();for(const j of jobs.values())j.abort.abort();for(const f of states.keys())clear(f);for(const d of cache.values())d.g.dispose();cache.clear();material.dispose()}}
+ return {sync,clear,stats:()=>({storybookObjects:instances,storybookReplacedParts:replaced,storybookEligible:eligible,storybookSourceBytes:store.bytesFor(idsUsed),storybookStreamedBytes:streamedBefore===null?0:store.stats().natureMasterStreamedBytes-streamedBefore,storybookPending:store.stats().natureMasterPending,storybookFailures:store.stats().natureMasterFailures}),geometries:()=>store.geometriesFor(idsUsed),dispose(){disposed=true;for(const f of [...states.keys()])clear(f);store.sync(new Map(),'furniture');material.dispose()}}
 }
