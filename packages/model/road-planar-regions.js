@@ -1,22 +1,29 @@
 // Experimental exact planar faces and nearly-closed simple open chains.
 // No bridge is added to the actual road graph. RoadIDs retain source ownership.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.32';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.33';
 const TOL=1e-5;
 function polygonKey(points){const v=points.filter((p,i)=>Math.abs(cross(sub(p,points[(i+points.length-1)%points.length]),sub(points[(i+1)%points.length],p)))>1e-7).map(p=>p.map(n=>Math.round(n*1e5)).join(','));if(!v.length)return '';let k=0;for(let i=1;i<v.length;i++)if(v[i]<v[k])k=i;return [...v.slice(k),...v.slice(0,k)].join(';')}
-export function roadGraph(roads){
+// One refresh can visit the same road pair in several overlapping tiles.
+// Keep the directed split parameters immutable and reuse them for this
+// refresh only. No geometry/certificate is retained across world edits.
+function splitPair(A,B,cache){
+ const hit=cache?.get(A)?.get(B);if(hit)return hit;
+ const ta=[],tb=[],v=sub(A.b,A.a),w=sub(B.b,B.a),d=sub(B.a,A.a),det=cross(v,w);
+ if(Math.abs(det)>1e-10){const t=cross(d,w)/det,u=cross(d,v)/det;if(t>0&&t<1&&u>0&&u<1){ta.push(t);tb.push(u)}}
+ for(const p of [A.a,A.b]){const q=closest(p,B.a,B.b);if(q.distance<=TOL&&q.t>0&&q.t<1)tb.push(q.t)}
+ for(const p of [B.a,B.b]){const q=closest(p,A.a,A.b);if(q.distance<=TOL&&q.t>0&&q.t<1)ta.push(q.t)}
+ const result={ta,tb};if(cache){let row=cache.get(A);if(!row)cache.set(A,row=new WeakMap());row.set(B,result)}return result
+}
+export function roadGraph(roads,splitCache=null){
  const n=roads.length,segments=roads.map(r=>({r,ts:[0,1]})),index=spatial(3);
  for(let i=0;i<n;i++){
-  const a=segments[i],A=a.r,v=sub(A.b,A.a);
-  for(const j of index.query(roadBox(A,TOL))){
-   const b=segments[j],B=b.r,w=sub(B.b,B.a),d=sub(B.a,A.a),det=cross(v,w);
-   if(Math.abs(det)>1e-10){const t=cross(d,w)/det,u=cross(d,v)/det;if(t>0&&t<1&&u>0&&u<1){a.ts.push(t);b.ts.push(u)}}
-   // Snap endpoints to crossed centerlines without requiring exact equality.
-   for(const p of [A.a,A.b]){const q=closest(p,B.a,B.b);if(q.distance<=TOL&&q.t>0&&q.t<1)b.ts.push(q.t)}
-   for(const p of [B.a,B.b]){const q=closest(p,A.a,A.b);if(q.distance<=TOL&&q.t>0&&q.t<1)a.ts.push(q.t)}
-  }index.add(i,roadBox(A,TOL))
+  const a=segments[i],A=a.r,box=roadBox(A,TOL);
+  for(const j of index.query(box)){
+   const b=segments[j],{ta,tb}=splitPair(A,b.r,splitCache);a.ts.push(...ta);b.ts.push(...tb)
+  }index.add(i,box)
  }
- const vertices=[],graph=[],nodes=spatial(.25),edges=new Map();
- function node(p){for(const i of nodes.query([p[0]-TOL,p[0]+TOL,p[1]-TOL,p[1]+TOL]))if(dist(p,vertices[i])<=TOL)return i;const i=vertices.length;vertices.push(p);graph.push([]);nodes.add(i,[p[0],p[0],p[1],p[1]]);return i}
+ const vertices=[],graph=[],nodes=spatial(.25),edges=new Map(),exact=new Map();
+ function node(p){const key=p.join(',');if(exact.has(key))return exact.get(key);for(const i of nodes.query([p[0]-TOL,p[0]+TOL,p[1]-TOL,p[1]+TOL]))if(dist(p,vertices[i])<=TOL)return i;const i=vertices.length;vertices.push(p);graph.push([]);nodes.add(i,[p[0],p[0],p[1],p[1]]);exact.set(key,i);return i}
  for(const {r,ts} of segments){
   const points=[...new Set(ts.map(t=>Math.round(t*1e7)/1e7))].sort((a,b)=>a-b).map(t=>node([r.a[0]+(r.b[0]-r.a[0])*t,r.a[1]+(r.b[1]-r.a[1])*t]));
   for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(a===b)continue;const k=a<b?a+':'+b:b+':'+a;let e=edges.get(k);if(!e){e={a,b,roads:new Set()};edges.set(k,e);graph[a].push(e);graph[b].push(e)}e.roads.add(r.id)}
@@ -29,10 +36,15 @@ function raceShape(points){
  let turns=0,squares=0;for(let i=0;i<points.length;i++){const u=sub(points[i],points[(i+points.length-1)%points.length]),v=sub(points[(i+1)%points.length],points[i]),a=Math.abs(Math.atan2(cross(u,v),u[0]*v[0]+u[1]*v[1]));turns+=a;squares+=a*a}
  return turns?Math.max(0,Math.min(1,(Math.PI/2-squares/turns)/(Math.PI/3)))*Math.min(1,Math.PI*2/turns):0
 }
-export function roadPlanarRegions(roads){
- const {vertices,graph,edges,nodes}=roadGraph(roads.filter(r=>!r.autoFor));
+export function roadPlanarRegions(roads,splitCache=null){
+ const {vertices,graph,edges,nodes}=roadGraph(roads.filter(r=>!r.autoFor),splitCache);
  const cycles=[],cycleRoads=new Set(),seen=new Set();
- const oriented=graph.map((list,i)=>list.map(e=>({e,to:e.a===i?e.b:e.a})).sort((a,b)=>Math.atan2(vertices[a.to][1]-vertices[i][1],vertices[a.to][0]-vertices[i][0])-Math.atan2(vertices[b.to][1]-vertices[i][1],vertices[b.to][0]-vertices[i][0])));
+ // A connected forest component has E=V-1 and no bounded face. We need
+ // its length later for open-guide candidates anyway, so compute the
+ // component summaries once and avoid sorting/traversing empty face walks.
+ const component=new Map(),componentLengths=[],componentCycles=[];
+ for(let i=0;i<vertices.length;i++)if(!component.has(i)){const id=componentLengths.length,stack=[i];component.set(i,id);let length=0,vertexCount=0,degree=0;while(stack.length){const a=stack.pop();vertexCount++;degree+=graph[a].length;for(const e of graph[a]){const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b])*.5;if(!component.has(b)){component.set(b,id);stack.push(b)}}}componentLengths.push(length);componentCycles.push(degree/2>=vertexCount)}
+ const oriented=graph.map((list,i)=>componentCycles[component.get(i)]?list.map(e=>({e,to:e.a===i?e.b:e.a})).sort((a,b)=>Math.atan2(vertices[a.to][1]-vertices[i][1],vertices[a.to][0]-vertices[i][0])-Math.atan2(vertices[b.to][1]-vertices[i][1],vertices[b.to][0]-vertices[i][0])):[]);
  const key=(a,b)=>a+':'+b;
  for(let start=0;start<vertices.length;start++)for(const first of oriented[start]){
   if(seen.has(key(start,first.to)))continue;
@@ -69,8 +81,7 @@ export function roadPlanarRegions(roads){
   }
   if(distances.at(-1)<=80)cycles.push({id:roadIds.join('|')+'@'+polygonKey(points),roadIds,points,area,center,aspect,samples,dist:distances,length:distances.at(-1),bounds,closed:true,gap:0,raceShape:raceShape(points),raceAccess});
  }
- const open=[],used=new Set(),pairs=new Set(),terminalIndex=spatial(3),terminals=[],component=new Map(),componentLengths=[];
- for(let i=0;i<vertices.length;i++)if(!component.has(i)){const id=componentLengths.length,stack=[i];component.set(i,id);let length=0;while(stack.length){const a=stack.pop();for(const e of graph[a]){const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b])*.5;if(!component.has(b)){component.set(b,id);stack.push(b)}}}componentLengths.push(length)}
+ const open=[],used=new Set(),pairs=new Set(),terminalIndex=spatial(3),terminals=[];
  const addOpen=(walk,roadIds,length)=>{
   if(walk.length<3||length<8||length>80)return;
   const points=walk.map(i=>vertices[i]),gap=dist(points[0],points.at(-1));if(gap>Math.min(7,length*.45))return;
@@ -98,5 +109,6 @@ export function roadPlanarRegions(roads){
  function contains(p,[x,z]){let inside=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside}return inside}
  function region(point){let best=null;for(const c of cycles)if(contains(c.points,point)&&(!best||c.area<best.area))best=c;return best?{...best,contains:p=>contains(best.points,p)}:null}
  function forRoad(id){let best=null;for(const c of cycles)if(c.roadIds.includes(id)&&(!best||c.area<best.area))best=c;return best?{...best,contains:p=>contains(best.points,p)}:null}
- const decorate=c=>({...c,contains:p=>contains(c.points,p)});return {cycles:cycles.map(decorate),open:open.map(decorate),inside:point=>!!region(point),region,forRoad,inLoop:id=>cycleRoads.has(id),junctionNear:(p,r=1.6)=>nodes.query([p[0]-r,p[0]+r,p[1]-r,p[1]+r]).some(i=>graph[i].length>2&&dist(p,vertices[i])<=r),cycleCount:cycles.length}
+ const junctions=spatial(3);let junctionCount=0;for(let i=0;i<graph.length;i++)if(graph[i].length>2){const p=vertices[i];junctions.add(p,[p[0],p[0],p[1],p[1]]);junctionCount++}
+ const decorate=c=>({...c,contains:p=>contains(c.points,p)});return {cycles:cycles.map(decorate),open:open.map(decorate),inside:point=>!!region(point),region,forRoad,inLoop:id=>cycleRoads.has(id),junctionNear:(p,r=1.6)=>junctionCount>0&&junctions.query([p[0]-r,p[0]+r,p[1]-r,p[1]+r]).some(v=>dist(p,v)<=r),cycleCount:cycles.length}
 }

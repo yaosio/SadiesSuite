@@ -1,11 +1,11 @@
-import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.17.32';
+import {pieceVisualKey,reconcileVisualRecords} from './mesh-reconcile.js?v=0.17.33';
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.17.32';
-import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.17.32';
-import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.17.32';
-import {visibleToyIds} from './visible-set.js?v=0.17.32';
-import {createPieceLibrary} from './pieces.js?v=0.17.32';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.32';
+import {cameraFrame} from '../camera/index.js?v=0.17.33';
+import {localAxes,pieceContains,pieceHull,surfaceProjection,deriveJoinState,halfExtents} from '../model/index.js?v=0.17.33';
+import {createOverviewCache,overviewSharpEnough} from './overview-cache.js?v=0.17.33';
+import {visibleToyIds} from './visible-set.js?v=0.17.33';
+import {createPieceLibrary} from './pieces.js?v=0.17.33';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.33';
 
 // The adapter owns all Three.js objects. Its input is a read-only view description.
 export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shadowSize=1024,stableInputs=false,toyGround=false,streamView=false,cacheOverview=true,partialOverview=true}={}){
@@ -339,23 +339,23 @@ export function createWorkbench(canvas,{invalidate=()=>{},pixelRatioCap=1.5,shad
  return Object.freeze({draw,previewTranslation,viewportStats:()=>({total:previous?.pieces.length??0,realized:pieces.size,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,cachedOverview:overviewActive,overviewBakes,lastBakeDispatchMs,lastBakeTiles,lastBakeCalls,meshReconcile:lastMeshReconcile}),hitTest,planePoint,pickStack,projectHandles,projectPoint,projectBounds,dispose(){overview?.dispose();clearDraftOutlines();groupOutline.geometry.dispose();groupOutline.material.dispose();painter.dispose();library.dispose();ghostMaterial.dispose();invalidGhostMaterial.dispose();selectionBox.geometry.dispose();selectionBox.material.dispose();floorGuide.geometry.dispose();floorGuide.material.dispose();renderer.dispose()}});
 }
 
-export {createGrowthView} from './growth-view.js?v=0.17.32';
-export {createDirectView} from './direct-view.js?v=0.17.32';
+export {createGrowthView} from './growth-view.js?v=0.17.33';
+export {createDirectView} from './direct-view.js?v=0.17.33';
 
-export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.17.32';
+export {createDirectAtlas,atlasAmount} from './direct-atlas.js?v=0.17.33';
 
-export {createGraphLabView} from './direct-graph-view.js?v=0.17.32';
+export {createGraphLabView} from './direct-graph-view.js?v=0.17.33';
 
-export async function createRaceLabView(...args){const lab=await import('./race-lab-view.js?v=0.17.32');return lab.createRaceLabView(...args)}
+export async function createRaceLabView(...args){const lab=await import('./race-lab-view.js?v=0.17.33');return lab.createRaceLabView(...args)}
 
-export async function createApartmentLabView(...args){const lab=await import('./apartment-lab-view.js?v=0.17.32');return lab.createApartmentLabView(...args)}
+export async function createApartmentLabView(...args){const lab=await import('./apartment-lab-view.js?v=0.17.33');return lab.createApartmentLabView(...args)}
 
-export async function createGardenArtView(...args){const lab=await import('./garden-art-view.js?v=0.17.32');return lab.createGardenArtView(...args)}
+export async function createGardenArtView(...args){const lab=await import('./garden-art-view.js?v=0.17.33');return lab.createGardenArtView(...args)}
 
-export async function createGreenhouseLabView(...args){const lab=await import('./greenhouse-lab-view.js?v=0.17.32');return lab.createGreenhouseLabView(...args)}
+export async function createGreenhouseLabView(...args){const lab=await import('./greenhouse-lab-view.js?v=0.17.33');return lab.createGreenhouseLabView(...args)}
 
-export async function createGeometryHierarchyView(...args){const lab=await import('./geometry-hierarchy-view.js?v=0.17.32');return lab.createGeometryHierarchyView(...args)}
+export async function createGeometryHierarchyView(...args){const lab=await import('./geometry-hierarchy-view.js?v=0.17.33');return lab.createGeometryHierarchyView(...args)}
 
-export async function createSadieAnimationView(...args){const lab=await import('./sadie-animation-view.js?v=0.17.32');return lab.createSadieAnimationView(...args)}
+export async function createSadieAnimationView(...args){const lab=await import('./sadie-animation-view.js?v=0.17.33');return lab.createSadieAnimationView(...args)}
 
-export async function createObjectCoverView(...args){const lab=await import('./object-cover-view.js?v=0.17.32');return lab.createObjectCoverView(...args)}
+export async function createObjectCoverView(...args){const lab=await import('./object-cover-view.js?v=0.17.33');return lab.createObjectCoverView(...args)}

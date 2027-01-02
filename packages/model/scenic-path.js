@@ -1,9 +1,9 @@
 // A route has a quiet, deterministic personality: choose a beautiful
 // feasible span, not the literal pointer trail or one compulsory arc.
-import {add,sub,mul,dot,cross,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.32';
-import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.32';
-import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.32';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.32';
+import {add,sub,mul,dot,cross,norm,dist,q,closest,segmentDistance} from './continuous-space.js?v=0.17.33';
+import {elasticPathPoints,previewPullPath} from './path-pull.js?v=0.17.33';
+import {ribbonClearance,appendRibbonCrossings} from './ribbon-clearance.js?v=0.17.33';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.33';
 const MAX_PROBES=256,MIN=.32,MAX_SPAN=64;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),unit=v=>mul(v,1/(norm(v)||1)),lerp=(a,b,t)=>add(a,mul(sub(b,a),t));
 function hash(x){x=Math.imul(x^(x>>>16),0x7feb352d);x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0}

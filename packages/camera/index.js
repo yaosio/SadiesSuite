@@ -84,9 +84,15 @@ function viewportInfo(view,r){if(view.mode!=='restricted')throw Error('Orthograp
 export function orthographicProjector(view,viewport){
  const {left,top,w,h,u}=viewportInfo(view,viewport),c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch),height=view.targetHeight??0,[tx,tz]=view.target;
  return ([x,y,z])=>{
-  if(![x,y,z].every(Number.isFinite))throw Error('Finite world point required');
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))throw Error('Finite world point required');
   const dx=x-tx,dz=z-tz;return [left+w/2+(dx*c-dz*s)/u,top+h/2-((y-height)*cp-(dx*s+dz*c)*sp)/u]
  }
+}
+// Ground-only projector shares the exact orthographic equations and can
+// write into a reusable pair for high-volume atlas edge/corner projection.
+export function orthographicGroundProjector(view,viewport){
+ const {left,top,w,h,u}=viewportInfo(view,viewport),c=Math.cos(view.yaw),s=Math.sin(view.yaw),sp=Math.sin(view.pitch),cp=Math.cos(view.pitch),height=view.targetHeight??0,[tx,tz]=view.target;
+ return ([x,z],out=[0,0])=>{if(!Number.isFinite(x)||!Number.isFinite(z))throw Error('Finite world point required');const dx=x-tx,dz=z-tz;out[0]=left+w/2+(dx*c-dz*s)/u;out[1]=top+h/2-((0-height)*cp-(dx*s+dz*c)*sp)/u;return out}
 }
 export function projectWorldPoint(view,viewport,point){return orthographicProjector(view,viewport)(point)}
 export function screenPlanePoint(view,viewport,x,y,height=0){
@@ -119,4 +125,4 @@ export function fitGrowthPoints(view,points,aspect){
  return viewCommand(focused,{type:'zoom',factor:13*Math.max(1,1.05/aspect)/span,range});
 }
 
-export {centralRoom,foregroundOccluders,floorFrame} from './toy-focus.js?v=0.17.32';
+export {centralRoom,foregroundOccluders,floorFrame} from './toy-focus.js?v=0.17.33';

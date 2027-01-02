@@ -43,3 +43,7 @@ Read only relevant rows. The checked source and tests are authoritative; the doc
 Do not edit the original Clubhouse repo. Browser experiments require separate keys or explicit URL flags. No private user town or profile data in public source. New ideas belong in [idea box](idea-box.md), not an unbounded changelog.
 
 Geometry packs: [shared immutable pages](decisions/content-pack-store.md).
+
+Progressive size benchmark and scale optimizations: [scale stress contract](decisions/scale-stress.md).
+
+Optional exact dense batch experiment: [trade-offs and test](decisions/dense-batches.md).

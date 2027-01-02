@@ -1,7 +1,7 @@
 // Ambient attractions consume derived semantic activity descriptors. A
 // renderer registry makes future activities independent of the rule engine.
 import * as THREE from '../../vendor/three.module.min.js';
-import {buildHouseholdObject,racePose} from '../model/index.js?v=0.17.32';
+import {buildHouseholdObject,racePose} from '../model/index.js?v=0.17.33';
 const COLORS=['#d57060','#609cad','#c3a75b','#84a66d'];
 const tint=(color,tint)=>({color,material:'paint',tint});
 export function createDirectAmbient(scene,library,painter){
