@@ -1,8 +1,8 @@
 // A rare scene event, not a resident swarm simulation. Only a meaningful
 // committed world event can earn a herd. Motion time never starts one.
-import {roadGraph} from './road-planar-regions.js?v=0.17.34';
-import {directDoor,directPlacement} from './direct-plan.js?v=0.17.34';
-import {closest,dist,roadRectDistance} from './continuous-space.js?v=0.17.34';
+import {roadGraph} from './road-planar-regions.js?v=0.17.35';
+import {directDoor,directPlacement} from './direct-plan.js?v=0.17.35';
+import {closest,dist,roadRectDistance} from './continuous-space.js?v=0.17.35';
 const MAX_ROADS=96,MAX_EDGES=768,MAX_ROOTS=4,MAX_SINKS=12,MAX_DISTANCE=32,MIN_DISTANCE=6,LOCAL=30,AREA=24;
 const text=(v,n=512)=>typeof v==='string'&&v.length>0&&v.length<=n;
 const point=v=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isFinite(n)&&Math.abs(n)<=256);

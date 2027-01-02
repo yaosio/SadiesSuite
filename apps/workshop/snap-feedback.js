@@ -1,4 +1,4 @@
-import {createTownAudio} from '../../packages/audio/index.js?v=0.17.34';
+import {createTownAudio} from '../../packages/audio/index.js?v=0.17.35';
 // Device-independent engagement tracking: a held snap never repeats, brief
 // cursor jitter over the same join does not replay, and changing from
 // ordinary flat contact to a magnetic adjustment is a distinct engagement.

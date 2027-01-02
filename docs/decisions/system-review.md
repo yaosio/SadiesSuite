@@ -1,4 +1,4 @@
-# Whole-system sanity review (current v0.17.29 baseline; v30 planning)
+# Whole-system sanity review
 
 Editable Little Town and the repeated-district geometry lab are different
 workloads. Lab renderer/asset measurements do not establish arbitrary
@@ -36,3 +36,5 @@ on desktop/portrait with meaningful visual/semantic assertions, distinguish
 CPU wall time from GPU utilization, and add device evidence rather than
 inflating logs with repeated equivalent checks. Use the indexed task docs,
 not a full historical transcript.
+
+V35: compact successful asset verification output (use `--verbose` for per-fixture messages); Node built-in dot reporter retains full failed assertion, name, and stack, with no skipped checks. Recipe matcher scores each unique gated rule in a single pass, preserving cold and incremental facts/scores/winners and hysteresis. Real 4000-record corpus (1776 targets, 26640 choices/sample): median 103.24→45.60ms across nine interleaved trials; all matched. Whole-model timing is noisy; no universal model speedup claimed.
