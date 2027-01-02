@@ -1,17 +1,17 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.34';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.34';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.34';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.34';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.34';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.34';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.34';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.34';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.34';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.34';
-import {pathPersonality} from './scenic-path.js?v=0.17.34';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.35';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.35';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.35';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.35';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.35';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.35';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.35';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.35';
+import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.35';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.35';
+import {pathPersonality} from './scenic-path.js?v=0.17.35';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
 // Conservative axis separation is a lower bound on exact rectangle/
 // segment distance. A distant room cannot change the nearest-house or
@@ -25,24 +25,27 @@ const footprintSame=(a,b)=>a===b||a?.kind==='house'&&b?.kind==='house'&&same(a.a
 const stableHash=(s,id)=>{let h=s>>>0;for(const c of id){h=Math.imul(h^c.charCodeAt(0),16777619)>>>0}h^=h>>>16;return h>>>0};
 const orderCorners=r=>r.polygon?r.corners:[r.corners[0],r.corners[2],r.corners[3],r.corners[1]];
 function pointRectDistance(point,r){
- if(!r.polygon){const d=sub(point,r.center);return Math.hypot(Math.max(0,Math.abs(dot(d,r.right))-r.half[0]),Math.max(0,Math.abs(dot(d,r.front))-r.half[1]))}
+ if(!r.polygon){const x=point[0]-r.center[0],z=point[1]-r.center[1];return Math.hypot(Math.max(0,Math.abs(x*r.right[0]+z*r.right[1])-r.half[0]),Math.max(0,Math.abs(x*r.front[0]+z*r.front[1])-r.half[1]))}
  const c=orderCorners(r);let inside=true,sign=0,min=Infinity;for(let i=0;i<c.length;i++){const a=c[i],b=c[(i+1)%c.length],v=(b[0]-a[0])*(point[1]-a[1])-(b[1]-a[1])*(point[0]-a[0]);if(Math.abs(v)>1e-8){if(sign&&sign!==Math.sign(v))inside=false;sign=Math.sign(v)}min=Math.min(min,closest(point,a,b).distance)}return inside?0:min;
 }
 // Render a single shared capsule join at connected endpoints. Straight
 // continuations need no end cap; the same centerline still drives collision.
 function endpointJoin(r,end,roads){
- const p=r[end],other=r[end==='a'?'b':'a'],neighbors=[];let interior=false,nearDistinct=false;
- const vec=sub(other,p),length=Math.hypot(...vec),minLength=DIRECT_LIMITS.roadHalf+.06;
+ const p=r[end],other=r[end==='a'?'b':'a'],vx=other[0]-p[0],vz=other[1]-p[1],length=Math.hypot(vx,vz),minLength=DIRECT_LIMITS.roadHalf+.06;
+ let count=0,firstX=0,firstZ=0,firstId=r.id,interior=false;
  for(const q of roads){if(q.id===r.id)continue;let found=false;
-  for(const k of ['a','b'])if(dist(q[k],p)<.085){found=true;if(q[k][0]===p[0]&&q[k][1]===p[1])neighbors.push({id:q.id,v:sub(q[k==='a'?'b':'a'],p)});else nearDistinct=true;break}
-  if(!found&&closest(p,q.a,q.b).distance<.085)interior=true;
+  for(const k of ['a','b'])if(dist(q[k],p)<.085){
+   found=true;
+   // A distinct nearby vertex cannot share a cap. This is an immediate
+   // invariant result, independent of the remaining neighbors.
+   if(q[k][0]!==p[0]||q[k][1]!==p[1])return 1;
+   const v=q[k==='a'?'b':'a'];if(!count){firstX=v[0]-p[0];firstZ=v[1]-p[1]}count++;if(q.id<firstId)firstId=q.id;break
+  }
+  if(!found&&!interior&&closest(p,q.a,q.b).distance<.085)interior=true;
  }
- // Nearby distinct vertices still need their own original half caps:
- // a shared disc centred on the other endpoint cannot cover both.
- if(nearDistinct)return 1;
- if(!neighbors.length)return 1;
- if(neighbors.length===1&&!interior){const v=neighbors[0].v,n=Math.hypot(...v);if(length>=minLength&&n>=minLength&&dot(vec,v)<0&&Math.abs(vec[0]*v[1]-vec[1]*v[0])<=1e-10*length*n)return 0}
- return [r.id,...neighbors.map(q=>q.id)].sort()[0]===r.id?2:0;
+ if(!count)return 1;
+ if(count===1&&!interior){const n=Math.hypot(firstX,firstZ);if(length>=minLength&&n>=minLength&&vx*firstX+vz*firstZ<0&&Math.abs(vx*firstZ-vz*firstX)<=1e-10*length*n)return 0}
+ return firstId===r.id?2:0;
 }
 export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,measure=null}={}){
  const regions=discovery?createDiscoveryRegions():null,matcher=compileRecipes(discovery?DISCOVERY_RECIPES:recipes),world=spatial(6),placeWorld=regions?spatial(6):null,targets=spatial(6),records=new Map(),states=new Map(),current=new Map(),pending=new Map(),loopCache=new Map(),loopFeatureCache=new Map(),activityByRoad=new Map();
@@ -82,8 +85,8 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   if(cache){syncFeatures?.set(cycle.id,result);loopFeatureCache.set(cycle.id,result);if(loopFeatureCache.size>80)loopFeatureCache.delete(loopFeatureCache.keys().next().value)}return result;
  }
  function endpointRoads(point){
-  const key=point.join(',');if(endpointMemo?.has(key))return endpointMemo.get(key);
-  const roads=world.query(pad(pointBox(point),.085)).filter(v=>v.type==='road').map(v=>records.get(v.id).record);endpointMemo?.set(key,roads);return roads
+  let column=endpointMemo?.get(point[0]);if(column?.has(point[1]))return column.get(point[1]);
+  const roads=[];for(const v of world.query(pad(pointBox(point),.085)))if(v.type==='road')roads.push(records.get(v.id).record);if(endpointMemo){if(!column)endpointMemo.set(point[0],column=new Map());column.set(point[1],roads)}return roads
  }
  function factsFor(r,seed){
   const type=typeOf(r),point=centerOf(r),bbox=type==='road'?roadBox(r,0):pointBox(point),near=(regions&&type==='road'?placeWorld:world).query(pad(bbox,regions?8:LOCAL));stats.queries++;
@@ -142,6 +145,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   const cold=raw===null,t0=measure?.();syncFeatures=regions?new Map():null;endpointMemo=regions?new Map():null;changedBoxes=[];let regionEvaluated=0,regionCandidates=0,regionDecisions=0;const dirty=new Set(),removeList=[],insertList=[],prevRaw=raw,prevDisplay=display,appended=new Set(),immediateRoads=new Map();
   function collection(before,after,kind){
    if(before===after)return;
+   if(!before){for(const r of after)insertList.push(r);return}
    if(append===kind&&before&&after.length>=before.length&&(!before.length||after[before.length-1]===before.at(-1))){
     for(let i=before.length;i<after.length;i++)insertList.push(after[i]);appended.add(kind);return
    }

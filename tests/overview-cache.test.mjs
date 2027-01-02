@@ -33,10 +33,18 @@ test('a larger continuous-city atlas maps exactly and falls back if the full vie
 test('adaptive bounded window removes large-world cliff, preserves exact projected coordinates off center and stable pan',()=>{
  for(let turn=0;turn<4;turn++){
   const base=viewCommand(initialView(),{type:'turn',steps:turn}),at=(x,z,zoom=.115)=>viewCommand(base,{type:'focus',x,z,height:2,zoom,range:'direct'}),state=at(190,-170),frame=cameraFrame(state,390/844),w=selectOverviewWindow(state,frame,390,4096);
-  assert.ok(w);assert.equal(w.span,480);assert.equal(w.resolution,1664);assert.ok(overviewCovers(state,frame,w.span,w.center));assert.ok(overviewSharpEnough(390,frame,4096,w.span));assert.equal(overviewSharpEnough(390,frame,4096,2000),false);
-  const region=overviewCaptureRegion(state,w),uv=overviewUV(state,frame,w.span,w.center),p=[170,3,-180],axes=[region.right,region.up],dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
-  for(let i=0;i<2;i++){const span=i?frame.verticalSpan:frame.verticalSpan*frame.aspect,screen=.5+(dot(p,axes[i])-dot(frame.target,axes[i]))/span;assert.ok(Math.abs(uv.offset[i]+uv.repeat[i]*screen-(.5+(dot(p,axes[i])-w.center[i])/w.span))<1e-12)}
+  assert.ok(w);assert.equal(w.span,480);assert.equal(w.resolution,1664);assert.ok(overviewCovers(state,frame,w.span,w.center,w.spanX));assert.ok(overviewSharpEnough(390,frame,4096,w.span));assert.equal(overviewSharpEnough(390,frame,4096,2000),false);
+  const region=overviewCaptureRegion(state,w),uv=overviewUV(state,frame,w.span,w.center,w.spanX),p=[170,3,-180],axes=[region.right,region.up],dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+  for(let i=0;i<2;i++){const span=i?frame.verticalSpan:frame.verticalSpan*frame.aspect,screen=.5+(dot(p,axes[i])-dot(frame.target,axes[i]))/span;assert.ok(Math.abs(uv.offset[i]+uv.repeat[i]*screen-(.5+(dot(p,axes[i])-w.center[i])/(i?w.span:w.spanX)))<1e-12)}
   const nearby=at(205,-160);assert.strictEqual(selectOverviewWindow(nearby,cameraFrame(nearby,390/844),390,4096,w),w);
-  const opposite=at(-190,170),f=cameraFrame(opposite,390/844),next=selectOverviewWindow(opposite,f,390,4096,w);assert.ok(next);assert.notStrictEqual(next,w);assert.ok(overviewCovers(opposite,f,next.span,next.center));assert.equal(selectOverviewWindow(state,frame,2200,1024),null)
+  const opposite=at(-190,170),f=cameraFrame(opposite,390/844),next=selectOverviewWindow(opposite,f,390,4096,w);assert.ok(next);assert.notStrictEqual(next,w);assert.ok(overviewCovers(opposite,f,next.span,next.center,next.spanX));assert.equal(selectOverviewWindow(state,frame,2200,1024),null)
+ }
+});
+
+test('rectangular adaptive windows keep square texels, full coverage and bounded targets in both orientations',()=>{
+ for(const [width,height] of [[390,844],[844,390],[378,673],[673,378]])for(let turn=0;turn<4;turn++){
+  const base=viewCommand(initialView(),{type:'turn',steps:turn}),at=(x,z)=>viewCommand(base,{type:'focus',x,z,height:0,zoom:.115,range:'direct'}),state=at(0,0),frame=cameraFrame(state,width/height),square=selectOverviewWindow(state,frame,width,4096,null,false),w=selectOverviewWindow(state,frame,width,4096);
+  if(!square){assert.equal(w,null);continue}assert.ok(w);assert.ok(w.resolution*w.resolutionX<=square.resolution*square.resolutionX*.8);assert.ok(Math.abs(w.resolution/w.span-w.resolutionX/w.spanX)<1e-12);assert.ok(Math.abs(w.resolution/w.span-square.resolution/square.span)<1e-12);
+  for(let j=0;j<30;j++){const nearby=at(Math.sin(j*.45)*20,Math.cos(j*.45)*10),f=cameraFrame(nearby,width/height);assert.strictEqual(selectOverviewWindow(nearby,f,width,4096,w),w);assert.ok(overviewCovers(nearby,f,w.span,w.center,w.spanX))}
  }
 });

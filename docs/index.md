@@ -50,3 +50,5 @@ Guarded exact dense batching: [trade-offs and test](decisions/dense-batches.md).
 
 Opt-in distant projected overview and raster-map windows: [overview contract](decisions/adaptive-wide-overview.md), [map stress](decisions/scale-stress.md).
 Next large-town experiments, primary-source research and acceptance gates: [large-town queue](decisions/large-town-next.md).
+
+AI context/relay and efficient diagnostic handoffs: [relay contract](decisions/context-relay.md).

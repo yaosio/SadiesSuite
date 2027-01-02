@@ -28,4 +28,4 @@ async function worker(){
 }
 await Promise.all(Array.from({length:Math.min(workers,jobs.length)},worker));
 if(failed)process.exitCode=1;
-else{for(const r of results)console.log(r.name+' '+r.ms+'ms '+r.lines.join(' '));console.log('PASS '+jobs.length+' hierarchy fixtures, '+jobs.reduce((n,j)=>n+j.commands.length,0)+' deterministic checks; '+workers+' workers, '+Math.round(performance.now()-start)+'ms');}
+else{if(process.argv.includes('--verbose'))for(const r of results)console.log(r.name+' '+r.ms+'ms '+r.lines.join(' '));console.log('PASS '+jobs.length+' hierarchy fixtures, '+jobs.reduce((n,j)=>n+j.commands.length,0)+' deterministic checks; '+workers+' workers, '+Math.round(performance.now()-start)+'ms');}

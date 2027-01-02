@@ -22,27 +22,28 @@ export function compileRecipes(rules,{margin=.12}={}){
  }
  for(const groups of bySubject.values())for(const group of groups.values()){group.gte.sort((a,b)=>a.gate.value-b.gate.value);group.lte.sort((a,b)=>a.gate.value-b.gate.value)}
  function choose(subject,facts,previous=null){
-  const groups=bySubject.get(subject),changed=new Set(Object.keys(facts).filter(k=>!previous||previous.facts[k]!==facts[k]));if(previous)for(const k of Object.keys(previous.facts))if(!(k in facts))changed.add(k);
-  if(previous&&!changed.size)return {...previous,evaluated:0,candidates:0};
-  const dep=dependencies.get(subject),relevant=[...changed].filter(fact=>dep?.has(fact));
-  if(previous&&!relevant.length)return {...previous,facts:{...facts},evaluated:0,candidates:0};
-  const eligible=new Map(),scores=new Map(),gates=new Map();let evaluated=0;
-  // The available local features, not all configured fact names, drive
-  // gate lookup. An absent feature cannot match a gate.
-  for(const fact of Object.keys(facts)){const g=groups?.get(fact);if(!g)continue;
+  const groups=bySubject.get(subject),keys=Object.keys(facts),dep=dependencies.get(subject);let changed=null,relevant=null;
+  if(previous){
+   changed=new Set();for(const k of keys)if(previous.facts[k]!==facts[k])changed.add(k);for(const k of Object.keys(previous.facts))if(!(k in facts))changed.add(k);
+   if(!changed.size)return {...previous,evaluated:0,candidates:0};
+   relevant=[...changed].filter(fact=>dep?.has(fact));
+   if(!relevant.length)return {...previous,facts:{...facts},evaluated:0,candidates:0};
+  }
+  const scores=new Map(),gates=new Map(),winners=new Map();let evaluated=0;
+  // Each rule has exactly one primary gate, so there is no duplicate
+  // candidate to deduplicate. Score and select in the same ordered pass.
+  for(const fact of keys){const g=groups?.get(fact);if(!g)continue;
    let candidates=previous&&!changed.has(fact)?previous.gates.get(fact):null;
    if(!candidates){const v=facts[fact];candidates=[...(g.eq.get(v)??[]),...(Number.isFinite(v)?g.gte.slice(0,upper(g.gte,v)):[]),...(Number.isFinite(v)?g.lte.slice(lower(g.lte,v)):[])]}
-   gates.set(fact,candidates);for(const r of candidates)eligible.set(r.id,r)
+   gates.set(fact,candidates);
+   for(const r of candidates){const id=r.id;let score=previous?.scores.get(id);
+    if(score===undefined||relevant?.some(fact=>r.deps.has(fact))){evaluated++;score=r.requirements.every(c=>matches(facts[c.fact],c))?(r.base??0)+r.terms.reduce((v,t)=>v+t.weight*clamp((Number(facts[t.fact]??t.from)-t.from)/(t.to-t.from)),0):null}
+    scores.set(id,score);
+    if(score===null)continue;const old=winners.get(r.slot);if(!old||score>old.score||score===old.score&&id<old.id)winners.set(r.slot,{id,score,output:r.output})
+   }
   }
-  for(const [id,r] of eligible){
-   let score=previous?.scores.get(id);
-   if(score===undefined||relevant.some(fact=>r.deps.has(fact))){evaluated++;score=r.requirements.every(c=>matches(facts[c.fact],c))?(r.base??0)+r.terms.reduce((v,t)=>v+t.weight*clamp((Number(facts[t.fact]??t.from)-t.from)/(t.to-t.from)),0):null}
-   scores.set(id,score)
-  }
-  const winners=new Map();
-  for(const [id,score] of scores){if(score===null)continue;const r=byId.get(id),old=winners.get(r.slot);if(!old||score>old.score||score===old.score&&id<old.id)winners.set(r.slot,{id,score,output:r.output})}
   for(const [slot,old] of previous?.winners??[]){const best=winners.get(slot),score=scores.get(old.id);if(score!=null&&best&&best.id!==old.id&&best.score-score<margin)winners.set(slot,{id:old.id,score,output:byId.get(old.id).output})}
-  return {facts:{...facts},gates,scores,winners,evaluated,candidates:eligible.size}
+  return {facts:{...facts},gates,scores,winners,evaluated,candidates:scores.size}
  }
  return Object.freeze({choose,ruleCount:byId.size})
 }
