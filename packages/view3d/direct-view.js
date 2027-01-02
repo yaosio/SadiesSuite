@@ -1,16 +1,16 @@
-import {createDirectAmbient} from './direct-ambient.js?v=0.17.38';
-import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.38';
-import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.38';
+import {createDirectAmbient} from './direct-ambient.js?v=0.17.39';
+import {NATURE_ROAD_STYLES,NATURE_GROUND_COLORS} from '../model/index.js?v=0.17.39';
+import {createRoadGeometry,buildPathEntries,createStraightRoadJoinProjector,facadeRenderPiece,storybookFacade,compactStorybookBatch,sourceKey,entry,directJoinState} from './direct-render-parts.js?v=0.17.39';
 import * as THREE from '../../vendor/three.module.min.js';
-import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.38';
-import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.38';
-import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.38';
-import {loadResidentWalkers,createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.38';
-import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.38';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.38';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.38';
-import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.38';
-import {createOverviewCache,overviewSharpEnough,overviewCovers,selectOverviewWindow,overviewCaptureRegion} from './overview-cache.js?v=0.17.38';
+import {createGpuBackbone} from './direct-gpu-warp.js?v=0.17.39';
+import {createDirectGpuProfile} from './direct-gpu-profile.js?v=0.17.39';
+import {cameraFrame,orthographicProjector,DIRECT_REVEAL,directRevealProgress} from '../camera/index.js?v=0.17.39';
+import {loadResidentWalkers,createWeightedCache,buildDirectAssetDetails,buildDirectPreviewDetails,directFurnitureSupports,directAssetKey,directPlacement,directWorld,directLocal,directDoor,directRoofCellAt,directTop,directLevels,bendOf,arcInverse,flexAffects,flexBounds,jointBounds,pullFlex,directCellYaw,directRoomRect,directClayAxis,cageField,cageBounds,jointOpenings,PRIMITIVE_PROFILES,DIRECT_LIMITS} from '../model/index.js?v=0.17.39';
+import {cageFurniturePose,bendGeometry,updateBentGeometry,boundsFromBox,prepareBendSection,cloneBentGeometry,prepareBendVisual,flatWarpHit,flatWarpSection,copyFlatWarpAttribute,warpBasisArrays,canReuseBentGeometry} from './direct-warp.js?v=0.17.39';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.39';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.39';
+import {createDepthTileCache,tileProjection} from './depth-tile-cache.js?v=0.17.39';
+import {createOverviewCache,overviewSharpEnough,overviewCovers,selectOverviewWindow,overviewCaptureRegion} from './overview-cache.js?v=0.17.39';
 
 // A mutable brush needs chunk-local replacement, not a complete town
 // rebuild for every added room. Settled objects use pooled geometry and
@@ -27,15 +27,15 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-8,8,8,-8,.1,220),library=createPieceLibrary({onMaterialReady:()=>{materialEpoch++;overviewDirty=true;invalidate()}}),painter=createSurfacePainter();
  const ambient=natureMode?createDirectAmbient(scene,library,painter):null;
  let sprites=null,spritesDisposed=false,actorCache=null,actorCacheFrame=null,herdSprite=null;
- if(herdExperiment)void import('./herd-sprite.js?v=0.17.38').then(({createHerdSprite})=>{if(!spritesDisposed){herdSprite=createHerdSprite(scene,{invalidate});invalidate()}});
- if(spriteExperiment)void import('./direct-sprites.js?v=0.17.38').then(async({createDirectSprites})=>{if(!spritesDisposed){const residentFactory=residentOrigins?await loadResidentWalkers():null;if(spritesDisposed)return;sprites=createDirectSprites(scene,{invalidate,diagnostic,residentFactory});if(spriteCacheEnabled){const {createActorFrameCache}=await import('./actor-frame-cache.js?v=0.17.38');if(!spritesDisposed)actorCache=createActorFrameCache(renderer,{maxBytes:(pixelRatioCap<=1.35?16:24)*1024*1024})}invalidate()}});
+ if(herdExperiment)void import('./herd-sprite.js?v=0.17.39').then(({createHerdSprite})=>{if(!spritesDisposed){herdSprite=createHerdSprite(scene,{invalidate});invalidate()}});
+ if(spriteExperiment)void import('./direct-sprites.js?v=0.17.39').then(async({createDirectSprites})=>{if(!spritesDisposed){const residentFactory=residentOrigins?await loadResidentWalkers():null;if(spritesDisposed)return;sprites=createDirectSprites(scene,{invalidate,diagnostic,residentFactory});if(spriteCacheEnabled){const {createActorFrameCache}=await import('./actor-frame-cache.js?v=0.17.39');if(!spritesDisposed)actorCache=createActorFrameCache(renderer,{maxBytes:(pixelRatioCap<=1.35?16:24)*1024*1024})}invalidate()}});
  let storyFurniture=null,storyFurnitureDisposed=false,storyFurnitureFailed=false,storyNature=null,storyNatureDisposed=false,storyNatureFailed=false,artReady=!(storybookNature||storybookInteriors);
  const ready=artReady?Promise.resolve(true):(async()=>{try{
-  const {createNatureMasterStore}=await import('./direct-storybook-nature.js?v=0.17.38');
+  const {createNatureMasterStore}=await import('./direct-storybook-nature.js?v=0.17.39');
   if(storyNatureDisposed)return false;storyNature=createNatureMasterStore({invalidate,allAssets:storybookInteriors});
   const ok=await storyNature.prime();if(storyNatureDisposed)return false;
   if(!ok){storyNatureFailed=storyFurnitureFailed=true;return false}
-  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.38');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
+  if(storybookInteriors){try{const {createStorybookFurniture}=await import('./direct-storybook-furniture.js?v=0.17.39');if(!storyFurnitureDisposed)storyFurniture=createStorybookFurniture({store:storyNature,invalidate,onChange:()=>{shadowDirty=true;overviewDirty=true}})}catch{storyFurnitureFailed=true}}
   return !storyFurnitureFailed
  }catch{storyNatureFailed=storyFurnitureFailed=true;return false}finally{artReady=true;if(!storyNatureDisposed)invalidate()}})();
  const groundMaterial=library.meshFor({shape:'slab',size:[1,1,1],position:[0,0,0],color:'sage',material:'grass',tint:'#a7c48c'}).material.clone();groundMaterial.bumpScale=.004;configureContinuousMaterial(groundMaterial);
@@ -451,6 +451,10 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   return t.gpu.pickGroups={groups:[...groups.values()],unbounded,order}
  }
  function gpuSourceMeshes(t,p,localRay=null){
+  // The authored garden only needs a raycast wrapper when the broad
+  // phase really finds a candidate; no legacy recipe, duplicate geometry
+  // or additional GPU draw required.
+  if(t?.storyNature){if(!t.pickSources){const e=t.parts[0],m=new THREE.Mesh(e.geometry,e.material);m.matrixAutoUpdate=false;m.matrix.copy(e.matrix);m.updateMatrixWorld(true);t.pickSources=[m]}return t.pickSources}
   if(!t?.gpu)return t?.sources??[];const visual=t.gpu.visual,out=[],box=new THREE.Box3(),r=Math.abs(visual.residual??0);
   const hits=(q,lip)=>{const [a,b,c,d]=visual.cage?cageBounds(visual.cage,q[0]-r,q[1]+r,q[2]-r,q[3]+r):jointBounds(p.joints,...flexBounds(visual.flexNodes,q[0]-r,q[1]+r,q[2]-r,q[3]+r));box.min.set(a-.03-lip,q[4]-r-.03,c-.03-lip);box.max.set(b+.03+lip,q[5]+r+.03,d+.03+lip);return localRay.intersectsBox(box)};
   const add=m=>{if(!refreshMesh(m,0,visual,null,true))throw Error('GPU source tessellation changed unexpectedly.');out.push(m)};
@@ -547,7 +551,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   // The checked garden record keeps its existing reservation and ground.
   // A shared resident master replaces the complete primitive template,
   // never a fragment of it or a second overlaid mesh.
-  if(master&&!visual){if(!t){buildDirectAssetDetails(p,{exterior:true});const parts=[entry(master.geometry,master.material,new THREE.Matrix4().makeScale(master.renderScale,master.renderScale,master.renderScale))],extra=natureExtra(p,master);if(extra){for(const at of storyNature.companion(p.asset).positions)parts.push(entry(extra.geometry,extra.material,new THREE.Matrix4().makeTranslation(...at)));storyNature.retain(extra)}if(natureMode&&p.natureGround)parts.push(groundPad(p.natureGround));storyNature.retain(master);t={key,parts,sources:[],warped:[],geometryKeys:new Set(),visualKey:visualKey(null),refs:0,storyNature:master,storyExtra:extra};templates.set(key,t)}t.refs++;return t}
+  if(master&&!visual){if(!t){const parts=[entry(master.geometry,master.material,new THREE.Matrix4().makeScale(master.renderScale,master.renderScale,master.renderScale))],extra=natureExtra(p,master);if(extra){for(const at of storyNature.companion(p.asset).positions)parts.push(entry(extra.geometry,extra.material,new THREE.Matrix4().makeTranslation(...at)));storyNature.retain(extra)}if(natureMode&&p.natureGround)parts.push(groundPad(p.natureGround));storyNature.retain(master);t={key,parts,sources:[],warped:[],geometryKeys:new Set(),visualKey:visualKey(null),refs:0,storyNature:master,storyExtra:extra};templates.set(key,t)}t.refs++;return t}
   const gpuEligible=gpuBackbone&&(!!p.cage||!!p.joints&&p.cells.length+(p.upper?.length??0)>=48);let priorGpu=null;if(!t&&reuse?.refs===1){if(gpuEligible)priorGpu=detachGpu(reuse);else deactivateGpu(reuse)}
   if(!t){const start=performance.now(),details=buildDirectAssetDetails(p,{exterior:true}),model=details.model,joins=directJoinState(details),parts=[],sources=[],warped=[],geometryKeys=new Set(),pool=reuse?.refs===1?sourcePool(reuse.sources):null,transferred=new Set(),retained=new Set(),k=bendOf(p),recipeDone=performance.now();profile.templateRecipeMs=(profile.templateRecipeMs??0)+(recipeDone-start);
    const cageTransfer=!!priorGpu?.visual?.cage&&!!visual?.cage,oldEntries=new Map();
@@ -923,7 +927,7 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
   clearTimeout(workerIdleTimer);workerIdleTimer=null;cancelInteriorJob();const job={id:++interiorSerial,key,owner:house.id,house,timer:undefined,background};interiorJob=job;interiorRequests++;
   try{
    if(!interiorWorker){
-    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.38',import.meta.url),{type:'module'});
+    interiorWorker=new Worker(new URL('./direct-interior-worker.js?v=0.17.39',import.meta.url),{type:'module'});
     interiorWorker.onmessage=({data})=>{const j=interiorJob;if(!j||data.id!==j.id)return;if(data.town)finishInterior(j,data.town,data.ms,true);else if(j.background)cancelInteriorJob();else localInterior(j)};
     interiorWorker.onerror=event=>{event.preventDefault();const j=interiorJob;interiorWorker?.terminate();interiorWorker=null;if(j?.background)cancelInteriorJob();else if(j)localInterior(j)};
    }
@@ -1370,11 +1374,11 @@ export function createDirectView(canvas,{invalidate=()=>{},viewport=()=>canvas.g
    // record or pre-draw edit may differ from this renderer owner, so
    // in that case keep the original exact candidate path.
    if(o.record===p){const b=o.bounds;pickBox.min.set(b[0]-1e-6,-1e-6,b[1]-1e-6);pickBox.max.set(b[2]+1e-6,b[4]+1e-6,b[3]+1e-6);if(!ray.ray.intersectsBox(pickBox))continue}
-   const transform=compose(p.anchor,p.yaw,p.kind==='garden'?p.scale:1),local=ray.ray.clone().applyMatrix4(transform.clone().invert());
-   const t=directPlacement(p),room=DIRECT_LIMITS.room;
+   const picked=p.kind==='garden'&&o.record.kind==='garden'?o.record:p,transform=compose(picked.anchor,picked.yaw,picked.kind==='garden'?picked.scale:1),local=ray.ray.clone().applyMatrix4(transform.clone().invert());
+   const t=directPlacement(picked),room=DIRECT_LIMITS.room;
    if(p.kind==='house'&&(bendOf(p)||p.flexNodes||p.joints||p.cage)&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(t.localCenter[0]-t.half[0],0,t.localCenter[1]-t.half[1]),new THREE.Vector3(t.localCenter[0]+t.half[0],t.height,t.localCenter[1]+t.half[1]))))continue;
    if(p.kind==='house'&&!bendOf(p)&&!p.flexNodes&&!p.joints&&!p.cage&&!p.cells.some(([cx,cz])=>local.intersectsBox(new THREE.Box3(new THREE.Vector3(cx*room-1.5,0,cz*room-1.72),new THREE.Vector3(cx*room+1.5,3.6+2*directTop(p,[cx,cz]),cz*room+1.72)))))continue;
-   if(p.kind==='garden'&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(-t.half[0]/p.scale,0,-t.half[1]/p.scale),new THREE.Vector3(t.half[0]/p.scale,t.height/p.scale,t.half[1]/p.scale))))continue;
+   if(p.kind==='garden'&&!local.intersectsBox(new THREE.Box3(new THREE.Vector3(-t.half[0]/picked.scale,0,-t.half[1]/picked.scale),new THREE.Vector3(t.half[0]/picked.scale,t.height/picked.scale,t.half[1]/picked.scale))))continue;
    const f=(preferVisible||!o.template)&&focuses.get(p.id);let hit,real,localPoint;
    if(f&&(f.alpha>.25||!o.template)){f.group.updateMatrixWorld(true);hit=ray.intersectObjects(f.meshes.filter(m=>!m.removed&&(f.large||m.mesh.visible)&&m.mesh.material.opacity>(preferVisible?.35:.18)).map(m=>m.mesh),false)[0];if(!hit)continue;real=hit.point.clone();localPoint=real.clone().applyMatrix4(transform.clone().invert())}
    else{if(!o.template&&lazyTemplates)ensureExterior(o);if(!o.template)continue;localPicker.ray.copy(local);hit=localPicker.intersectObjects(gpuSourceMeshes(o.template,p,local),false)[0];if(!hit)continue;localPoint=hit.point;real=hit.point.clone().applyMatrix4(transform)}

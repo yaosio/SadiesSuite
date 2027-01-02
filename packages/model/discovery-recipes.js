@@ -1,6 +1,6 @@
 // Soft local context terms; only true activity safety is gated strictly.
 // Existing authored reservations, road widths and topology are unchanged.
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.38';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.39';
 const g=(fact,op,value)=>({fact,op,value}),t=(fact,from,to,weight)=>({fact,from,to,weight});
 const r=(id,subject,slot,base,gate,terms,output,requirements=[])=>({id,subject,slot,base,gate,terms,output,requirements});
 const nature=(id,base,gate,terms,assets,orient='fixed',ground='garden',requirements=[])=>r(id,'nature','appearance',base,gate,terms,{assets,orient,ground},requirements);

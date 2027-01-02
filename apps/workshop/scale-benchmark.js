@@ -1,9 +1,9 @@
-import {scaleReportText} from './scale-report.js?v=0.17.38';
-import {denseNearBatches} from './render-quality.js?v=0.17.38';
-import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.38';
-import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.38';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.38';
-import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.38';
+import {scaleReportText} from './scale-report.js?v=0.17.39';
+import {denseNearBatches} from './render-quality.js?v=0.17.39';
+import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.39';
+import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.39';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.39';
+import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.39';
 const $=id=>document.getElementById(id),canvas=$('bench-town'),map=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),legalOnly=params.has('legal-only'),mapOnly=params.has('map-only'),coarse=matchMedia('(pointer:coarse)').matches,atlasPanCache=params.get('atlas-pan-cache')==='1'||params.get('far-cache')==='1',wideCache=params.get('wide-cache')==='1'||params.get('far-cache')==='1',denseBatches=denseNearBatches(coarse,params.has('dense-batches')?params.get('dense-batches'):null),steps=quick?5:Math.max(20,Math.min(120,Math.round(Number(params.get('frames'))||20)));
 const tintBatches=params.get('tint-batches')==='1';
 const levels=quick?[250,DIRECT_LIMITS.maxRecords]:SCALE_LEVELS.filter(n=>!legalOnly||n<=DIRECT_LIMITS.maxRecords);

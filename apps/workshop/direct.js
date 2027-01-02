@@ -1,11 +1,12 @@
-import {createPathGrowthVisual} from './path-growth-visual.js?v=0.17.38';
-import {directPixelRatioCap,denseNearBatches,staticPigmentBatches} from './render-quality.js?v=0.17.38';
-import {createDirectProfiler} from './direct-profile.js?v=0.17.38';
-import {touchAction} from './touch-action.js?v=0.17.38';
-import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.38';
-import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.38';
-import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.38';
-const params=new URLSearchParams(location.search),herdExperiment=params.has('herd')&&params.get('herd')!=='0',musicExperiment=params.has('music')&&params.get('music')!=='0',soundExperiment=musicExperiment||herdExperiment||params.has('sound')&&params.get('sound')!=='0',patientExperiment=location.pathname.endsWith('/nature-town.html')&&params.has('patient')&&params.get('patient')!=='0',residentOrigins=params.has('residents')&&params.get('residents')!=='0',spriteExperiment=residentOrigins||params.has('sprites')&&params.get('sprites')!=='0',pathCurious=patientExperiment||params.has('curious')&&params.get('curious')!=='0',pathPull=pathCurious||params.has('pull')&&params.get('pull')!=='0',ribbonPath=pathPull||params.has('ribbon')&&params.get('ribbon')!=='0',natureMode=location.pathname.endsWith('/nature-town.html'),discovery=natureMode&&(patientExperiment||params.has('discover')&&params.get('discover')!=='0'),natureContext=natureMode?createNatureContext({discovery}):null;
+import {createPathGrowthVisual} from './path-growth-visual.js?v=0.17.39';
+import {directPixelRatioCap,denseNearBatches,staticPigmentBatches} from './render-quality.js?v=0.17.39';
+import {createDirectProfiler} from './direct-profile.js?v=0.17.39';
+import {touchAction} from './touch-action.js?v=0.17.39';
+import {emptyDirectPlan,createDirectEditor,directPlacement,directWorld,directLocal,directDoor,directTop,directLevels,jointOpenings,DIRECT_LIMITS,directAssetKey,packDirectSave,unpackDirectSave,createNatureContext,loadPathWishes,loadHerdController} from '../../packages/model/index.js?v=0.17.39';
+import {initialView,viewCommand,cameraFrame,fitGrowthPoints,DIRECT_REVEAL,directRevealProgress,screenPlanePoint,projectWorldPoint,orthographicProjector,preserveScreenAnchor} from '../../packages/camera/index.js?v=0.17.39';
+import {createDirectView,createDirectAtlas,atlasAmount} from '../../packages/view3d/index.js?v=0.17.39';
+const params=new URLSearchParams(location.search),herdExperiment=params.has('herd')&&params.get('herd')!=='0',musicExperiment=params.has('music')&&params.get('music')!=='0',soundExperiment=musicExperiment||herdExperiment||params.has('sound')&&params.get('sound')!=='0',patientExperiment=location.pathname.endsWith('/nature-town.html')&&params.has('patient')&&params.get('patient')!=='0',residentOrigins=params.has('residents')&&params.get('residents')!=='0',spriteExperiment=residentOrigins||params.has('sprites')&&params.get('sprites')!=='0',pathCurious=patientExperiment||params.has('curious')&&params.get('curious')!=='0',pathPull=pathCurious||params.has('pull')&&params.get('pull')!=='0',ribbonPath=pathPull||params.has('ribbon')&&params.get('ribbon')!=='0',natureMode=location.pathname.endsWith('/nature-town.html'),discovery=natureMode&&(patientExperiment||params.has('discover')&&params.get('discover')!=='0');
+let natureContext=null;
 const $=id=>document.getElementById(id),canvas=$('town'),exampleName=params.get('example'),gardenShowcase=exampleName==='garden-walk',fairShowcase=exampleName==='village-fair',storybookShowcase=natureMode&&exampleName==='storybook-cottages',natureShowcase=natureMode&&['nature-walk','nature-race','storybook-cottages'].includes(exampleName),raceShowcase=natureMode&&exampleName==='nature-race',showcase=natureShowcase||exampleName==='little-town'||gardenShowcase||fairShowcase,diagnostic=params.has('direct-test'),profileMode=params.has('profile'),freeString=params.has('string'),clayMesh=natureMode||params.has('clay'),baseStorage=natureMode?(natureShowcase?(storybookShowcase?'sadies-direct-storybook-cottages-v3':raceShowcase?'sadies-direct-nature-race-v3':'sadies-direct-nature-showcase-v3'):'sadies-direct-nature-v3'):diagnostic?'sadies-direct-test-v3':gardenShowcase?'sadies-direct-garden-walk-v3':fairShowcase?'sadies-direct-village-fair-v3':showcase?'sadies-direct-showcase-v3':clayMesh?'sadies-direct-cage-v3':'sadies-direct-town-v3',storage=(discovery?baseStorage.replace(/-v3$/,'-discover-v3'):baseStorage).replace(/-v3$/,patientExperiment?'-patient-v3':pathCurious?'-curious-v4':pathPull?'-pull-v3':ribbonPath?'-ribbon-v3':'-v3'),legacyCuriousStorage=storage.replace(/-curious-v4$/,'-curious-v3'),oldStorage=storage.replace(/v[34]$/,'v2'),olderStorage=storage.replace(/v[34]$/,'v1'),history=[],pointers=new Map();
 if(discovery&&natureMode){const button=document.querySelector('[data-brush="garden"]');button.querySelector('small').textContent='Decorate';button.setAttribute('aria-label','Decorate brush')}
 // The game canvas occupies a stable viewport. A resize/fullscreen/scroll
@@ -47,7 +48,11 @@ function paintPathGuide(pull){
 }
 const hints={building:'Tap ground or roof to build',path:pathCurious?'Guide a path · Release to grow':pathPull?'Pull a path from anywhere':ribbonPath?'Drag a ribbon · Round bends and join paths':'Draw connected paths wherever you like',garden:discovery?'Decorate · watch the town respond':natureMode?'Paint Nature · watch it respond to the town':'Paint trees and garden details directly',erase:'Tap or brush away pieces, paths and plants',shape:'Pull to grow · Hold to bend'};
 function notice(message){$('growth-note').textContent=message;$('growth-note').hidden=false;clearTimeout(noteTimer);noteTimer=setTimeout(()=>$('growth-note').hidden=true,2800)}
-let migrated=false;try{const latest=localStorage.getItem(storage),saved=latest??(pathCurious&&!patientExperiment?localStorage.getItem(legacyCuriousStorage):null)??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage)??(clayMesh&&!natureMode&&!diagnostic&&!showcase&&!ribbonPath?localStorage.getItem('sadies-direct-town-v3'):null);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/'+(natureShowcase?(storybookShowcase?'storybook-cottages-v1.json':raceShowcase?'nature-race-v1.json':'nature-walk-v1.json'):gardenShowcase?'garden-walk-v1.json':fairShowcase?'village-fair-v1.json':'direct-town-v1.json')+'?v=0.18-nature1')).json():null;editor=createDirectEditor(saved?unpackDirectSave(JSON.parse(saved)):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious});notice('This town could not be opened.')}
+let migrated=false,restoredDiscovery=null;try{const latest=localStorage.getItem(storage),saved=latest??(pathCurious&&!patientExperiment?localStorage.getItem(legacyCuriousStorage):null)??localStorage.getItem(oldStorage)??localStorage.getItem(olderStorage)??(clayMesh&&!natureMode&&!diagnostic&&!showcase&&!ribbonPath?localStorage.getItem('sadies-direct-town-v3'):null);migrated=!latest&&!!saved;const example=showcase&&!saved?await(await fetch('../../content/examples/'+(natureShowcase?(storybookShowcase?'storybook-cottages-v1.json':raceShowcase?'nature-race-v1.json':'nature-walk-v1.json'):gardenShowcase?'garden-walk-v1.json':fairShowcase?'village-fair-v1.json':'direct-town-v1.json')+'?v=0.18-nature1')).json():null;const parsed=saved?JSON.parse(saved):null;if(discovery&&parsed){restoredDiscovery=Array.isArray(parsed)?parsed[6]??null:parsed.discovery??null;if(!restoredDiscovery&&diagnostic)try{restoredDiscovery=JSON.parse(localStorage.getItem(storage+'-discovery')??'null')}catch{}}editor=createDirectEditor(saved?unpackDirectSave(parsed):example??emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious})}catch{editor=createDirectEditor(emptyDirectPlan(seed()),{measure:profileMode?()=>performance.now():null,freeString,clayMesh,natureMode,ribbonPath,pathPull,pathCurious});notice('This town could not be opened.')}
+const discoveryHistory=new WeakMap();
+let discoverySaveTimer=0,lastDiscoveryRevision=-1,lastDiscovery=null,lastInteriorFade=0;
+function resetDiscovery(restore=null){natureContext=natureMode?createNatureContext({discovery,restore}):null;clearTimeout(discoverySaveTimer);discoverySaveTimer=0;lastDiscoveryRevision=-1;lastDiscovery=null}
+resetDiscovery(restoredDiscovery);
 const wishFactory=patientExperiment?await loadPathWishes():null;
 const speedParam=Number(params.get('path-speed')),pathGrowthSpeed=Number.isFinite(speedParam)&&speedParam>0?Math.max(4,Math.min(12,speedParam)):8,pathGrowth=createPathGrowthVisual({speed:pathGrowthSpeed});
 let patientWishes=null,patientLedger=[],patientEvent=null,patientInitial=patientExperiment,patientDisabled=false;
@@ -64,7 +69,7 @@ function vetoMissingPatientRoads(plan){
  for(const e of patientLedger)if(e.ids.some(id=>!ids.has(id)))patientWishes.veto(e.lineage)
 }
 function patientObserve(plan,animateCount){
- if(!patientWishes||patientDisabled||gesture||pointers.size||document.hidden)return;
+ if(!patientWishes||patientDisabled||gesture||pointers.size||recipesHidden())return;
  if(patientInitial){patientInitial=false;const autonomous=new Set(patientLedger.flatMap(e=>e.ids));for(const wish of natureContext.patientCandidates(null,plan))if(!wish.roadIds.some(id=>autonomous.has(id)))patientWishes.observe(wish);if(!savePatient())return}
  if(!patientEvent||patientEvent.kind!=='path'&&(animateCount||pathGrowth.active()))return;
  const event=patientEvent;patientEvent=null;if(event.after!==plan)return;
@@ -88,7 +93,7 @@ function patientObserve(plan,animateCount){
 if(patientExperiment)resetPatient();
 const soundToggle=soundExperiment?document.createElement('button'):null;
 if(soundToggle){soundToggle.id='town-sound-toggle';soundToggle.type='button';soundToggle.className='town-sound-toggle';soundToggle.textContent='🔊';soundToggle.setAttribute('aria-label','Mute town sounds');document.querySelector('main').append(soundToggle)}
-const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.38')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
+const townAudio=soundExperiment?(await import('../../packages/audio/index.js?v=0.17.39')).createTownAudio({musicEnabled:musicExperiment,musicSeed:diagnostic&&params.has('music-seed')?Number(params.get('music-seed')):Date.now(),uiFeedback:false,onState:s=>{if(soundToggle){soundToggle.textContent=s.muted?'🔇':'🔊';soundToggle.setAttribute('aria-label',s.muted?'Enable town sounds':'Mute town sounds');soundToggle.setAttribute('aria-pressed',String(s.muted))}}}):null;
 if(townAudio){try{townAudio.setMuted(localStorage.getItem('sadies-sound-muted')==='1')}catch{}
  document.addEventListener('pointerdown',e=>{if(e.isTrusted)void townAudio.unlock()},{capture:true,passive:true});
  soundToggle.addEventListener('click',()=>{const muted=!townAudio.stats().muted;townAudio.setMuted(muted);if(!muted)void townAudio.unlock();try{localStorage.setItem('sadies-sound-muted',muted?'1':'0')}catch{}});
@@ -148,6 +153,12 @@ function composePathPreview(base,tail){
  if(previewComposed?.base===base&&previewComposed.tail===tail)return previewComposed.plan;
  const plan={...base,roads:[...base.roads,...tail]};previewComposed={base,tail,plan};return plan
 }
+function recipesHidden(){return document.hidden||directRevealProgress(view.zoom)>0&&(lastInteriorFade>.03||inspectionEnabled&&!!floorTween)}
+function recipesPaused(){return recipesHidden()||!!pathGrowth.active()}
+function queueDiscoverySave(context){
+ if(!discovery||gesture||pointers.size||context?.pending||natureContext.revision()===lastDiscoveryRevision||discoverySaveTimer)return;
+ discoverySaveTimer=setTimeout(()=>{discoverySaveTimer=0;if(!gesture&&!pointers.size&&natureContext.revision()!==lastDiscoveryRevision)persist()},250)
+}
 function schedule(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
  if(!adapter.artReady()){canvas.dataset.artReady='false';setText($('hint'),'Getting the town ready…');return}
@@ -156,10 +167,10 @@ function draw(){
  profiler?.phase(gesture==='build'&&brush==='shape'?'shape':gesture==='build'?'draw':gesture==='navigate'||pointers.size>1?'navigate':'idle');
  processPinch();flushShape();const profileInput=profileStart===null?0:performance.now()-profileStart;
  const started=diagnostic?performance.now():0,p=editor.snapshot(),committed=pathPull?editor.committedSnapshot():p;
- const context=natureContext?.project(committed,performance.now(),{shapeId:brush==='shape'&&gesture==='build'?shapeSelected:null,append:gesture==='build'?(brush==='garden'?'nature':brush==='path'&&!pathPull?'road':null):null});let renderPlan=committed!==p?composePathPreview(context?.plan??committed,p.roads.slice(committed.roads.length)):(previewComposed=null,context?.plan??p);
- const growth=pathGrowth.project(renderPlan,p,performance.now(),context?.recipeRecords??null);renderPlan=growth.plan;const growingRoadIds=growth.ids,growthFrame=diagnostic&&params.has('no-growth-local')?null:growth.frame;if(pathGrowth.active())schedule();if(growth.finished)animateNext=true;
+ const paused=recipesPaused(),context=natureContext?.project(committed,performance.now(),{paused,shapeId:brush==='shape'&&gesture==='build'?shapeSelected:null,append:gesture==='build'?(brush==='garden'?'nature':brush==='path'&&!pathPull?'road':null):null});let renderPlan=committed!==p?composePathPreview(context?.plan??committed,p.roads.slice(committed.roads.length)):(previewComposed=null,context?.plan??p);
+ const growth=pathGrowth.project(renderPlan,p,performance.now(),context?.recipeRecords??null);renderPlan=growth.plan;const growingRoadIds=growth.ids,growthFrame=diagnostic&&params.has('no-growth-local')?null:growth.frame;if(pathGrowth.active())schedule();if(growth.finished){animateNext=true;schedule()}queueDiscoverySave(context);
  syncAudio(renderPlan);herdPose=updateHerd(renderPlan,p,performance.now());
- if(context?.pending&&!recipeTimer)recipeTimer=setTimeout(()=>{recipeTimer=0;schedule()},Math.max(16,context.nextDelay??115));else if(!context?.pending&&recipeTimer){clearTimeout(recipeTimer);recipeTimer=0}if(context?.recipeRecords?.length)animateNext=true;
+ if(context?.pending&&!paused&&!recipeTimer)recipeTimer=setTimeout(()=>{recipeTimer=0;schedule()},Math.max(16,context.nextDelay??115));else if((paused||!context?.pending)&&recipeTimer){clearTimeout(recipeTimer);recipeTimer=0}if(context?.recipeRecords?.length)animateNext=true;
  if(floorTween){const t=Math.min(1,(performance.now()-floorTween.start)/250),a=t*t*(3-2*t);const old=view;view=viewCommand(view,{type:'focus',x:view.target[0],z:view.target[1],height:floorTween.from+(floorTween.to-floorTween.from)*a,zoom:view.zoom,range:'direct'});if(floorTween.anchor)view=preserveScreenAnchor(old,view,viewport(),floorTween.anchor.x,floorTween.anchor.y,floorTween.anchor.height);if(t===1)floorTween=null;else schedule()}
  // A hold is a brief display-only, ground-pinned squish even on a linked
  // house. Begin its clock after the first visible draw, not before a cold
@@ -171,7 +182,7 @@ function draw(){
  try{adapter.draw(view,renderPlan,{ambientPaused:gesture==='build'||pathGrowth.active(),recipeRecords:committed!==p||growingRoadIds?null:context?.recipeRecords??null,growingRoadIds,growthFrame,herdPose,skipRender:map.full,animateEdits:animateNext,allowOverview:gesture!=='build',allowCapture:!pointers.size&&performance.now()-lastWheelAt>120,focusHint,focusLevel,focusLevelOwner,focusScreen:lastZoomPoint?.screen??null,allowInterior:inspectionEnabled,focusOwner:brush==='shape'&&gesture==='build'?shapeSelected:floorTween?.owner??(manualFloor?focusLevelOwner:null),shapeOwner:brush==='shape'&&gesture==='build'?shapeSelected:null,shapeEpoch:brush==='shape'&&gesture==='build'?shapeGestureSeq:null,shapePulse,shapeMotion:shapeGrip,visual})}finally{profiler?.endGpu()}if(pulsePending)shapePulseStart=pulseActive?performance.now()-36:-Infinity;const profileRender=profileStart===null?0:performance.now()-renderStart;animateNext=false;if(spriteCaptureResolve){spriteCaptureResolve(canvas.toDataURL('image/png'));spriteCaptureResolve=null}
  if(brush==='shape'&&gesture==='build'&&shapeGrip==='edge'&&dragged)adapter.warmNextShape(editor.nextShapePreview());else adapter.cancelNextShapeWarmup();
  if(brush==='shape'&&(!pointers.size&&performance.now()-lastWheelAt>120&&performance.now()-lastShapeRelease>650||gesture==='build'&&!dragged&&shapeGrip!=='door'))adapter.warmShape(view,shapeSelected,pointers.size?shapeWarmPoint:null);else adapter.cancelShapeWarmup();
- const s=adapter.stats();
+ const s=adapter.stats(),wasInterior=lastInteriorFade>.03;lastInteriorFade=s.interiorFade??0;if(wasInterior!==(lastInteriorFade>.03)&&context?.pending)schedule();
  if(diagnostic&&pathCurious){const g=pathGrowth.status();updateDataset(canvas,{pathRevealLength:0,pathRevealTotal:0,pathVisibleRoads:0,pathGuidePoints:editor.pathPullPreview()?.guide?.length??0,pathRouteProbes:editor.pathPullPreview()?.routeProbes??0,committedPathGrowth:g.shown,committedPathTotal:g.total,committedPathVisibleRoads:g.visibleRoads,committedPathVisiblePlaces:renderPlan.places.length,committedPathJobs:g.jobs,committedPathPrimary:g.primary,committedPathBranches:g.branches,committedPathVisibleBranches:g.visibleBranches})}
  if(patientExperiment){patientObserve(p,s.animations);if(diagnostic)updateDataset(canvas,{patientWishes:patientWishes.stats().wishes,patientFulfilled:patientWishes.stats().fulfilled,patientVetoed:patientWishes.stats().vetoed})}
  // Decorative activity does not demand a full display refresh at 120 Hz.
@@ -217,14 +228,23 @@ function draw(){
  setAttribute(canvas,'aria-label','Little Town: '+houses.length+' houses and '+p.roads.length+' paths. '+hints[brush]);
  if(profileStart!==null)profiler.draw({...(spriteExperiment?{spriteVisible:s.spriteVisible??0,spriteDraws:s.spriteDraws??0,actorCacheHit:!!s.actorCacheHit,actorCacheBytes:s.actorCacheBytes??0}:{}),cpu:Math.round((performance.now()-profileStart)*10)/10,input:Math.round(profileInput*10)/10,render:Math.round(profileRender*10)/10,reconcile:Math.round((s.profile.reconcile??0)*10)/10,focus:Math.round((s.profile.focus??0)*10)/10,flush:Math.round((s.profile.flush??0)*10)/10,geometryWork:Object.fromEntries(['templateRecipeMs','templateSourcesMs','templateMergeMs','retargetMs','focusRecipeMs','focusSourcesMs','focusBatchMs','focusCopiedShell','gpuWarp','gpuPrepared','gpuShared','gpuReused','fastCageSources','tileCaptureMs','tileBakes','tileCapturePasses','tileWaitTextures','tileRetained','tileResident','interiorSliceMs','interiorSlicePieces','mergedReused','mergedCreated','reusedSources','reusedFocusSources'].filter(k=>s.profile[k]!==undefined).map(k=>[k,Math.round(s.profile[k]*10)/10])),houses:houses.length,rooms,roads:p.roads.length,calls:s.drawCalls,triangles:s.triangles,instances:s.instances,geometries:s.geometries,textures:s.textures,interior:s.interiorBusy,background:s.backgroundInterior,liveShadow:s.liveShadow,shadowUpdates:s.shadowUpdates,residentFine:s.residentFine,residentBroad:s.residentBroad,templates:s.templates,changedOwners:s.changedOwners,rebuiltChunks:s.rebuiltChunks,overview:s.cachedOverview,skipped:s.renderSkipped||s.retainedFrame,retainedFrame:s.retainedFrame,warmPrepared:s.warmPrepared,warmTotal:s.warmTotal,...(s.natureMasterAssets!==undefined?{natureMasterAssets:s.natureMasterAssets,natureMasterOwners:s.natureMasterOwners,natureMasterSourceBytes:s.natureMasterSourceBytes,natureMasterCoverBytes:s.natureMasterCoverBytes,natureMasterStreamedBytes:s.natureMasterStreamedBytes,natureMasterPending:s.natureMasterPending}:{}),...(s.storybookObjects!==undefined?{storybookObjects:s.storybookObjects,storybookReplacedParts:s.storybookReplacedParts,storybookSourceBytes:s.storybookSourceBytes,storybookStreamedBytes:s.storybookStreamedBytes,storybookPending:s.storybookPending}: {})})
 }
-function persist(){try{localStorage.setItem(storage,JSON.stringify(diagnostic?editor.snapshot():packDirectSave(editor.snapshot())))}catch{notice('Town could not be saved on this device.')}}
-function push(before){history.push(before);if(history.length>32)history.shift()}
+function persist(){
+ const plan=editor.snapshot();let checkpoint=null;
+ if(discovery){natureContext.project(plan,performance.now(),{paused:recipesPaused(),deferApply:true});checkpoint=natureContext.save(plan);lastDiscovery={plan,checkpoint};lastDiscoveryRevision=natureContext.revision()}
+ try{localStorage.setItem(storage,JSON.stringify(diagnostic?plan:packDirectSave(plan,checkpoint)));if(diagnostic&&discovery)localStorage.setItem(storage+'-discovery',JSON.stringify(checkpoint))}catch{notice('Town could not be saved on this device.')}
+}
+function rememberDiscovery(before){if(!discovery)return;const checkpoint=natureContext.save(before)??(lastDiscovery?.plan===before?lastDiscovery.checkpoint:null);if(checkpoint)discoveryHistory.set(before,checkpoint)}
+function cancelPreview(){const before=prior;editor.cancel();if(discovery&&before&&!natureContext.hasPlan(before)&&discoveryHistory.has(before))resetDiscovery(discoveryHistory.get(before))}
+function push(before){if(!discoveryHistory.has(before))rememberDiscovery(before);history.push(before);if(history.length>32)history.shift()}
+function flushDiscovery(){if(discovery&&!gesture&&!pointers.size&&natureContext.revision()!==lastDiscoveryRevision)persist()}
+window.addEventListener('pagehide',flushDiscovery);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushDiscovery();else schedule()});
 function commitBuild(tap=false){
  const started=performance.now(),preview=brush==='shape'?editor.visualPreview():null,pullCue=brush==='path'?editor.pathPullPreview():null,guide=authoredGuide(pullCue),before=editor.snapshot(),next=editor.end({tap});if(brush==='shape')lastShapeRelease=performance.now();
  if(preview?.residual)settleVisual={...preview,started:performance.now()};
  if(next!==prior){committedCue(prior,next,brush,pullCue);if(pathCurious&&brush==='path'){
    const span=next.roads.slice(prior.roads.length).filter(r=>!r.autoFor);
-   if(span.length){const visiblePrior=natureContext?.project(prior,performance.now()).plan.places??prior.places;pathGrowth.enqueue(prior,next,{priorDisplay:visiblePrior,guide,now:performance.now()});animateNext=true}
+   if(span.length){const visiblePrior=natureContext?.project(prior,performance.now(),{paused:recipesPaused(),deferApply:true}).plan.places??prior.places;pathGrowth.enqueue(prior,next,{priorDisplay:visiblePrior,guide,now:performance.now()});animateNext=true}
   }
   if(patientWishes)patientEvent={before:patientEvent?.after===prior&&patientEvent.kind!=='erase'?patientEvent.before:prior,after:next,kind:brush};push(prior);persist();if(next!==before&&brush!=='shape')animateNext=true;if(brush==='shape'&&!inspectionEnabled){const edited=next.places.find(p=>p.id===shapeSelected),old=prior?.places.find(p=>p.id===shapeSelected);clearTimeout(interiorIdleTimer);
    // A pure pose/bend does not alter the local interior recipe. Do not
@@ -381,9 +401,9 @@ canvas.addEventListener('pointerdown',e=>{
  stopIdleInterior();if(e.pointerType==='mouse'&&![0,1,2].includes(e.button))return;clearShapeHold();adapter.cancelShapeWarmup();
  // A new primary touch means the preceding native gesture has ended,
  // even on a device/browser that missed its final pointer release.
- if(e.pointerType==='touch'&&e.isPrimary&&pointers.size&&!pointers.has(e.pointerId)){if(brush==='shape')flushShape(null,true);if(gesture==='build'&&editor.snapshot()!==prior)commitBuild();else editor.cancel();pointers.clear();gesture=null;prior=null;tapStart=null;dragged=false}
+ if(e.pointerType==='touch'&&e.isPrimary&&pointers.size&&!pointers.has(e.pointerId)){if(brush==='shape')flushShape(null,true);if(gesture==='build'&&editor.snapshot()!==prior)commitBuild();else cancelPreview();pointers.clear();gesture=null;prior=null;tapStart=null;dragged=false}
  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pointers.size>1){tapStart=null;zoomRoom=null;if(brush==='shape')flushShape(null,true);if(gesture==='build'){if(editor.snapshot()!==prior)commitBuild();else editor.cancel()}gesture='navigate';prior=null;pinchApplied=center();pinchDistance=pinchApplied.d;pinchPick=null;pinchPending=false;schedule();return}
+ if(pointers.size>1){tapStart=null;zoomRoom=null;if(brush==='shape')flushShape(null,true);if(gesture==='build'){if(editor.snapshot()!==prior)commitBuild();else cancelPreview()}gesture='navigate';prior=null;pinchApplied=center();pinchDistance=pinchApplied.d;pinchPick=null;pinchPending=false;schedule();return}
  if(e.pointerType==='mouse'&&(e.button!==0||e.shiftKey)){gesture='navigate';return}
  tapStart={x:e.clientX,y:e.clientY,time:e.timeStamp};dragged=false;
  if(brush==='building'&&inspectionEnabled&&(adapter.stats().interiorFade??0)>.25){gesture='inspect-pan';return}
@@ -394,19 +414,19 @@ canvas.addEventListener('pointerdown',e=>{
   const startPoint=world(e),body=pathCurious&&startPoint?editor.pathNear(startPoint,.65):null;
   const radius=e.pointerType==='touch'?30:20;let best=null,distance=radius;
   for(const knob of pullEndCache.knobs){const d=Math.hypot(e.clientX-knob.screen[0],e.clientY-knob.screen[1]);if(d<distance){best=knob;distance=d}}
-  if(best&&(!body||body.t<.12||body.t>.88||distance<10)&&editor.begin('path',best.point)){prior=editor.snapshot();gesture='build';schedule();return}
+  if(best&&(!body||body.t<.12||body.t>.88||distance<10)&&editor.begin('path',best.point)){prior=editor.snapshot();rememberDiscovery(prior);gesture='build';schedule();return}
  }
  const p=world(e),mapPick=atlasEnabled&&atlasAmount(view.zoom)>.6,hit=mapPick?atlas.hit(view,editor.snapshot(),e.clientX,e.clientY,brush==='erase'):brush==='shape'?adapter.pickShapeHit(e.clientX,e.clientY,editor.snapshot(),view):brush==='erase'?adapter.pickPlaceHit(e.clientX,e.clientY,editor.snapshot(),true,false,view):adapter.pickHouseHit(e.clientX,e.clientY,editor.snapshot(),view);
  if(brush==='shape'){
   if(!hit?.place||hit.place.kind!=='house'){gesture='navigate';shapeSelected=null;schedule();return}
   shapeSelected=hit.place.id;if(inspectionEnabled)focusHint=hit.cell?roomCenter(hit.place,...hit.cell):hit.point;dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
   const isDoor=!mapPick&&doorGripHit(hit,e),edge=isDoor?null:terminalRoofEdge(hit)??shapeEdge(hit),mode=isDoor?'door':!mapPick&&hit.roof?'roof':edge?'edge':'move';shapeGrip=shapeBaseGrip=mode;shapePulseStart=-Infinity;shapeIntentSource=null;shapeCanHold=!mapPick&&!isDoor;shapeHoldArmed=shapeCanHold;shapeWarmPoint=hit.point;shapeWarmLocal=hit.local??null;shapeRoofEdge=edge;if(isDoor){const door=directDoor(hit.place);dragOffset=[door.step[0]-p[0],door.step[1]-p[1]]}
-  if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:'grow',edge,cell:hit.cell,localGrip:hit.local})){prior=editor.snapshot();gesture='build';shapeGestureSeq++;shapeTrace={received:0,native:0,coalesced:0,applied:0,finalSamples:0,retries:0,blocked:0,partial:0,maxAge:0,lastAge:0,maxNativeAge:0,status:'tracking',distance:0,progress:0};if(diagnostic)shapePerf={last:prior,first:null,firstReconcile:null,peak:0,peakReconcile:0,changed:0,lastRooms:countedRooms,topologyPeak:0,topologyReconcile:0};if(shapeCanHold){shapeHoldTimer=setTimeout(()=>{if(gesture==='build'&&brush==='shape'&&pointers.size===1&&!dragged&&shapeHoldArmed){shapeGrip='clay';shapePulseStart=NaN;schedule()}},235)}schedule()}return
+  if(editor.begin('shape',world(e),{houseId:shapeSelected,shapeMode:mode,shapeIntent:'grow',edge,cell:hit.cell,localGrip:hit.local})){prior=editor.snapshot();rememberDiscovery(prior);gesture='build';shapeGestureSeq++;shapeTrace={received:0,native:0,coalesced:0,applied:0,finalSamples:0,retries:0,blocked:0,partial:0,maxAge:0,lastAge:0,maxNativeAge:0,status:'tracking',distance:0,progress:0};if(diagnostic)shapePerf={last:prior,first:null,firstReconcile:null,peak:0,peakReconcile:0,changed:0,lastRooms:countedRooms,topologyPeak:0,topologyReconcile:0};if(shapeCanHold){shapeHoldTimer=setTimeout(()=>{if(gesture==='build'&&brush==='shape'&&pointers.size===1&&!dragged&&shapeHoldArmed){shapeGrip='clay';shapePulseStart=NaN;schedule()}},235)}schedule()}return
  }
 
  if(p&&mapPick&&hit?.place.kind==='house'&&brush==='path'){const door=directDoor(hit.place);dragOffset=[door.approach[0]-p[0],door.approach[1]-p[1]]}
  if(p&&hit&&brush==='building')dragOffset=[hit.point[0]-p[0],hit.point[1]-p[1]];
- if(p&&editor.begin(brush,hit?.place.kind==='garden'?hit.point:world(e),{houseId:hit?.place.kind==='house'?hit.place.id:null,cell:hit?.cell,face:hit?.face,roof:!!hit?.roof&&(adapter.stats().interiorFade??0)<.35})){prior=editor.snapshot();gesture='build';if(brush==='path'&&pathPull)schedule()}
+ if(p&&editor.begin(brush,hit?.place.kind==='garden'?hit.point:world(e),{houseId:hit?.place.kind==='house'?hit.place.id:null,cell:hit?.cell,face:hit?.face,roof:!!hit?.roof&&(adapter.stats().interiorFade??0)<.35})){prior=editor.snapshot();rememberDiscovery(prior);gesture='build';if(brush==='path'&&pathPull)schedule()}
 });
 function onMove(e){
  const old=pointers.get(e.pointerId);if(!old)return;
@@ -428,8 +448,8 @@ canvas.addEventListener('pointermove',onMove);
 function finish(e,cancel=false){
  if(!pointers.has(e.pointerId))return;clearShapeHold();if(pointers.size===2)processPinch();pointers.delete(e.pointerId);pinchApplied=null;pinchDistance=0;pinchPick=null;pinchPending=false;
  if(gesture==='build'&&!pointers.size){
-  if(brush==='shape'){if(cancel){shapePending=null;editor.cancel()}else{if(dragged)flushShape(shapeSample(e),true);commitBuild(!dragged)}}
-  else if(cancel){editor.cancel();animateNext=false}
+  if(brush==='shape'){if(cancel){shapePending=null;cancelPreview()}else{if(dragged)flushShape(shapeSample(e),true);commitBuild(!dragged)}}
+  else if(cancel){cancelPreview();animateNext=false}
   else if(!dragged&&tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<5){
    commitBuild(true);
   }else{const before=editor.snapshot(),mapHit=brush==='path'&&atlasEnabled?atlas.hit(view,before,e.clientX,e.clientY):null,p=mapHit?.place.kind==='house'?directDoor(mapHit.place).approach:world(e);if(p)editor.extend(p);if(before!==editor.snapshot())animateNext=true;commitBuild()}
@@ -438,9 +458,9 @@ function finish(e,cancel=false){
 }
 canvas.addEventListener('pointerup',e=>finish(e));canvas.addEventListener('pointercancel',e=>finish(e,true));canvas.addEventListener('lostpointercapture',e=>{if(pointers.has(e.pointerId))finish(e,true)});
 canvas.addEventListener('wheel',e=>{e.preventDefault();stopIdleInterior();adapter.cancelShapeWarmup();lastWheelAt=performance.now();clearTimeout(wheelTimer);wheelTimer=setTimeout(schedule,140);if(zoomRoom&&Math.hypot(e.clientX-zoomRoom.screen[0],e.clientY-zoomRoom.screen[1])>24){zoomRoom=null;focusHint=null}zoomAt(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);if(view.zoom<=DIRECT_REVEAL.start){zoomRoom=null;focusLevel=null;focusLevelOwner=null;manualFloor=false}},{passive:false});
-touchAction($('undo'),()=>{stopIdleInterior();if(history.length){editor.replace(history.pop());herdEvent=null;if(patientWishes){patientEvent=null;pathGrowth.sync(editor.snapshot());if(patientWishes.save().seed!==editor.snapshot().seed)resetPatient();vetoMissingPatientRoads(editor.snapshot());savePatient()}animateNext=false;persist();schedule()}});
+touchAction($('undo'),()=>{stopIdleInterior();if(history.length){const previous=history.pop();editor.replace(previous);resetDiscovery(discoveryHistory.get(previous));herdEvent=null;if(patientWishes){patientEvent=null;pathGrowth.sync(editor.snapshot());if(patientWishes.save().seed!==editor.snapshot().seed)resetPatient();vetoMissingPatientRoads(editor.snapshot());savePatient()}animateNext=false;persist();schedule()}});
  touchAction($('door-grab'),()=>{stopIdleInterior();if(pointers.size||!shapeSelected)return;const before=editor.snapshot(),next=editor.toggleAnchor(shapeSelected);if(next!==before){push(before);persist();animateNext=false}if(editor.outcome())notice(editor.outcome());schedule()},{maxTravel:6});
-$('new-town').onclick=()=>{stopIdleInterior();const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));townAudio?.clear();audioActivities=null;audioRaceScenes.clear();if(herdController)resetHerd(editor.snapshot());if(patientWishes)resetPatient();animateNext=false;persist();schedule()}};
+$('new-town').onclick=()=>{stopIdleInterior();const p=editor.snapshot();if(p.roads.length||p.places.length){push(p);editor.replace(emptyDirectPlan(seed()));resetDiscovery();townAudio?.clear();audioActivities=null;audioRaceScenes.clear();if(herdController)resetHerd(editor.snapshot());if(patientWishes)resetPatient();animateNext=false;persist();schedule()}};
 // Local autosave is convenient, not the user's only copy. Files use
 // the same portable checked semantic format as the ordinary loader.
 const fileMenu=$('town-files-menu'),filePanel=$('town-files'),fileInput=$('town-open-file');
@@ -450,16 +470,16 @@ touchAction(fileMenu,()=>{if(pointers.size)return;filePanel.hidden=!filePanel.hi
 document.addEventListener('pointerdown',e=>{if(!filePanel.hidden&&!filePanel.contains(e.target)&&e.target!==fileMenu)closeFiles()});
 touchAction($('town-save'),()=>{
  if(pointers.size||gesture)return;
- try{const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-'),url=URL.createObjectURL(new Blob([JSON.stringify(editor.snapshot())],{type:'application/json'})),a=document.createElement('a');
+ try{const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-'),url=URL.createObjectURL(new Blob([JSON.stringify(discovery?{...editor.snapshot(),discovery:natureContext.save(editor.snapshot())}:editor.snapshot())],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='little-town-'+stamp+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);closeFiles();notice('Town file saved.')
  }catch{notice('Town file could not be saved.')}
 });
 touchAction($('town-open'),()=>{if(!pointers.size&&!gesture){fileInput.value='';fileInput.click()}});
 fileInput.addEventListener('change',async()=>{
  const file=fileInput.files?.[0];if(!file)return;
- try{if(file.size>16*1024*1024)throw Error('Town file too large');const data=unpackDirectSave(JSON.parse(await file.text()));
+ try{if(file.size>16*1024*1024)throw Error('Town file too large');const parsed=JSON.parse(await file.text()),data=unpackDirectSave(parsed);
   if(pointers.size||gesture){notice('Finish the current gesture before opening a town.');return}
-  const before=editor.snapshot();editor.replace(data);townAudio?.clear();audioActivities=null;audioRaceScenes.clear();if(herdController)resetHerd(editor.snapshot());if(patientWishes)resetPatient();push(before);stopIdleInterior();shapeSelected=null;inspectionEnabled=false;settleVisual=null;animateNext=false;persist();closeFiles();$('home').onclick();notice('Town opened. Undo restores your previous town.')
+  const before=editor.snapshot();rememberDiscovery(before);editor.replace(data);resetDiscovery(Array.isArray(parsed)?parsed[6]:parsed?.discovery);townAudio?.clear();audioActivities=null;audioRaceScenes.clear();if(herdController)resetHerd(editor.snapshot());if(patientWishes)resetPatient();push(before);stopIdleInterior();shapeSelected=null;inspectionEnabled=false;settleVisual=null;animateNext=false;persist();closeFiles();$('home').onclick();notice('Town opened. Undo restores your previous town.')
  }catch{notice('Could not open this town file. Your current town is unchanged.')}
 });
 if(document.fullscreenEnabled){$('fullscreen').hidden=false;$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notice('Fullscreen is not available here.')}};document.addEventListener('fullscreenchange',refreshViewport)}

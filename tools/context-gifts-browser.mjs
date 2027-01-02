@@ -14,8 +14,8 @@ try{
   const touch=width<500,rect={left:0,top:0,width,height};
   async function launch(key,plan,query){
    const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
-   await page.addInitScript(({key,plan})=>{localStorage.setItem(key,JSON.stringify(plan))},{key,plan});
-   await page.goto(url+'?nature-test=1&direct-test=1&discover=1&storybook=1&storybook-nature=1&'+query);await page.waitForFunction(()=>window.natureLab?.()&&document.querySelector('#town').dataset.view);
+   await page.addInitScript(({key,plan})=>{if(!sessionStorage.getItem('seeded:'+key)){localStorage.setItem(key,JSON.stringify(plan));sessionStorage.setItem('seeded:'+key,'1')}},{key,plan});
+   await page.goto(url+'?nature-test=1&'+(process.env.PRODUCTION_SAVE==='1'?'':'direct-test=1&')+'discover=1&storybook=1&storybook-nature=1&'+query);await page.waitForFunction(()=>window.natureLab?.()&&document.querySelector('#town').dataset.artReady==='true'&&document.querySelector('#town').dataset.houses!==undefined);
    const cdp=touch?await page.context().newCDPSession(page):null;
    const project=async p=>projectWorldPoint((await page.evaluate(()=>natureLab().view)),rect,[p[0],0,p[1]]);
    const point=async(type,p)=>{let xy=p?await project(p):null;if(xy)assert.ok(xy[0]>0&&xy[0]<width&&xy[1]>0&&xy[1]<height,JSON.stringify({p,xy,width,height}));if(touch)await cdp.send('Input.dispatchTouchEvent',{type:({down:'touchStart',move:'touchMove',up:'touchEnd'})[type],touchPoints:xy?[{x:xy[0],y:xy[1],id:1}]:[]});else{if(xy)await page.mouse.move(...xy);if(type==='down')await page.mouse.down();if(type==='up')await page.mouse.up()}};
@@ -38,7 +38,21 @@ try{
    await choose('path');await point('down',[-6,-.3]);await point('move',[-6,-1]);await point('move',[-6,-2]);await point('up');await page.waitForFunction(()=>natureLab().ambient.ambientCars===4,{},{timeout:60000});
    await choose('garden');for(const [i,p] of [[-2,0],[2,0],[0,6],[2.1,6]].entries()){await tap(p);await page.waitForFunction(n=>natureLab().plan.places.length===n,plan.places.length+i+1,{timeout:30000})}
    await page.waitForFunction(n=>{const d=natureLab();return d.context.pending===0&&d.ambient.ambientCars===4&&d.display.slice(n).length===4&&d.display.slice(n).every(p=>p.asset!=='nature-patch')},plan.places.length,{timeout:60000});const d=await page.evaluate(()=>natureLab()),props=d.display.slice(plan.places.length).map(p=>p.asset),assets=new Set(['race-barrier','race-start-totem','spectator-stand','ticket-kiosk']);
-   assert.ok(props.every(p=>assets.has(p)),JSON.stringify({props,authored:d.plan.places.slice(plan.places.length),activities:d.context.activityTypes}));assert.ok(props.slice(0,2).every(p=>['race-barrier','race-start-totem'].includes(p)));assert.deepEqual(d.context.activityTypes,['race']);assert.deepEqual(a.errors,[]);console.log('NATIVE_VENUE',JSON.stringify({width,props,cars:d.ambient.ambientCars,activities:d.context.activityTypes}));await page.close();
+   assert.ok(props.every(p=>assets.has(p)),JSON.stringify({props,authored:d.plan.places.slice(plan.places.length),activities:d.context.activityTypes}));assert.ok(props.slice(0,2).every(p=>['race-barrier','race-start-totem'].includes(p)));assert.deepEqual(d.context.activityTypes,['race']);assert.deepEqual(a.errors,[]);console.log('NATIVE_VENUE',JSON.stringify({width,props,cars:d.ambient.ambientCars,activities:d.context.activityTypes}));
+   if(process.env.RELOAD==='1'){
+    if(process.env.PRODUCTION_SAVE==='1'){const packed=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.ok(Array.isArray(packed)&&packed.length===7&&packed[6].version===1,'actual packed production autosave contains paired checkpoint')};const before=await a.saved(),projection=d.roads.map(r=>[r.id,r.surface,r.activityId??null]);await page.reload();
+    await page.waitForFunction(()=>window.natureLab?.()&&document.querySelector('#town').dataset.artReady==='true'&&document.querySelector('#town').dataset.houses!==undefined&&natureLab().context.pending===0,{},{timeout:60000});
+    const reloaded=await page.evaluate(()=>natureLab());assert.deepEqual(await a.saved(),before,'authored save survives reload exactly');
+    console.log('RELOADED_VENUE',JSON.stringify({width,before:d.context.activityTypes,after:reloaded.context.activityTypes,cars:reloaded.ambient.ambientCars,roadCount:reloaded.roads.length}));
+    assert.deepEqual(reloaded.context.activityTypes,['race'],'a previously established venue must not change on reload');
+    assert.deepEqual(reloaded.roads.map(r=>[r.id,r.surface,r.activityId??null]),projection,'settled road projection survives reopening');
+    assert.deepEqual(reloaded.display.slice(plan.places.length).map(p=>p.asset),props);
+    if(process.env.PRODUCTION_SAVE==='1'){
+     await page.locator('#new-town')[touch?'tap':'click']();await page.waitForFunction(()=>natureLab().plan.roads.length===0);
+     await page.locator('#undo')[touch?'tap':'click']();await page.waitForFunction(()=>natureLab().context.pending===0&&natureLab().ambient.ambientCars===4,{},{timeout:60000});
+     const undone=await page.evaluate(()=>natureLab());assert.deepEqual(await a.saved(),before);assert.deepEqual(undone.roads.map(r=>[r.id,r.surface,r.activityId??null]),projection);assert.deepEqual(undone.context.activityTypes,['race']);console.log('NATIVE_DISCOVERY_UNDO',JSON.stringify({width,exact:true,cars:undone.ambient.ambientCars}));
+    }assert.deepEqual(a.errors,[]);
+   }await page.close();
   }
  }
 }finally{await browser.close();server.close()}

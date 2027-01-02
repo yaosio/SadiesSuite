@@ -1,0 +1,21 @@
+import {chromium} from 'playwright-core';import assert from 'node:assert/strict';import {createServer} from 'node:http';import {readFile} from 'node:fs/promises';import {resolve,extname} from 'node:path';import {fileURLToPath} from 'node:url';
+import {emptyDirectPlan,loadDirectPlan,createDirectEditor} from '../packages/model/index.js';import {projectWorldPoint} from '../packages/camera/index.js';
+const root=resolve(fileURLToPath(new URL('../',import.meta.url))),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.webp':'image/webp'};
+const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!p.startsWith(root+'/'))throw Error('bad');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--enable-unsafe-swiftshader'],headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:824},isMobile:true,hasTouch:true,deviceScaleFactor:1}),rect={left:0,top:0,width:390,height:824},key='sadies-direct-nature-discover-v3',errors=[];
+ const plan=loadDirectPlan({...emptyDirectPlan(22),nextPlace:1,places:[{id:'p0',kind:'house',anchor:[-2.5,-1.25],yaw:0,cells:Array.from({length:6},(_,i)=>[i%3,Math.floor(i/3)]),style:'cottage',color:'cream',variant:0}]});
+ page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(({key,plan})=>localStorage.setItem(key,JSON.stringify(plan)),{key,plan});
+ await page.goto('http://127.0.0.1:'+server.address().port+'/apps/workshop/nature-town.html?direct-test=1&nature-test=1&discover=1');await page.waitForFunction(()=>window.natureLab?.()&&document.querySelector('#town').dataset.view);
+ await page.locator('#home').tap();await page.waitForTimeout(180);let v=(await page.evaluate(()=>natureLab())).view;await page.mouse.move(195,412);await page.mouse.wheel(0,-Math.log(1/v.zoom)/.0015);await page.locator('#roof-view').tap();
+ await page.waitForFunction(()=>Number(document.querySelector('#town').dataset.interiorFade)>.9&&document.querySelector('#town').dataset.interiorReady==='true',{},{timeout:60000});
+ v=(await page.evaluate(()=>natureLab())).view;
+ const candidates=[];for(let z=-5;z<=5;z+=.5)for(let x=-5;x<=5;x+=.5){const p=[x,z],point=projectWorldPoint(v,rect,[x,0,z]);if(point[0]<35||point[0]>355||point[1]<120||point[1]>680)continue;const e=createDirectEditor(plan,{natureMode:true});if(!e.begin('garden',p))continue;const next=e.end({tap:true});if(next.places.length===2)candidates.push({p,point,d:Math.hypot(point[0]-195,point[1]-412)})}
+ assert.ok(candidates.length,JSON.stringify(v));candidates.sort((a,b)=>a.d-b.d);const chosen=candidates[0];await page.locator('[data-brush="garden"]').tap();await page.touchscreen.tap(...chosen.point);
+ await page.waitForFunction(()=>natureLab().plan.places.length===2,{},{timeout:30000});await page.waitForFunction(()=>natureLab().context.pending>0,{},{timeout:30000});
+ const before=await page.evaluate(()=>natureLab());assert.ok(before.ambient.interiorFade>.9);assert.equal(before.display.at(-1).asset,'nature-patch');
+ await page.waitForTimeout(900);const held=await page.evaluate(()=>natureLab());assert.deepEqual(held.display,before.display);assert.equal(held.context.pending,before.context.pending);assert.ok(held.ambient.interiorFade>.9);
+ await page.locator('#roof-view').tap();await page.waitForFunction(()=>natureLab().context.pending===0&&natureLab().display.at(-1).asset!=='nature-patch',{},{timeout:30000});const released=await page.evaluate(()=>natureLab());
+ assert.deepEqual(released.plan,before.plan);assert.deepEqual(errors,[]);console.log(JSON.stringify({width:390,actualCutaway:held.ambient.interiorFade,pendingHeld:held.context.pending,held:held.display.at(-1).asset,afterExit:released.display.at(-1).asset,checkedSaveUnchanged:true}));await page.close()
+}finally{await browser.close();server.close()}

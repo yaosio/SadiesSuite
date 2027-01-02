@@ -1,17 +1,18 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.38';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.38';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.38';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.38';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.38';
-import {NATURE_RECIPES,BOTANICAL_PATCH_GROWTH} from './nature-recipes.js?v=0.17.38';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.38';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.38';
-import {DISCOVERY_RECIPES,DECORATION_THEMES,DECORATION_THEME_RADIUS} from './discovery-recipes.js?v=0.17.38';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.38';
-import {pathPersonality} from './scenic-path.js?v=0.17.38';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.39';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.39';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.39';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.39';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.39';
+import {NATURE_RECIPES,NATURE_ROAD_STYLES,NATURE_GROUND_COLORS,BOTANICAL_PATCH_GROWTH} from './nature-recipes.js?v=0.17.39';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.39';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.39';
+import {DISCOVERY_RECIPES,DECORATION_THEMES,DECORATION_THEME_RADIUS} from './discovery-recipes.js?v=0.17.39';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.39';
+import {packDirectSave} from './direct-save.js?v=0.17.39';
+import {pathPersonality} from './scenic-path.js?v=0.17.39';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20,REGION_DECOR_REACH=Math.max(4,DECORATION_THEME_RADIUS);
 // Conservative axis separation is a lower bound on exact rectangle/
 // segment distance. A distant room cannot change the nearest-house or
@@ -47,12 +48,44 @@ function endpointJoin(r,end,roads){
  if(count===1&&!interior){const n=Math.hypot(firstX,firstZ);if(length>=minLength&&n>=minLength&&vx*firstX+vz*firstZ<0&&Math.abs(vx*firstZ-vz*firstX)<=1e-10*length*n)return 0}
  return firstId===r.id?2:0;
 }
-export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,measure=null}={}){
+// Exact authored transport plus a versioned, bounded fingerprint. The
+// checkpoint remains cosmetic; the checked town loader is authoritative.
+const planFingerprints=new WeakMap();
+const planFingerprint=p=>{const prior=planFingerprints.get(p);if(prior)return prior;const t=JSON.stringify(packDirectSave(p));let a=2166136261,b=0x9e3779b9;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}const key=[t.length,a>>>0,b>>>0].join(':');planFingerprints.set(p,key);return key};
+const winnerIds=state=>[...(state?.winners??[])].map(([slot,w])=>[slot,w.id]);
+const validWinners=w=>Array.isArray(w)&&w.length<=16&&w.every(q=>Array.isArray(q)&&q.length===2&&q.every(v=>typeof v==='string'&&v.length<=100));
+const priorWinners=w=>validWinners(w)?{facts:{},gates:new Map(),scores:new Map(),winners:new Map(w.map(([slot,id])=>[slot,{id}]))}:null;
+export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,measure=null,restore=null}={}){
  const activeThemes=new Set(),themeFor=decision=>decision&&DECORATION_THEMES.find(t=>t.surface===decision.surface&&(!t.visible||decision[t.visible]!==false));
- const regions=discovery?createDiscoveryRegions():null,matcher=compileRecipes(discovery?DISCOVERY_RECIPES:recipes),world=spatial(6),placeWorld=regions?spatial(6):null,targets=spatial(6),records=new Map(),states=new Map(),current=new Map(),pending=new Map(),loopCache=new Map(),loopFeatureCache=new Map(),activityByRoad=new Map();
- let syncFeatures=null,endpointMemo=null,changedBoxes=[],raw=null,display=null,placePos=new Map(),roadPos=new Map(),lastApply=-Infinity,stats={queries:0,dirty:0,evaluated:0,candidates:0,loopBuilds:0};
+ const regions=discovery?createDiscoveryRegions():null,matcher=compileRecipes(discovery?DISCOVERY_RECIPES:recipes),world=spatial(6),placeWorld=regions?spatial(6):null,targets=spatial(6),records=new Map(),states=new Map(),heldTargets=new Set(),current=new Map(),pending=new Map(),loopCache=new Map(),loopFeatureCache=new Map(),activityByRoad=new Map();
+ let revision=0,unpresentedChange=false,checkpointCache=null,restoring=null,syncFeatures=null,endpointMemo=null,changedBoxes=[],raw=null,display=null,placePos=new Map(),roadPos=new Map(),lastApply=-Infinity,stats={queries:0,dirty:0,evaluated:0,candidates:0,loopBuilds:0};
+ function decodeDecision(d){
+  if(!d||!Object.hasOwn(NATURE_ROAD_STYLES,d.surface)||!['walk','race','park','courtyard'].includes(d.kind)||![false,null,'race','park','courtyard'].includes(d.activity)||typeof d.raceVisible!=='boolean'||typeof d.establishedRace!=='boolean'||d.ornament!==undefined&&(typeof d.ornament!=='string'||d.ornament.length>100)||!d.facts||Object.keys(d.facts).length>32||Object.values(d.facts).some(v=>typeof v!=='string'&&typeof v!=='boolean'&&!Number.isFinite(v))||!validWinners(d.winners))return null;
+  const {facts,winners,...decision}=d;return {...decision,state:matcher.choose('region',facts,priorWinners(winners))}
+ }
+ const roadVisual=r=>[r.surface??'trail',r.activityId??null];
+ const natureVisual=r=>[r.asset,r.yaw,r.scale,r.natureGround??null];
+ function visualRow(r){return r.a?roadVisual(r):natureVisual(r)}
+ function decodeVisual(r,row,desired){
+  if(!Array.isArray(row))return null;
+  if(r.a){if(row.length!==2||!Object.hasOwn(NATURE_ROAD_STYLES,row[0])||row[1]!==null&&(typeof row[1]!=='string'||! /^(race|park|courtyard):region[0-9]{1,8}$/.test(row[1])))return null;return Object.freeze({...r,surface:row[0],joinA:desired.joinA,joinB:desired.joinB,...(row[1]?{activityId:row[1]}:{})})}
+  const [asset,yaw,scale,ground]=row,half=GROWTH_GARDEN_HALF[asset];if(row.length!==4||typeof asset!=='string'||!Object.hasOwn(GROWTH_GARDEN_HALF,asset)||!Number.isFinite(yaw)||Math.abs(yaw)>Math.PI*2||!Number.isFinite(scale)||scale<=0||scale>2||ground!==null&&!Object.hasOwn(NATURE_GROUND_COLORS,ground))return null;
+  const angle=yaw-r.yaw,co=Math.abs(Math.cos(angle)),si=Math.abs(Math.sin(angle)),reserved=GROWTH_GARDEN_HALF[r.asset];if(scale*(half[0]*co+half[1]*si)>r.scale*reserved[0]+1e-6||scale*(half[0]*si+half[1]*co)>r.scale*reserved[1]+1e-6)return null;
+  return asset===r.asset&&ground===null? r:Object.freeze({...r,asset,yaw,scale,natureGround:ground??'meadow',natureSource:'patch'})
+ }
+ function save(plan=raw){
+  if(!regions||!raw||plan!==raw)return null;if(checkpointCache?.revision===revision)return checkpointCache.value;
+  const regional=regions.checkpoint();for(const r of regional.regions){const {state,...decision}=r.decision;r.decision={...decision,facts:state?.facts??{},winners:winnerIds(state)}}
+  // Settled deterministic targets are reproducible from the checked
+  // graph. Save only transitions and winners actually held by hysteresis.
+  // Most large towns have no such exceptional rows at all.
+  const visible=[];for(const id of new Set([...pending.keys(),...heldTargets])){const r=current.get(id);if(r)visible.push([id,visualRow(r),winnerIds(states.get(id))])}
+  // Persist the incomplete visible transition in its current insertion
+  // order; reopening resumes waves rather than completing them secretly.
+  const value={version:1,seed:raw.seed,plan:planFingerprint(raw),regional,visible,pending:[...pending].map(([id,r])=>[id,visualRow(r)])};checkpointCache={revision,value};return value
+ }
  function dirtyAround(box,dirty,type){if(regions)changedBoxes.push({box,type});for(const id of targets.query(pad(box,regions?Math.max(8,REGION_DECOR_REACH):LOCAL)))if(!regions||type!=='road'||records.get(id)?.type!=='road')dirty.add(id);if(regions&&type==='road')for(const id of targets.query(pad(box,1.6)))dirty.add(id)}
- function remove(id,dirty){const e=records.get(id);if(!e)return;activityByRoad.delete(id);if(!regions)loopFeatureCache.clear();for(const h of e.handles){dirtyAround(h.box,dirty,e.type);world.remove(h)}if(e.target)targets.remove(e.target);for(const h of e.placeHandles??[])placeWorld.remove(h);records.delete(id);states.delete(id);current.delete(id);pending.delete(id);if(e.type==='road'){if(regions)regions.remove(id);else loopCache.clear()}}
+ function remove(id,dirty){const e=records.get(id);if(!e)return;activityByRoad.delete(id);if(!regions)loopFeatureCache.clear();for(const h of e.handles){dirtyAround(h.box,dirty,e.type);world.remove(h)}if(e.target)targets.remove(e.target);for(const h of e.placeHandles??[])placeWorld.remove(h);records.delete(id);states.delete(id);heldTargets.delete(id);current.delete(id);pending.delete(id);if(e.type==='road'){if(regions)regions.remove(id);else loopCache.clear()}}
  function insert(r,dirty,cold=false){
   if(!regions)loopFeatureCache.clear();const type=typeOf(r),handles=[],entity={record:r,type,handles,placeHandles:[],door:type==='house'?directDoor(r):null,target:null};if(regions&&type==='house')entity.floors=r.cells.reduce((n,c)=>Math.max(n,directTop(r,c)+1),0);records.set(r.id,entity);
   if(type==='house')for(const c of r.cells){const rect=directRoomRect(r,c,false);const item={id:r.id,type,rect};handles.push(world.add(item,rect.box));if(placeWorld)entity.placeHandles.push(placeWorld.add(item,rect.box))}
@@ -162,8 +195,10 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   return Object.freeze({...r,asset,yaw,scale:r.scale*factor,natureGround:result.ground??'meadow',natureSource:'patch'});
  }
  const equivalent=(a,b)=>a===b||a&&b&&a.id===b.id&&a.asset===b.asset&&a.surface===b.surface&&a.yaw===b.yaw&&a.scale===b.scale&&a.natureGround===b.natureGround&&a.joinA===b.joinA&&a.joinB===b.joinB&&a.activityId===b.activityId;
- function sync(next,now,{append=null}={}){
-  const cold=raw===null,t0=measure?.();syncFeatures=regions?new Map():null;endpointMemo=regions?new Map():null;changedBoxes=[];let regionEvaluated=0,regionCandidates=0,regionDecisions=0;const dirty=new Set(),removeList=[],insertList=[],prevRaw=raw,prevDisplay=display,appended=new Set(),immediateRoads=new Map();
+ function sync(next,now,{append=null,paused=false}={}){
+  const cold=raw===null,t0=measure?.();revision++;if(cold&&regions&&restore?.version===1&&restore.seed===next.seed&&restore.plan===planFingerprint(next)&&Array.isArray(restore.visible)&&restore.visible.length<=DIRECT_LIMITS.maxRecords&&Array.isArray(restore.pending)&&restore.pending.length<=DIRECT_LIMITS.maxRecords){
+   const visible=new Map(),waiting=new Map();for(const row of restore.visible)if(Array.isArray(row)&&row.length===3&&typeof row[0]==='string')visible.set(row[0],row);for(const row of restore.pending)if(Array.isArray(row)&&row.length===2&&typeof row[0]==='string')waiting.set(row[0],row[1]);restoring={regional:restore.regional,visible,waiting};lastApply=now
+  }restore=null;syncFeatures=regions?new Map():null;endpointMemo=regions?new Map():null;changedBoxes=[];let regionEvaluated=0,regionCandidates=0,regionDecisions=0;const dirty=new Set(),removeList=[],insertList=[],prevRaw=raw,prevDisplay=display,appended=new Set(),immediateRoads=new Map();
   function collection(before,after,kind){
    if(before===after)return;
    if(!before){for(const r of after)insertList.push(r);return}
@@ -178,10 +213,10 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   // New geometry replaces its display immediately. Context-only changes
   // to unchanged authored records may animate, but no old anchor survives.
   for(const id of removeList)remove(id,dirty);for(const r of insertList)insert(r,dirty,cold);
-  if(raw&&raw.seed!==next.seed)for(const [id,e] of records)if(e.target){dirty.add(id);pending.delete(id);states.delete(id)}
+  if(raw&&raw.seed!==next.seed)for(const [id,e] of records)if(e.target){dirty.add(id);pending.delete(id);states.delete(id);heldTargets.delete(id)}
   const tIndex=measure?.();
   if(regions){
-   const topologyBounds=regions.refresh(),affected=new Set();
+   const topologyBounds=regions.refresh(),affected=new Set();if(restoring)regions.restore(restoring.regional,decodeDecision);
    if(cold){for(const region of regions.near([-DIRECT_LIMITS.bound,DIRECT_LIMITS.bound,-DIRECT_LIMITS.bound,DIRECT_LIMITS.bound]))affected.add(region)}
    else for(const box of [...changedBoxes.filter(q=>q.type!=='road').map(q=>q.box),...topologyBounds]){
     for(const cycle of regions.near(pad(box,REGION_DECOR_REACH)))affected.add(cycle);
@@ -191,6 +226,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
    // see diminishing local opportunity, not a town-wide arbitrary quota.
    const ordered=[...affected].sort((a,b)=>Number(b.previous?.surface==='raceway')-Number(a.previous?.surface==='raceway')||a.geometryId.localeCompare(b.geometryId));
    for(const cycle of ordered){
+    if(cycle.restored){delete cycle.restored;if(themeFor(cycle.previous))activeThemes.add(cycle.id);continue}
     loopFeatureCache.delete(cycle.id);syncFeatures?.delete(cycle.id);const previous=cycle.previous,features=loopFeatures(cycle),pressure=regions.near(pad(cycle.bounds,20)).reduce((v,other)=>v+(other!==cycle&&(other.previous?.activity==='race'||other.previous?.establishedRace)?Math.max(0,1-dist(cycle.center,other.center)/24):0),0);
     const raceAffordance=Math.max(features.standScore,cycle.raceAccess?(.45+.55*(cycle.raceShape??0)):0);
     // Open semantic desire predicts a useful future circuit; visible race
@@ -220,14 +256,16 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   const tRegions=measure?.();
   stats={queries:0,dirty:dirty.size,evaluated:0,candidates:0,loopBuilds:0,...(regions?{regionEvaluated,regionCandidates,regionDecisions}:{})};
   for(const id of dirty){
-   const e=records.get(id);if(!e?.target)continue;const r=e.record,ctx=factsFor(r,next.seed),theme=ctx.facts.decorTheme,prior=states.get(id),state=matcher.choose(theme?'venue:'+theme:e.type,ctx.facts,prior?.facts.decorTheme===theme?prior:null);states.set(id,state);stats.evaluated+=state.evaluated;stats.candidates+=state.candidates;
+   const e=records.get(id);if(!e?.target)continue;const r=e.record,ctx=factsFor(r,next.seed),theme=ctx.facts.decorTheme,prior=states.get(id),saved=restoring?.visible.get(id),state=matcher.choose(theme?'venue:'+theme:e.type,ctx.facts,prior?(prior.facts.decorTheme===theme?prior:null):priorWinners(saved?.[2]));states.set(id,state);if(state.held)heldTargets.add(id);else heldTargets.delete(id);stats.evaluated+=state.evaluated;stats.candidates+=state.candidates;
    const desired=representation(r,state,ctx,next.seed);let old=current.get(id);
    if(desired.activityId&&ctx.cycle){const {roadIds,samples,dist,length,bounds,center}=ctx.cycle;activityByRoad.set(id,{id:desired.activityId,type:ctx.regionDecision?.activity??state.winners.get('appearance').output.activity,roadIds,samples,dist,length,bounds,center,...(regions?{carScale:.35,laneWidth:.20,geometryId:ctx.cycle.geometryId}: {})})}else activityByRoad.delete(id);
    if(r.a&&old&&(old.joinA!==desired.joinA||old.joinB!==desired.joinB)){old=Object.freeze({...old,joinA:desired.joinA,joinB:desired.joinB});current.set(id,old);immediateRoads.set(id,old)}
-   if(!old){current.set(id,desired);pending.delete(id)}
+   if(!old&&saved){const was=decodeVisual(r,saved[1],desired);if(was){const wait=decodeVisual(r,restoring.waiting.get(id),desired);current.set(id,was);if(wait&&!equivalent(was,wait))pending.set(id,wait);continue}}
+   if(!old){if(paused&&!cold){const start=r.a?Object.freeze({...r,surface:'trail',joinA:desired.joinA,joinB:desired.joinB}):r;current.set(id,start);if(!equivalent(start,desired))pending.set(id,desired)}else{current.set(id,desired);pending.delete(id)}}
    else if(equivalent(old,desired)){pending.delete(id)}
    else if(!equivalent(pending.get(id),desired))pending.set(id,desired);
   }
+  if(restoring){const ordered=new Map();for(const id of restoring.waiting.keys())if(pending.has(id))ordered.set(id,pending.get(id));for(const [id,value] of pending)ordered.set(id,value);pending.clear();for(const [id,value] of ordered)pending.set(id,value);restoring=null}
   const tTargets=measure?.();syncFeatures=null;endpointMemo=null;
   function projected(name,kind,positions){
    const old=prevRaw?.[name],arr=next[name],prior=prevDisplay?.[name];
@@ -253,7 +291,7 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   if(!pending.size||now-lastApply<115)return [];
   const changes=[],ro=display.roads,pl=display.places;let roads=null,places=null;const count=regions?Math.min(12,Math.max(2,Math.ceil(pending.size/10))):1;
   for(let n=0;n<count&&pending.size;n++){const [id,value]=pending.entries().next().value;pending.delete(id);if(!records.has(id))continue;const road=roadPos.has(id),i=road?roadPos.get(id):placePos.get(id);if(i===undefined)continue;current.set(id,value);if(road)(roads??=[...ro])[i]=value;else(places??=[...pl])[i]=value;changes.push(value)}
-  lastApply=now;display=withActivities({...display,roads:roads?Object.freeze(roads):ro,places:places?Object.freeze(places):pl});return changes;
+  lastApply=now;if(changes.length)revision++;display=withActivities({...display,roads:roads?Object.freeze(roads):ro,places:places?Object.freeze(places):pl});return changes;
  }
  function withActivities(plan){
   const ready=new Map(),checked=new Set();
@@ -385,15 +423,18 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   if(!closed||state.winners.get('surface')?.output?.kind!=='race')return null;
   return {id:'side-loop',action:proposal.kind,target:intent.target,contextFingerprint:intent.contextFingerprint,checked:true,safe:true,afterScore,bestAlternative,newLength,newRoadRecords:proposal.edges.length,newDecorations:0,closed:true,realizesActivity:true,usefulVisualOrConnection:true}
  }
- function project(next,now,{shapeId=null,append=null}={}){
+ function project(next,now,{shapeId=null,append=null,paused=false,deferApply=false}={}){
   // Deformation samples update only the visible house; contextual nature
   // waits until release, so a bend need not reclassify the world 120 times/s.
   if(shapeId&&raw&&next!==raw&&raw.places.length===next.places.length&&raw.roads===next.roads&&placePos.has(shapeId)){
    const i=placePos.get(shapeId),p=next.places[i];if(p?.id===shapeId){const arr=[...display.places];arr[i]=p;return {plan:{...next,roads:display.roads,places:arr,activities:display.activities},recipeRecords:null,pending:false,nextDelay:0}}
   }
-  const changed=next!==raw;if(changed)sync(next,now,{append});
-  const changes=apply(now);
-  return {plan:display,recipeRecords:changed?null:changes,pending:pending.size>0,nextDelay:Math.max(0,115-(now-lastApply))}
+  const changed=next!==raw;if(changed)sync(next,now,{append,paused});
+  const changes=paused||deferApply?[]:apply(now),full=changed||unpresentedChange;
+  // Persist may prepare the context before the renderer sees the edit.
+  // The next visible frame still requires a full structural reconcile.
+  if(deferApply){if(changed)unpresentedChange=true}else unpresentedChange=false;
+  return {plan:display,recipeRecords:full?null:changes,pending:pending.size>0,nextDelay:paused?Infinity:Math.max(0,115-(now-lastApply)),revision}
  }
- return Object.freeze({project,patientCandidates,patientEvaluate,stats:()=>({...stats,...(regions?.stats()??{}),rules:matcher.ruleCount,natureTargets:states.size,pending:pending.size,activities:display?.activities?.length??0,activityTypes:display?.activities?.map(a=>a.type)??[]}),state:id=>states.get(id),display:id=>current.get(id)})
+ return Object.freeze({project,save,hasPlan:plan=>plan===raw,revision:()=>revision,patientCandidates,patientEvaluate,stats:()=>({...stats,...(regions?.stats()??{}),rules:matcher.ruleCount,natureTargets:states.size,pending:pending.size,activities:display?.activities?.length??0,activityTypes:display?.activities?.map(a=>a.type)??[]}),state:id=>states.get(id),display:id=>current.get(id)})
 }

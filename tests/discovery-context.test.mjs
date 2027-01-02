@@ -102,3 +102,50 @@ test('venue roles govern all new Decorate patches, even unfeatured and beside or
  for(const q of props){const src=source.find(v=>v.id===q.id),a=directPlacement(q),b=directPlacement(src);assert.ok(a.corners.every(pt=>{const x=pt[0]-b.center[0],z=pt[1]-b.center[1];return Math.abs(x*b.right[0]+z*b.right[1])<=b.half[0]+1e-6&&Math.abs(x*b.front[0]+z*b.front[1])<=b.half[1]+1e-6}));assert.equal(src.asset,'nature-patch')}
  assert.deepEqual(loadDirectPlan(authored),authored);
 });
+
+test('checkpoint rebinds established race identity after decoration and exact checked reload, unlike cold derivation',()=>{
+ const p=closed(seed()),c=createNatureContext({discovery:true}),first=settle(c,p,0);
+ const q=loadDirectPlan({...p,nextPlace:p.nextPlace+2,places:[...p.places,{id:'p'+p.nextPlace,kind:'garden',anchor:[-2,0],yaw:0,scale:1,asset:'nature-patch'},{id:'p'+(p.nextPlace+1),kind:'garden',anchor:[2,0],yaw:0,scale:1,asset:'nature-patch'}]});
+ const decorated=settle(c,q,1000),saved=JSON.parse(JSON.stringify(c.save(q))),raw=loadDirectPlan(JSON.parse(JSON.stringify(q))),fresh=createNatureContext({discovery:true,restore:saved});
+ const actual=settle(fresh,raw,0);assert.equal(actual.activities[0].id,first.activities[0].id);assert.deepEqual(actual,decorated);assert.equal(settle(createNatureContext({discovery:true}),raw,0).activities[0].type,'park');
+ const broken=loadDirectPlan({...q,roads:q.roads.slice(3)}),open=settle(fresh,broken,3000),reload=createNatureContext({discovery:true,restore:JSON.parse(JSON.stringify(fresh.save(broken)))});
+ assert.deepEqual(settle(reload,loadDirectPlan(broken),0),open);assert.equal(open.activities.length,0);
+ const rejoined=settle(reload,q,2000);assert.equal(rejoined.activities[0].id,first.activities[0].id);
+});
+test('ordinary loop preference and pending wave remain exact across paused indoor frames and reload',()=>{
+ const loop=oval(0,0,0),short=polyline([[4,0],[6,0]],2,loop.length),p=plan([...loop,...short]),c=createNatureContext({discovery:true}),before=settle(c,p,0);
+ const more=polyline([[6,0],[12,0]],2,p.roads.length),q=plan([...p.roads,...more]),paused=c.project(q,1000,{paused:true});
+ assert.ok(paused.pending);assert.equal(paused.plan.activities.length,0);assert.ok(paused.plan.roads.every(r=>r.surface!=='raceway'));assert.equal(paused.nextDelay,Infinity);
+ assert.strictEqual(c.project(q,999999,{paused:true}).plan,paused.plan,'time passing indoors does not advance a wave');
+ const saved=JSON.parse(JSON.stringify(c.save(q))),reload=createNatureContext({discovery:true,restore:saved}),raw=loadDirectPlan(JSON.parse(JSON.stringify(q))),opening=reload.project(raw,0);
+ assert.deepEqual(opening.plan,paused.plan);assert.equal(opening.pending,true);
+ const first=reload.project(raw,120);assert.ok(first.recipeRecords.length>0&&first.pending);assert.equal(first.plan.activities.length,0);
+ const partially=JSON.parse(JSON.stringify(reload.save(raw))),again=createNatureContext({discovery:true,restore:partially});assert.deepEqual(again.project(raw,0).plan,first.plan);
+ const finish=settle(again,raw,120);assert.equal(finish.activities[0].type,'race');
+ assert.deepEqual(loadDirectPlan(raw),q);
+ const undo=createNatureContext({discovery:true,restore:JSON.parse(JSON.stringify(c.save(q)))});assert.deepEqual(settle(undo,p,0),before,'mismatched authored plan cannot inherit race decisions');
+});
+test('ordinary loop snapshot is sparse, safe to load on same plan only, and optional packed extension preserves checked town',async()=>{
+ const {packDirectSave,unpackDirectSave}=await import('../packages/model/direct-save.js');
+ const roads=Array.from({length:1000},(_,i)=>({id:'r'+i,a:[(i%50)*5-125,Math.floor(i/50)*5-50],b:[(i%50)*5-124,Math.floor(i/50)*5-50]})),p=plan(roads),c=createNatureContext({discovery:true});settle(c,p,0);const saved=c.save(p);
+ assert.equal(saved.visible.length,0);assert.equal(saved.pending.length,0);assert.equal(saved.regional.regions.length,0);assert.ok(JSON.stringify(saved).length<180);
+ const packed=JSON.parse(JSON.stringify(packDirectSave(p,saved)));assert.equal(packed.length,7);assert.deepEqual(loadDirectPlan(unpackDirectSave(packed)),p);assert.equal(packDirectSave(p).length,6);
+ const restored=createNatureContext({discovery:true,restore:packed[6]});assert.deepEqual(settle(restored,p,0),settle(c,p,0));
+});
+
+test('an ordinary neighboring loop is not promoted to a race just because cold scoring forgets prior local decisions',()=>{
+ const a=accessibleOval(0,0,0),b=accessibleOval(14,0,a.length),p=plan([...a,...b]),c=createNatureContext({discovery:true}),initial=settle(c,p,0);
+ const old=initial.activities.filter(x=>x.type==='race');assert.ok(old.length>=1);
+ // Explicitly look for a suppressed nearby loop that is outside the
+ // edited region's direct dirty band. Removing its competing race is
+ // not a request to convert this untouched route on next login.
+ const removed=old[0].center[0]<7?a:b,retained=removed===a?b:a,q=loadDirectPlan({...p,roads:retained,nextRoad:p.nextRoad}),prior=settle(c,q,2000);
+ assert.equal(prior.activities.length,0,'untouched neighboring loop retained its ordinary decision');
+ const cold=settle(createNatureContext({discovery:true}),q,0);assert.equal(cold.activities[0].type,'race');
+ const restore=createNatureContext({discovery:true,restore:JSON.parse(JSON.stringify(c.save(q)))});assert.deepEqual(settle(restore,q,0),prior);
+});
+test('preparing an autosave before the renderer sees a structural change does not incorrectly request an incremental recipe-only update',()=>{
+ const p=seed(),c=createNatureContext({discovery:true});settle(c,p,0);const q=closed(p);
+ c.project(q,1000,{deferApply:true});
+ const r=c.project(q,1200);assert.equal(r.recipeRecords,null);assert.deepEqual(r.plan.roads.map(r=>r.id),q.roads.map(r=>r.id));
+});

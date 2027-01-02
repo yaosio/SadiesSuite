@@ -22,9 +22,9 @@ try{
   a.draw(v,p,opts);const loading=a.stats().drawCalls;if(!await a.ready())throw Error('cover load failed');
   a.draw(v,p,opts);const first=a.stats();a.draw(v,q,{...opts,animateEdits:true});const added=a.stats();
   const far=cam.viewCommand(v,{type:'focus',x:200,z:0,height:0,zoom:1.2,range:'direct'});a.draw(far,q,opts);a.draw(v,q,opts);const returned=a.stats();
-  const out={loading,first:first.natureMasterOwners,added:added.natureMasterOwners,returned:returned.natureMasterOwners,triangles:added.triangles,permanent:added.natureMasterPermanentBytes,raw:added.natureMasterCoverBytes,pending:added.natureMasterPending};a.dispose();return out
+  const point=cam.projectWorldPoint(v,{left:0,top:0,width:390,height:844},[0,.45,0]),pick=a.pickPlaceHit(...point,q,true,false,v)?.place.id;const out={pick,loading,first:first.natureMasterOwners,added:added.natureMasterOwners,returned:returned.natureMasterOwners,triangles:added.triangles,permanent:added.natureMasterPermanentBytes,raw:added.natureMasterCoverBytes,pending:added.natureMasterPending};a.dispose();return out
  },version);
- assert.equal(initial.loading,0);assert.equal(initial.first,1);assert.equal(initial.added,2);assert.equal(initial.returned,2);assert.ok(initial.triangles>0&&initial.permanent===711210,JSON.stringify(initial));assert.equal(initial.raw,0);
+ assert.equal(initial.loading,0);assert.equal(initial.first,1);assert.equal(initial.added,2);assert.equal(initial.returned,2);assert.ok(initial.triangles>0&&initial.permanent===711210,JSON.stringify(initial));assert.equal(initial.raw,0);assert.equal(initial.pick,'p0','authored oak itself is pickable');
  console.log(JSON.stringify({firstFrame:initial}));release();await page.close();
  const native=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),house={id:'p0',kind:'house',anchor:[-2.5,-1.25],yaw:0,cells:Array.from({length:6},(_,i)=>[i%3,Math.floor(i/3)]),style:'villa',color:'cream',variant:0},plan=loadDirectPlan({...emptyDirectPlan(42),nextPlace:1,places:[house]});
  native.on('pageerror',e=>errors.push(e.message));let releaseNative;const nativeFine=new Promise(r=>releaseNative=r);await native.route('**/object-cover-study/**/*.gz*',async r=>{if(!r.request().url().includes('page-0.bin.gz'))await nativeFine;try{await r.continue()}catch{}});

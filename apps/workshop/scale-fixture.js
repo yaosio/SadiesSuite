@@ -1,7 +1,7 @@
 // Public synthetic districts, never loaded from player storage. Up to the
 // production record cap we validate the full semantic town. Beyond the cap,
 // separately checked disjoint lots form a read-only renderer experiment.
-import {emptyDirectPlan,loadDirectPlan,DIRECT_LIMITS,directDoor} from '../../packages/model/index.js?v=0.17.38';
+import {emptyDirectPlan,loadDirectPlan,DIRECT_LIMITS,directDoor} from '../../packages/model/index.js?v=0.17.39';
 const q=p=>p.map(n=>Math.round(n*1e6)/1e6);
 const styles=['cottage','villa','townhouse'],colors=['cream','sage','coral','azure','plum','ochre'],assets=['oak-tree','pine-tree','garden-bench','garden-fountain','flower-pot'],SPACING=11.6,PER_LOT=9;
 export const SCALE_LEVELS=Object.freeze([250,500,1000,2000,DIRECT_LIMITS.maxRecords,8000,16000]);
