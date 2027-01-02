@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createQualityGovernor,QUALITY_LEVELS,directPixelRatioCap} from '../apps/workshop/render-quality.js';
+import {createQualityGovernor,QUALITY_LEVELS,directPixelRatioCap,denseNearBatches} from '../apps/workshop/render-quality.js';
 test('60 Hz on a 120 Hz screen preserves full resolution and detail; isolated cold spikes ignored',()=>{
  const q=createQualityGovernor();let t=0,observe=(interval,cpu,extra={})=>q.observe({time:t+=interval,interval,cpu,...extra});
  for(let i=0;i<12;i++)observe(8.34,1);assert.ok(Math.abs(q.period-8.34)<.1);
@@ -25,3 +25,5 @@ test('persistent likely GPU pressure tries detail before pixels and restores pix
 test('mobile game starts sharp, with bounded manual comparison caps',()=>{
  assert.equal(directPixelRatioCap(true),1.35);assert.equal(directPixelRatioCap(false),1.5);assert.equal(directPixelRatioCap(true,'1'),1);assert.equal(directPixelRatioCap(true,'2'),2);assert.equal(directPixelRatioCap(true,'9'),1.35);assert.equal(directPixelRatioCap(true,'bogus'),1.35)
 });
+
+test('dense near batching defaults to touch, explicit comparisons remain available',()=>{assert.equal(denseNearBatches(true),true);assert.equal(denseNearBatches(false),false);assert.equal(denseNearBatches(true,'0'),false);assert.equal(denseNearBatches(false,'1'),true);assert.equal(denseNearBatches(false,''),true)});

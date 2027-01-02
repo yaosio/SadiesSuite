@@ -1,18 +1,22 @@
 // Incremental local fact provider and reversible display projection.
 // Authored Nature patches reserve the largest possible physical envelope;
 // recipes only choose checked, contained variants. No rule edits the save.
-import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.33';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.33';
-import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.33';
-import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.33';
-import {compileRecipes} from './recipe-matcher.js?v=0.17.33';
-import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.33';
-import {roadLoopFacts} from './road-loop-facts.js?v=0.17.33';
-import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.33';
-import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.33';
-import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.33';
-import {pathPersonality} from './scenic-path.js?v=0.17.33';
+import {directRoomRect,directDoor,directPlacement,directTop} from './direct-plan.js?v=0.17.34';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.34';
+import {GROWTH_GARDEN_HALF} from './growth-plan.js?v=0.17.34';
+import {spatial,roadBox,pad,closest,roadRectDistance,dist,dot,sub} from './continuous-space.js?v=0.17.34';
+import {compileRecipes} from './recipe-matcher.js?v=0.17.34';
+import {NATURE_RECIPES} from './nature-recipes.js?v=0.17.34';
+import {roadLoopFacts} from './road-loop-facts.js?v=0.17.34';
+import {createDiscoveryRegions} from './discovery-regions.js?v=0.17.34';
+import {DISCOVERY_RECIPES} from './discovery-recipes.js?v=0.17.34';
+import {roadPlanarRegions} from './road-planar-regions.js?v=0.17.34';
+import {pathPersonality} from './scenic-path.js?v=0.17.34';
 const LOCAL=12,GREEN=3.7,HOME=4.5,MIN=20;
+// Conservative axis separation is a lower bound on exact rectangle/
+// segment distance. A distant room cannot change the nearest-house or
+// local-count facts; the 1e-6 guard protects threshold rounding.
+const separated=(a,b,limit)=>a[0]-b[1]>limit+1e-6||b[0]-a[1]>limit+1e-6||a[2]-b[3]>limit+1e-6||b[2]-a[3]>limit+1e-6;
 const pointBox=([x,z])=>[x,x,z,z],centerOf=r=>r.a?[(r.a[0]+r.b[0])/2,(r.a[1]+r.b[1])/2]:r.anchor;
 const typeOf=r=>r.a?'road':r.kind==='house'?'house':'nature';
 const isTarget=r=>r.a||r.kind==='garden'&&r.asset==='nature-patch';
@@ -61,13 +65,13 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
   if(cache&&syncFeatures?.has(cycle.id))return syncFeatures.get(cycle.id);
   if(cache&&loopFeatureCache.has(cycle.id)){const value=loopFeatureCache.get(cycle.id);syncFeatures?.set(cycle.id,value);return value}
   const nearby=(placeWorld??world).query(pad(cycle.bounds,3.5)),nature=new Set(),houses=new Set(),checkedHouses=new Set(),adjacent=new Set(),raceProps=new Set();let standScore=0;
-  const edges=cycle.samples.slice(1).map((b,i)=>({a:cycle.samples[i],b}));
+  const edges=cycle.samples.slice(1).map((b,i)=>{const edge={a:cycle.samples[i],b};return {...edge,box:roadBox(edge,0)}});
   for(const v of nearby){const q=records.get(v.id)?.record;if(!q)continue;
    if(v.type==='nature'){if(cycle.contains(q.anchor))nature.add(q.id);if(['spectator-stand','race-barrier','race-start-totem'].includes(q.asset))raceProps.add(q.id)}
    if(v.type==='house'){
     if(cycle.contains(v.rect.center))houses.add(q.id);
-    if(!adjacent.has(q.id)&&edges.some(edge=>roadRectDistance(edge,v.rect)<2.8))adjacent.add(q.id);
-    if(!checkedHouses.has(q.id)&&q.cells.length>=2&&edges.some(edge=>roadRectDistance(edge,v.rect)<2.2)){
+    if(!adjacent.has(q.id)&&edges.some(edge=>!separated(edge.box,v.rect.box,2.8)&&roadRectDistance(edge,v.rect)<2.8))adjacent.add(q.id);
+    if(!checkedHouses.has(q.id)&&q.cells.length>=2&&edges.some(edge=>!separated(edge.box,v.rect.box,2.2)&&roadRectDistance(edge,v.rect)<2.2)){
      checkedHouses.add(q.id);const placement=directPlacement(q),aspect=Math.max(...placement.half)/Math.max(.1,Math.min(...placement.half));
      const lowFraction=q.cells.filter(c=>directTop(q,c)+1<=2).length/q.cells.length;standScore=Math.max(standScore,Math.min(1,(q.cells.length-1)/2)*Math.min(1,aspect/1.5)*lowFraction)
     }
@@ -92,10 +96,13 @@ export function createNatureContext({recipes=NATURE_RECIPES,discovery=false,meas
     if(regions&&type==='road')continue;
     roads.set(q.id,q);const p=closest(point,q.a,q.b),d=Math.max(0,p.distance-.52);if(d<pathDistance){pathDistance=d;nearestPath=p.point;nearestRoadId=q.id}
    }else if(item.type==='house'){
-    const d=type==='road'?roadRectDistance(r,item.rect):pointRectDistance(point,item.rect);
-    if(d<houseDistance)houseDistance=d;
-    if(d<nearHouseD){nearHouseD=d;nearestHouse=q}
-    if(d<HOME){houses.add(q.id);if(rec.floors>=3)tallHouses.add(q.id)}
+    const cutoff=Math.max(nearHouseD,houses.has(q.id)?0:HOME);
+    if(!separated(bbox,item.rect.box,cutoff)){
+     const d=type==='road'?roadRectDistance(r,item.rect):pointRectDistance(point,item.rect);
+     if(d<houseDistance)houseDistance=d;
+     if(d<nearHouseD){nearHouseD=d;nearestHouse=q}
+     if(d<HOME){houses.add(q.id);if(rec.floors>=3)tallHouses.add(q.id)}
+    }
     if(!seenDoors.has(q.id)&&rec.door){seenDoors.add(q.id);doorDistance=Math.min(doorDistance,type==='road'?closest(rec.door.approach,r.a,r.b).distance:dist(point,rec.door.approach))}
    }else if(q.id!==r.id){
     if(type==='nature'&&q.asset==='nature-patch')nearNature.set(q.id,q);

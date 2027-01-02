@@ -10,6 +10,12 @@ export const QUALITY_LEVELS=Object.freeze([
 export function directPixelRatioCap(coarse,override=null){
  const n=override===null?NaN:Number(override);return Number.isFinite(n)&&n>=1&&n<=2?n:coarse?1.35:1.5;
 }
+// The A36 matched 4000-record stress run established a benefit from
+// guarded broad batches in the dense near tier. Only touch devices opt
+// in by default; desktop and explicit comparison overrides stay stable.
+export function denseNearBatches(coarse,override=null){
+ return override===null?!!coarse:override!=='0';
+}
 export function createQualityGovernor(){
  let detail=0,pixels=0,period=16.67,bad=0,good=0,badSince=null,lastChange=-Infinity,reason='full';
  const setting=()=>({tolerance:QUALITY_LEVELS[detail].tolerance,pixelRatioCap:QUALITY_LEVELS[pixels].pixelRatioCap});

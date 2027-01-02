@@ -46,4 +46,7 @@ Geometry packs: [shared immutable pages](decisions/content-pack-store.md).
 
 Progressive size benchmark and scale optimizations: [scale stress contract](decisions/scale-stress.md).
 
-Optional exact dense batch experiment: [trade-offs and test](decisions/dense-batches.md).
+Guarded exact dense batching: [trade-offs and test](decisions/dense-batches.md).
+
+Opt-in distant projected overview and raster-map windows: [overview contract](decisions/adaptive-wide-overview.md), [map stress](decisions/scale-stress.md).
+Next large-town experiments, primary-source research and acceptance gates: [large-town queue](decisions/large-town-next.md).

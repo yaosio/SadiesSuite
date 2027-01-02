@@ -1,6 +1,6 @@
 // Experimental exact planar faces and nearly-closed simple open chains.
 // No bridge is added to the actual road graph. RoadIDs retain source ownership.
-import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.33';
+import {spatial,roadBox,closest,sub,cross,dist} from './continuous-space.js?v=0.17.34';
 const TOL=1e-5;
 function polygonKey(points){const v=points.filter((p,i)=>Math.abs(cross(sub(p,points[(i+points.length-1)%points.length]),sub(points[(i+1)%points.length],p)))>1e-7).map(p=>p.map(n=>Math.round(n*1e5)).join(','));if(!v.length)return '';let k=0;for(let i=1;i<v.length;i++)if(v[i]<v[k])k=i;return [...v.slice(k),...v.slice(0,k)].join(';')}
 // One refresh can visit the same road pair in several overlapping tiles.
@@ -23,10 +23,15 @@ export function roadGraph(roads,splitCache=null){
   }index.add(i,box)
  }
  const vertices=[],graph=[],nodes=spatial(.25),edges=new Map(),exact=new Map();
- function node(p){const key=p.join(',');if(exact.has(key))return exact.get(key);for(const i of nodes.query([p[0]-TOL,p[0]+TOL,p[1]-TOL,p[1]+TOL]))if(dist(p,vertices[i])<=TOL)return i;const i=vertices.length;vertices.push(p);graph.push([]);nodes.add(i,[p[0],p[0],p[1],p[1]]);exact.set(key,i);return i}
+ function node(p){let row=exact.get(p[0]);if(row?.has(p[1]))return row.get(p[1]);for(const i of nodes.query([p[0]-TOL,p[0]+TOL,p[1]-TOL,p[1]+TOL]))if(dist(p,vertices[i])<=TOL)return i;const i=vertices.length;vertices.push(p);graph.push([]);nodes.add(i,[p[0],p[0],p[1],p[1]]);if(!row)exact.set(p[0],row=new Map());row.set(p[1],i);return i}
+ function link(a,b,id){if(a===b)return;const k=a<b?a+':'+b:b+':'+a;let e=edges.get(k);if(!e){e={a,b,roads:new Set()};edges.set(k,e);graph[a].push(e);graph[b].push(e)}e.roads.add(id)}
  for(const {r,ts} of segments){
-  const points=[...new Set(ts.map(t=>Math.round(t*1e7)/1e7))].sort((a,b)=>a-b).map(t=>node([r.a[0]+(r.b[0]-r.a[0])*t,r.a[1]+(r.b[1]-r.a[1])*t]));
-  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(a===b)continue;const k=a<b?a+':'+b:b+':'+a;let e=edges.get(k);if(!e){e={a,b,roads:new Set()};edges.set(k,e);graph[a].push(e);graph[b].push(e)}e.roads.add(r.id)}
+  // The common no-interior-split case needs no Set, sort or point list.
+  // Retain the original interpolation arithmetic even for t=0 and t=1.
+  const dx=r.b[0]-r.a[0],dz=r.b[1]-r.a[1],at=t=>node([r.a[0]+dx*t,r.a[1]+dz*t]);
+  if(ts.length===2){link(at(0),at(1),r.id);continue}
+  const times=[...new Set(ts.map(t=>Math.round(t*1e7)/1e7))].sort((a,b)=>a-b);
+  let a=at(times[0]);for(let i=1;i<times.length;i++){const b=at(times[i]);link(a,b,r.id);a=b}
  }
  return {vertices,graph,edges,nodes};
 }
@@ -42,9 +47,9 @@ export function roadPlanarRegions(roads,splitCache=null){
  // A connected forest component has E=V-1 and no bounded face. We need
  // its length later for open-guide candidates anyway, so compute the
  // component summaries once and avoid sorting/traversing empty face walks.
- const component=new Map(),componentLengths=[],componentCycles=[];
- for(let i=0;i<vertices.length;i++)if(!component.has(i)){const id=componentLengths.length,stack=[i];component.set(i,id);let length=0,vertexCount=0,degree=0;while(stack.length){const a=stack.pop();vertexCount++;degree+=graph[a].length;for(const e of graph[a]){const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b])*.5;if(!component.has(b)){component.set(b,id);stack.push(b)}}}componentLengths.push(length);componentCycles.push(degree/2>=vertexCount)}
- const oriented=graph.map((list,i)=>componentCycles[component.get(i)]?list.map(e=>({e,to:e.a===i?e.b:e.a})).sort((a,b)=>Math.atan2(vertices[a.to][1]-vertices[i][1],vertices[a.to][0]-vertices[i][0])-Math.atan2(vertices[b.to][1]-vertices[i][1],vertices[b.to][0]-vertices[i][0])):[]);
+ const component=new Int32Array(vertices.length).fill(-1),componentLengths=[],componentCycles=[];
+ for(let i=0;i<vertices.length;i++)if(component[i]===-1){const id=componentLengths.length,stack=[i];component[i]=id;let length=0,vertexCount=0,degree=0;while(stack.length){const a=stack.pop();vertexCount++;degree+=graph[a].length;for(const e of graph[a]){const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b])*.5;if(component[b]===-1){component[b]=id;stack.push(b)}}}componentLengths.push(length);componentCycles.push(degree/2>=vertexCount)}
+ const oriented=graph.map((list,i)=>componentCycles[component[i]]?list.map(e=>({e,to:e.a===i?e.b:e.a})).sort((a,b)=>Math.atan2(vertices[a.to][1]-vertices[i][1],vertices[a.to][0]-vertices[i][0])-Math.atan2(vertices[b.to][1]-vertices[i][1],vertices[b.to][0]-vertices[i][0])):[]);
  const key=(a,b)=>a+':'+b;
  for(let start=0;start<vertices.length;start++)for(const first of oriented[start]){
   if(seen.has(key(start,first.to)))continue;
@@ -81,7 +86,7 @@ export function roadPlanarRegions(roads,splitCache=null){
   }
   if(distances.at(-1)<=80)cycles.push({id:roadIds.join('|')+'@'+polygonKey(points),roadIds,points,area,center,aspect,samples,dist:distances,length:distances.at(-1),bounds,closed:true,gap:0,raceShape:raceShape(points),raceAccess});
  }
- const open=[],used=new Set(),pairs=new Set(),terminalIndex=spatial(3),terminals=[];
+ const open=[],used=new Set(),pairs=new Set(),terminalIndex=spatial(3),terminals=[],terminalComponents=[];
  const addOpen=(walk,roadIds,length)=>{
   if(walk.length<3||length<8||length>80)return;
   const points=walk.map(i=>vertices[i]),gap=dist(points[0],points.at(-1));if(gap>Math.min(7,length*.45))return;
@@ -90,8 +95,8 @@ export function roadPlanarRegions(roads,splitCache=null){
   const k=walk[0]<walk.at(-1)?key(walk[0],walk.at(-1)):key(walk.at(-1),walk[0]);if(pairs.has(k))return;pairs.add(k);
   open.push({id:ids.join('|')+'@open',roadIds:ids,orderedRoadIds,points,area,center,aspect:1,samples:points,length,gap,bounds,closed:false,raceShape:raceShape(points),raceAccess:0});
  };
- for(let start=0;start<vertices.length;start++)if(graph[start].length===1&&componentLengths[component.get(start)]>=8){
-  terminals.push(start);const p=vertices[start];terminalIndex.add(start,[p[0],p[0],p[1],p[1]]);
+ for(let start=0;start<vertices.length;start++)if(graph[start].length===1&&componentLengths[component[start]]>=8){
+  terminals.push(start);(terminalComponents[component[start]]??=[]).push(start);
   let a=start,e=graph[a][0],walk=[a],roadIds=new Set(),length=0;
   while(e&&!used.has(e)&&length<=80){used.add(e);for(const id of e.roads)roadIds.add(id);const b=e.a===a?e.b:e.a;length+=dist(vertices[a],vertices[b]);walk.push(b);const next=graph[b].length===2?graph[b].find(q=>q!==e):null;a=b;e=next}
   if(graph[a].length===1)addOpen(walk,roadIds,length);
@@ -99,7 +104,11 @@ export function roadPlanarRegions(roads,splitCache=null){
  // A branch off a nearly-complete circuit must not destroy the visual
  // recognition. Consider only three nearest dangling endpoints, then a
  // bounded shortest real route; no arbitrary combinatorial search.
- for(const start of terminals){const p=vertices[start],near=terminalIndex.query([p[0]-7,p[0]+7,p[1]-7,p[1]+7]).filter(i=>i!==start&&component.get(i)===component.get(start)&&dist(p,vertices[i])<=7).sort((a,b)=>dist(p,vertices[a])-dist(p,vertices[b])||a-b).slice(0,3);
+ // Most ordinary path chains have two terminals. No global spatial
+ // insertion/query is needed for these components; for large branching
+ // components retain the bounded exact spatial shortlist.
+ for(const group of terminalComponents){if(group?.length>8)for(const i of group){const p=vertices[i];terminalIndex.add(i,[p[0],p[0],p[1],p[1]])}}
+ for(const start of terminals){const p=vertices[start],group=terminalComponents[component[start]],near=(group.length<=8?group:terminalIndex.query([p[0]-7,p[0]+7,p[1]-7,p[1]+7])).filter(i=>i!==start&&component[i]===component[start]&&dist(p,vertices[i])<=7).sort((a,b)=>dist(p,vertices[a])-dist(p,vertices[b])||a-b).slice(0,3);
   for(const end of near){const k=start<end?key(start,end):key(end,start);if(pairs.has(k))continue;const lengths=new Map([[start,0]]),prev=new Map(),queue=[[start,0]],done=new Set();
    while(queue.length&&done.size<256){queue.sort((a,b)=>b[1]-a[1]);const [a,d]=queue.pop();if(done.has(a))continue;if(d>80)break;done.add(a);if(a===end)break;for(const e of graph[a]){const b=e.a===a?e.b:e.a,next=d+dist(vertices[a],vertices[b]);if(next<=(lengths.get(b)??Infinity)-1e-8){lengths.set(b,next);prev.set(b,{a,e});queue.push([b,next])}}}
    if(!done.has(end)){pairs.add(k);continue}let a=end,walk=[end],links=[];while(a!==start){const q=prev.get(a);if(!q)break;links.push(q.e);a=q.a;walk.push(a)}
