@@ -36,3 +36,7 @@
 #town-files-menu{position:absolute;right:12px;top:max(109px,calc(env(safe-area-inset-top) + 105px));width:auto;height:34px;padding:0 10px;font-size:12px;color:#52675c;background:#fffaf0e8;box-shadow:0 3px 10px #4c604324;border-radius:12px}
 #town-files{position:absolute;z-index:8;right:12px;top:max(149px,calc(env(safe-area-inset-top) + 145px));display:flex;flex-direction:column;gap:4px;padding:5px;background:#fffaf0f5;box-shadow:0 4px 14px #4c604337;border-radius:13px}
 #town-files button{height:35px;width:auto;padding:0 13px;min-width:112px;font-size:14px;text-align:left;color:#52675c}
+
+/* Direct town: a version-only badge leaves the complete action row accessible. */
+#town-controls>#app-version{flex:none;white-space:nowrap;font-size:11px;font-weight:650;line-height:16px;font-variant-numeric:tabular-nums;color:#718779;background:#fffaf0e8;padding:6px 9px;border-radius:12px;box-shadow:0 3px 10px #4c604324}
+#town-controls>nav{flex:none;margin-left:auto}
