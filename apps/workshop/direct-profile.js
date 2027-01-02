@@ -34,6 +34,7 @@ export function createDirectProfiler(gpu,{exportTown=null,memory=null}={}){
    ['Self-contact checks',shape?shape.selfChecks+' · '+shape.selfRejects+' rejected':'—'],
    ['GPU command span',gpu?.supported?textMs(latestGpu?.ms):'Not available'],
    ['Draw calls / triangles',v.calls===undefined?'—':v.calls+' / '+v.triangles.toLocaleString()],
+   ...(v.spriteVisible!==undefined?[['Town residents',String(v.spriteVisible)],['Animation cache',v.actorCacheHit?'Static depth reused':'Live scene']]:[]),
    ['Interior work',v.interior?(v.background?'Background':'Visible'):'Idle'],
    ['Shadow',v.liveShadow?'Live silhouette':'Settled map'],
    ['Last release commit',textMs([...events].reverse().find(e=>e.kind==='release')?.ms)],
