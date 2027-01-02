@@ -1,6 +1,6 @@
 // Generic data-driven household object interpreter. Shapes are emitted as
 // ordinary checked Workshop commands; no asset can run arbitrary code.
-import {HOUSEHOLD_CATALOG} from './household-catalog.js?v=0.17.19';
+import {HOUSEHOLD_CATALOG} from './household-catalog.js?v=0.17.20';
 const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
 const shapes=new Set(['block','slab','panel','cylinder','sphere','wedge','cone','dome','pyramid']),roles=new Set(['wood','light','hue','metal','blue','coral','sage','glaze','textile']);
 const fail=id=>{throw Error('Invalid household asset: '+id)};
@@ -36,7 +36,7 @@ export function assetOnSurface(kind,surface,offset=[0,0]){
  if(offset.some((n,i)=>Math.abs(n)+spec.foot[i]/2>surface.foot[i]/2+1e-7))return null;
  return [surface.center[0]+offset[0],surface.center[1],surface.center[2]+offset[1]];
 }
-export function emitHousehold(kind,origin,p,paint,finishes,prefix=''){
+export function emitHousehold(kind,origin,p,paint,finishes,prefix='',observe=null){
  if(!Object.hasOwn(catalog,kind)||!numbers(origin,3))throw Error('Invalid household object placement.');
  const asset=catalog[kind],ids=[],surfaces={};
  // Preserve object-local coordinates and semantic part names. A caller may
@@ -51,5 +51,6 @@ export function emitHousehold(kind,origin,p,paint,finishes,prefix=''){
   const part=asset.parts[s.part],center=origin.map((n,i)=>n+part.position[i]+(i===1?part.size[1]/2:0));
   surfaces[name]=householdSurface(center,[part.size[0],part.size[2]],s.allows);
  }
+ observe?.(kind,ids);
  return Object.freeze(surfaces);
 }
