@@ -1,10 +1,11 @@
-import {scaleReportText} from './scale-report.js?v=0.17.35';
-import {denseNearBatches} from './render-quality.js?v=0.17.35';
-import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.35';
-import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.35';
-import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.35';
-import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.35';
+import {scaleReportText} from './scale-report.js?v=0.17.36';
+import {denseNearBatches} from './render-quality.js?v=0.17.36';
+import {makeScaleTown,SCALE_LEVELS} from './scale-fixture.js?v=0.17.36';
+import {createDirectEditor,createNatureContext,DIRECT_LIMITS} from '../../packages/model/index.js?v=0.17.36';
+import {createDirectView,createDirectAtlas} from '../../packages/view3d/index.js?v=0.17.36';
+import {initialView,viewCommand,projectWorldPoint} from '../../packages/camera/index.js?v=0.17.36';
 const $=id=>document.getElementById(id),canvas=$('bench-town'),map=$('bench-atlas'),params=new URLSearchParams(location.search),quick=params.has('quick'),legalOnly=params.has('legal-only'),mapOnly=params.has('map-only'),coarse=matchMedia('(pointer:coarse)').matches,atlasPanCache=params.get('atlas-pan-cache')==='1'||params.get('far-cache')==='1',wideCache=params.get('wide-cache')==='1'||params.get('far-cache')==='1',denseBatches=denseNearBatches(coarse,params.has('dense-batches')?params.get('dense-batches'):null),steps=quick?5:Math.max(20,Math.min(120,Math.round(Number(params.get('frames'))||20)));
+const tintBatches=params.get('tint-batches')==='1';
 const levels=quick?[250,DIRECT_LIMITS.maxRecords]:SCALE_LEVELS.filter(n=>!legalOnly||n<=DIRECT_LIMITS.maxRecords);
 const round=n=>Number.isFinite(n)?Math.round(n*100)/100:null;
 const stat=xs=>{const n=xs.filter(Number.isFinite).sort((a,b)=>a-b);return n.length?{n:n.length,median:round(n[Math.floor((n.length-1)/2)]),p95:round(n[Math.ceil(n.length*.95)-1]),max:round(n.at(-1))}:{n:0}};
@@ -24,7 +25,7 @@ function health(m){
 }
 async function run(){
  if(running)return;running=true;stop=lost=false;stopReason='';$('bench-start').disabled=true;$('bench-stop').disabled=false;$('bench-download').disabled=$('bench-copy').disabled=true;$('bench-report').hidden=true;$('bench-progress').value=0;
- report={format:'Little Town progressive size benchmark v1',version:$('bench-version').textContent,mode:mapOnly?'model-and-map':'full-renderer',denseBatches,atlasPanCache,wideCache,framesPerStage:steps,rendererPixelRatioCap:coarse?1:1.5,levels,recordCap:DIRECT_LIMITS.maxRecords,complete:false,notes:'Legal worlds are fully validated. Levels above the cap are read-only renderer experiments assembled from separately checked nonoverlapping lots; not editable or saveable. CPU times are wall time, rAF cadence is not GPU utilization, and geometry memory excludes texture pixels, JS overhead and driver allocations. Steady statistics exclude the first two frames of each motion stage; complete-stage statistics retain them. No player saves, coordinates or identifiers.',device:{width:Math.round(viewport().width),height:Math.round(viewport().height),pixelRatio:devicePixelRatio,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null,coarsePointer:coarse},summaryColumns:['cpuMedianMs','cpuP95Ms','displayMedianMs','displayP95Ms','drawCallsMedian','trianglesMedian','geometryBytes','atlasCacheBytes','overviewCacheBytes'],summary:[],results:[],warnings:[]};
+ report={format:'Little Town progressive size benchmark v1',version:$('bench-version').textContent,mode:mapOnly?'model-and-map':'full-renderer',denseBatches,atlasPanCache,wideCache,tintBatches,framesPerStage:steps,rendererPixelRatioCap:coarse?1:1.5,levels,recordCap:DIRECT_LIMITS.maxRecords,complete:false,notes:'Legal worlds are fully validated. Levels above the cap are read-only renderer experiments assembled from separately checked nonoverlapping lots; not editable or saveable. CPU times are wall time, rAF cadence is not GPU utilization, and geometry memory excludes texture pixels, JS overhead and driver allocations. Steady statistics exclude the first two frames of each motion stage; complete-stage statistics retain them. No player saves, coordinates or identifiers.',device:{width:Math.round(viewport().width),height:Math.round(viewport().height),pixelRatio:devicePixelRatio,logicalProcessors:navigator.hardwareConcurrency??null,deviceMemoryGiB:navigator.deviceMemory??null,coarsePointer:coarse},summaryColumns:['cpuMedianMs','cpuP95Ms','displayMedianMs','displayP95Ms','drawCallsMedian','trianglesMedian','geometryBytes','atlasCacheBytes','overviewCacheBytes'],summary:[],results:[],warnings:[]};
  const begin=performance.now();let wakeLock=null;try{wakeLock=await navigator.wakeLock?.request('screen')}catch{}
  try{
   for(let i=0;i<levels.length;i++){
@@ -32,7 +33,7 @@ async function run(){
    const generated=timed(()=>makeScaleTown(size)),{plan,counts,legal,verifiedShards}=generated.v,result={...counts,legal,verifiedShards,generateValidateMs:generated.ms,stages:{},flags:[]};report.results.push(result);
    let editor=null;if(legal){const e=timed(()=>createDirectEditor(plan,{natureMode:true,pathCurious:true,ribbonPath:true,pathPull:true,clayMesh:true}));editor=e.v;result.editorIndexMs=e.ms}
    const n=timed(()=>createNatureContext({discovery:true,measure:()=>performance.now()})),nature=n.v;const init=timed(()=>nature.project(plan,performance.now()));let display=init.v.plan;result.natureIndexMs=init.ms;result.naturePhases=nature.stats().timing??null;
-   if(!mapOnly){const make=timed(()=>createDirectView(canvas,{viewport,adaptiveNearBroad:denseBatches,adaptiveOverview:wideCache,diagnostic:false,profiling:true,gpuBackbone:true,clayMesh:true,lazyTemplates:true,natureMode:true,ribbonPaths:true,storybook:true,storybookInteriors:true,storybookNature:true,spriteExperiment:true,residentOrigins:true,realShadow:!coarse,animations:false,pixelRatioCap:coarse?1:1.5}));adapter=make.v;result.rendererCreateMs=make.ms;result.gpuSupported=!!adapter.gpuProfile?.supported;}atlas=createDirectAtlas(map,{panCache:atlasPanCache});
+   if(!mapOnly){const make=timed(()=>createDirectView(canvas,{viewport,adaptiveNearBroad:denseBatches,tintBatches,adaptiveOverview:wideCache,diagnostic:false,profiling:true,gpuBackbone:true,clayMesh:true,lazyTemplates:true,natureMode:true,ribbonPaths:true,storybook:true,storybookInteriors:true,storybookNature:true,spriteExperiment:true,residentOrigins:true,realShadow:!coarse,animations:false,pixelRatioCap:coarse?1:1.5}));adapter=make.v;result.rendererCreateMs=make.ms;result.gpuSupported=!!adapter.gpuProfile?.supported;}atlas=createDirectAtlas(map,{panCache:atlasPanCache});
    let sequence=0,lastRaf=null,lastBakeCount=0;
    const stage=async(name,count,makeView,{mapOnly=false,pick=false}={})=>{
     status(size.toLocaleString()+' records · '+name);const rows=[],gpu=[],wall=performance.now(),firstGpuFrame=sequence;lastRaf=null;

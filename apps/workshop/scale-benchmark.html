@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#c4d6b3"><title>Little Town size stress test</title>
-<link rel="stylesheet" href="./benchmark.css?v=0.17.35"></head>
+<link rel="stylesheet" href="./benchmark.css?v=0.17.36"></head>
 <body><main><canvas id="bench-town" aria-label="Synthetic benchmark town"></canvas><canvas id="bench-atlas" aria-hidden="true" hidden></canvas>
 <section id="bench-panel" aria-label="Benchmark controls">
-<header><span>🐱</span><div><h1>Town size stress test</h1><small id="bench-version">v0.17.35</small></div></header>
+<header><span>🐱</span><div><h1>Town size stress test</h1><small id="bench-version">v0.17.36</small></div></header>
 <p id="bench-intro">Progressively larger synthetic towns. Tests legal towns up to the record cap, then read-only oversized render experiments. Nothing from your saved town is opened or changed. Keep this tab visible.</p>
 <progress id="bench-progress" max="1" value="0"></progress>
 <p id="bench-status" role="status">Ready to run.</p>
 <div class="buttons"><button id="bench-start">Run size stress test</button><button id="bench-stop" disabled>Stop</button><button id="bench-download" disabled>Download JSON</button><button id="bench-copy" disabled>Copy report</button></div>
-<small>No account, uploads or saved town access. You decide whether to share the report. <a href="./scale-benchmark.html?map-only=1">Model and map only</a> · <a href="./scale-benchmark.html?legal-only=1">Legal sizes only</a> · <a href="./scale-benchmark.html?dense-batches=0&legal-only=1">Fine batch comparison</a> · <a href="./scale-benchmark.html?far-cache=1">Far cache experiment</a> · <a href="./scale-benchmark.html?atlas-pan-cache=1&map-only=1">Cached map only</a> · <a href="./benchmark.html">Interaction benchmark</a></small>
+<small>No account, uploads or saved town access. You decide whether to share the report. <a href="./scale-benchmark.html?map-only=1">Model and map only</a> · <a href="./scale-benchmark.html?legal-only=1">Legal sizes only</a> · <a href="./scale-benchmark.html?dense-batches=0&legal-only=1">Fine batch comparison</a> · <a href="./scale-benchmark.html?far-cache=1">Far cache experiment</a> · <a href="./scale-benchmark.html?far-cache=1&amp;tint-batches=1">Pigment batch experiment</a> · <a href="./scale-benchmark.html?atlas-pan-cache=1&map-only=1">Cached map only</a> · <a href="./benchmark.html">Interaction benchmark</a></small>
 <textarea id="bench-report" aria-label="Benchmark report" readonly hidden></textarea></section></main>
-<script type="module" src="./scale-benchmark.js?v=0.17.35"></script></body></html>
+<script type="module" src="./scale-benchmark.js?v=0.17.36"></script></body></html>

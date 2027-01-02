@@ -1,7 +1,7 @@
 // Audio-clock scheduling policy for original procedural town music.
 // Separate from the SFX voice allocator, but explicitly ducks around it.
 // No browser timer, frame scan, playback object or uploaded recording.
-import {makeComposer} from './clubhouse-theme-composer.js?v=0.17.35';
+import {makeComposer} from './clubhouse-theme-composer.js?v=0.17.36';
 export function createClubhouseMusicComposer(seed=1){const original=makeComposer(seed);let bars=0,notes=0;return Object.freeze({nextBar(){const b=original.next();bars++;notes+=b.notes.length;return {duration:b.secs,notes:b.notes,beat:60/(original.now()?.bpm??76),gap:!!b.gap}},stats:()=>({pieces:original.pieces(),piece:original.now(),bars,generatedNotes:notes})})}
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const finite=Number.isFinite;

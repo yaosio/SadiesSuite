@@ -52,3 +52,5 @@ Opt-in distant projected overview and raster-map windows: [overview contract](de
 Next large-town experiments, primary-source research and acceptance gates: [large-town queue](decisions/large-town-next.md).
 
 AI context/relay and efficient diagnostic handoffs: [relay contract](decisions/context-relay.md).
+
+Static pigment batching experiment and exact parent-cache optimization: [contract](decisions/pigment-batches.md).

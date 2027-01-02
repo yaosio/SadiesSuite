@@ -32,3 +32,8 @@ test('independent custom tints preserve material and share cached combinations',
   lib.setColor(a,'azure','timber','#4078c0');assert.equal(a.material,b.material);
  }finally{lib.dispose()}
 });
+
+test('textureless Node piece materials are not certified for pigment batching',()=>{
+ const lib=createPieceLibrary();
+ try{const mesh=lib.meshFor({...makePiece('block'),position:[0,0,0]});assert.equal(mesh.material.map,null);assert.equal(lib.tintBatchKey(mesh.material),undefined);assert.equal(lib.tintBatchKey(mesh.material.clone()),undefined)}finally{lib.dispose()}
+});

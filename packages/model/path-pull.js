@@ -1,7 +1,7 @@
 // An anchored elastic path span, unlike a painted polyline. Each preview
 // is regenerated from one immutable origin and the current destination.
-import {add,sub,mul,dist,dot,norm,q,closest} from './continuous-space.js?v=0.17.35';
-import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.35';
+import {add,sub,mul,dist,dot,norm,q,closest} from './continuous-space.js?v=0.17.36';
+import {DIRECT_LIMITS} from './direct-limits.js?v=0.17.36';
 const MIN=.32,MAX=2.75,RADIUS=1.05,MAX_SPAN=64,TURN=.36;
 const angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export const pullHeading=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
