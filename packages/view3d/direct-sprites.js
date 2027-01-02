@@ -1,8 +1,8 @@
 // One shared atlas and two instanced draws for ambient illustrated residents.
 // All motion is derived from the checked road network; no save mutations.
 import * as THREE from '../../vendor/three.module.min.js';
-import {loadTownWalkers} from '../model/index.js?v=0.17.25';
-import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.25';
+import {loadTownWalkers} from '../model/index.js?v=0.17.26';
+import {CHARACTER_SPRITE_ATLAS} from './character-sprite-atlas.js?v=0.17.26';
 
 const createTownWalkers=await loadTownWalkers();
 const LIMIT=56,{cols:COLS,rows:ROWS,frames:rows}=CHARACTER_SPRITE_ATLAS, ATLAS_URL=new URL('../../content/character-sprites/town-character-atlas.webp',import.meta.url);
@@ -71,14 +71,15 @@ export function createDirectSprites(scene,{invalidate=()=>{},diagnostic=false}={
  let texture=null,requested=false,ready=false,disposed=false,active=false,visible=0,cats=0,people=0,frames=0,positions=[],frameIds=[],directions=new Map();
  function ensureTexture(){if(requested)return;requested=true;texture=new THREE.TextureLoader().load(ATLAS_URL.href,t=>{if(disposed){t.dispose();return}t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;material.uniforms.atlas.value=t;ready=true;invalidate()},undefined,()=>{ready=false;invalidate()})}
  function hide(now=0){root.visible=false;active=false;visible=cats=people=0;positions=[];frameIds=[];geo.instanceCount=shadowGeo.instanceCount=0;route.tick(now,false)}
- function update(plan,now,camera,inView,enabled,pixelsPerUnit,paused=false){
+ function update(plan,now,camera,inView,enabled,pixelsPerUnit,deferGraph=false,pauseMotion=false,roadRecord=null){
   if(!enabled||pixelsPerUnit<8||!plan.roads?.length){hide(now);return false}
-  if(!paused&&route.setRoads(plan.roads,plan.seed))directions.clear();
-  const agents=paused?(route.tick(now,false),route.snapshot()):route.tick(now,true);if(!agents.length){hide(now);return false}
+  if(!deferGraph&&route.setRoads(plan.roads,plan.seed))directions.clear();
+  const agents=pauseMotion?(route.tick(now,false),route.snapshot()):route.tick(now,true);if(!agents.length){hide(now);return false}
   ensureTexture();if(!ready){hide(now);return false}
   visible=cats=people=0;positions=[];frameIds=[];
   const m=camera.matrixWorld.elements;
   for(const a of agents){
+   if(deferGraph&&roadRecord&&!route.supports(a,roadRecord))continue;
    if(a.size*pixelsPerUnit<6||!inView([a.x-.7,a.z-.7,a.x+.7,a.z+.7,a.size]))continue;
    const i=visible++,direction=spriteDirection(a.dx,a.dz,m,directions.get(a.id));directions.set(a.id,direction.sector);
    const sequence=rows[a.kind][direction.dir],phase=a.travel/(a.kind==='cat'?.67:.88),f=sequence[Math.floor(phase*sequence.length)%sequence.length];
@@ -87,7 +88,7 @@ export function createDirectSprites(scene,{invalidate=()=>{},diagnostic=false}={
   }
   geo.instanceCount=shadowGeo.instanceCount=visible;
   for(const a of [center,shadowPos,style,frame]){if(visible){a.clearUpdateRanges();a.addUpdateRange(0,visible*a.itemSize);a.needsUpdate=true}}
-  root.visible=visible>0;active=visible>0&&!paused;if(active)frames++;else route.tick(now,false);return active
+  root.visible=visible>0;active=visible>0&&!pauseMotion;if(active)frames++;else route.tick(now,false);return active
  }
  return Object.freeze({root,update,hide,active:()=>active,visibleCount:()=>visible,stats:()=>({...route.stats(),spriteReady:ready,spriteActive:active,spriteVisible:visible,spriteCats:cats,spritePeople:people,spriteFrames:frames,spritePositions:positions,spriteFrameIds:frameIds,spriteDraws:visible?2:0}),dispose(){disposed=true;hide();scene.remove(root);geo.dispose();shadowGeo.dispose();material.dispose();shadowMaterial.dispose();texture?.dispose()}})
 }

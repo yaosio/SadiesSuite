@@ -15,7 +15,7 @@ export function compileRecipes(rules,{margin=.12}={}){
   const requirements=raw.requirements??[],terms=raw.terms??[];
   if(requirements.some(c=>!validCondition(c))||terms.some(t=>typeof t.fact!=='string'||!Number.isFinite(t.from)||!Number.isFinite(t.to)||t.from===t.to||!Number.isFinite(t.weight)))throw Error('Invalid recipe fact');
   const deps=new Set([raw.gate.fact,...requirements.map(c=>c.fact),...terms.map(t=>t.fact)]),r={...raw,requirements,terms,deps};byId.set(r.id,r);
-  let featureIndex=dependencies.get(r.subject);if(!featureIndex){featureIndex=new Map();dependencies.set(r.subject,featureIndex)}for(const fact of deps){let ids=featureIndex.get(fact);if(!ids){ids=new Set();featureIndex.set(fact,ids)}ids.add(r.id)}
+  let featureIndex=dependencies.get(r.subject);if(!featureIndex){featureIndex=new Set();dependencies.set(r.subject,featureIndex)}for(const fact of deps)featureIndex.add(fact);
   let subject=bySubject.get(r.subject);if(!subject){subject=new Map();bySubject.set(r.subject,subject)}
   let group=subject.get(r.gate.fact);if(!group){group=gateGroup();subject.set(r.gate.fact,group)}
   const g=r.gate;if(g.op==='eq'){if(!group.eq.has(g.value))group.eq.set(g.value,[]);group.eq.get(g.value).push(r)}else group[g.op].push(r)
@@ -24,9 +24,8 @@ export function compileRecipes(rules,{margin=.12}={}){
  function choose(subject,facts,previous=null){
   const groups=bySubject.get(subject),changed=new Set(Object.keys(facts).filter(k=>!previous||previous.facts[k]!==facts[k]));if(previous)for(const k of Object.keys(previous.facts))if(!(k in facts))changed.add(k);
   if(previous&&!changed.size)return {...previous,evaluated:0,candidates:0};
-  const affected=new Set(),dep=dependencies.get(subject);
-  for(const fact of changed)for(const id of dep?.get(fact)??[])affected.add(id);
-  if(previous&&!affected.size)return {...previous,facts:{...facts},evaluated:0,candidates:0};
+  const dep=dependencies.get(subject),relevant=[...changed].filter(fact=>dep?.has(fact));
+  if(previous&&!relevant.length)return {...previous,facts:{...facts},evaluated:0,candidates:0};
   const eligible=new Map(),scores=new Map(),gates=new Map();let evaluated=0;
   // The available local features, not all configured fact names, drive
   // gate lookup. An absent feature cannot match a gate.
@@ -37,7 +36,7 @@ export function compileRecipes(rules,{margin=.12}={}){
   }
   for(const [id,r] of eligible){
    let score=previous?.scores.get(id);
-   if(score===undefined||affected.has(id)){evaluated++;score=r.requirements.every(c=>matches(facts[c.fact],c))?(r.base??0)+r.terms.reduce((v,t)=>v+t.weight*clamp((Number(facts[t.fact]??t.from)-t.from)/(t.to-t.from)),0):null}
+   if(score===undefined||relevant.some(fact=>r.deps.has(fact))){evaluated++;score=r.requirements.every(c=>matches(facts[c.fact],c))?(r.base??0)+r.terms.reduce((v,t)=>v+t.weight*clamp((Number(facts[t.fact]??t.from)-t.from)/(t.to-t.from)),0):null}
    scores.set(id,score)
   }
   const winners=new Map();
