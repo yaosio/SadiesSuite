@@ -1,10 +1,10 @@
 import * as THREE from '../../vendor/three.module.min.js';
-import {cameraFrame} from '../camera/index.js?v=0.17.19';
-import {buildGrowthAsset,buildGrowthAssetDetails,growthLayout,growthAssetKey,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.17.19';
-import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.19';
-import {createSurfacePainter} from './surface-paint.js?v=0.17.19';
-import {growthBatchCoverage} from './growth-batches.js?v=0.17.19';
-import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.19';
+import {cameraFrame} from '../camera/index.js?v=0.17.20';
+import {buildGrowthAsset,buildGrowthAssetDetails,growthLayout,growthAssetKey,growthPlacement,growthCanAppend,deriveJoinState,joinGeometry,GROWTH_LIMITS,growthAssetHeight} from '../model/index.js?v=0.17.20';
+import {createPieceLibrary,configureContinuousMaterial} from './pieces.js?v=0.17.20';
+import {createSurfacePainter} from './surface-paint.js?v=0.17.20';
+import {growthBatchCoverage} from './growth-batches.js?v=0.17.20';
+import {createOverviewCache,overviewSharpEnough,overviewCovers} from './overview-cache.js?v=0.17.20';
 
 // One immutable validated asset template, many arbitrary rigid placements.
 // Spatially batched instancing appends only changed objects; an undo/load

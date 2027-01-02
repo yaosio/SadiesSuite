@@ -1,12 +1,14 @@
-import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.17.19';
+import {emitHousehold,assetOnSurface,householdSurface} from './household-objects.js?v=0.17.20';
 // A functional interior is a collection of coherent, reusable groups, not
 // an arbitrary sequence of little objects. Existing detailed room recipes
 // are also valid freestanding blueprints inside a continuous floor.
-import {furnitureRecipe} from './toy-furniture.js?v=0.17.19';
-import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.17.19';
-import {nearestClearPoint} from './toy-interior.js?v=0.17.19';
+import {furnitureRecipe} from './toy-furniture.js?v=0.17.20';
+import {floorSpace,footprintOnFloor,footprintBlocksDoor,createFloorSpaceReader} from './floor-space.js?v=0.17.20';
+import {nearestClearPoint} from './toy-interior.js?v=0.17.20';
 export const ZONE_KINDS=Object.freeze(['bedroom','living','kitchen','dining','study','reading-nook','bathroom','washroom','play-nook']);
 export const DIRECT_ZONE_KINDS=Object.freeze(['living-compact','kitchenette','bedroom-compact','washroom-wall','bathroom-wall','bedroom-simple']);
+const householdPlacements=new WeakMap();
+export const zoneHouseholds=b=>householdPlacements.get(b)??Object.freeze([]);
 const cache=new Map(),round=n=>Math.round(n*1000)/1000;
 const colors=['sage','azure','coral','plum','ochre'];
 // An omitted version is the original saved recipe. New placements carry
@@ -16,7 +18,9 @@ const validVersion=v=>v===1||v===2||v===3;
 export function zoneBlueprint(kind,seed,version=1){
  if(!validVersion(version))throw Error('Unknown furniture recipe version.');
  const key=kind+':'+seed+':'+version;if(cache.has(key))return cache.get(key);
- const pieces=[],art=new Map();
+ const pieces=[],art=new Map(),households=[];
+ const observe=(kind,ids)=>households.push({kind,ids});
+ const emit=(kind,at,p,paint,finishes,prefix='')=>emitHousehold(kind,at,p,paint,finishes,prefix,observe);
  const add=(_room,part,shape,size,position,finish,face,rotation=0)=>{const id='z'+pieces.length;pieces.push({id,part,shape,size,position,finish,rotation});art.set(id,[]);return id};
  const paint=(id,face,points,color,width)=>art.get(id).push({face,points,color,width});
  const room={x:0,y:0,z:0,furnishSeed:(seed>>>2)*3+ZONE_KINDS.indexOf(kind),color:'cream'};
@@ -32,29 +36,29 @@ export function zoneBlueprint(kind,seed,version=1){
    const bathroom=kind==='bathroom-wall';
    if(bathroom){
     const emitTurned=(kind,x,z,turn)=>{const cos=[1,0,-1,0][turn],sin=[0,1,0,-1][turn];
-     emitHousehold(kind,[0,0,0],(part,shape,size,a,y,b,finish)=>add(room,part,shape,size,[x+a*cos+b*sin,y,z-a*sin+b*cos],finish,null,turn),paint,finishes)};
-    emitTurned('bathtub',.41,.75,1);emitHousehold('toilet',[1.15,0,.5],p,paint,finishes);
-    emitHousehold('compact-sink',[1.75,0,.16],p,paint,finishes);emitHousehold('bath-mat',[1.3,0,1.35],p,paint,{...finishes,textile:hue});
+     emit(kind,[0,0,0],(part,shape,size,a,y,b,finish)=>add(room,part,shape,size,[x+a*cos+b*sin,y,z-a*sin+b*cos],finish,null,turn),paint,finishes)};
+    emitTurned('bathtub',.41,.75,1);emit('toilet',[1.15,0,.5],p,paint,finishes);
+    emit('compact-sink',[1.75,0,.16],p,paint,finishes);emit('bath-mat',[1.3,0,1.35],p,paint,{...finishes,textile:hue});
    }else{
-    emitHousehold('toilet',[-.4,0,.5],p,paint,finishes);emitHousehold('compact-sink',[.4,0,.16],p,paint,finishes);
-    emitHousehold('bath-mat',[.4,0,.65],p,paint,{...finishes,textile:hue});
+    emit('toilet',[-.4,0,.5],p,paint,finishes);emit('compact-sink',[.4,0,.16],p,paint,finishes);
+    emit('bath-mat',[.4,0,.65],p,paint,{...finishes,textile:hue});
    }
-  }else if(kind==='bedroom-simple'){emitHousehold('bed',[0,0,0],p,paint,finishes);
+  }else if(kind==='bedroom-simple'){emit('bed',[0,0,0],p,paint,finishes);
   }else if(kind==='living-compact'){
-   emitHousehold('sofa',[-.20,0,0],p,paint,finishes);
-   const table=emitHousehold('nightstand',[.72,0,-.10],p,paint,finishes);emitHousehold('cup',assetOnSurface('cup',table.top),p,paint,{...finishes,hue:{...hue,material:'ceramic'}});
+   emit('sofa',[-.20,0,0],p,paint,finishes);
+   const table=emit('nightstand',[.72,0,-.10],p,paint,finishes);emit('cup',assetOnSurface('cup',table.top),p,paint,{...finishes,hue:{...hue,material:'ceramic'}});
   }else if(kind==='bedroom-compact'){
-   emitHousehold('bed',[-.22,0,0],p,paint,finishes);
-   const table=emitHousehold('nightstand',[.46,0,-.49],p,paint,finishes);emitHousehold('lamp',assetOnSurface('lamp',table.top),p,paint,finishes);
+   emit('bed',[-.22,0,0],p,paint,finishes);
+   const table=emit('nightstand',[.46,0,-.49],p,paint,finishes);emit('lamp',assetOnSurface('lamp',table.top),p,paint,finishes);
   }else{
-   const cabinet=emitHousehold('kitchen-cabinet',[-.23,0,0],p,paint,finishes);
+   const cabinet=emit('kitchen-cabinet',[-.23,0,0],p,paint,finishes);
    for(const [id,offset] of [['counter-basin',[-.15,0]],['counter-faucet',[.07,0]],['cooktop',[-.535,0]]]){
-    const origin=assetOnSurface(id,cabinet.top,offset);if(!origin)throw Error('Appliance does not fit compact counter.');emitHousehold(id,origin,p,paint,finishes);
+    const origin=assetOnSurface(id,cabinet.top,offset);if(!origin)throw Error('Appliance does not fit compact counter.');emit(id,origin,p,paint,finishes);
    }
-   emitHousehold('fridge',[.73,0,0],p,paint,finishes);
+   emit('fridge',[.73,0,0],p,paint,finishes);
   }
  }else if(!['dining','study','reading-nook','bathroom','washroom','play-nook'].includes(kind)){
-  const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0,version);
+  const anchors=furnitureRecipe(room,null,add,paint,2.5,2,0,version,observe);
   if(kind==='living'||kind==='kitchen'){
    // An intentional place setting on the existing coffee table. The
    // cup is part of the whole group, not a precise interaction target.
@@ -62,12 +66,12 @@ export function zoneBlueprint(kind,seed,version=1){
    const top=householdSurface([parent.x,parent.y+parent.size[1]/2,parent.z],[parent.size[0],parent.size[2]],['cup','book','toaster','cooktop']);
    const origin=assetOnSurface('cup',top,kind==='living'?[.225,.23]:[.52,0]);
    const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-   emitHousehold('cup',origin,p,paint,{hue:{color:colors[seed%5],material:'paint'}});
+   emit('cup',origin,p,paint,{hue:{color:colors[seed%5],material:'paint'}});
    if(version>=2&&kind==='kitchen'){
     const appliance=version>=3&&seed%2===0?'cooktop':'toaster';
     const origin=assetOnSurface(appliance,top,[-.535,0]);
     if(!origin)throw Error('Appliance does not fit its counter.');
-    emitHousehold(appliance,origin,p,paint,{glaze:{color:'cream',material:'ceramic'}});
+    emit(appliance,origin,p,paint,{glaze:{color:'cream',material:'ceramic'}});
    }
   }
  }
@@ -75,24 +79,24 @@ export function zoneBlueprint(kind,seed,version=1){
   const glaze={color:'cream',material:'ceramic',tint:'#f5e6ce'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},textile={color:colors[seed%5],material:'fabric'},finishes={glaze,metal,textile};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
   if(kind==='bathroom'){
-   emitHousehold('bathtub',[0,0,-.55],p,paint,finishes);
-   emitHousehold('toilet',[-.79,0,.39],p,paint,finishes);
-   emitHousehold('compact-sink',[.76,0,.37],p,paint,finishes);
-   emitHousehold('bath-mat',[0,0,.11],p,paint,finishes);
+   emit('bathtub',[0,0,-.55],p,paint,finishes);
+   emit('toilet',[-.79,0,.39],p,paint,finishes);
+   emit('compact-sink',[.76,0,.37],p,paint,finishes);
+   emit('bath-mat',[0,0,.11],p,paint,finishes);
   }else{
-   emitHousehold('toilet',[-.40,0,-.20],p,paint,finishes);
-   emitHousehold('compact-sink',[.44,0,-.22],p,paint,finishes);
-   emitHousehold('bath-mat',[.23,0,.43],p,paint,finishes);
+   emit('toilet',[-.40,0,-.20],p,paint,finishes);
+   emit('compact-sink',[.44,0,-.22],p,paint,finishes);
+   emit('bath-mat',[.23,0,.43],p,paint,finishes);
   }
  }
  else if(kind==='play-nook'){
   const finishes={wood:{color:'wood',material:'timber',tint:'#b79067'},light:{color:'cream',material:'paint',tint:'#f5e6ce'},hue:{color:colors[seed%5],material:'paint'},metal:{color:'ochre',material:'paint',tint:'#e6c17b'},blue:{color:'azure',material:'paint',tint:'#8abfca'},sage:{color:'sage',material:'paint',tint:'#a7bd92'},coral:{color:'coral',material:'paint',tint:'#d99b8e'},textile:{color:colors[seed%5],material:'fabric'}};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-  const chest=emitHousehold('toy-chest',[0,0,-.50],p,paint,finishes);
-  const mat=emitHousehold('play-mat',[0,0,.16],p,paint,finishes);
+  const chest=emit('toy-chest',[0,0,-.50],p,paint,finishes);
+  const mat=emit('play-mat',[0,0,.16],p,paint,finishes);
   for(const [id,surface,offset] of [['book',chest.top,[0,0]],['toy-rocket',mat.top,[-.23,-.13]],['stacking-toy',mat.top,[.21,.14]]]){
    const origin=assetOnSurface(id,surface,offset);if(!origin)throw Error('Toy does not fit its support.');
-   emitHousehold(id,origin,p,paint,finishes);
+   emit(id,origin,p,paint,finishes);
   }
  }
  else if(kind==='reading-nook'){
@@ -100,36 +104,36 @@ export function zoneBlueprint(kind,seed,version=1){
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
   // Compact furniture when the larger living set cannot fit in a little
   // room with two doorways. All components use the existing catalog.
-  emitHousehold('chair',[-.24,0,0],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
-  const table=emitHousehold('nightstand',[.28,0,0],p,paint,finishes);
-  emitHousehold('cup',assetOnSurface('cup',table.top),p,paint,finishes,'side-');
+  emit('chair',[-.24,0,0],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
+  const table=emit('nightstand',[.28,0,0],p,paint,finishes);
+  emit('cup',assetOnSurface('cup',table.top),p,paint,finishes,'side-');
  }
  else if(kind==='study'){
   const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},metal={color:'ochre',material:'paint',tint:'#e6c17b'},finishes={wood,light,hue,metal,glaze:{color:'cream',material:'ceramic',tint:'#f5e6ce'}};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-  const desk=emitHousehold('desk',[-.20,0,-.49],p,paint,finishes);
-  emitHousehold('chair',[-.2,0,.13],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
-  const shelf=emitHousehold('bookcase',[.78,0,-.58],p,paint,finishes);
+  const desk=emit('desk',[-.20,0,-.49],p,paint,finishes);
+  emit('chair',[-.2,0,.13],p,paint,{...finishes,hue:{...hue,material:'fabric'}});
+  const shelf=emit('bookcase',[.78,0,-.58],p,paint,finishes);
   for(const [kind,surface,offset,prefix] of [['cup',desk.top,[-.42,0],'desk-'],['book',desk.top,[0,0],'desk-'],[seed%2?'mushroom-lamp':'lamp',desk.top,[.39,0],'desk-'],['book',shelf.shelf0,[0,0],'shelf-lower-'],['book',shelf.shelf1,[0,0],'shelf-middle-'],[version>=2?'preserve-jar':'cup',shelf.shelf2,[0,0],'shelf-top-']]){
    const origin=assetOnSurface(kind,surface,offset);if(!origin)throw Error('Object does not fit its surface.');
-   emitHousehold(kind,origin,p,paint,finishes,prefix);
+   emit(kind,origin,p,paint,finishes,prefix);
   }
  }
  else{
   const wood={color:'wood',material:'timber',tint:'#b79067'},light={color:'cream',material:'paint',tint:'#f5e6ce'},hue={color:colors[seed%5],material:'paint'},finishes={wood,light,hue};
   const p=(name,shape,size,x,y,z,finish)=>add(room,name,shape,size,[x,y,z],finish,null,0);
-  emitHousehold('dining-rug',[0,0,0],p,paint,finishes);
-  const table=emitHousehold('dining-table',[0,.125,0],p,paint,finishes);
+  emit('dining-rug',[0,0,0],p,paint,finishes);
+  const table=emit('dining-table',[0,.125,0],p,paint,finishes);
   for(const side of [-1,1]){
-   emitHousehold('dining-stool',[0,.125,side*.51],p,paint,finishes);
-   emitHousehold('dish',assetOnSurface('dish',table.top,[side*.30,0]),p,paint,finishes);
+   emit('dining-stool',[0,.125,side*.51],p,paint,finishes);
+   emit('dish',assetOnSurface('dish',table.top,[side*.30,0]),p,paint,finishes);
   }
-  if(version===1)emitHousehold('bowl',assetOnSurface('bowl',table.top),p,paint,finishes);
+  if(version===1)emit('bowl',assetOnSurface('bowl',table.top),p,paint,finishes);
   else{
-   const plate=emitHousehold('serving-plate',assetOnSurface('serving-plate',table.top),p,paint,{glaze:{color:'cream',material:'ceramic'}});
+   const plate=emit('serving-plate',assetOnSurface('serving-plate',table.top),p,paint,{glaze:{color:'cream',material:'ceramic'}});
    for(const [x,z,color,tint] of [[-.09,-.07,'coral','#d47759'],[.09,-.07,'sage','#93b666'],[0,.09,'ochre','#e5bb5b']]){
     const origin=assetOnSurface('fruit',plate.top,[x,z]);if(!origin)throw Error('Fruit does not fit its plate.');
-    emitHousehold('fruit',origin,p,paint,{hue:{color,material:'paint',tint}});
+    emit('fruit',origin,p,paint,{hue:{color,material:'paint',tint}});
    }
   }
 
@@ -139,6 +143,7 @@ export function zoneBlueprint(kind,seed,version=1){
  for(const p of pieces){const h=halves(p);for(let i=0;i<3;i++){min[i]=Math.min(min[i],p.position[i]-h[i]);max[i]=Math.max(max[i],p.position[i]+h[i])}}
  const center=[(min[0]+max[0])/2,0,(min[2]+max[2])/2];
  const result=Object.freeze({pieces:Object.freeze(pieces.map(p=>Object.freeze({...p,size:Object.freeze([...p.size]),position:Object.freeze(p.position.map((n,i)=>n-center[i])),finish:Object.freeze({...p.finish}),art:Object.freeze(art.get(p.id).map(a=>Object.freeze({...a,points:Object.freeze(a.points.map(pt=>Object.freeze([...pt])))})))}))),half:Object.freeze([(max[0]-min[0])/2,(max[1]-min[1])/2,(max[2]-min[2])/2]),height:max[1]});
+ householdPlacements.set(result,Object.freeze(households.map(h=>Object.freeze({kind:h.kind,ids:Object.freeze(h.ids)}))));
  cache.set(key,result);if(cache.size>128)cache.delete(cache.keys().next().value);return result;
 }
 export function validatedZones(room){
